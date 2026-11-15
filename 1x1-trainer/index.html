@@ -116,10 +116,10 @@
     .type-answer-input { background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2); border-radius: 18px; padding: 22px 20px; color: #fff; font-size: 2.8rem; font-weight: 900; width: 100%; outline: none; text-align: center; -webkit-appearance: none; -moz-appearance: textfield; transition: border-color 0.2s, background 0.2s; }
     .type-answer-input::-webkit-outer-spin-button, .type-answer-input::-webkit-inner-spin-button { -webkit-appearance: none; }
     .type-answer-input:focus { border-color: #6C63FF; }
-    /* Unsichtbares Hilfsfeld: hält die iOS-Tastatur offen, solange der Blitz-Start auf das Netz wartet. 16px verhindert den iOS-Zoom. */
-    #tastatur-halter { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
     .type-answer-input.correct { border-color: #10B981; background: rgba(16,185,129,0.2); animation: correctPop 0.3s ease; }
     .type-answer-input.wrong   { border-color: #EF4444; background: rgba(239,68,68,0.2);  animation: wrongShake 0.3s ease; }
+    /* Unsichtbares Hilfsfeld: hält die iOS-Tastatur offen, solange der Blitz-Start auf das Netz wartet. 16px verhindert den iOS-Zoom. */
+    #tastatur-halter { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
     .btn-submit { background: linear-gradient(135deg,#6C63FF,#9B59B6); border: none; border-radius: 16px; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 16px; width: 100%; cursor: pointer; transition: transform 0.1s; }
     .btn-submit:active { transform: scale(0.96); }
     .seg-control { display: flex; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); }
@@ -992,7 +992,7 @@
   </div>
 </div>
 
-<input type="number" id="tastatur-halter" inputmode="numeric" autocomplete="off" tabindex="-1" aria-hidden="true">
+<input type="number" id="tastatur-halter" inputmode="numeric" autocomplete="off" tabindex="-1" aria-label="Antwort">
 
 <!-- INPUT TYPE PICKER MODAL -->
 <div class="modal-overlay" id="input-type-modal">
@@ -1271,15 +1271,20 @@ async function sha256hex(text) {
 
 async function mpFetchChallenge() {
   if (!state.mp.enabled || !state.mp.groupCode) return;
+  // Zeitlimit: Der Blitz-Start wartet auf diese Abfrage. Bei hängendem Netz geht es
+  // nach 3 s mit dem zuletzt bekannten Stand weiter.
+  const abbruch = new AbortController();
+  const limit = setTimeout(() => abbruch.abort(), 3000);
   try {
-    const res = await fetch(`${MP_API}/api/challenge/today?group=${state.mp.groupCode}`);
+    const res = await fetch(`${MP_API}/api/challenge/today?group=${state.mp.groupCode}`, { signal: abbruch.signal });
     if (!res.ok) return;
     const data = await res.json();
     state.mp.lastSeed = data.seed;
     state.mp.lastSeedDate = data.date;
     state.mp.lastChallengeId = data.challengeId;
     saveState();
-  } catch (e) { /* offline — use lastSeed */ }
+  } catch (e) { /* offline oder Zeitlimit — use lastSeed */ }
+  finally { clearTimeout(limit); }
 }
 
 async function mpUploadScore(payload) {
@@ -1635,6 +1640,7 @@ async function mpShowChallengeSend() {
 }
 
 async function mpPickAndChallenge(nickname) {
+  tastaturVorhalten();
   _outgoingChallengeTarget = nickname;
   // Seed holen falls nicht vorhanden
   if (!state.mp.lastSeed) await mpFetchChallenge();
@@ -1687,6 +1693,7 @@ async function mpShowChallengeInbox() {
 }
 
 async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihenConfig) {
+  tastaturVorhalten();
   state.mp._activeChallengeId = challengeId;
   state.mp._activeChallengeTheirScore = theirScore;
   // Tages-Challenge holen, damit lastChallengeId für Ranglisten-Upload korrekt gesetzt ist.
@@ -2811,9 +2818,7 @@ async function startBlitz(challengeId = null) {
   if (!cfg.alleReihen && cfg.reihen.length === 0) cfg.alleReihen = true;
   saveState();
   closeBlitzModal();
-  // Noch in der Tipp-Geste: Hilfsfeld fokussieren, damit iOS die Tastatur über die
-  // Netzabfrage hinweg offen hält. nextQuestion() übernimmt den Fokus danach.
-  if (state.settings.inputMode === 'type') document.getElementById('tastatur-halter').focus();
+  tastaturVorhalten();
   if (state.mp.enabled && state.mp.groupCode) {
     if (!challengeId) await mpFetchChallenge();
     if (state.mp.lastSeed) initSeededRNG(state.mp.lastSeed);
@@ -3111,6 +3116,16 @@ function onTypedInput() {
   const inp = document.getElementById('type-answer-input');
   if (game.answered) { inp.value = game.typedValue; return; }
   if (sollAutoAbsenden(inp.value, game.q.ans)) submitTypedAnswer();
+}
+
+// Bei fester Eingabeart „Eintippen“: Hilfsfeld fokussieren, solange der Aufrufer noch in
+// der Tipp-Geste läuft. iOS öffnet die Tastatur nur dann und hält sie über Netzabfrage
+// und Timer hinweg offen; nextQuestion() übernimmt den Fokus mit der ersten Frage.
+function tastaturVorhalten() {
+  if (state.settings.inputMode !== 'type') return;
+  const halter = document.getElementById('tastatur-halter');
+  halter.value = '';
+  halter.focus({ preventScroll: true });
 }
 
 // Nimmt Antwortfeld und Hilfsfeld den Fokus, damit sich die Tastatur am Rundenende schließt.

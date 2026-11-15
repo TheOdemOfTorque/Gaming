@@ -3,10 +3,6 @@
 const { sollAutoAbsenden } = require('../../1x1-trainer/logic.js');
 
 describe('sollAutoAbsenden (A1)', () => {
-  test('ist als Funktion aus logic.js exportiert', () => {
-    expect(typeof sollAutoAbsenden).toBe('function');
-  });
-
   describe('Stellenzahl genau erreicht → true', () => {
     test.each([
       ['7', 7, 'einstellig, richtige Antwort'],
@@ -62,8 +58,8 @@ describe('sollAutoAbsenden (A1)', () => {
     test('andere einzelne Ziffer "5" → true', () => {
       expect(sollAutoAbsenden('5', 0)).toBe(true);
     });
-    test('leere Eingabe → false', () => {
-      expect(sollAutoAbsenden('', 0)).toBe(false);
+    test('Ergebnis -0 zählt wie 0', () => {
+      expect(sollAutoAbsenden('0', -0)).toBe(true);
     });
   });
 
@@ -83,8 +79,7 @@ describe('sollAutoAbsenden (A1)', () => {
 
   describe('ungültige Eingabe-Zeichenketten → false, auch bei ausreichender Länge', () => {
     test.each([
-      ['', 7, 'leere Eingabe'],
-      ['', 56, 'leere Eingabe bei zweistelligem Ergebnis'],
+      ['', 0, 'leere Eingabe'],
       [' ', 7, 'nur ein Leerzeichen'],
       ['  ', 56, 'nur Leerzeichen'],
       [' 56', 56, 'Leerzeichen davor'],
@@ -92,9 +87,7 @@ describe('sollAutoAbsenden (A1)', () => {
       ['5 6', 56, 'Leerzeichen dazwischen'],
       ['56\n', 56, 'Zeilenumbruch am Ende'],
       ['\t7', 7, 'Tabulator davor'],
-      ['-7', 7, 'Minuszeichen'],
       ['-56', 56, 'Minuszeichen vor zwei Ziffern'],
-      ['+7', 7, 'Pluszeichen'],
       ['+56', 56, 'Pluszeichen vor zwei Ziffern'],
       ['-', 7, 'nur ein Minuszeichen'],
       ['5,6', 56, 'Komma'],
@@ -118,8 +111,9 @@ describe('sollAutoAbsenden (A1)', () => {
 
   describe('Eingabe ist keine Zeichenkette → false', () => {
     test.each([
-      ['Zahl 7', 7, 7],
       ['Zahl 56', 56, 56],
+      ['String-Objekt new String("56")', new String('56'), 56],
+      ['Array ["7"]', ['7'], 7],
       ['null', null, 7],
       ['undefined', undefined, 7],
       ['true', true, 7],
@@ -132,19 +126,22 @@ describe('sollAutoAbsenden (A1)', () => {
   });
 
   describe('Ergebnis ist keine ganze Zahl ≥ 0 → false, auch bei gültiger Eingabe', () => {
+    // Die Eingaben sind so lang gewählt, dass ein bloßer Längenvergleich mit String(ergebnis)
+    // true lieferte: false kommt hier nur aus der Prüfung des Ergebnisses.
     test.each([
-      ['negative Zahl -1', '1', -1],
-      ['negative Zahl -56', '56', -56],
-      ['Kommazahl 5.5', '55', 5.5],
-      ['Kommazahl 0.5', '5', 0.5],
-      ['NaN', '5', NaN],
-      ['Infinity', '999', Infinity],
-      ['-Infinity', '999', -Infinity],
-      ['null', '5', null],
-      ['undefined', '5', undefined],
-      ['true', '1', true],
-      ['Array [56]', '56', [56]],
-      ['Objekt', '56', {}],
+      ['negative Zahl -1', '11', -1],
+      ['negative Zahl -56', '567', -56],
+      ['Kommazahl 5.5', '5555', 5.5],
+      ['Kommazahl 0.5', '5555', 0.5],
+      ['NaN', '9999', NaN],
+      ['Infinity', '999999999', Infinity],
+      ['-Infinity', '9999999999', -Infinity],
+      ['null', '99999', null],
+      ['undefined', '9999999999', undefined],
+      ['true', '99999', true],
+      ['Ziffern-Zeichenkette "56"', '56', '56'],
+      ['Array [56]', '567', [56]],
+      ['Objekt', '9999999999999999', {}],
     ])('%s', (_name, eingabe, ergebnis) => {
       expect(sollAutoAbsenden(eingabe, ergebnis)).toBe(false);
     });
@@ -156,11 +153,5 @@ describe('sollAutoAbsenden (A1)', () => {
 
   test('Aufruf ohne Argumente liefert false und wirft nicht', () => {
     expect(sollAutoAbsenden()).toBe(false);
-  });
-
-  test('reine Funktion: gleiche Argumente liefern wiederholt dasselbe Ergebnis', () => {
-    expect(sollAutoAbsenden('56', 56)).toBe(true);
-    expect(sollAutoAbsenden('5', 56)).toBe(false);
-    expect(sollAutoAbsenden('56', 56)).toBe(true);
   });
 });
