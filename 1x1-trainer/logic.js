@@ -856,6 +856,15 @@ function mpStateAfterLogout(state) {
   return Object.assign({}, state, { mp: defaultState().mp });
 }
 
+// Eintippen-Modus: true, sobald die Eingabe nur aus Ziffern besteht und mindestens
+// so viele Stellen hat wie das Ergebnis. Dann wird die Antwort ohne „Bestätigen“
+// gewertet (der iOS-Ziffernblock hat keine Enter-Taste). Führende Nullen zählen mit.
+function sollAutoAbsenden(eingabe, ergebnis) {
+  if (typeof eingabe !== 'string' || !/^[0-9]+$/.test(eingabe)) return false;
+  if (!Number.isInteger(ergebnis) || ergebnis < 0) return false;
+  return eingabe.length >= String(ergebnis).length;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -878,7 +887,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty,
+                     marathonDifficulty, sollAutoAbsenden,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }
