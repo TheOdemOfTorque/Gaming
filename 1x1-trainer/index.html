@@ -118,6 +118,8 @@
     .type-answer-input:focus { border-color: #6C63FF; }
     .type-answer-input.correct { border-color: #10B981; background: rgba(16,185,129,0.2); animation: correctPop 0.3s ease; }
     .type-answer-input.wrong   { border-color: #EF4444; background: rgba(239,68,68,0.2);  animation: wrongShake 0.3s ease; }
+    /* Unsichtbares Hilfsfeld: hält die iOS-Tastatur offen, solange der Blitz-Start auf das Netz wartet. 16px verhindert den iOS-Zoom. */
+    #tastatur-halter { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
     .btn-submit { background: linear-gradient(135deg,#6C63FF,#9B59B6); border: none; border-radius: 16px; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 16px; width: 100%; cursor: pointer; transition: transform 0.1s; }
     .btn-submit:active { transform: scale(0.96); }
     .seg-control { display: flex; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); }
@@ -990,6 +992,8 @@
   </div>
 </div>
 
+<input type="number" id="tastatur-halter" inputmode="numeric" autocomplete="off" tabindex="-1" aria-label="Antwort">
+
 <!-- INPUT TYPE PICKER MODAL -->
 <div class="modal-overlay" id="input-type-modal">
   <div class="modal-sheet">
@@ -1219,7 +1223,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.11.1'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.12'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1227,6 +1231,11 @@ const APP_VERSION = '2.11.1'; // Anzeigeversion in Einstellungen — bei Release
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.12', date: '2026-11-15', entries: [
+    '⚡ Eintippen: Tastatur ist sofort da',
+    '⚡ Eintippen: Antwort schickt sich selbst ab',
+    '🔧 Eintippen zeigt bei Fehlern die richtige Zahl',
+  ]},
   { version: '2.11.1', date: '2026-11-05', entries: [
     '🐛 In Firefox passen die Sterne wieder auf die Spielkarte',
     '🐛 Safari: kein Fehler mehr beim schnellen Neuladen',
@@ -1262,15 +1271,20 @@ async function sha256hex(text) {
 
 async function mpFetchChallenge() {
   if (!state.mp.enabled || !state.mp.groupCode) return;
+  // Zeitlimit: Der Blitz-Start wartet auf diese Abfrage. Bei hängendem Netz geht es
+  // nach 3 s mit dem zuletzt bekannten Stand weiter.
+  const abbruch = new AbortController();
+  const limit = setTimeout(() => abbruch.abort(), 3000);
   try {
-    const res = await fetch(`${MP_API}/api/challenge/today?group=${state.mp.groupCode}`);
+    const res = await fetch(`${MP_API}/api/challenge/today?group=${state.mp.groupCode}`, { signal: abbruch.signal });
     if (!res.ok) return;
     const data = await res.json();
     state.mp.lastSeed = data.seed;
     state.mp.lastSeedDate = data.date;
     state.mp.lastChallengeId = data.challengeId;
     saveState();
-  } catch (e) { /* offline — use lastSeed */ }
+  } catch (e) { /* offline oder Zeitlimit — use lastSeed */ }
+  finally { clearTimeout(limit); }
 }
 
 async function mpUploadScore(payload) {
@@ -1626,6 +1640,7 @@ async function mpShowChallengeSend() {
 }
 
 async function mpPickAndChallenge(nickname) {
+  tastaturVorhalten();
   _outgoingChallengeTarget = nickname;
   // Seed holen falls nicht vorhanden
   if (!state.mp.lastSeed) await mpFetchChallenge();
@@ -1678,6 +1693,7 @@ async function mpShowChallengeInbox() {
 }
 
 async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihenConfig) {
+  tastaturVorhalten();
   state.mp._activeChallengeId = challengeId;
   state.mp._activeChallengeTheirScore = theirScore;
   // Tages-Challenge holen, damit lastChallengeId für Ranglisten-Upload korrekt gesetzt ist.
@@ -2802,6 +2818,7 @@ async function startBlitz(challengeId = null) {
   if (!cfg.alleReihen && cfg.reihen.length === 0) cfg.alleReihen = true;
   saveState();
   closeBlitzModal();
+  tastaturVorhalten();
   if (state.mp.enabled && state.mp.groupCode) {
     if (!challengeId) await mpFetchChallenge();
     if (state.mp.lastSeed) initSeededRNG(state.mp.lastSeed);
@@ -3041,8 +3058,9 @@ function nextQuestion() {
 
   if (useType) {
     const inp = document.getElementById('type-answer-input');
-    inp.value = ''; inp.className = 'type-answer-input'; inp.disabled = false;
-    setTimeout(() => inp.focus(), 80);
+    inp.value = ''; inp.className = 'type-answer-input';
+    // Synchron fokussieren: iOS öffnet die Tastatur nur, wenn focus() noch in der Tipp-Geste läuft.
+    inp.focus();
   } else {
     q.choices.forEach((v,i) => {
       const b = document.getElementById('choice-'+i);
@@ -3076,16 +3094,44 @@ function submitTypedAnswer() {
   if (game.answered || !game.active) return;
   const inp = document.getElementById('type-answer-input');
   const entered = parseInt(inp.value, 10);
-  if (isNaN(entered) || inp.value.trim() === '') { inp.focus(); return; }
+  // Der Fokus bleibt immer auf dem Feld (auch nach einem Klick auf „Bestätigen“), sonst schließt iOS die Tastatur.
+  inp.focus();
+  if (isNaN(entered) || inp.value.trim() === '') return;
   game.answered = true;
-  inp.disabled = true;
+  // Das Feld wird nicht disabled (das nähme ihm den Fokus). Eingaben in der
+  // Rückmeldephase setzt der input-Listener auf diesen Wert zurück.
+  game.typedValue = inp.value;
   const ok = entered === game.q.ans;
   inp.classList.add(ok ? 'correct' : 'wrong');
-  if (!ok) {
-    showFeedback(`Richtig wäre: ${game.q.ans}`, '#EF4444');
-  }
   const rect = inp.getBoundingClientRect();
   processAnswer(ok, rect.left + rect.width/2 - 20, rect.top - 10);
+  // Nach processAnswer, weil dessen Aufmunterung den Text sonst überschreibt.
+  if (!ok) showFeedback(`Richtig wäre: ${game.q.ans}`, '#EF4444');
+}
+
+// Eintippen-Modus: wertet die Antwort, sobald genug Ziffern getippt sind (der
+// iOS-Ziffernblock hat keine Enter-Taste), und verwirft Eingaben in der Rückmeldephase.
+function onTypedInput() {
+  if (!game.active || game.inputType !== 'type') return;
+  const inp = document.getElementById('type-answer-input');
+  if (game.answered) { inp.value = game.typedValue; return; }
+  if (sollAutoAbsenden(inp.value, game.q.ans)) submitTypedAnswer();
+}
+
+// Bei fester Eingabeart „Eintippen“: Hilfsfeld fokussieren, solange der Aufrufer noch in
+// der Tipp-Geste läuft. iOS öffnet die Tastatur nur dann und hält sie über Netzabfrage
+// und Timer hinweg offen; nextQuestion() übernimmt den Fokus mit der ersten Frage.
+function tastaturVorhalten() {
+  if (state.settings.inputMode !== 'type') return;
+  const halter = document.getElementById('tastatur-halter');
+  halter.value = '';
+  halter.focus({ preventScroll: true });
+}
+
+// Nimmt Antwortfeld und Hilfsfeld den Fokus, damit sich die Tastatur am Rundenende schließt.
+function tastaturSchliessen() {
+  document.getElementById('type-answer-input').blur();
+  document.getElementById('tastatur-halter').blur();
 }
 
 function processAnswer(ok, xpX, xpY) {
@@ -3156,6 +3202,7 @@ function renderCombo() {
 
 function quitGame() {
   game.active = false;
+  tastaturSchliessen();
   if (game.timer) clearInterval(game.timer);
   // Stale-Challenge-State cleanen (#Bug3): aufgegebener Challenge-Run soll keinen
   // _activeChallengeId zurücklassen, der spätere endGames als Challenge-Submit deuten würde.
@@ -3183,6 +3230,7 @@ function endGame(reason) {
   _challengeConfig = null;
   if (!game.active) return;
   game.active = false;
+  tastaturSchliessen();
   if (game.timer) { clearInterval(game.timer); game.timer = null; }
 
   // Streak logic
@@ -4637,6 +4685,7 @@ window.addEventListener('load', () => {
   document.getElementById('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveName(); });
   document.getElementById('settings-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveSettingsName(); });
   document.getElementById('type-answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitTypedAnswer(); });
+  document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
   if (!state.name) {
     showScreen('name');
   } else {
