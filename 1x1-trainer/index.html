@@ -3348,8 +3348,11 @@ function endGame(reason) {
         } else {
           // Eingehende Challenge beantworten
           const zeigeDuellErgebnis = fuerRunde(mpShowChallengeResult);
+          // Kennung sofort löschen, nicht erst bei der Server-Antwort: Bis dahin kann schon
+          // eine neue Runde laufen, die sonst dasselbe Duell noch einmal beantwortet oder
+          // deren eigene Kennung (zweites Duell) die verspätete Antwort löschen würde.
+          Object.assign(state, resetActiveChallengeState(state));
           mpRespondToChallenge(activeChallengeId, game.score, game.correct).then(result => {
-            state.mp._activeChallengeId = null;
             _pendingChallenges = _pendingChallenges.filter(c => c.id !== activeChallengeId);
             mpUpdateChallengeBadge();
             saveState();
