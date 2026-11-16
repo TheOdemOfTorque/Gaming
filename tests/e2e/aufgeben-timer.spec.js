@@ -1,0 +1,521 @@
+/**
+ * Aufgeben in der Rückmeldephase: die alte Runde darf nicht in die neue hineinwirken.
+ *
+ * Entworfen allein aus den Anforderungen T1 bis T5 (Vier-Augen-Prinzip, Tests vor dem Fix).
+ * T1, T2, T3 und T5 decken das gemeldete Fehlerbild ab, T4 schützt das bisherige Verhalten.
+ *
+ * Grundsätze:
+ * - Kurze Zeitfenster (Antwort, Aufgeben, neuer Start) laufen in EINEM page.evaluate, damit
+ *   Playwright-Latenz nichts verfälscht. Gestartet wird über die echten Knöpfe der Oberfläche
+ *   (element.click() im Seitenkontext), nicht über interne Funktionen.
+ * - „Bleibt stabil“ wird in der Seite abgetastet (Intervall alle 25 ms plus MutationObserver auf
+ *   dem Fragetext) und danach ausgewertet. Der Observer zählt auch ein Neusetzen mit demselben
+ *   Text, damit eine zufällig gleiche Folgefrage den Fehler nicht verdeckt.
+ * - `game` ist eine let-Variable des klassischen Skripts und in page.evaluate erreichbar.
+ * - Kein echtes Netz: jede /api/-Anfrage beantwortet ein Mock; unbekannte Pfade bekommen 501
+ *   und lassen den Test in afterEach scheitern.
+ */
+const { test, expect } = require('@playwright/test');
+
+const STORAGE_KEY = 'henry_einmaleins';
+
+// ── Netz: ein Router für alle /api/-Aufrufe ─────────────────────────────────
+
+let unmocked = [];
+let api; // pro Test: steuerbare Antworten
+
+function neuesApi() {
+  return {
+    scoresGate: null,   // Promise: hält /api/scores zurück, bis sie aufgelöst ist
+    respondGate: null,  // Promise: hält /api/challenges/:id/respond zurück
+    respondBody: null,
+    calls: [],
+  };
+}
+
+test.beforeEach(async ({ page }) => {
+  unmocked = [];
+  api = neuesApi();
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const p = u.pathname;
+    api.calls.push(req.method() + ' ' + p);
+    const json = (obj, status = 200) => route.fulfill({
+      status, contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(obj),
+    });
+    if (p === '/api/challenge/today') {
+      return json({ seed: 1234567, date: new Date().toISOString().split('T')[0], challengeId: 'mock-challenge' });
+    }
+    if (p === '/api/scores') {
+      if (api.scoresGate) await api.scoresGate;
+      return json({ ok: true });
+    }
+    if (p.startsWith('/api/leaderboard/')) {
+      return json({ entries: [{ nickname: 'TestUser', score: 10, correct_count: 1 }] });
+    }
+    if (p === '/api/challenges/pending' || p === '/api/challenges/outgoing') {
+      return json({ challenges: [] });
+    }
+    if (p === '/api/sessions' || p === '/api/progress') return json({ ok: true });
+    if (/^\/api\/challenges\/[^/]+\/respond$/.test(p)) {
+      if (api.respondGate) await api.respondGate;
+      return json(api.respondBody || { result: 'won', myScore: 10, myCorrect: 1,
+        theirScore: 5, theirCorrect: 1, theirNickname: 'Anna' });
+    }
+    unmocked.push(req.method() + ' ' + p);
+    return json({ error: 'nicht gemockt' }, 501);
+  });
+});
+
+test.afterEach(() => {
+  expect(unmocked, 'API-Aufrufe ohne Mock').toEqual([]);
+});
+
+// ── Setup ────────────────────────────────────────────────────────────────────
+
+// Minimaler eingeloggter MP-State (wie in multiplayer.mocked.spec.js), Eingabe fest „Antippen“.
+function mpState() {
+  return {
+    _version: 7,
+    name: 'TestUser',
+    xp: 0, totalCorrect: 0, totalGames: 0, streak: 0,
+    lastPlayDate: null, achievements: [],
+    highScores: { blitz: 0, turnier: 0, blitzListe: [], blitzDiv: 0,
+                  blitzGemischt: 0, turnierDiv: 0, turnierGemischt: 0 },
+    blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult' },
+    trainingConfig: { rechenart: 'mult' },
+    turnierConfig: { rechenart: 'mult' },
+    trainedReihen: [],
+    settings: { grosses1x1: false, reiheMax: {}, inputMode: 'tap', rechenart: 'both' },
+    reiheStats: {}, questionStats: {},
+    streakFreezeUsedDate: null, streakFreezeTotal: 0,
+    stars: 0, gameSecondsLeft: 0,
+    mp: {
+      enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
+      pinHash: 'mock-hash', token: 'mock-token',
+      pendingUploads: [],
+      lastSeedDate: new Date().toISOString().split('T')[0],
+      lastSeed: 1234567,
+      lastChallengeId: 'mock-challenge',
+    },
+  };
+}
+
+// Frischer Einzelspieler-State. Alle Modi mit der 10er-Reihe (Multiplikation): jedes Ergebnis
+// hat mindestens zwei Stellen, eine einzelne Ziffer ist im Eintippen-Modus also immer „zu kurz“.
+async function ladeEinzelspieler(page, inputMode) {
+  await page.goto('/1x1-trainer/');
+  await page.evaluate((k) => localStorage.removeItem(k), STORAGE_KEY);
+  await page.reload();
+  const nameInput = page.locator('#name-input');
+  if (await nameInput.isVisible()) {
+    await nameInput.fill('Test');
+    await page.click('button:has-text("Los geht")');
+  }
+  await page.evaluate((m) => {
+    state.settings.inputMode = m;
+    state.settings.rechenart = 'mult';
+    state.trainingConfig.reihen = [10];
+    state.trainingConfig.alleReihen = false;
+    state.trainingConfig.rechenart = 'mult';
+    state.blitzConfig.reihen = [10];
+    state.blitzConfig.alleReihen = false;
+    state.blitzConfig.rechenart = 'mult';
+    state.turnierConfig.rechenart = 'mult';
+    saveState();
+  }, inputMode);
+  await installiereHelfer(page);
+}
+
+async function ladeMehrspieler(page) {
+  await page.goto('/1x1-trainer/');
+  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState()]);
+  await page.reload();
+  await page.locator('#screen-home.active').waitFor({ timeout: 5000 });
+  await installiereHelfer(page);
+}
+
+// Helfer im Seitenkontext unter window.__t. Sie bedienen die echten Knöpfe.
+async function installiereHelfer(page) {
+  await page.evaluate(() => {
+    const $ = (id) => document.getElementById(id);
+    const aktiverScreen = () => {
+      const s = document.querySelector('.screen.active');
+      return s ? s.id : null;
+    };
+    window.__t = {
+      aktiverScreen,
+      // Neue Runde über Modus-Karte und Start-Knopf des Dialogs.
+      starte(modus) {
+        if (modus === 'training') {
+          document.querySelector('.mode-card.training').click();
+          $('start-training-btn').click();
+        } else if (modus === 'blitz') {
+          document.querySelector('.mode-card.blitz').click();
+          $('blitz-start-btn').click();
+        } else if (modus === 'turnier') {
+          document.querySelector('.mode-card.turnier').click();
+          document.querySelector('#turnier-modal button[onclick="startTurnier()"]').click();
+        } else throw new Error('Modus unbekannt: ' + modus);
+      },
+      // Antwort über die Oberfläche: Antippen klickt einen Knopf, Eintippen füllt das Feld
+      // mit gleicher Stellenzahl und löst das input-Ereignis aus (Auto-Absenden).
+      antworte(richtig) {
+        const q = game.q;
+        if (game.inputType === 'type') {
+          const falsch = String(q.ans + 1).length === String(q.ans).length ? q.ans + 1 : q.ans - 1;
+          const inp = $('type-answer-input');
+          inp.value = String(richtig ? q.ans : falsch);
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        } else {
+          const idx = q.choices.findIndex(v => richtig ? v === q.ans : v !== q.ans);
+          $('choice-' + idx).click();
+        }
+      },
+      gibAuf() {
+        document.querySelector('#screen-game button[onclick="quitGame()"]').click();
+      },
+      verloreneLeben() {
+        return [1, 2, 3].filter(i => $('life-' + i).classList.contains('lost')).length;
+      },
+      // Tastet `ms` lang ab. Liefert Proben und die Zahl der Änderungen am Fragetext.
+      beobachte(ms) {
+        return new Promise(resolve => {
+          const qEl = $('question-text');
+          let mutationen = 0;
+          const obs = new MutationObserver(recs => { mutationen += recs.length; });
+          obs.observe(qEl, { childList: true, characterData: true, subtree: true });
+          const t0 = performance.now();
+          const proben = [];
+          const probe = () => proben.push({
+            t: Math.round(performance.now() - t0),
+            frage: qEl.textContent,
+            screen: aktiverScreen(),
+            aktiv: !!game.active,
+            leben: game.lives,
+            verloren: window.__t.verloreneLeben(),
+            feld: $('type-answer-input').value,
+            antworten: [0, 1, 2, 3].map(i => $('choice-' + i).textContent).join('|'),
+            ranglistenTitel: $('mp-leaderboard-title') ? $('mp-leaderboard-title').textContent : null,
+          });
+          probe();
+          const iv = setInterval(probe, 25);
+          setTimeout(() => { clearInterval(iv); probe(); obs.disconnect(); resolve({ proben, mutationen }); }, ms);
+        });
+      },
+    };
+  });
+}
+
+// Wartet, bis die Runde läuft und eine unbeantwortete Frage offen ist (Rückmeldephase vorbei).
+async function warteAufOffeneFrage(page, gewertet) {
+  await expect.poll(
+    () => page.evaluate(() => (game.active && !game.answered ? game.qCount : -1)),
+    { timeout: 5000 }
+  ).toBe(gewertet);
+}
+
+// Prüft „erste Frage bleibt stehen“ auf einer Beobachtung, die direkt nach dem Start begann.
+function erwarteStabileFrage(beob, start) {
+  const fragen = [...new Set(beob.proben.map(p => p.frage))];
+  expect(fragen, 'Fragetext während der Beobachtung').toEqual([start.frage]);
+  // Im Training kann ein verspätetes nextQuestion() dieselbe Aufgabe erneut setzen (die
+  // Reihenfolge steht fest); sichtbar wird das an neu gemischten Antwortknöpfen.
+  const antworten = [...new Set(beob.proben.map(p => p.antworten))];
+  expect(antworten, 'Antwortknöpfe während der Beobachtung').toHaveLength(1);
+  expect(beob.mutationen, 'Fragetext wurde neu gesetzt').toBe(0);
+  expect(beob.proben.every(p => p.screen === 'screen-game' && p.aktiv),
+    'Spielbildschirm und Runde bleiben aktiv').toBe(true);
+}
+
+const MODI = [
+  { id: 'training', name: 'Training' },
+  { id: 'blitz',    name: 'Blitz' },
+  { id: 'turnier',  name: 'Marathon' },
+];
+
+// ── T1 ───────────────────────────────────────────────────────────────────────
+
+test.describe('T1 Marathon: Aufgeben nach dem letzten Leben', () => {
+  test('neuer Marathon läuft weiter, statt nach knapp einer Sekunde zu enden', async ({ page }) => {
+    await ladeEinzelspieler(page, 'tap');
+    await page.evaluate(() => window.__t.starte('turnier'));
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+
+    // Zwei Leben regulär verlieren, jeweils die Rückmeldephase abwarten.
+    for (let n = 0; n < 2; n++) {
+      await warteAufOffeneFrage(page, n);
+      await page.evaluate(() => window.__t.antworte(false));
+    }
+    await warteAufOffeneFrage(page, 2);
+
+    // Letztes Leben verlieren, innerhalb der 900 ms aufgeben, sofort neu starten, beobachten.
+    const { vorher, start, beob } = await page.evaluate(async () => {
+      window.__t.antworte(false);
+      const vorher = { leben: game.lives, aktiv: game.active };
+      window.__t.gibAuf();
+      window.__t.starte('turnier');
+      const start = { frage: document.getElementById('question-text').textContent };
+      const beob = await window.__t.beobachte(2200);
+      return { vorher, start, beob };
+    });
+
+    expect(vorher.leben, 'Vorbedingung: letztes Leben verloren').toBe(0);
+    expect(start.frage).toMatch(/×/);
+    const kaputt = beob.proben.filter(p =>
+      p.screen !== 'screen-game' || !p.aktiv || p.leben !== 3 || p.verloren !== 0);
+    expect(kaputt[0] || null, 'erste Abweichung in der neuen Runde').toBeNull();
+    await expect(page.locator('#screen-results')).not.toHaveClass(/active/);
+  });
+});
+
+// ── T2 ───────────────────────────────────────────────────────────────────────
+
+test.describe('T2 Erste Frage der neuen Runde bleibt stehen (Antippen)', () => {
+  for (const modus of MODI) {
+    for (const richtig of [true, false]) {
+      test(`${modus.name}, Aufgeben nach ${richtig ? 'richtiger' : 'falscher'} Antwort`, async ({ page }) => {
+        await ladeEinzelspieler(page, 'tap');
+        await page.evaluate((m) => window.__t.starte(m), modus.id);
+        await warteAufOffeneFrage(page, 0);
+
+        const { start, beob } = await page.evaluate(async ({ m, ok }) => {
+          window.__t.antworte(ok);
+          window.__t.gibAuf();
+          window.__t.starte(m);
+          const start = { frage: document.getElementById('question-text').textContent, answered: game.answered };
+          const beob = await window.__t.beobachte(1600);
+          return { start, beob };
+        }, { m: modus.id, ok: richtig });
+
+        expect(start.answered, 'neue Frage ist offen').toBe(false);
+        erwarteStabileFrage(beob, start);
+      });
+    }
+  }
+});
+
+test.describe('T2 Eintippen (Blitz): getippte Ziffer bleibt stehen', () => {
+  for (const richtig of [true, false]) {
+    test(`Aufgeben nach ${richtig ? 'richtiger' : 'falscher'} Antwort, dann eine Ziffer tippen`, async ({ page }) => {
+      await ladeEinzelspieler(page, 'type');
+      await page.evaluate(() => window.__t.starte('blitz'));
+      await warteAufOffeneFrage(page, 0);
+
+      // Antworten, aufgeben, neu starten; die Beobachtung läuft im Hintergrund weiter.
+      const start = await page.evaluate((ok) => {
+        window.__t.antworte(ok);
+        window.__t.gibAuf();
+        window.__t.starte('blitz');
+        window.__beob = window.__t.beobachte(1600);
+        return {
+          frage: document.getElementById('question-text').textContent,
+          ans: game.q.ans,
+          fokus: document.activeElement && document.activeElement.id,
+        };
+      }, richtig);
+
+      expect(String(start.ans).length, 'Vorbedingung: Ergebnis hat mindestens zwei Stellen').toBeGreaterThan(1);
+      expect(start.fokus, 'Vorbedingung: Antwortfeld hat den Fokus').toBe('type-answer-input');
+      await page.keyboard.type('1');
+      const beob = await page.evaluate(() => window.__beob);
+
+      erwarteStabileFrage(beob, start);
+      const nachTippen = beob.proben.filter(p => p.feld !== '');
+      expect(nachTippen.length, 'die getippte Ziffer kam im Feld an').toBeGreaterThan(0);
+      const ersteNachTippen = beob.proben.indexOf(nachTippen[0]);
+      const danach = beob.proben.slice(ersteNachTippen).map(p => p.feld);
+      expect([...new Set(danach)], 'Feldinhalt nach dem Tippen').toEqual(['1']);
+      await expect(page.locator('#type-answer-input')).toHaveValue('1');
+    });
+  }
+});
+
+// ── T3 ───────────────────────────────────────────────────────────────────────
+
+test.describe('T3 Blitz-Zeit endet in der Rückmeldephase', () => {
+  test('„Nochmal“ sofort: erste Frage der neuen Blitzrunde bleibt stehen', async ({ page }) => {
+    await ladeEinzelspieler(page, 'tap');
+    await page.evaluate(() => window.__t.starte('blitz'));
+    await warteAufOffeneFrage(page, 0);
+
+    // Zeit auf 2 s setzen. Direkt nach dem Tick auf „1“ falsch antworten (1100 ms Rückmeldung);
+    // der nächste Tick nach ~1000 ms beendet die Runde, während die Rückmeldephase noch läuft.
+    // Sobald der Ergebnis-Bildschirm aktiv wird: sofort „Nochmal“ und beobachten.
+    const r = await page.evaluate(() => new Promise((resolve, reject) => {
+      const timerEl = document.getElementById('game-timer');
+      const qEl = document.getElementById('question-text');
+      const resEl = document.getElementById('screen-results');
+      let antwortZeit = null, frageWechselVorEnde = 0, fertig = false;
+      const qObs = new MutationObserver(recs => { if (antwortZeit != null) frageWechselVorEnde += recs.length; });
+      qObs.observe(qEl, { childList: true, characterData: true, subtree: true });
+      const tObs = new MutationObserver(() => {
+        if (antwortZeit == null && timerEl.textContent.trim() === '1') {
+          antwortZeit = performance.now();
+          window.__t.antworte(false);
+        }
+      });
+      tObs.observe(timerEl, { childList: true, characterData: true, subtree: true });
+      const rObs = new MutationObserver(async () => {
+        if (fertig || !resEl.classList.contains('active')) return;
+        fertig = true;
+        qObs.disconnect(); tObs.disconnect(); rObs.disconnect();
+        const ende = Math.round(performance.now() - antwortZeit);
+        document.getElementById('results-again-btn').click();
+        const start = { frage: qEl.textContent, screen: window.__t.aktiverScreen() };
+        const beob = await window.__t.beobachte(1600);
+        resolve({ ende, frageWechselVorEnde, start, beob });
+      });
+      rObs.observe(resEl, { attributes: true, attributeFilter: ['class'] });
+      game.timeLeft = 2;
+      setTimeout(() => reject(new Error('Blitz endete nicht')), 6000);
+    }));
+
+    // Vorbedingung: die Zeit lief ab, bevor die Rückmeldephase vorbei war.
+    expect(r.frageWechselVorEnde, 'Vorbedingung: Zeitende noch in der Rückmeldephase').toBe(0);
+    expect(r.ende).toBeLessThan(1100);
+    expect(r.start.screen).toBe('screen-game');
+    erwarteStabileFrage(r.beob, r.start);
+  });
+});
+
+// ── T4 ───────────────────────────────────────────────────────────────────────
+
+test.describe('T4 Regression ohne Aufgeben', () => {
+  for (const { modus, richtig, minMs } of [
+    { modus: 'training', richtig: true,  minMs: 500 },
+    { modus: 'blitz',    richtig: false, minMs: 1000 },
+  ]) {
+    test(`${modus}: nach ${richtig ? 'richtiger' : 'falscher'} Antwort folgt die nächste Frage nach der Rückmeldephase`, async ({ page }) => {
+      await ladeEinzelspieler(page, 'tap');
+      await page.evaluate((m) => window.__t.starte(m), modus);
+      await warteAufOffeneFrage(page, 0);
+
+      const beob = await page.evaluate(async (ok) => {
+        window.__t.antworte(ok);
+        return window.__t.beobachte(2500);
+      }, richtig);
+
+      const erste = beob.proben[0].frage;
+      const wechsel = beob.proben.find(p => p.frage !== erste);
+      expect(beob.mutationen, 'genau ein Fragewechsel').toBe(1);
+      expect(wechsel, 'nächste Frage erscheint').toBeTruthy();
+      expect(wechsel.t).toBeGreaterThanOrEqual(minMs);
+      expect(beob.proben.every(p => p.screen === 'screen-game' && p.aktiv)).toBe(true);
+      expect(await page.evaluate(() => game.qCount)).toBe(1);
+    });
+  }
+
+  test('Marathon ohne Leben endet von selbst mit dem Ergebnis-Bildschirm', async ({ page }) => {
+    await ladeEinzelspieler(page, 'tap');
+    await page.evaluate(() => window.__t.starte('turnier'));
+    for (let n = 0; n < 3; n++) {
+      await warteAufOffeneFrage(page, n);
+      await page.evaluate(() => window.__t.antworte(false));
+    }
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 3000 });
+    expect(await page.evaluate(() => game.active)).toBe(false);
+  });
+});
+
+// ── T5 ───────────────────────────────────────────────────────────────────────
+
+// Startet einen Mehrspieler-Blitz über die Oberfläche, setzt die Zeit herab und wartet auf den
+// Ergebnis-Bildschirm.
+async function spieleMpBlitzZuEnde(page) {
+  await page.evaluate(() => window.__t.starte('blitz'));
+  await warteAufOffeneFrage(page, 0);
+  await page.evaluate(() => { window.__t.antworte(true); });
+  await warteAufOffeneFrage(page, 1);
+  await page.evaluate(() => { game.timeLeft = 1; });
+  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+}
+
+// Klickt „Nochmal“, prüft, dass die neue Runde läuft.
+async function nochmal(page) {
+  const screen = await page.evaluate(() => {
+    document.getElementById('results-again-btn').click();
+    return window.__t.aktiverScreen();
+  });
+  expect(screen).toBe('screen-game');
+  await warteAufOffeneFrage(page, 0);
+}
+
+function erwarteKeineRangliste(beob, erwarteterScreen, wann) {
+  const fremd = beob.proben.filter(p => p.screen !== erwarteterScreen);
+  expect(fremd[0] || null, `${wann}: nur ${erwarteterScreen} sichtbar`).toBeNull();
+}
+
+test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
+  test('bleibt das Kind auf dem Ergebnis-Bildschirm, erscheint die Rangliste (Regression)', async ({ page }) => {
+    await ladeMehrspieler(page);
+    await spieleMpBlitzZuEnde(page);
+    await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 5000 });
+    await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Rangliste/);
+  });
+
+  test('„Nochmal“ vor der Rangliste: sie erscheint weder während noch nach der neuen Runde', async ({ page }) => {
+    await ladeMehrspieler(page);
+    await spieleMpBlitzZuEnde(page);
+    await nochmal(page);
+    const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
+    erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
+    // Neue Runde per Aufgeben beenden (die eigene Rangliste einer zu Ende gespielten Runde
+    // wäre erlaubt), danach darf die alte Rangliste auch auf dem Startbildschirm nicht kommen.
+    await page.evaluate(() => window.__t.gibAuf());
+    const danach = await page.evaluate(() => window.__t.beobachte(2500));
+    erwarteKeineRangliste(danach, 'screen-home', 'nach der neuen Runde');
+  });
+
+  test('Score-Upload kommt erst nach dem Start der neuen Runde zurück: keine alte Rangliste', async ({ page }) => {
+    let freigeben;
+    api.scoresGate = new Promise(r => { freigeben = r; });
+    await ladeMehrspieler(page);
+    await spieleMpBlitzZuEnde(page);
+    await nochmal(page);
+    expect(api.calls.filter(c => c === 'POST /api/scores').length, 'Upload wurde gesendet').toBe(1);
+    freigeben();
+    const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
+    erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
+    await page.evaluate(() => window.__t.gibAuf());
+    const danach = await page.evaluate(() => window.__t.beobachte(2500));
+    erwarteKeineRangliste(danach, 'screen-home', 'nach der neuen Runde');
+  });
+
+  // Angenommene Herausforderung, gestartet über mpAcceptChallenge (wie der Knopf „Annehmen & spielen“).
+  async function spieleDuellZuEnde(page) {
+    await page.evaluate(() => mpAcceptChallenge('c1', 4242,
+      new Date().toISOString().split('T')[0], 5, { alleReihen: true, reihen: [], rechenart: 'mult' }));
+    await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
+    await warteAufOffeneFrage(page, 0);
+    await page.evaluate(() => { window.__t.antworte(true); });
+    await warteAufOffeneFrage(page, 1);
+    await page.evaluate(() => { game.timeLeft = 1; });
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+  }
+
+  test('Duell: bleibt das Kind auf dem Ergebnis-Bildschirm, erscheint das Duell-Ergebnis (Regression)', async ({ page }) => {
+    await ladeMehrspieler(page);
+    await spieleDuellZuEnde(page);
+    await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 5000 });
+    await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Challenge-Ergebnis/);
+  });
+
+  test('Duell: Server-Antwort kommt erst nach dem Start der neuen Runde: kein Duell-Ergebnis', async ({ page }) => {
+    let freigeben;
+    api.respondGate = new Promise(r => { freigeben = r; });
+    await ladeMehrspieler(page);
+    await spieleDuellZuEnde(page);
+    await nochmal(page);
+    expect(api.calls.some(c => /\/api\/challenges\/c1\/respond$/.test(c)), 'Antwort wurde gesendet').toBe(true);
+    freigeben();
+    const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
+    erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
+    await page.evaluate(() => window.__t.gibAuf());
+    const danach = await page.evaluate(() => window.__t.beobachte(2500));
+    erwarteKeineRangliste(danach, 'screen-home', 'nach der neuen Runde');
+  });
+});
