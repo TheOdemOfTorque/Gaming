@@ -3174,9 +3174,17 @@ function processAnswer(ok, xpX, xpY) {
   renderCombo();
 
   if (game.mode === 'turnier' && game.lives <= 0) {
-    setTimeout(()=>endGame('no-lives'), 900); return;
+    setTimeout(fuerRunde(() => endGame('no-lives')), 900); return;
   }
-  setTimeout(nextQuestion, ok ? 600 : 1100);
+  setTimeout(fuerRunde(nextQuestion), ok ? 600 : 1100);
+}
+
+// Bindet einen verspäteten Schritt (Rückmeldephase, Rangliste nach dem Rundenende) an die
+// laufende Runde. Hat inzwischen eine neue Runde begonnen (Aufgeben + Neustart, „Nochmal“),
+// entfällt er; sonst griffe er in die neue Runde ein.
+function fuerRunde(fn) {
+  const runde = game;
+  return (...args) => { if (game === runde) fn(...args); };
 }
 
 function showFeedback(txt, color) {
@@ -3321,8 +3329,9 @@ function endGame(reason) {
       // `.finally` deckt auch Offline/Fehler-Fall ab — Upload landet dann in
       // pendingUploads, und der Renderer öffnet trotzdem die Rangliste.
       const uploadP = mpUploadScore(payload);
+      const zeigeRangliste = fuerRunde(() => mpShowLeaderboard(game.score));
       const showLeaderboardAfterUpload = () => uploadP.finally(() =>
-        setTimeout(() => mpShowLeaderboard(game.score), 1500));
+        setTimeout(zeigeRangliste, 1500));
       const activeChallengeId = state.mp._activeChallengeId || null;
       if (activeChallengeId) {
         if (activeChallengeId === '__challenge__') {
@@ -3338,6 +3347,7 @@ function endGame(reason) {
           showLeaderboardAfterUpload();
         } else {
           // Eingehende Challenge beantworten
+          const zeigeDuellErgebnis = fuerRunde(mpShowChallengeResult);
           mpRespondToChallenge(activeChallengeId, game.score, game.correct).then(result => {
             state.mp._activeChallengeId = null;
             _pendingChallenges = _pendingChallenges.filter(c => c.id !== activeChallengeId);
@@ -3345,7 +3355,7 @@ function endGame(reason) {
             saveState();
             // Challenge-Result hat seinen Response im Hand — keine Race. Leaderboard
             // hingegen schon (s. oben).
-            if (result) setTimeout(() => mpShowChallengeResult(result), 1500);
+            if (result) setTimeout(() => zeigeDuellErgebnis(result), 1500);
             else showLeaderboardAfterUpload();
           });
         }
