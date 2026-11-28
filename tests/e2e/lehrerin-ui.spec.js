@@ -737,3 +737,111 @@ test('Pause-Knopf ist groß genug für Kinderfinger (mindestens 40 px hoch)', as
   const box = await page.locator('#pause-btn').boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(40);
 });
+
+// ── #46 auch auf den Multiplayer-Bildschirmen (Marcos Entscheidung: Variante 1 überall) ──
+
+// Findet sichtbare Elemente mit durchsichtigem Hintergrund, unter denen kein deckender Vorfahr
+// liegt (bis hinauf zum Bildschirm). Nur dort scheinen die Sterne durch.
+async function durchsichtigeStellen(page, wurzelSel) {
+  return page.evaluate((sel) => {
+    const alpha = (f) => {
+      const m = f.match(/rgba?\(([^)]+)\)/); if (!m) return f === 'transparent' ? 0 : 1;
+      const t = m[1].split(/[,\s/]+/).filter(Boolean); return t.length >= 4 ? parseFloat(t[3]) : 1;
+    };
+    const deckend = (el) => {
+      const cs = getComputedStyle(el);
+      const img = cs.backgroundImage;
+      if (img && img !== 'none') return !(img.match(/rgba\([^)]*\)/g) || []).some(f => alpha(f) < 1);
+      return alpha(cs.backgroundColor) === 1;
+    };
+    const hatHintergrund = (el) => {
+      const cs = getComputedStyle(el);
+      return (cs.backgroundImage && cs.backgroundImage !== 'none') || alpha(cs.backgroundColor) > 0;
+    };
+    const wurzel = document.querySelector(sel);
+    const treffer = [];
+    for (const el of wurzel.querySelectorAll('*')) {
+      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+      if (!hatHintergrund(el) || deckend(el)) continue;
+      let p = el.parentElement, geschuetzt = false;
+      while (p && p !== wurzel.parentElement) { if (hatHintergrund(p) && deckend(p)) { geschuetzt = true; break; } p = p.parentElement; }
+      if (!geschuetzt) treffer.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + [...el.classList].join('.')) + ' ' + getComputedStyle(el).backgroundColor);
+    }
+    return treffer;
+  }, wurzelSel);
+}
+
+test.describe('#46 Multiplayer-Bildschirme deckend', () => {
+  const HOST = 'https://1x1-api.marco-moebus.workers.dev';
+  const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+
+  async function einloggen(page) {
+    await page.route(`${HOST}/api/leaderboard/**`, json({ entries: [
+      { nickname: 'Test', score: 120, correct_count: 12 },
+      { nickname: 'Lina', score: 90, correct_count: 9 },
+    ] }));
+    await page.route(`${HOST}/api/players`, json({ players: [{ nickname: 'Lina' }, { nickname: 'Ben' }] }));
+    await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [] }));
+    await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [
+      { challenged_nickname: 'Lina', created_at: Math.floor(Date.now() / 1000) - 60, challenger_score: 80, challenger_correct: 8 },
+    ] }));
+    await page.evaluate(() => {
+      state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
+      saveState();
+    });
+  }
+
+  test('Gruppe (nicht eingeloggt): Hinweis, Reiter und Felder deckend', async ({ page }) => {
+    await page.evaluate(() => showScreen('mp-join'));
+    await expect(page.locator('#mp-tab-join')).toBeVisible();
+    expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
+    await page.click('#mp-tab-login');
+    expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
+  });
+
+  test('Gruppe (eingeloggt): Aktionsknöpfe deckend', async ({ page }) => {
+    await einloggen(page);
+    await page.evaluate(() => { showScreen('mp-join'); mpUpdateStatusPanel(); });
+    await expect(page.locator('#mp-inbox-btn')).toBeVisible();
+    expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
+  });
+
+  test('Rangliste: eigene Zeile, eigener Rang und Knöpfe deckend', async ({ page }) => {
+    await einloggen(page);
+    await page.evaluate(() => mpShowLeaderboard(120));
+    await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(2);
+    expect(await durchsichtigeStellen(page, '#screen-mp-leaderboard')).toEqual([]);
+  });
+
+  test('Herausfordern: Spielerliste deckend', async ({ page }) => {
+    await einloggen(page);
+    await page.evaluate(() => { showScreen('mp-challenge-send'); mpShowChallengeSend(); });
+    await expect(page.locator('#challenge-player-list button')).toHaveCount(2);
+    await expect(page.locator('#challenge-player-list')).toContainText('Lina');
+    expect(await durchsichtigeStellen(page, '#screen-mp-challenge-send')).toEqual([]);
+  });
+
+  test('Ausgehende Challenges: Einträge deckend', async ({ page }) => {
+    await einloggen(page);
+    await page.evaluate(() => { showScreen('mp-challenge-outgoing'); mpShowOutgoingChallenges(); });
+    // Erst der echte Eintrag zählt, nicht der Platzhalter „Lade…“.
+    await expect(page.locator('#challenge-outgoing-list')).toContainText('Du hast Lina herausgefordert');
+    expect(await durchsichtigeStellen(page, '#screen-mp-challenge-outgoing')).toEqual([]);
+  });
+
+  // Absicherung: Die Abzeichen liegen in der deckenden „Gruppe“-Kachel und bleiben dort.
+  test('Startseite: Gruppen- und Challenge-Abzeichen liegen auf deckendem Grund', async ({ page }) => {
+    await page.evaluate(() => {
+      for (const id of ['mp-home-badge', 'mp-challenge-badge', 'mp-outgoing-badge']) {
+        const b = document.getElementById(id); b.textContent = 'x'; b.style.display = 'block';
+      }
+    });
+    expect(await durchsichtigeStellen(page, '#screen-home')).toEqual([]);
+  });
+
+  test('Einstellungen: nichts Durchsichtiges vor den Sternen', async ({ page }) => {
+    await page.evaluate(() => showScreen('settings'));
+    expect(await durchsichtigeStellen(page, '#screen-settings')).toEqual([]);
+  });
+});
