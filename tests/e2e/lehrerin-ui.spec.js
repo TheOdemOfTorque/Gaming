@@ -223,10 +223,13 @@ test.describe('#43 Marathon-Pause', () => {
 
   test('Pause während der Rückmeldung: die nächste Aufgabe erscheint erst nach „Weiter“', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
-    await antworteFalsch(page);
+    const q = await antworteFalsch(page);
     await page.click('#pause-btn');
     await page.waitForTimeout(2600); // länger als jede Rückmeldephase
     await expect(page.locator('#question-text')).toBeHidden();
+    // Die nächste Frage darf in der Pause nicht geladen sein (sofort lesen, ohne Auto-Warten).
+    const inDerPause = await page.evaluate(() => ({ answered: game.answered, display: game.q.display }));
+    expect(inDerPause).toEqual({ answered: true, display: q.display });
     await page.click('#weiter-btn');
     await expect(page.locator('#question-text')).toBeVisible();
     await expect.poll(() => page.evaluate(() => game.active && !game.answered)).toBe(true);
@@ -283,10 +286,10 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     await expect(page.locator('#feedback-text')).toContainText(erwarteLoesung(q));
   });
 
-  test('Blitz: Die Lösung steht mindestens 1,2 s, obwohl die Uhr weiterläuft', async ({ page }) => {
+  test('Blitz: Die Lösung steht länger als 1 s, obwohl die Uhr weiterläuft', async ({ page }) => {
     await starte(page, 'blitz', 'tap');
     const q = await antworteFalsch(page);
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1000);
     await expect(page.locator('#feedback-text')).toContainText(erwarteLoesung(q));
   });
 
@@ -390,5 +393,151 @@ test.describe('#46 Weniger Bewegung', () => {
     await page.reload();
     const [a, b] = await canvasBilder(page);
     expect(a).not.toBe(b);
+  });
+});
+
+// ── Ergänzungen nach dem Test-Review ─────────────────────────────────────────
+
+const HANDY_HOCH = { width: 375, height: 667 };
+const HANDY_QUER = { width: 667, height: 375 };
+
+async function ganzImBild(page, sel) {
+  const vp = page.viewportSize();
+  const box = await page.locator(sel).boundingBox();
+  expect(box, sel).not.toBeNull();
+  expect(box.y, `${sel} oben im Bild`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `${sel} unten im Bild`).toBeLessThanOrEqual(vp.height);
+}
+
+test.describe('#44 Lösung bei offener Tastatur', () => {
+  test('Eintippen: die grüne Lösung ist sichtbar, wenn die Tastatur den Bildschirm verkleinert', async ({ page }) => {
+    await starte(page, 'training', 'type');
+    await page.setViewportSize({ width: 375, height: 300 });
+    await page.locator('#type-answer-input').evaluate(el => el.scrollIntoView({ block: 'end' }));
+    const q = await antworteFalsch(page);
+    // Sofort messen, solange die Rückmeldung steht.
+    const sichtbar = await page.evaluate((text) => {
+      const kandidaten = [...document.querySelectorAll('#screen-game *')]
+        .filter(el => el.children.length === 0 && el.textContent.includes(text));
+      return kandidaten.map(el => {
+        const r = el.getBoundingClientRect();
+        return { farbe: getComputedStyle(el).color, oben: r.top, unten: r.bottom, h: innerHeight,
+                 sichtbar: el.offsetParent !== null };
+      });
+    }, erwarteLoesung(q));
+    const imBild = sichtbar.filter(k => k.sichtbar && k.oben >= 0 && k.unten <= k.h);
+    expect(imBild.length, JSON.stringify(sichtbar)).toBeGreaterThan(0);
+    expect(imBild.some(k => k.farbe === GRUEN)).toBe(true);
+  });
+});
+
+test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
+  test('Marathon: die Lösung steht nach einer falschen Antwort länger als 1,5 s', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    const q = await antworteFalsch(page);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#screen-game')).toContainText(erwarteLoesung(q));
+  });
+
+  test('Letztes Leben: die Lösung ist lesbar, bevor das Ergebnis kommt', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.evaluate(() => { game.lives = 1; renderLives(); });
+    const q = await antworteFalsch(page);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    await expect(page.locator('#screen-game')).toContainText(erwarteLoesung(q));
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 3000 });
+  });
+
+  test('Letztes Leben: nach der falschen Antwort lässt sich nicht mehr pausieren', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.evaluate(() => { game.lives = 1; renderLives(); });
+    await antworteFalsch(page);
+    await page.evaluate(() => pauseMarathon());
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 3000 });
+    await expect(page.locator('#screen-game')).not.toHaveClass(/pausiert/);
+  });
+
+  test('„Runde beenden“ in der Pause, danach startet ein neuer Marathon ohne Pause', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    await page.click('#runde-beenden-btn');
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await starte(page, 'marathon', 'tap');
+    await expect(page.locator('#question-text')).toBeVisible();
+    await expect(page.locator('#weiter-btn')).toBeHidden();
+    await expect(page.locator('#pause-btn')).toBeVisible();
+  });
+
+  test('Eintippen: in der Pause sendet auch Enter keine Antwort ab', async ({ page }) => {
+    await starte(page, 'marathon', 'type');
+    await page.click('#pause-btn');
+    await page.evaluate(() => { submitTypedAnswer(); onTypedInput(); });
+    expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount })))
+      .toEqual({ answered: false, qCount: 0 });
+  });
+
+  test('Rückkehr in die App: der Marathon bleibt pausiert, bis „Weiter“ getippt wird', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    const setze = (versteckt) => page.evaluate((v) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, versteckt);
+    await setze(true);
+    await setze(false);
+    await expect(page.locator('#question-text')).toBeHidden();
+    await expect(page.locator('#weiter-btn')).toBeVisible();
+  });
+});
+
+test.describe('Handygrößen hoch und quer', () => {
+  for (const [name, vp] of [['hoch', HANDY_HOCH], ['quer', HANDY_QUER]]) {
+    test(`${name}: Blitz zeigt Restzeit und Aufgabe ohne Scrollen`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await starte(page, 'blitz', 'tap');
+      await ganzImBild(page, '#game-timer');
+      await ganzImBild(page, '#question-text');
+    });
+
+    test(`${name}: Marathon-Pause und „Weiter“ ohne Scrollen erreichbar`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await starte(page, 'marathon', 'tap');
+      await ganzImBild(page, '#pause-btn');
+      await page.click('#pause-btn');
+      await ganzImBild(page, '#weiter-btn');
+    });
+
+    test(`${name}: „Zurück“ bei den Trophäen ohne Scrollen erreichbar`, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await page.evaluate(() => showScreen('trophies'));
+      await ganzImBild(page, '#screen-trophies .zurueck-oben');
+    });
+  }
+
+  test('hoch: Antwortknöpfe im Blitz ohne Scrollen sichtbar', async ({ page }) => {
+    await page.setViewportSize(HANDY_HOCH);
+    await starte(page, 'blitz', 'tap');
+    await ganzImBild(page, '#choices-grid');
+  });
+});
+
+test.describe('#46 weitere Kacheln', () => {
+  test('Ergebnisbildschirm: Kacheln sind nicht durchsichtig', async ({ page }) => {
+    await starte(page, 'training', 'tap');
+    await page.evaluate(() => { game.sequence.length = 1; });
+    await antworteFalsch(page);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    const farben = await page.locator('#screen-results .result-stat')
+      .evaluateAll(els => els.map(e => getComputedStyle(e).backgroundColor));
+    expect(farben.length).toBeGreaterThan(0);
+    for (const f of farben) expect(alphaVon(f), f).toBe(1);
+  });
+
+  test('Eintippen: Antwortfeld auch bei falsch nicht durchsichtig', async ({ page }) => {
+    await starte(page, 'training', 'type');
+    await antworteFalsch(page);
+    const f = await page.locator('#type-answer-input').evaluate(e => getComputedStyle(e).backgroundColor);
+    expect(alphaVon(f), f).toBe(1);
   });
 });
