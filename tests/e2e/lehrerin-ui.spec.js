@@ -263,9 +263,10 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     test(`Falsche Antwort zeigt die ganze Aufgabe mit Ergebnis in Grün (${inputMode})`, async ({ page }) => {
       await starte(page, 'training', inputMode);
       const q = await antworteFalsch(page);
-      const fb = page.locator('#feedback-text');
-      await expect(fb).toContainText(erwarteLoesung(q));
-      await expect(fb).toHaveCSS('color', GRUEN);
+      // Die Lösung steht in der Aufgabenkarte, wo das Kind hinschaut (auch bei offener Tastatur).
+      const aufgabe = page.locator('#question-text');
+      await expect(aufgabe).toHaveText(erwarteLoesung(q));
+      await expect(aufgabe).toHaveCSS('color', GRUEN);
     });
   }
 
@@ -273,24 +274,24 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     await starte(page, 'training', 'type');
     const q = await antworteFalsch(page);
     // Sofort lesen (ohne Auto-Warten), solange die Rückmeldung steht.
-    const fb = await page.locator('#feedback-text').evaluate(el => el.textContent);
-    expect(fb).not.toContain('Richtig wäre');
-    expect(fb).toContain(erwarteLoesung(q));
+    const text = await page.locator('#screen-game').evaluate(el => el.textContent);
+    expect(text).not.toContain('Richtig wäre');
+    expect(text).toContain(erwarteLoesung(q));
   });
 
   test('Training: Die Lösung bleibt lange genug zum Lesen stehen (mindestens 1,5 s)', async ({ page }) => {
     await starte(page, 'training', 'tap');
     const q = await antworteFalsch(page);
     await page.waitForTimeout(1500);
-    await expect(page.locator('#question-text')).toHaveText(q.display);
-    await expect(page.locator('#feedback-text')).toContainText(erwarteLoesung(q));
+    // Sofort lesen: Nach dem Wechsel zur nächsten Frage stünde hier eine neue Aufgabe.
+    expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(erwarteLoesung(q));
   });
 
   test('Blitz: Die Lösung steht länger als 1 s, obwohl die Uhr weiterläuft', async ({ page }) => {
     await starte(page, 'blitz', 'tap');
     const q = await antworteFalsch(page);
     await page.waitForTimeout(1000);
-    await expect(page.locator('#feedback-text')).toContainText(erwarteLoesung(q));
+    expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(erwarteLoesung(q));
   });
 
   test('Richtige Antwort zeigt keine Lösungszeile', async ({ page }) => {
@@ -300,7 +301,7 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     await page.click('#choice-' + idx);
     const fb = await page.locator('#feedback-text').evaluate(el => el.textContent);
     expect(fb.length).toBeGreaterThan(0); // Lob steht schon da
-    expect(fb).not.toContain(erwarteLoesung(q));
+    expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(q.display);
   });
 });
 
@@ -540,4 +541,109 @@ test.describe('#46 weitere Kacheln', () => {
     const f = await page.locator('#type-answer-input').evaluate(e => getComputedStyle(e).backgroundColor);
     expect(alphaVon(f), f).toBe(1);
   });
+});
+
+// ── Ergänzungen nach dem Code-Review ─────────────────────────────────────────
+
+// Deckend heißt: keine durchsichtige Hintergrundfarbe, kein durchsichtiger Verlauf, volle Deckkraft.
+async function deckend(locator) {
+  return locator.evaluateAll(els => els.filter(e => e.offsetParent !== null).map(e => {
+    const cs = getComputedStyle(e);
+    return { farbe: cs.backgroundColor, bild: cs.backgroundImage, opacity: cs.opacity };
+  }));
+}
+function erwarteDeckend(liste, name) {
+  expect(liste.length, `${name} vorhanden`).toBeGreaterThan(0);
+  for (const k of liste) {
+    const transparentImBild = (k.bild.match(/rgba\([^)]*\)/g) || [])
+      .some(f => alphaVon(f) < 1);
+    const hatBild = k.bild && k.bild !== 'none';
+    // Entweder deckende Farbe oder ein Verlauf ohne durchsichtige Stopps.
+    const ok = hatBild ? !transparentImBild : alphaVon(k.farbe) === 1;
+    expect(ok, `${name}: ${JSON.stringify(k)}`).toBe(true);
+    expect(k.opacity, `${name} opacity`).toBe('1');
+  }
+}
+
+test.describe('#46 Spiele-Leiste und Blitz-Rekorde', () => {
+  test('Startseite: Spielkarten sind deckend, auch gesperrte', async ({ page }) => {
+    const karten = page.locator('#screen-home .game-card');
+    await expect(karten.first()).toBeVisible();
+    erwarteDeckend(await deckend(karten), '.game-card');
+  });
+
+  test('Blitz-Rekorde: die Einträge sind deckend', async ({ page }) => {
+    await page.evaluate(() => {
+      state.highScores.blitzListe = [
+        { score: 120, correct: 12, datum: '28.11.', reihen: [7], alleReihen: false, rechenart: 'mult', inputMode: 'tap' },
+        { score: 90, correct: 9, datum: '27.11.', reihen: [7], alleReihen: false, rechenart: 'mult', inputMode: 'tap' },
+      ];
+      saveState();
+      showScreen('blitz-highscores');
+    });
+    const zeilen = page.locator('#blitz-highscores-list > div');
+    await expect(zeilen).toHaveCount(2);
+    erwarteDeckend(await deckend(zeilen), 'Rekord-Zeile');
+  });
+});
+
+test.describe('Pause: Fokus', () => {
+  test('Eintippen: „Weiter“ direkt nach einer falschen Antwort gibt dem Antwortfeld den Fokus', async ({ page }) => {
+    await starte(page, 'marathon', 'type');
+    await antworteFalsch(page);
+    await page.click('#pause-btn');
+    await page.click('#weiter-btn'); // noch in der Rückmeldephase
+    const fokus = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    expect(fokus).toBe('type-answer-input');
+  });
+
+  test('Antippen: nach „Pause“ liegt der Fokus auf „Weiter“', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    await expect(page.locator('#weiter-btn')).toBeFocused();
+  });
+});
+
+test.describe('#42 Rot ohne Bewegung', () => {
+  test('Rot ist auch größer als Grün (zweites Signal ohne Animation)', async ({ page }) => {
+    await starte(page, 'blitz', 'tap');
+    const uhr = page.locator('#game-timer');
+    const gruen = await uhr.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    await page.evaluate(() => { game.timeLeft = 11; });
+    await expect(uhr).toHaveClass(/zeit-rot/, { timeout: 2500 });
+    const rot = await uhr.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(rot).toBeGreaterThan(gruen);
+  });
+
+  test('Mit „Bewegung reduzieren“ pulsiert die rote Uhr nicht', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await starte(page, 'blitz', 'tap');
+    await page.evaluate(() => { game.timeLeft = 11; });
+    const uhr = page.locator('#game-timer');
+    await expect(uhr).toHaveClass(/zeit-rot/, { timeout: 2500 });
+    expect(await uhr.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  });
+});
+
+test.describe('#46 Kontrast der kleinen Texte im Spiel', () => {
+  // Kontrast nach WCAG; die Farbe wird über die (deckende) Kartenfarbe gemischt.
+  function kontrast(page, sel) {
+    return page.locator(sel).evaluate((el) => {
+      const parse = s => s.match(/[\d.]+/g).map(Number);
+      const [r, g, b, a = 1] = parse(getComputedStyle(el).color);
+      let p = el, bg;
+      while (p) { const c = parse(getComputedStyle(p).backgroundColor); if ((c[3] ?? 1) === 1) { bg = c; break; } p = p.parentElement; }
+      bg = bg || [13, 13, 43];
+      const mix = [r, g, b].map((v, i) => v * a + bg[i] * (1 - a));
+      const lum = c => { const [R, G, B] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * R + 0.7152 * G + 0.0722 * B; };
+      const [l1, l2] = [lum(mix), lum(bg)].sort((x, y) => y - x);
+      return (l1 + 0.05) / (l2 + 0.05);
+    });
+  }
+  for (const sel of ['#game-mode-label', '#question-progress', '#game-punkte-label']) {
+    test(`${sel}: Kontrast mindestens 4,5:1`, async ({ page }) => {
+      await starte(page, 'blitz', 'tap');
+      expect(await kontrast(page, sel)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });
