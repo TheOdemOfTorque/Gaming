@@ -554,9 +554,9 @@
     .screen .game-card.free                                   { background: linear-gradient(135deg, #1e1d51, #18183c); }
     .screen .game-card.locked, .screen .games-bar-inner.locked { background: #171734; opacity: 1; }
     .screen .game-card.locked > *, .screen .games-bar-inner.locked > * { opacity: 0.55; }
-    .screen .game-card.locked > .game-card-btn { opacity: 0.2; }
+    .screen .game-card.locked > .game-card-btn { opacity: 0.2; } /* vorher 0.55 × 0.35: deutlich blass */
     /* Gesperrter Hauptknopf (z. B. Diamant kaufen): gedämpft, aber deckend statt opacity 0.5 */
-    .screen .btn-primary.btn-gesperrt { background: linear-gradient(135deg, #3d3895, #543678); box-shadow: none; color: rgba(255,255,255,0.6); cursor: default; } /* vorher 0.55 × 0.35: deutlich blass */
+    .screen .btn-primary.btn-gesperrt { background: linear-gradient(135deg, #3d3895, #543371); box-shadow: none; color: rgba(255,255,255,0.6); cursor: default; }
   </style>
 </head>
 <body>
