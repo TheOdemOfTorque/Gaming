@@ -1,0 +1,35 @@
+// Reine Funktionen zu den UI-Issues aus dem Feedback der Grundschullehrerin.
+// #42: Ampelfarbe der Blitz-Restzeit. #44: richtige Lösung als ganze Aufgabe.
+const { blitzZeitStufe, loesungsText } = require('../../1x1-trainer/logic.js');
+
+describe('blitzZeitStufe (#42): Ampel für die Blitz-Restzeit', () => {
+  test.each([
+    [60, 'gruen'], [45, 'gruen'], [31, 'gruen'],
+    [30, 'gelb'], [20, 'gelb'], [11, 'gelb'],
+    [10, 'rot'], [5, 'rot'], [1, 'rot'], [0, 'rot'],
+  ])('%i Sekunden übrig → %s', (sek, stufe) => {
+    expect(blitzZeitStufe(sek)).toBe(stufe);
+  });
+
+  test('negative Restzeit (Timer läuft einen Tick nach) bleibt rot', () => {
+    expect(blitzZeitStufe(-1)).toBe('rot');
+  });
+});
+
+describe('loesungsText (#44): ganze Aufgabe mit richtigem Ergebnis', () => {
+  test('Multiplikation', () => {
+    expect(loesungsText({ display: '7 × 8 = ?', ans: 56 })).toBe('7 × 8 = 56');
+  });
+
+  test('Division', () => {
+    expect(loesungsText({ display: '56 ÷ 8 = ?', ans: 7 })).toBe('56 ÷ 8 = 7');
+  });
+
+  test('ersetzt nur das Fragezeichen am Ende', () => {
+    expect(loesungsText({ display: '12 × 12 = ?', ans: 144 })).toBe('12 × 12 = 144');
+  });
+
+  test('ohne Fragezeichen wird das Ergebnis angehängt', () => {
+    expect(loesungsText({ display: '3 × 4 =', ans: 12 })).toBe('3 × 4 = 12');
+  });
+});
