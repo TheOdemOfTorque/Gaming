@@ -454,6 +454,7 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
     await starte(page, 'marathon', 'tap');
     await page.evaluate(() => { game.lives = 1; renderLives(); });
     await antworteFalsch(page);
+    await expect(page.locator('#pause-btn')).toBeHidden();
     await page.evaluate(() => pauseMarathon());
     await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 3000 });
     await expect(page.locator('#screen-game')).not.toHaveClass(/pausiert/);
@@ -473,7 +474,11 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
   test('Eintippen: in der Pause sendet auch Enter keine Antwort ab', async ({ page }) => {
     await starte(page, 'marathon', 'type');
     await page.click('#pause-btn');
-    await page.evaluate(() => { submitTypedAnswer(); onTypedInput(); });
+    // Richtiges Ergebnis im Feld: ohne Pause-Sperre würde jeder der beiden Wege absenden.
+    await page.evaluate(() => {
+      document.getElementById('type-answer-input').value = String(game.q.ans);
+      submitTypedAnswer(); onTypedInput();
+    });
     expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount })))
       .toEqual({ answered: false, qCount: 0 });
   });
@@ -511,6 +516,9 @@ test.describe('Handygrößen hoch und quer', () => {
 
     test(`${name}: „Zurück“ bei den Trophäen ohne Scrollen erreichbar`, async ({ page }) => {
       await page.setViewportSize(vp);
+      // Startseite ganz nach unten gerollt, wie nach dem Tippen auf eine untere Kachel.
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       await page.evaluate(() => showScreen('trophies'));
       await ganzImBild(page, '#screen-trophies .zurueck-oben');
     });
@@ -646,4 +654,66 @@ test.describe('#46 Kontrast der kleinen Texte im Spiel', () => {
       expect(await kontrast(page, sel)).toBeGreaterThanOrEqual(4.5);
     });
   }
+});
+
+// ── Ergänzungen nach dem zweiten Code-Review ─────────────────────────────────
+
+test.describe('Layout bleibt ruhig', () => {
+  for (const breite of [320, 375]) {
+    test(`${breite} px: lange Lösung (20 × 20 = 400) bricht nicht um, die Karte springt nicht`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: 700 });
+      await starte(page, 'training', 'tap');
+      await page.evaluate(() => {
+        game.q = { ...game.q, a: 20, b: 20, display: '20 × 20 = ?', ans: 400, choices: [400, 380, 420, 399] };
+        document.getElementById('question-text').textContent = game.q.display;
+      });
+      const karte = page.locator('#screen-game .question-card');
+      const vorher = (await karte.boundingBox()).height;
+      await antworteFalsch(page);
+      await expect(page.locator('#question-text')).toHaveText('20 × 20 = 400');
+      const nachher = (await karte.boundingBox()).height;
+      expect(Math.abs(nachher - vorher)).toBeLessThanOrEqual(1);
+      // Eine Zeile, und sie passt in die Karte (nicht abgeschnitten).
+      const lage = await page.locator('#question-text').evaluate(el => {
+        const r = document.createRange(); r.selectNodeContents(el);
+        const oben = new Set([...r.getClientRects()].map(x => Math.round(x.top)));
+        const karte = el.closest('.question-card').getBoundingClientRect();
+        const text = r.getBoundingClientRect();
+        return { zeilen: oben.size, links: text.left - karte.left, rechts: karte.right - text.right };
+      });
+      expect(lage.zeilen).toBe(1);
+      expect(lage.links).toBeGreaterThanOrEqual(0);
+      expect(lage.rechts).toBeGreaterThanOrEqual(0);
+    });
+  }
+
+  test('Blitz: der Wechsel auf Rot verschiebt die Antwortknöpfe nicht', async ({ page }) => {
+    await starte(page, 'blitz', 'tap');
+    const y = async () => (await page.locator('#choices-grid').boundingBox()).y;
+    const vorher = await y();
+    await page.evaluate(() => { game.timeLeft = 11; });
+    await expect(page.locator('#game-timer')).toHaveClass(/zeit-rot/, { timeout: 2500 });
+    expect(Math.abs((await y()) - vorher)).toBeLessThanOrEqual(1);
+  });
+});
+
+test('Gesperrte Spielkarte: der Knopf bleibt deutlich blass', async ({ page }) => {
+  const knopf = page.locator('#screen-home .game-card.locked .game-card-btn').first();
+  await expect(knopf).toBeVisible();
+  const deckkraft = await knopf.evaluate(el => {
+    let o = 1;
+    for (let p = el; p; p = p.parentElement) o *= parseFloat(getComputedStyle(p).opacity);
+    return o;
+  });
+  expect(deckkraft).toBeLessThanOrEqual(0.25);
+});
+
+test('Marathon Eintippen: der Pause-Knopf bleibt bei offener Tastatur sichtbar', async ({ page }) => {
+  await starte(page, 'marathon', 'type');
+  await page.setViewportSize({ width: 375, height: 300 });
+  await page.locator('#type-answer-input').evaluate(el => el.scrollIntoView({ block: 'end' }));
+  const box = await page.locator('#pause-btn').boundingBox();
+  expect(box).not.toBeNull();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(300);
 });
