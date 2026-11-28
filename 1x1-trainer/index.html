@@ -99,7 +99,7 @@
     .game-score { font-size: 1.4rem; font-weight: 800; }
     /* Blitz-Restzeit (#42): steht in der Aufgabenkarte, damit sie bei offener Tastatur mit der
        Aufgabe sichtbar bleibt. Ampel grün → gelb → rot, rot pulsiert zusätzlich. */
-    .blitz-uhr { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 10px; }
+    .blitz-uhr { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; height: 3.1rem; } /* Höhe der roten Uhr: kein Sprung beim Wechsel */
     .game-timer { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
     .blitz-uhr-einheit { font-size: 0.85rem; font-weight: 700; color: rgba(255,255,255,0.5); }
     .game-timer.zeit-gruen { color: #10B981; }
@@ -107,7 +107,9 @@
     .game-timer.zeit-rot   { color: #EF4444; font-size: 3.1rem; animation: pulse 0.5s infinite alternate; }
     @media (prefers-reduced-motion: reduce) { .game-timer.zeit-rot { animation: none; } }
     /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
-    .pause-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; color: #fff; font-size: 0.95rem; font-weight: 700; padding: 8px 14px; cursor: pointer; }
+    /* In der Aufgabenkarte oben rechts: bleibt mit der Aufgabe sichtbar, auch bei offener Tastatur. */
+    .pause-btn { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 6px 10px; cursor: pointer; }
+    #screen-game.mit-pause .question-card { padding-top: 44px; } /* Platz für den Pause-Knopf über der Moduszeile */
     .pause-panel { display: none; width: 100%; text-align: center; padding: 28px 20px; margin: 8px 0; }
     #screen-game.pausiert .pause-panel { display: block; }
     #screen-game.pausiert .question-card,
@@ -125,11 +127,12 @@
 
     .combo-badge { text-align: center; font-size: 0.85rem; font-weight: 700; min-height: 24px; color: #F59E0B; margin-bottom: 4px; }
 
-    .question-card { text-align: center; padding: 28px 20px; margin: 8px 0; }
-    .question-text { font-size: 3rem; font-weight: 900; letter-spacing: -1px; line-height: 1; }
+    .question-card { text-align: center; padding: 28px 20px; margin: 8px 0; position: relative; }
+    /* Feste Zeilenhöhe: die längere Lösung (#44) lässt die Karte nicht springen. */
+    .question-text { font-size: 3rem; font-weight: 900; letter-spacing: -1px; line-height: 3rem; height: 3rem; white-space: nowrap; }
     .question-sub { font-size: 0.85rem; color: rgba(255,255,255,0.7); margin-top: 8px; }
     /* #44: nach falscher Antwort steht die gelöste Aufgabe grün in der Karte */
-    .question-text.loesung { color: #10B981; }
+    .question-text.loesung { color: #10B981; font-size: min(3rem, 9.5vw); }
 
     .choices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 10px; }
     .type-input-wrap { width: 100%; margin-top: 10px; display: none; flex-direction: column; gap: 10px; }
@@ -551,6 +554,7 @@
     .screen .game-card.free                                   { background: linear-gradient(135deg, #1e1d51, #18183c); }
     .screen .game-card.locked, .screen .games-bar-inner.locked { background: #171734; opacity: 1; }
     .screen .game-card.locked > *, .screen .games-bar-inner.locked > * { opacity: 0.55; }
+    .screen .game-card.locked > .game-card-btn { opacity: 0.2; } /* vorher 0.55 × 0.35: deutlich blass */
   </style>
 </head>
 <body>
@@ -666,7 +670,6 @@
       <div class="game-score">🌟 <span id="game-xp-live">+0</span> XP</div>
       <div id="game-punkte-label" style="font-size:0.7rem;color:rgba(255,255,255,0.7);margin-top:2px">Punkte</div>
     </div>
-    <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none">⏸ Pause</button>
     <div id="game-lives-wrap">
       <div class="lives-row">
         <span class="life" id="life-1">❤️</span>
@@ -678,6 +681,7 @@
   </div>
   <div class="combo-badge" id="combo-badge"></div>
   <div class="card question-card">
+    <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none" aria-label="Pause">⏸ Pause</button>
     <div style="font-size:0.8rem;color:rgba(255,255,255,0.7);margin-bottom:8px" id="game-mode-label">⚡ Blitz-Modus</div>
     <div class="question-text" id="question-text">7 × 8 = ?</div>
     <div class="blitz-uhr" id="game-timer-wrap" role="timer" aria-label="Restzeit in Sekunden">
@@ -3086,6 +3090,7 @@ function _doStartGame(mode, reihen, inputType) {
   const livesWrap = document.getElementById('game-lives-wrap');
   document.getElementById('screen-game').classList.remove('pausiert');
   document.getElementById('pause-btn').style.display = mode === 'turnier' ? '' : 'none';
+  document.getElementById('screen-game').classList.toggle('mit-pause', mode === 'turnier');
   if (mode === 'blitz') {
     timerWrap.style.display = '';
     livesWrap.style.display = 'none';
