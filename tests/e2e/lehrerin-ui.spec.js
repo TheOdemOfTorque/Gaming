@@ -717,3 +717,23 @@ test('Marathon Eintippen: der Pause-Knopf bleibt bei offener Tastatur sichtbar',
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(300);
 });
+
+test('320 px: auch eine lange unbeantwortete Aufgabe (400 ÷ 20 = ?) passt in die Karte', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await starte(page, 'training', 'tap');
+  await page.evaluate(() => { document.getElementById('question-text').textContent = '400 ÷ 20 = ?'; });
+  const lage = await page.locator('#question-text').evaluate(el => {
+    const r = document.createRange(); r.selectNodeContents(el);
+    const karte = el.closest('.question-card').getBoundingClientRect();
+    const text = r.getBoundingClientRect();
+    return { links: text.left - karte.left, rechts: karte.right - text.right };
+  });
+  expect(lage.links).toBeGreaterThanOrEqual(0);
+  expect(lage.rechts).toBeGreaterThanOrEqual(0);
+});
+
+test('Pause-Knopf ist groß genug für Kinderfinger (mindestens 40 px hoch)', async ({ page }) => {
+  await starte(page, 'marathon', 'tap');
+  const box = await page.locator('#pause-btn').boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(40);
+});
