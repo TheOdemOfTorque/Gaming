@@ -108,8 +108,8 @@
     @media (prefers-reduced-motion: reduce) { .game-timer.zeit-rot { animation: none; } }
     /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
     /* In der Aufgabenkarte oben rechts: bleibt mit der Aufgabe sichtbar, auch bei offener Tastatur. */
-    .pause-btn { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; color: #fff; font-size: 0.85rem; font-weight: 700; padding: 6px 10px; cursor: pointer; }
-    #screen-game.mit-pause .question-card { padding-top: 44px; } /* Platz für den Pause-Knopf über der Moduszeile */
+    .pause-btn { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; color: #fff; font-size: 0.9rem; font-weight: 700; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+    #screen-game.mit-pause .question-card { padding-top: 56px; } /* Platz für den Pause-Knopf über der Moduszeile */
     .pause-panel { display: none; width: 100%; text-align: center; padding: 28px 20px; margin: 8px 0; }
     #screen-game.pausiert .pause-panel { display: block; }
     #screen-game.pausiert .question-card,
@@ -129,7 +129,7 @@
 
     .question-card { text-align: center; padding: 28px 20px; margin: 8px 0; position: relative; }
     /* Feste Zeilenhöhe: die längere Lösung (#44) lässt die Karte nicht springen. */
-    .question-text { font-size: 3rem; font-weight: 900; letter-spacing: -1px; line-height: 3rem; height: 3rem; white-space: nowrap; }
+    .question-text { font-size: min(3rem, 12vw); font-weight: 900; letter-spacing: -1px; line-height: 3rem; height: 3rem; white-space: nowrap; }
     .question-sub { font-size: 0.85rem; color: rgba(255,255,255,0.7); margin-top: 8px; }
     /* #44: nach falscher Antwort steht die gelöste Aufgabe grün in der Karte */
     .question-text.loesung { color: #10B981; font-size: min(3rem, 9.5vw); }
