@@ -108,8 +108,9 @@ test.describe('#42 Blitz-Restzeit', () => {
   async function imBild(page, sel, hoehe) {
     const box = await page.locator(sel).boundingBox();
     expect(box, sel).not.toBeNull();
-    expect(box.y, `${sel} oben im Bild`).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height, `${sel} unten im Bild`).toBeLessThanOrEqual(hoehe);
+    // ±1 px: Firefox rundet Bruchteile von Pixeln nach scrollIntoView anders als Chromium.
+    expect(box.y, `${sel} oben im Bild`).toBeGreaterThanOrEqual(-1);
+    expect(box.y + box.height, `${sel} unten im Bild`).toBeLessThanOrEqual(hoehe + 1);
   }
 
   test('Eintippen: Restzeit und Aufgabe bleiben sichtbar, wenn die Tastatur den Bildschirm verkleinert', async ({ page }) => {
@@ -406,8 +407,8 @@ async function ganzImBild(page, sel) {
   const vp = page.viewportSize();
   const box = await page.locator(sel).boundingBox();
   expect(box, sel).not.toBeNull();
-  expect(box.y, `${sel} oben im Bild`).toBeGreaterThanOrEqual(0);
-  expect(box.y + box.height, `${sel} unten im Bild`).toBeLessThanOrEqual(vp.height);
+  expect(box.y, `${sel} oben im Bild`).toBeGreaterThanOrEqual(-1);
+  expect(box.y + box.height, `${sel} unten im Bild`).toBeLessThanOrEqual(vp.height + 1);
 }
 
 test.describe('#44 Lösung bei offener Tastatur', () => {
