@@ -760,8 +760,17 @@ async function durchsichtigeStellen(page, wurzelSel) {
     };
     const wurzel = document.querySelector(sel);
     const treffer = [];
+    // Deckkraft entlang der Vorfahren: auch ein deckender Hintergrund lässt mit opacity < 1 durch.
+    const deckkraft = (el) => { let o = 1; for (let p = el; p && p !== document.body; p = p.parentElement) o *= parseFloat(getComputedStyle(p).opacity); return o; };
     for (const el of wurzel.querySelectorAll('*')) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+      if (hatHintergrund(el) && deckend(el) && deckkraft(el) < 1) {
+        // Durchscheinend nur, wenn kein deckender, voll sichtbarer Vorfahr darunterliegt.
+        let p = el.parentElement, geschuetzt = false;
+        while (p && p !== wurzel.parentElement) { if (hatHintergrund(p) && deckend(p) && deckkraft(p) === 1) { geschuetzt = true; break; } p = p.parentElement; }
+        if (!geschuetzt) treffer.push((el.id ? '#' + el.id : el.tagName.toLowerCase()) + ' opacity ' + deckkraft(el));
+        continue;
+      }
       if (!hatHintergrund(el) || deckend(el)) continue;
       let p = el.parentElement, geschuetzt = false;
       while (p && p !== wurzel.parentElement) { if (hatHintergrund(p) && deckend(p)) { geschuetzt = true; break; } p = p.parentElement; }
@@ -843,5 +852,35 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
   test('Einstellungen: nichts Durchsichtiges vor den Sternen', async ({ page }) => {
     await page.evaluate(() => showScreen('settings'));
     expect(await durchsichtigeStellen(page, '#screen-settings')).toEqual([]);
+  });
+});
+
+test.describe('#46 Multiplayer: weitere Zustände', () => {
+  const HOST = 'https://1x1-api.marco-moebus.workers.dev';
+  const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+
+  test('Challenge-Ergebnis: Ergebniszeilen deckend', async ({ page }) => {
+    await page.evaluate(() => {
+      state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
+      showScreen('mp-leaderboard');
+      mpShowChallengeResult({ result: 'won', myScore: 120, myCorrect: 12, theirScore: 90, theirCorrect: 9, theirNickname: 'Lina' });
+    });
+    await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(2);
+    expect(await durchsichtigeStellen(page, '#screen-mp-leaderboard')).toEqual([]);
+  });
+
+  test('Inbox mit Einträgen: deckend', async ({ page }) => {
+    await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [
+      { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 1, seed_date: '2026-11-28',
+        reihen_config: { alleReihen: true, rechenart: 'mult' } },
+    ] }));
+    await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [] }));
+    await page.evaluate(() => {
+      state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
+      showScreen('mp-challenge-inbox'); mpShowChallengeInbox();
+    });
+    await expect(page.locator('#challenge-inbox-list')).toContainText('Lina fordert dich heraus');
+    expect(await durchsichtigeStellen(page, '#screen-mp-challenge-inbox')).toEqual([]);
   });
 });
