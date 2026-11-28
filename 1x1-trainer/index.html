@@ -554,7 +554,9 @@
     .screen .game-card.free                                   { background: linear-gradient(135deg, #1e1d51, #18183c); }
     .screen .game-card.locked, .screen .games-bar-inner.locked { background: #171734; opacity: 1; }
     .screen .game-card.locked > *, .screen .games-bar-inner.locked > * { opacity: 0.55; }
-    .screen .game-card.locked > .game-card-btn { opacity: 0.2; } /* vorher 0.55 × 0.35: deutlich blass */
+    .screen .game-card.locked > .game-card-btn { opacity: 0.2; }
+    /* Gesperrter Hauptknopf (z. B. Diamant kaufen): gedämpft, aber deckend statt opacity 0.5 */
+    .screen .btn-primary.btn-gesperrt { background: linear-gradient(135deg, #3d3895, #543678); box-shadow: none; color: rgba(255,255,255,0.6); cursor: default; } /* vorher 0.55 × 0.35: deutlich blass */
   </style>
 </head>
 <body>
@@ -2410,19 +2412,19 @@ function updateDiamondShopUI() {
 
   if (cost === null) {
     // Cap erreicht — kein Kauf, aber XP-Stand trotzdem zeigen.
-    btn.disabled = true; btn.style.opacity = '0.5';
+    btn.disabled = true; btn.classList.add('btn-gesperrt');
     btn.textContent = '💎 Voll — kein Platz für mehr';
     hint.textContent = '';
     preview.innerHTML = `Du hast <strong>${xp}</strong> XP`;
   } else if (xp < cost) {
     // Zu wenig XP — Preview zeigt "fehlt noch X XP".
-    btn.disabled = true; btn.style.opacity = '0.5';
+    btn.disabled = true; btn.classList.add('btn-gesperrt');
     btn.textContent = `💎 Diamant kaufen (${cost} XP)`;
     hint.textContent = `Du brauchst noch ${cost - xp} XP.`;
     preview.innerHTML = `Du hast <strong>${xp}</strong> XP · für 1 💎 brauchst du <strong>${cost}</strong> XP`;
   } else {
     // Kaufbar — XP-Vorher-Nachher anzeigen.
-    btn.disabled = false; btn.style.opacity = '1';
+    btn.disabled = false; btn.classList.remove('btn-gesperrt');
     btn.textContent = `💎 Diamant kaufen (−${cost} XP)`;
     hint.textContent = '';
     preview.innerHTML = `<strong>${xp}</strong> XP → <strong style="color:#a5b4fc">${xp - cost}</strong> XP nach dem Kauf`;
