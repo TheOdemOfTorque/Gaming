@@ -865,6 +865,19 @@ function sollAutoAbsenden(eingabe, ergebnis) {
   return eingabe.length >= String(ergebnis).length;
 }
 
+// Blitz-Restzeit als Ampel (#42): grün über 30 s, gelb bis 11 s, rot ab 10 s.
+function blitzZeitStufe(sekunden) {
+  if (sekunden > 30) return 'gruen';
+  if (sekunden > 10) return 'gelb';
+  return 'rot';
+}
+
+// Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
+function loesungsText(q) {
+  const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
+  return `${ohneFrage} ${q.ans}`;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -887,7 +900,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

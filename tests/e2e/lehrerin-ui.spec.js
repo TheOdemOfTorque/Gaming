@@ -268,8 +268,11 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
 
   test('Im Eintippen-Modus steht kein rotes „Richtig wäre“ mehr da', async ({ page }) => {
     await starte(page, 'training', 'type');
-    await antworteFalsch(page);
-    await expect(page.locator('#feedback-text')).not.toContainText('Richtig wäre');
+    const q = await antworteFalsch(page);
+    // Sofort lesen (ohne Auto-Warten), solange die Rückmeldung steht.
+    const fb = await page.locator('#feedback-text').evaluate(el => el.textContent);
+    expect(fb).not.toContain('Richtig wäre');
+    expect(fb).toContain(erwarteLoesung(q));
   });
 
   test('Training: Die Lösung bleibt lange genug zum Lesen stehen (mindestens 1,5 s)', async ({ page }) => {
@@ -292,7 +295,9 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     const q = await frage(page);
     const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
     await page.click('#choice-' + idx);
-    await expect(page.locator('#feedback-text')).not.toContainText(erwarteLoesung(q));
+    const fb = await page.locator('#feedback-text').evaluate(el => el.textContent);
+    expect(fb.length).toBeGreaterThan(0); // Lob steht schon da
+    expect(fb).not.toContain(erwarteLoesung(q));
   });
 });
 
@@ -322,9 +327,9 @@ test.describe('#45 Zurück-Knopf oben', () => {
 
 test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
   const KACHELN = {
-    home: ['.mode-card', '.stat-card', '.btn-secondary'],
+    home: ['.mode-card', '.stat-card', '.btn-icon'],
     trophies: ['.trophy-card'],
-    settings: ['.settings-row'],
+    settings: ['.settings-row', '.btn-secondary', '.seg-btn'],
     stats: ['.stats-card'],
   };
   for (const [screen, selektoren] of Object.entries(KACHELN)) {

@@ -97,8 +97,26 @@
     /* GAME */
     .game-topbar { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 8px 0 4px; }
     .game-score { font-size: 1.4rem; font-weight: 800; }
-    .game-timer { font-size: 1.6rem; font-weight: 800; min-width: 60px; text-align: center; }
-    .game-timer.warning { color: #EF4444; animation: pulse 0.5s infinite alternate; }
+    /* Blitz-Restzeit (#42): steht in der Aufgabenkarte, damit sie bei offener Tastatur mit der
+       Aufgabe sichtbar bleibt. Ampel grün → gelb → rot, rot pulsiert zusätzlich. */
+    .blitz-uhr { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 10px; }
+    .game-timer { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    .blitz-uhr-einheit { font-size: 0.85rem; font-weight: 700; color: rgba(255,255,255,0.5); }
+    .game-timer.zeit-gruen { color: #10B981; }
+    .game-timer.zeit-gelb  { color: #FBBF24; }
+    .game-timer.zeit-rot   { color: #EF4444; animation: pulse 0.5s infinite alternate; }
+    /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
+    .pause-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; color: #fff; font-size: 0.95rem; font-weight: 700; padding: 8px 14px; cursor: pointer; }
+    .pause-panel { display: none; width: 100%; text-align: center; padding: 28px 20px; margin: 8px 0; }
+    #screen-game.pausiert .pause-panel { display: block; }
+    #screen-game.pausiert .question-card,
+    #screen-game.pausiert .choices-grid,
+    #screen-game.pausiert .type-input-wrap,
+    #screen-game.pausiert .feedback-text,
+    #screen-game.pausiert .combo-badge,
+    #screen-game.pausiert #pause-btn { display: none !important; }
+    .pause-titel { font-size: 1.6rem; font-weight: 900; margin-bottom: 8px; }
+    .pause-text { font-size: 0.95rem; color: rgba(255,255,255,0.7); margin-bottom: 18px; }
     @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
     .lives-row { display: flex; gap: 4px; }
     .life { font-size: 1.4rem; transition: transform 0.3s, opacity 0.3s; }
@@ -492,6 +510,39 @@
     /* Stern-Dialog auch über dem Lumo-Overlay (.game-overlay z-index 300) */
     #star-expired-modal { z-index: 400; }
     .game-frame { flex: 1; width: 100%; height: 100%; border: 0; background: #0d0d2b; }
+  
+    /* Zurück-Knopf oben (#45): ohne Scrollen erreichbar, auch unter der iPhone-Kamera-Aussparung. */
+    .zurueck-oben { align-self: flex-start; width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
+
+    /* Kacheln vor dem Sternenhimmel sind deckend (#46): dieselben Farbtöne wie die bisherigen
+       durchsichtigen Werte über #0d0d2b, aber ohne durchscheinende Sterne. Nur in Bildschirmen
+       (.screen); in Dialogen liegen die Elemente auf dem deckenden Dialog-Hintergrund. */
+    .screen .card                       { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .btn-secondary              { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .stat-card                  { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .mode-card                  { background-color: #1c1c38; } /* rgba(255,255,255,0.06) */
+    .screen .type-answer-input          { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .type-answer-input.correct  { background-color: #0e2f3c; } /* rgba(16,185,129,0.2) */
+    .screen .type-answer-input.wrong    { background-color: #3a1830; } /* rgba(239,68,68,0.2) */
+    .screen .seg-btn                    { background-color: #1c1c38; } /* rgba(255,255,255,0.06) */
+    .screen .seg-btn.active             { background-color: #2e2b75; } /* rgba(108,99,255,0.35) */
+    .screen .choice-btn                 { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .choice-btn.correct         { background-color: #0e4145; } /* rgba(16,185,129,0.3) */
+    .screen .choice-btn.wrong           { background-color: #511e32; } /* rgba(239,68,68,0.3) */
+    .screen .result-stat                { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .ach-item                   { background-color: #241c28; } /* rgba(245,158,11,0.1) */
+    .screen .trophy-card                { background-color: #1c1c38; } /* rgba(255,255,255,0.06) */
+    .screen .trophy-card.unlocked       { background-color: #241c28; } /* rgba(245,158,11,0.1) */
+    .screen .text-input                 { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .settings-row               { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .stepper-cell               { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .btn-danger                 { background-color: #28142e; } /* rgba(239,68,68,0.12) */
+    .screen .btn-icon                   { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .pause-btn                  { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .stats-card.untrained       { background-color: #191936; } /* rgba(255,255,255,0.05) */
+    .screen .stats-card.red             { background-color: #28142e; } /* rgba(239,68,68,0.12) */
+    .screen .stats-card.orange          { background-color: #291e27; } /* rgba(245,158,11,0.12) */
+    .screen .stats-card.green           { background-color: #0d2738; } /* rgba(16,185,129,0.15) */
   </style>
 </head>
 <body>
@@ -607,10 +658,7 @@
       <div class="game-score">🌟 <span id="game-xp-live">+0</span> XP</div>
       <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);margin-top:2px">Punkte</div>
     </div>
-    <div id="game-timer-wrap">
-      <div class="game-timer" id="game-timer">60</div>
-      <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);text-align:center">Sek</div>
-    </div>
+    <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none">⏸ Pause</button>
     <div id="game-lives-wrap">
       <div class="lives-row">
         <span class="life" id="life-1">❤️</span>
@@ -624,6 +672,9 @@
   <div class="card question-card">
     <div style="font-size:0.8rem;color:rgba(255,255,255,0.4);margin-bottom:8px" id="game-mode-label">⚡ Blitz-Modus</div>
     <div class="question-text" id="question-text">7 × 8 = ?</div>
+    <div class="blitz-uhr" id="game-timer-wrap" role="timer" aria-label="Restzeit in Sekunden">
+      <span class="game-timer zeit-gruen" id="game-timer">60</span><span class="blitz-uhr-einheit">Sek</span>
+    </div>
     <div class="question-sub" id="question-progress">Frage 1</div>
   </div>
   <div class="choices-grid" id="choices-grid">
@@ -637,8 +688,13 @@
     <button class="btn-submit" onclick="submitTypedAnswer()">✓ Bestätigen</button>
   </div>
   <div class="feedback-text" id="feedback-text"></div>
+  <div class="card pause-panel" id="pause-panel">
+    <div class="pause-titel">⏸ Pause</div>
+    <div class="pause-text">Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.</div>
+    <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
+  </div>
   <div class="spacer"></div>
-  <button class="btn btn-secondary mt-12" onclick="quitGame()" style="max-width:180px;padding:10px;font-size:0.9rem">✕ Aufgeben</button>
+  <button class="btn btn-secondary mt-12" id="runde-beenden-btn" onclick="quitGame()" style="max-width:200px;padding:10px;font-size:0.9rem">✕ Runde beenden</button>
 </div>
 
 <!-- RESULTS -->
@@ -680,28 +736,27 @@
 
 <!-- TROPHIES -->
 <div id="screen-trophies" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="trophies-header">
     <h1>🏅 Meine Trophäen</h1>
     <p id="trophies-subtitle">0 von 12 freigeschaltet</p>
   </div>
   <div class="trophies-grid" id="trophies-grid"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- BLITZ HIGHSCORES -->
 <div id="screen-blitz-highscores" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div style="text-align:center;padding:20px 0 10px;width:100%">
     <h1 style="font-size:1.8rem;font-weight:900">⚡ Blitz-Rekorde</h1>
     <p style="font-size:0.85rem;color:rgba(255,255,255,0.4);margin-top:4px">Deine besten 5 Blitz-Runden</p>
   </div>
   <div id="blitz-highscores-list" style="width:100%"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- STATS SCREEN -->
 <div id="screen-stats" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div style="text-align:center;padding:20px 0 10px;width:100%">
     <h1 style="font-size:1.8rem;font-weight:900">🌟 Reihen-Power</h1>
   </div>
@@ -719,8 +774,6 @@
     <span>🟢 Gemeistert</span>
   </div>
   <div class="stats-grid" id="stats-grid"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- SETTINGS SCREEN -->
@@ -1223,7 +1276,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.12'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.13'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1231,6 +1284,13 @@ const APP_VERSION = '2.12'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.13', date: '2026-11-28', entries: [
+    '🆕 Marathon: Pause-Knopf zum Verschnaufen',
+    '⚡ Blitz: große Uhr, grün, gelb, rot',
+    '⚡ Falsch? Die Lösung steht in Grün da',
+    '⚡ Zurück-Knopf jetzt oben',
+    '⚡ Kacheln besser lesbar vor den Sternen',
+  ]},
   { version: '2.12', date: '2026-11-15', entries: [
     '⚡ Eintippen: Tastatur ist sofort da',
     '⚡ Eintippen: Antwort schickt sich selbst ab',
@@ -1804,18 +1864,30 @@ function initStars() {
                    r: Math.random()*1.5+.5, phase: Math.random()*Math.PI*2,
                    speed: Math.random()*.025+.005 });
   }
-  let t = 0;
-  function draw() {
-    cx.clearRect(0,0,cv.width,cv.height); t++;
+  // #46: Mit „Bewegung reduzieren“ stehen die Sterne still (einmal zeichnen, kein Funkeln).
+  const ruhig = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let t = 0, laeuft = false;
+  function zeichne() {
+    cx.clearRect(0,0,cv.width,cv.height);
     stars.forEach(s => {
       const o = .3+.7*(.5+.5*Math.sin(s.phase+t*s.speed));
       cx.beginPath(); cx.arc(s.x,s.y,s.r,0,Math.PI*2);
       cx.fillStyle = `rgba(255,255,255,${o})`; cx.fill();
     });
+  }
+  function draw() {
+    if (ruhig && ruhig.matches) { laeuft = false; zeichne(); return; }
+    t++; zeichne();
     requestAnimationFrame(draw);
   }
-  resize(); make(); draw();
-  window.addEventListener('resize', ()=>{ resize(); make(); });
+  function starte() { if (!laeuft) { laeuft = true; draw(); } }
+  resize(); make(); starte();
+  window.addEventListener('resize', ()=>{ resize(); make(); if (ruhig && ruhig.matches) zeichne(); });
+  if (ruhig) {
+    const wechsel = () => { if (ruhig.matches) zeichne(); else starte(); };
+    if (ruhig.addEventListener) ruhig.addEventListener('change', wechsel);
+    else if (ruhig.addListener) ruhig.addListener(wechsel); // ältere Safari-Versionen
+  }
 }
 
 // ── CONFETTI ───────────────────────────────────────────
@@ -3001,11 +3073,12 @@ function _doStartGame(mode, reihen, inputType) {
 
   const timerWrap = document.getElementById('game-timer-wrap');
   const livesWrap = document.getElementById('game-lives-wrap');
+  document.getElementById('screen-game').classList.remove('pausiert');
+  document.getElementById('pause-btn').style.display = mode === 'turnier' ? '' : 'none';
   if (mode === 'blitz') {
-    timerWrap.style.display = 'block';
+    timerWrap.style.display = '';
     livesWrap.style.display = 'none';
-    document.getElementById('game-timer').textContent = '60';
-    document.getElementById('game-timer').classList.remove('warning');
+    zeigeRestzeit();
   } else if (mode === 'turnier') {
     timerWrap.style.display = 'none';
     livesWrap.style.display = 'block';
@@ -3025,16 +3098,43 @@ function startTimer() {
   game.timer = setInterval(() => {
     if (!game.active) { clearInterval(game.timer); return; }
     game.timeLeft--;
-    const el = document.getElementById('game-timer');
-    el.textContent = game.timeLeft;
-    if (game.timeLeft <= 10) el.classList.add('warning');
+    zeigeRestzeit();
     if (game.timeLeft <= 0) endGame('timeout');
   }, 1000);
+}
+
+// Blitz-Restzeit mit Ampelfarbe (#42, blitzZeitStufe in logic.js).
+function zeigeRestzeit() {
+  const el = document.getElementById('game-timer');
+  const sek = Math.max(0, game.timeLeft);
+  el.textContent = sek;
+  el.classList.remove('zeit-gruen', 'zeit-gelb', 'zeit-rot');
+  el.classList.add('zeit-' + blitzZeitStufe(sek));
+}
+
+// ── MARATHON-PAUSE (#43) ───────────────────────────────
+// Verdeckt Aufgabe und Antworten. Eine in der Pause fällige nächste Frage wartet bis „Weiter“.
+function pauseMarathon() {
+  if (!game.active || game.mode !== 'turnier' || game.pausiert) return;
+  game.pausiert = true;
+  tastaturSchliessen();
+  document.getElementById('screen-game').classList.add('pausiert');
+}
+
+function weiterMarathon() {
+  if (!game.pausiert) return;
+  game.pausiert = false;
+  document.getElementById('screen-game').classList.remove('pausiert');
+  if (!game.active) return;
+  if (game.frageWartet) { game.frageWartet = false; nextQuestion(); return; }
+  // Im Klick-Handler fokussieren: iOS öffnet die Tastatur nur innerhalb der Tipp-Geste.
+  if (game.inputType === 'type' && !game.answered) document.getElementById('type-answer-input').focus();
 }
 
 // ── NEXT QUESTION ──────────────────────────────────────
 function nextQuestion() {
   if (!game.active) return;
+  if (game.pausiert) { game.frageWartet = true; return; }
   if (game.mode === 'training' && game.qCount >= game.sequence.length) { endGame('complete'); return; }
 
   game.answered = false;
@@ -3072,7 +3172,7 @@ function nextQuestion() {
 
 // ── SELECT ANSWER ──────────────────────────────────────
 function selectAnswer(idx) {
-  if (game.answered || !game.active) return;
+  if (game.answered || !game.active || game.pausiert) return;
   game.answered = true;
 
   const q = game.q;
@@ -3091,7 +3191,7 @@ function selectAnswer(idx) {
 }
 
 function submitTypedAnswer() {
-  if (game.answered || !game.active) return;
+  if (game.answered || !game.active || game.pausiert) return;
   const inp = document.getElementById('type-answer-input');
   const entered = parseInt(inp.value, 10);
   // Der Fokus bleibt immer auf dem Feld (auch nach einem Klick auf „Bestätigen“), sonst schließt iOS die Tastatur.
@@ -3105,8 +3205,6 @@ function submitTypedAnswer() {
   inp.classList.add(ok ? 'correct' : 'wrong');
   const rect = inp.getBoundingClientRect();
   processAnswer(ok, rect.left + rect.width/2 - 20, rect.top - 10);
-  // Nach processAnswer, weil dessen Aufmunterung den Text sonst überschreibt.
-  if (!ok) showFeedback(`Richtig wäre: ${game.q.ans}`, '#EF4444');
 }
 
 // Eintippen-Modus: wertet die Antwort, sobald genug Ziffern getippt sind (der
@@ -3154,8 +3252,8 @@ function processAnswer(ok, xpX, xpY) {
     game.combo = 0; game.wrong++;
     // Nur Marathon hat Leben — Training motiviert nicht durch Game-Over, Blitz ist timer-bound.
     if (game.mode === 'turnier') { game.lives--; renderLives(); }
-    const msgs = ['Fast! Nicht ganz…','Nochmal versuchen!','Das war knapp!', getName() ? `Nicht aufgeben, ${getName()}!` : 'Nicht aufgeben!'];
-    showFeedback(msgs[Math.floor(Math.random()*msgs.length)], '#EF4444');
+    // #44: die richtige Lösung als ganze Aufgabe in Grün, damit das Kind sie sich merkt.
+    showFeedback(loesungsText(game.q), '#10B981');
   }
 
   // Per-question Leitner tracking (training mode only) — Leitner-Reihe ist die
@@ -3176,7 +3274,8 @@ function processAnswer(ok, xpX, xpY) {
   if (game.mode === 'turnier' && game.lives <= 0) {
     setTimeout(()=>endGame('no-lives'), 900); return;
   }
-  setTimeout(nextQuestion, ok ? 600 : 1100);
+  // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
+  setTimeout(nextQuestion, ok ? 600 : (game.mode === 'blitz' ? 1500 : 2000));
 }
 
 function showFeedback(txt, color) {
@@ -3202,6 +3301,8 @@ function renderCombo() {
 
 function quitGame() {
   game.active = false;
+  game.pausiert = false;
+  document.getElementById('screen-game').classList.remove('pausiert');
   tastaturSchliessen();
   if (game.timer) clearInterval(game.timer);
   // Stale-Challenge-State cleanen (#Bug3): aufgegebener Challenge-Run soll keinen
@@ -4497,6 +4598,7 @@ document.getElementById('c').addEventListener('touchstart',e=>{
 let _lastSwCheck = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    pauseMarathon(); // #43: wer die App verlässt, findet den Marathon pausiert wieder
     stopStarTimer();
     if (currentGame === 'jnr') sendToGameFrame({ type: 'jnr:pause' });
   } else {
