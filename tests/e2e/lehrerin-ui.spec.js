@@ -299,10 +299,15 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     await starte(page, 'training', 'tap');
     const q = await frage(page);
     const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
-    await page.click('#choice-' + idx);
-    const fb = await page.locator('#feedback-text').evaluate(el => el.textContent);
-    expect(fb.length).toBeGreaterThan(0); // Lob steht schon da
-    expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(q.display);
+    // Klick und Ablesen im selben Seitenaufruf: Nach 600 ms käme schon die nächste Frage,
+    // unter Last braucht Firefox zwischen zwei Playwright-Aufrufen länger.
+    const nachKlick = await page.locator('#choice-' + idx).evaluate(el => {
+      el.click();
+      return { fb: document.getElementById('feedback-text').textContent,
+               aufgabe: document.getElementById('question-text').textContent };
+    });
+    expect(nachKlick.fb.length).toBeGreaterThan(0); // Lob steht schon da
+    expect(nachKlick.aufgabe).toBe(q.display);
   });
 });
 
