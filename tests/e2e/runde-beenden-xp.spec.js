@@ -107,3 +107,19 @@ test('Letztes Leben verloren, dann sofort „Runde beenden“: volle XP und Erge
   await expect(page.locator('#screen-results')).toHaveClass(/active/);
   expect(await page.evaluate(() => state.xp)).toBe(vorher + runde);
 });
+
+test('Nach dem letzten Leben sofort „Nochmal spielen“: der neue Marathon läuft weiter', async ({ page }) => {
+  await starte(page, 'marathon');
+  await page.evaluate(() => { game.lives = 1; renderLives(); });
+  const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
+  await page.click('#choice-' + idx);
+  await page.click('#runde-beenden-btn'); // Ergebnis sofort
+  await expect(page.locator('#screen-results')).toHaveClass(/active/);
+  await page.click('#results-again-btn');
+  const start = page.locator(START.marathon);
+  if (await start.isVisible()) await start.click();
+  await expect.poll(() => page.evaluate(() => game.mode === 'turnier' && game.active && game.lives === 3)).toBe(true);
+  await page.waitForTimeout(2600); // länger als der alte Timer bis zum Ergebnis
+  expect(await page.evaluate(() => game.active)).toBe(true);
+  await expect(page.locator('#screen-game')).toHaveClass(/active/);
+});
