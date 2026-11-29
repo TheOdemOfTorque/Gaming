@@ -792,6 +792,7 @@
 
 <!-- SETTINGS SCREEN -->
 <div id="screen-settings" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">⚙️ Einstellungen</h1>
   </div>
@@ -870,13 +871,12 @@
     <button class="btn btn-danger mt-8" onclick="resetAll()">🗑️ Alle Daten zurücksetzen</button>
   </div>
 
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
   <button id="dev-version-tap" style="background:none;border:none;width:100%;text-align:center;font-size:0.7rem;color:rgba(255,255,255,0.25);margin-top:12px;padding:16px 24px;cursor:default;display:block;-webkit-touch-callout:none">Version <span id="settings-version-number"></span></button>
 </div>
 
 <!-- MULTIPLAYER JOIN / LOGIN SCREEN -->
 <div id="screen-mp-join" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">👥 Gruppe</h1>
   </div>
@@ -944,12 +944,11 @@
     <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#201949;border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
     <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:#24122e;border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Challenges</button>
   </div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- MULTIPLAYER LEADERBOARD SCREEN -->
 <div id="screen-mp-leaderboard" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste heute</h1>
   </div>
@@ -971,12 +970,12 @@
   <div class="spacer"></div>
   <button class="btn btn-primary mt-8" onclick="startBlitz()">Nochmal ⚡</button>
   <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#332568;border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
-  <button class="btn btn-secondary mt-8" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
   <button class="btn btn-secondary mt-8" onclick="showScreen('home')" style="max-width:180px">🏠 Home</button>
 </div>
 
 <!-- CHALLENGE SENDEN -->
 <div id="screen-mp-challenge-send" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">⚔️ Herausfordern</h1>
   </div>
@@ -987,28 +986,24 @@
   <div class="settings-section-title" style="margin-bottom:8px">Wen willst du herausfordern?</div>
   <div id="challenge-player-list" style="display:flex;flex-direction:column;gap:8px"></div>
   <div id="challenge-send-msg" style="text-align:center;font-size:0.85rem;margin-top:12px;min-height:1.2em"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
 </div>
 
 <!-- CHALLENGE ANNEHMEN -->
 <div id="screen-mp-challenge-inbox" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">📬 Challenges</h1>
   </div>
   <div id="challenge-inbox-list" style="display:flex;flex-direction:column;gap:10px"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
 </div>
 
 <div id="screen-mp-challenge-outgoing" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">📤 Ausgehende Challenges</h1>
   </div>
   <p style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-bottom:12px">Hier siehst du, wen du herausgefordert hast und noch auf eine Antwort wartest.</p>
   <div id="challenge-outgoing-list" style="display:flex;flex-direction:column;gap:10px"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
 </div>
 
 <!-- DEV PANEL (nur mit #dev in der URL) -->
