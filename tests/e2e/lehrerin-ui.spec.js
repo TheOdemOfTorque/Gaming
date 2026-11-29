@@ -921,3 +921,147 @@ test.describe('Zurück-Knöpfe überall oben', () => {
     });
   }
 });
+
+// ── Menü nach der Runde oben (Marcos Wunsch, 29.11.) ────────────────────────
+
+test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
+  test('Ergebnis: „Zum Menü“ steht oben, „Nochmal spielen“ bleibt unten', async ({ page }) => {
+    await starte(page, 'training', 'tap');
+    await page.evaluate(() => { game.sequence.length = 1; });
+    await antworteFalsch(page);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    const root = page.locator('#screen-results');
+    const menue = root.locator('.zurueck-oben');
+    await expect(menue).toHaveCount(1);
+    await expect(menue).toHaveText(/Zum Menü/);
+    await expect(root.locator('button', { hasText: 'Zum Menü' })).toHaveCount(1);
+    const mBox = await menue.boundingBox();
+    const heroBox = await root.locator('.results-hero').boundingBox();
+    expect(mBox.y + mBox.height).toBeLessThanOrEqual(heroBox.y + 1);
+    const nochmal = await root.locator('#results-again-btn').boundingBox();
+    expect(nochmal.y).toBeGreaterThan(heroBox.y);
+    await menue.click();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+
+  test('Rangliste: „Menü“ steht oben neben „← Gruppe“, unten nur noch Aktionen', async ({ page }) => {
+    await page.route('**/api/**', route => route.fulfill({ contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' }, body: '{"entries":[]}' }));
+    await page.evaluate(() => showScreen('mp-leaderboard'));
+    const root = page.locator('#screen-mp-leaderboard');
+    const hBox = await root.locator('h1').boundingBox();
+    const menue = root.locator('button', { hasText: 'Menü' });
+    await expect(menue).toHaveCount(1);
+    const mBox = await menue.boundingBox();
+    expect(mBox.y + mBox.height).toBeLessThanOrEqual(hBox.y + 1);
+    await expect(root.locator('button', { hasText: 'Home' })).toHaveCount(0);
+    await menue.click();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+});
+
+// ── Marathon nach dem Verlassen fortsetzen ───────────────────────────────────
+
+test.describe('Marathon fortsetzen', () => {
+  async function stand(page) {
+    return page.evaluate(() => ({ lives: game.lives, correct: game.correct, wrong: game.wrong,
+      qCount: game.qCount, score: game.score, display: game.q && game.q.display, active: game.active }));
+  }
+  async function antworteRichtig(page) {
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.click('#choice-' + idx);
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+  }
+  async function appImHintergrund(page) {
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  }
+
+  test('App wird im Hintergrund beendet: nach dem Neuladen wartet der Marathon pausiert, „Weiter“ zeigt dieselbe Aufgabe', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await antworteRichtig(page);
+    await antworteFalsch(page);
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+    const vorher = await stand(page);
+    await appImHintergrund(page);
+    await page.reload();
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
+    await expect(page.locator('#weiter-btn')).toBeVisible();
+    await page.click('#weiter-btn');
+    await expect(page.locator('#question-text')).toHaveText(vorher.display);
+    const nachher = await stand(page);
+    expect(nachher).toEqual(vorher);
+    await expect(page.locator('#life-3')).toHaveClass(/lost/);
+    await expect(page.locator('#game-xp-live')).not.toHaveText('+0');
+  });
+
+  test('Neuladen ohne Pause (Absturz): der Stand nach der letzten Antwort ist da', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await antworteRichtig(page);
+    const vorher = await stand(page);
+    await page.reload();
+    await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
+    await page.click('#weiter-btn');
+    const nachher = await stand(page);
+    expect({ lives: nachher.lives, correct: nachher.correct, qCount: nachher.qCount, score: nachher.score })
+      .toEqual({ lives: vorher.lives, correct: vorher.correct, qCount: vorher.qCount, score: vorher.score });
+  });
+
+  test('Weitergespielt nach dem Fortsetzen: die Antwort zählt normal', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await antworteRichtig(page);
+    await page.reload();
+    await page.click('#weiter-btn');
+    await antworteRichtig(page);
+    expect((await stand(page)).correct).toBe(2);
+  });
+
+  test('Eintippen: nach „Weiter“ hat das Antwortfeld den Fokus', async ({ page }) => {
+    await starte(page, 'marathon', 'type');
+    await page.click('#pause-btn');
+    await page.reload();
+    await page.click('#weiter-btn');
+    await expect(page.locator('#type-answer-input')).toBeFocused();
+  });
+
+  test('„Runde beenden“ löscht den gespeicherten Lauf', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    await page.click('#runde-beenden-btn');
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+
+  test('Game Over löscht den gespeicherten Lauf', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.evaluate(() => { game.lives = 1; renderLives(); });
+    await antworteFalsch(page);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+
+  test('Blitz und Training werden nicht fortgesetzt', async ({ page }) => {
+    await starte(page, 'blitz', 'tap');
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await starte(page, 'training', 'tap');
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+
+  test('Ein neu gestarteter Marathon ersetzt den alten Stand', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await antworteRichtig(page);
+    await page.click('#pause-btn');
+    await page.click('#runde-beenden-btn');
+    await starte(page, 'marathon', 'tap');
+    await page.reload();
+    await page.click('#weiter-btn');
+    expect((await stand(page)).correct).toBe(0);
+  });
+});
