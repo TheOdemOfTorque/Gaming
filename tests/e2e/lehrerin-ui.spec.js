@@ -890,3 +890,34 @@ test.describe('#46 Multiplayer: weitere Zustände', () => {
     expect(await durchsichtigeStellen(page, '#screen-mp-challenge-inbox')).toEqual([]);
   });
 });
+
+// ── Zurück-Knöpfe einheitlich oben (Marcos Wunsch nach #45) ──────────────────
+
+test.describe('Zurück-Knöpfe überall oben', () => {
+  const BILDSCHIRME = [
+    { screen: 'settings',              ziel: 'home',    text: 'Zurück' },
+    { screen: 'mp-join',               ziel: 'home',    text: 'Zurück' },
+    { screen: 'mp-leaderboard',        ziel: 'mp-join', text: 'Gruppe' },
+    { screen: 'mp-challenge-send',     ziel: 'mp-join', text: 'Gruppe' },
+    { screen: 'mp-challenge-inbox',    ziel: 'mp-join', text: 'Gruppe' },
+    { screen: 'mp-challenge-outgoing', ziel: 'mp-join', text: 'Gruppe' },
+  ];
+  for (const b of BILDSCHIRME) {
+    test(`${b.screen}: „← ${b.text}“ steht oben über der Überschrift, unten gibt es keinen zweiten`, async ({ page }) => {
+      await page.route('**/api/**', route => route.fulfill({ contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: '{"entries":[],"players":[],"challenges":[]}' }));
+      await page.evaluate((s) => showScreen(s), b.screen);
+      const root = page.locator('#screen-' + b.screen);
+      const oben = root.locator('.zurueck-oben');
+      await expect(oben).toHaveCount(1);
+      await expect(oben).toHaveText(new RegExp('← ' + b.text));
+      const kBox = await oben.boundingBox();
+      const hBox = await root.locator('h1').first().boundingBox();
+      expect(kBox.y + kBox.height).toBeLessThanOrEqual(hBox.y + 1);
+      // Kein weiterer Knopf mit „←“ auf dem Bildschirm.
+      await expect(root.locator('button', { hasText: '←' })).toHaveCount(1);
+      await oben.click();
+      await expect(page.locator('#screen-' + b.ziel)).toHaveClass(/active/);
+    });
+  }
+});
