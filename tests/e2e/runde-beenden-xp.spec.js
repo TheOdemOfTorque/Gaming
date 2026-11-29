@@ -50,7 +50,8 @@ test('Marathon: „Runde beenden“ gibt die Hälfte der verdienten XP und sagt 
   await expect(page.locator('#screen-home')).toHaveClass(/active/);
   const nachher = await page.evaluate(() => state.xp);
   expect(nachher).toBe(vorher + Math.floor(runde / 2));
-  await expect(page.locator('body')).toContainText(`+${Math.floor(runde / 2)} XP`);
+  // Gezielt der Hinweis (Toast), nicht die schwebenden „+N XP“ der einzelnen Antworten.
+  await expect(page.locator('body > div', { hasText: 'fürs Durchhalten' })).toContainText(`+${Math.floor(runde / 2)} XP`);
   // gespeichert, nicht nur im Speicher der Seite
   await page.reload();
   expect(await page.evaluate(() => state.xp)).toBe(nachher);

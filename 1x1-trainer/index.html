@@ -3416,7 +3416,7 @@ function processAnswer(ok, xpX, xpY) {
   if (game.mode === 'turnier' && game.lives <= 0) {
     // Die Lösung bleibt auch beim letzten Leben lesbar (#44); pausieren geht nicht mehr (#43).
     document.getElementById('pause-btn').style.display = 'none';
-    setTimeout(()=>endGame('no-lives'), 2000); return;
+    game.weiterTimer = setTimeout(()=>endGame('no-lives'), 2000); return; // gemerkt: stoppeWeiterTimer
   }
   // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
   game.weiterTimer = setTimeout(nextQuestion, ok ? 600 : (game.mode === 'blitz' ? 1500 : 2000));
@@ -3443,21 +3443,24 @@ function renderCombo() {
   }
 }
 
-// Die geplante nächste Frage der Rückmeldephase verwerfen, sonst träfe sie ein später
-// gestartetes oder fortgesetztes Spiel und ersetzte dessen Aufgabe.
+// Die geplante nächste Frage (bzw. das geplante Ende nach dem letzten Leben) verwerfen, sonst
+// träfe sie ein später gestartetes oder fortgesetztes Spiel und ersetzte oder beendete es.
 function stoppeWeiterTimer() {
   if (game && game.weiterTimer) { clearTimeout(game.weiterTimer); game.weiterTimer = null; }
 }
 
 function quitGame() {
   stoppeWeiterTimer();
+  // Letztes Leben schon verloren, Ergebnis kommt gleich: das reguläre Ende vorziehen (volle XP).
+  if (game.mode === 'turnier' && game.active && game.lives <= 0) { endGame('no-lives'); return; }
   if (game.mode === 'turnier' && game.active) {
     // XP auch beim vorzeitigen Ende, aber nur die Hälfte (xpBeimBeenden in logic.js).
     const xp = xpBeimBeenden(game.xpEarned);
     if (xp > 0) {
       state.xp += xp;
-      earnStars();
+      // Zuerst der XP-Hinweis: ein Stern-Hinweis aus earnStars liegt dann obenauf.
       showToast(`+${xp} XP fürs Durchhalten 🌟`);
+      earnStars();
     }
   }
   if (game.mode === 'turnier') loescheMarathon();
