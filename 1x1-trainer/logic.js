@@ -885,7 +885,10 @@ var MARATHON_SICHERUNG_VERSION = 1;
 var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarned', 'qCount'];
 
 function marathonSicherung(game) {
-  if (!game || game.mode !== 'turnier' || !game.active || !(game.lives > 0)) return null;
+  if (!game || game.mode !== 'turnier' || !game.active) return null;
+  // 0 Leben nur nach der letzten (gewerteten) Antwort: Das Ergebnis steht noch aus und
+  // wird beim nächsten Start nachgeholt, damit die XP der Runde nicht verloren gehen.
+  if (!(game.lives > 0) && !(game.lives === 0 && game.answered)) return null;
   const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart };
   MARATHON_ZAHLEN.forEach(k => { s[k] = game[k]; });
   s.lives = game.lives;
@@ -897,7 +900,8 @@ function marathonSicherung(game) {
 function marathonWiederherstellen(s) {
   if (!s || typeof s !== 'object' || s.v !== MARATHON_SICHERUNG_VERSION || s.mode !== 'turnier') return null;
   if (!MARATHON_ZAHLEN.every(k => Number.isInteger(s[k]) && s[k] >= 0)) return null;
-  if (!Number.isInteger(s.lives) || s.lives < 1 || s.lives > 3) return null;
+  if (!Number.isInteger(s.lives) || s.lives < 0 || s.lives > 3) return null;
+  if (s.lives === 0 && s.q != null) return null;
   if (s.inputType !== 'tap' && s.inputType !== 'type') return null;
   if (['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0) return null;
   let q = null;

@@ -706,7 +706,7 @@
   <div class="feedback-text" id="feedback-text"></div>
   <div class="card pause-panel" id="pause-panel">
     <div class="pause-titel">⏸ Pause</div>
-    <div class="pause-text">Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.</div>
+    <div class="pause-text" id="pause-text">Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.</div>
     <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
   </div>
   <div class="spacer"></div>
@@ -2518,6 +2518,7 @@ function resetAll() {
   if (!confirm('Alle Daten wirklich löschen? Das kann nicht rückgängig gemacht werden.')) return;
   state = defaultState();
   trainedSet = new Set();
+  loescheMarathon();
   saveState();
   showScreen('name');
 }
@@ -3058,6 +3059,8 @@ function formatReihenLabel(reihen, settings) {
 }
 
 function _doStartGame(mode, reihen, inputType) {
+  // Ein neues Spiel ersetzt einen gesicherten Marathon (ein neuer Marathon sichert sich gleich selbst).
+  loescheMarathon();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   // Training-Modus: reihen muss ein Array sein. Fallback: scalar → [scalar] (BC für ggf. übersehene Callsites).
   if (mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
@@ -3142,9 +3145,16 @@ function setzeMarathonFort() {
   richteSpielAnzeigeEin('turnier', null);
   renderCombo();
   showScreen('game');
+  // Letztes Leben war schon verloren: Ergebnis nachholen und die XP verbuchen.
+  if (game.lives === 0) { endGame('no-lives'); return true; }
   if (game.q) zeigeFrage(game.q);
   document.getElementById('question-progress').textContent = `Frage ${game.qCount + 1}`;
   document.getElementById('screen-game').classList.add('pausiert');
+  document.getElementById('pause-text').textContent =
+    `Dein Marathon wartet: Frage ${game.qCount + 1}, ${'❤️'.repeat(game.lives)}. Tippe auf „Weiter“, wenn du bereit bist.`;
+  // zeigeFrage fokussiert im Eintippen-Modus das Feld; in der Pause gehört der Fokus auf „Weiter“.
+  tastaturSchliessen();
+  document.getElementById('weiter-btn').focus();
   return true;
 }
 
@@ -3172,6 +3182,7 @@ function pauseMarathon() {
   if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
   game.pausiert = true;
   tastaturSchliessen();
+  document.getElementById('pause-text').textContent = 'Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.';
   document.getElementById('screen-game').classList.add('pausiert');
   document.getElementById('weiter-btn').focus();
   sichereMarathon();
