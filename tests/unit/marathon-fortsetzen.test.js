@@ -36,9 +36,13 @@ describe('marathonSicherung', () => {
     ['Blitz', { mode: 'blitz' }],
     ['Training', { mode: 'training' }],
     ['beendete Runde', { active: false }],
-    ['keine Leben mehr', { lives: 0 }],
   ])('%s → nichts zu sichern', (_, over) => {
     expect(marathonSicherung(laufenderMarathon(over))).toBeNull();
+  });
+
+  test('letztes Leben verloren, Ergebnis steht noch aus: wird gesichert, ohne Aufgabe', () => {
+    const s = marathonSicherung(laufenderMarathon({ lives: 0, answered: true }));
+    expect(s).toMatchObject({ lives: 0, q: null, xpEarned: 30 });
   });
 
   test('leeres oder fehlendes Spiel → null', () => {
@@ -66,12 +70,19 @@ describe('marathonWiederherstellen', () => {
     expect(g.frageWartet).toBe(true);
   });
 
+  test('Sicherung mit 0 Leben: Spiel ist zu Ende zu bringen (Ergebnis zeigen)', () => {
+    const g = marathonWiederherstellen(marathonSicherung(laufenderMarathon({ lives: 0, answered: true })));
+    expect(g).toMatchObject({ lives: 0, q: null, active: true, xpEarned: 30 });
+  });
+
   test.each([
     ['nichts', null],
     ['kein Objekt', 'kaputt'],
     ['falsche Version', { ...marathonSicherung(laufenderMarathon()), v: 2 }],
     ['anderer Modus', { ...marathonSicherung(laufenderMarathon()), mode: 'blitz' }],
-    ['keine Leben', { ...marathonSicherung(laufenderMarathon()), lives: 0 }],
+    ['negative Leben', { ...marathonSicherung(laufenderMarathon()), lives: -1 }],
+    ['0 Leben mit offener Aufgabe', { ...marathonSicherung(laufenderMarathon()), lives: 0 }],
+    ['unbekannte Rechenart', { ...marathonSicherung(laufenderMarathon()), rechenart: 'plus' }],
     ['zu viele Leben', { ...marathonSicherung(laufenderMarathon()), lives: 4 }],
     ['Zahl fehlt', { ...marathonSicherung(laufenderMarathon()), score: undefined }],
     ['negative Fragenzahl', { ...marathonSicherung(laufenderMarathon()), qCount: -1 }],

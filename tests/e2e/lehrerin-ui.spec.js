@@ -955,6 +955,8 @@ test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
     const mBox = await menue.boundingBox();
     expect(mBox.y + mBox.height).toBeLessThanOrEqual(hBox.y + 1);
     await expect(root.locator('button', { hasText: 'Home' })).toHaveCount(0);
+    const gBox = await root.locator('button', { hasText: '← Gruppe' }).boundingBox();
+    expect(Math.abs(gBox.y - mBox.y)).toBeLessThanOrEqual(2); // in derselben Zeile
     await menue.click();
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
   });
@@ -1003,6 +1005,10 @@ test.describe('Marathon fortsetzen', () => {
     await starte(page, 'marathon', 'tap');
     await antworteRichtig(page);
     const vorher = await stand(page);
+    // Gesichert ist schon nach der Antwort, nicht erst beim Entladen der Seite.
+    const gesichert = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_marathon')));
+    expect({ correct: gesichert.correct, qCount: gesichert.qCount, display: gesichert.q && gesichert.q.display })
+      .toEqual({ correct: vorher.correct, qCount: vorher.qCount, display: vorher.display });
     await page.reload();
     await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
     await page.click('#weiter-btn');
@@ -1063,5 +1069,64 @@ test.describe('Marathon fortsetzen', () => {
     await page.reload();
     await page.click('#weiter-btn');
     expect((await stand(page)).correct).toBe(0);
+  });
+});
+
+test.describe('Marathon fortsetzen: Randfälle', () => {
+  test('Neuladen in der Rückmeldephase: nach „Weiter“ kommt eine neue Aufgabe, der Stand bleibt', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await antworteFalsch(page);
+    const vorher = await page.evaluate(() => ({ lives: game.lives, qCount: game.qCount, wrong: game.wrong }));
+    await page.reload();
+    await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
+    await page.click('#weiter-btn');
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered && !!game.q)).toBe(true);
+    const nachher = await page.evaluate(() => ({ lives: game.lives, qCount: game.qCount, wrong: game.wrong }));
+    expect(nachher).toEqual(vorher);
+    await expect(page.locator('#question-text')).toHaveText(/= \?$/);
+  });
+
+  test('Letztes Leben verloren und App sofort beendet: beim Start kommt das Ergebnis mit den XP', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.click('#choice-' + idx);
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+    const xpVorher = await page.evaluate(() => state.xp);
+    const xpRunde = await page.evaluate(() => game.xpEarned);
+    expect(xpRunde).toBeGreaterThan(0);
+    await page.evaluate(() => { game.lives = 1; renderLives(); });
+    await antworteFalsch(page);
+    await page.reload(); // vor dem Ergebnis (2 s)
+    await expect(page.locator('#screen-results')).toHaveClass(/active/);
+    expect(await page.evaluate(() => state.xp)).toBeGreaterThanOrEqual(xpVorher + xpRunde);
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+
+  test('Startet ein anderer Modus, ist der gesicherte Marathon weg', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    // Ein Weg in ein anderes Spiel ohne „Runde beenden“ (z. B. eine Challenge): direkt starten.
+    await page.evaluate(() => { game.active = false; startGame('blitz'); });
+    await expect.poll(() => page.evaluate(() => game.mode === 'blitz' && game.active)).toBe(true);
+    await page.click('#runde-beenden-btn');
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  });
+
+  test('Kaputter Speicherinhalt: die App startet normal und räumt ihn weg', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('henry_marathon', '{kaputt'));
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
+  });
+
+  test('Eintippen: ein halb getippter Wert wird nicht übernommen, das Feld ist nach „Weiter“ leer', async ({ page }) => {
+    await starte(page, 'marathon', 'type');
+    await page.keyboard.type('1');
+    await page.reload();
+    await page.click('#weiter-btn');
+    await expect(page.locator('#type-answer-input')).toHaveValue('');
+    await expect(page.locator('#type-answer-input')).toBeFocused();
   });
 });
