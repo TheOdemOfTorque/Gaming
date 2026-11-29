@@ -1130,3 +1130,48 @@ test.describe('Marathon fortsetzen: Randfälle', () => {
     await expect(page.locator('#type-answer-input')).toBeFocused();
   });
 });
+
+test.describe('Marathon fortsetzen: nach dem Code-Review', () => {
+  test('Beim Fortsetzen sagt die Pause, dass der Marathon wartet, mit Fragenzahl', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.click('#choice-' + idx);
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+    await page.reload();
+    await expect(page.locator('#pause-panel')).toContainText('Dein Marathon wartet');
+    await expect(page.locator('#pause-panel')).toContainText('Frage 2');
+  });
+
+  test('Eintippen: vor „Weiter“ getippte Ziffern landen nicht im Antwortfeld', async ({ page }) => {
+    await starte(page, 'marathon', 'type');
+    await page.reload();
+    await expect(page.locator('#weiter-btn')).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).not.toBe('type-answer-input');
+    await page.keyboard.type('4');
+    await page.click('#weiter-btn');
+    await expect(page.locator('#type-answer-input')).toHaveValue('');
+  });
+
+  test('Fortgesetzter Lauf bringt beim Game Over seine XP mit', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.click('#choice-' + idx);
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+    const xpRunde = await page.evaluate(() => game.xpEarned);
+    await page.reload();
+    const xpVorher = await page.evaluate(() => state.xp);
+    await page.click('#weiter-btn');
+    await page.evaluate(() => { game.lives = 1; renderLives(); });
+    await antworteFalsch(page);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    expect(await page.evaluate(() => state.xp)).toBeGreaterThanOrEqual(xpVorher + xpRunde);
+  });
+
+  test('„Alle Daten zurücksetzen“ löscht auch den gesicherten Marathon', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    page.on('dialog', d => d.accept());
+    await page.evaluate(() => resetAll());
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
+  });
+});
