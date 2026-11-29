@@ -79,11 +79,11 @@ for (const weg of ['spaeter', 'beenden']) {
     await page.evaluate((w) => {
       selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans));
       if (w === 'spaeter') { pauseMarathon(); spaeterMarathon(); } else { quitGame(); }
-      state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; state.trainingConfig.rechenart = 'mult';
-      startGame('training', [7]);
+      // Blitz: eine zweite nextQuestion zöge sicher eine andere Aufgabe (keine direkte Wiederholung).
+      startGame('blitz');
     }, weg);
     expect(idx).toBeGreaterThanOrEqual(0);
-    await expect.poll(() => page.evaluate(() => game.mode === 'training' && !!game.q)).toBe(true);
+    await expect.poll(() => page.evaluate(() => game.mode === 'blitz' && !!game.q)).toBe(true);
     const erste = await page.evaluate(() => game.q.display);
     await page.waitForTimeout(2600);
     expect(await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }))).toEqual({ display: erste, qCount: 0 });
