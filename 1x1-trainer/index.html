@@ -518,6 +518,8 @@
     .game-frame { flex: 1; width: 100%; height: 100%; border: 0; background: #0d0d2b; }
   
     /* Zurück-Knopf oben (#45): ohne Scrollen erreichbar, auch unter der iPhone-Kamera-Aussparung. */
+    .nav-oben { align-self: stretch; display: flex; justify-content: space-between; gap: 8px; }
+    .zurueck-oben-menue { width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
     .zurueck-oben { align-self: flex-start; width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
 
     /* Kacheln vor dem Sternenhimmel sind deckend (#46): dieselben Farbtöne wie die bisherigen
@@ -713,6 +715,7 @@
 
 <!-- RESULTS -->
 <div id="screen-results" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zum Menü</button>
   <div class="results-hero">
     <span class="results-emoji" id="results-emoji">🎉</span>
     <div class="results-title" id="results-title">Super gemacht!</div>
@@ -744,7 +747,6 @@
   <div class="divider"></div>
   <div class="results-btns">
     <button class="btn btn-primary" id="results-again-btn" onclick="playAgain()">🔄 Nochmal spielen</button>
-    <button class="btn btn-secondary" onclick="showScreen('home')">🏠 Zum Menü</button>
   </div>
 </div>
 
@@ -948,7 +950,10 @@
 
 <!-- MULTIPLAYER LEADERBOARD SCREEN -->
 <div id="screen-mp-leaderboard" class="screen">
-  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
+  <div class="nav-oben">
+    <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
+    <button class="btn btn-secondary zurueck-oben-menue" onclick="showScreen('home')">🏠 Menü</button>
+  </div>
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste heute</h1>
   </div>
@@ -970,7 +975,6 @@
   <div class="spacer"></div>
   <button class="btn btn-primary mt-8" onclick="startBlitz()">Nochmal ⚡</button>
   <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#332568;border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
-  <button class="btn btn-secondary mt-8" onclick="showScreen('home')" style="max-width:180px">🏠 Home</button>
 </div>
 
 <!-- CHALLENGE SENDEN -->
@@ -1294,10 +1298,10 @@ const APP_VERSION = '2.13'; // Anzeigeversion in Einstellungen — bei Releases 
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
   { version: '2.13', date: '2026-11-28', entries: [
-    '🆕 Marathon: Pause-Knopf zum Verschnaufen',
+    '🆕 Marathon: Pause und später weiterspielen',
     '⚡ Blitz: große Uhr, grün, gelb, rot',
     '⚡ Falsch? Die Lösung steht in Grün da',
-    '⚡ Zurück-Knopf jetzt oben',
+    '⚡ Zurück-Knopf jetzt immer oben',
     '⚡ Kacheln besser lesbar vor den Sternen',
   ]},
   { version: '2.12', date: '2026-11-15', entries: [
@@ -3076,6 +3080,14 @@ function _doStartGame(mode, reihen, inputType) {
                    : state.trainingConfig).rechenart || 'mult';
            })() };
 
+  richteSpielAnzeigeEin(mode, reihen);
+  showScreen('game');
+  nextQuestion();
+  if (mode === 'blitz') startTimer();
+}
+
+// Modus-Zeile, Uhr, Leben, Pause-Knopf und Punkte für das aktuelle `game` einrichten.
+function richteSpielAnzeigeEin(mode, reihen) {
   const rechenartLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
   const rechenartSuffix = ' · ' + rechenartLabels[game.rechenart];
   const modeLabels = { blitz:'⚡ Blitz-Modus', turnier:'🏃 Marathon', training:'📚 Training' };
@@ -3101,10 +3113,39 @@ function _doStartGame(mode, reihen, inputType) {
     timerWrap.style.display = 'none';
     livesWrap.style.display = 'none';
   }
-  document.getElementById('game-xp-live').textContent = '+0';
+  document.getElementById('game-xp-live').textContent = '+' + (game.xpEarned || 0);
+}
+
+// ── MARATHON SICHERN UND FORTSETZEN ────────────────────
+// marathonSicherung/marathonWiederherstellen in logic.js. Eigener Schlüssel, damit der
+// Spielstand (henry_einmaleins) und seine Migrationen unberührt bleiben.
+const MARATHON_SCHLUESSEL = 'henry_marathon';
+
+function sichereMarathon() {
+  const s = marathonSicherung(game);
+  try {
+    if (s) localStorage.setItem(MARATHON_SCHLUESSEL, JSON.stringify(s));
+    else localStorage.removeItem(MARATHON_SCHLUESSEL);
+  } catch {}
+}
+
+function loescheMarathon() {
+  try { localStorage.removeItem(MARATHON_SCHLUESSEL); } catch {}
+}
+
+// Beim App-Start: gesicherten Marathon pausiert wieder aufnehmen. Liefert true, wenn ja.
+function setzeMarathonFort() {
+  let g = null;
+  try { g = marathonWiederherstellen(JSON.parse(localStorage.getItem(MARATHON_SCHLUESSEL))); } catch {}
+  if (!g) { loescheMarathon(); return false; }
+  game = g;
+  richteSpielAnzeigeEin('turnier', null);
+  renderCombo();
   showScreen('game');
-  nextQuestion();
-  if (mode === 'blitz') startTimer();
+  if (game.q) zeigeFrage(game.q);
+  document.getElementById('question-progress').textContent = `Frage ${game.qCount + 1}`;
+  document.getElementById('screen-game').classList.add('pausiert');
+  return true;
 }
 
 function startTimer() {
@@ -3133,6 +3174,7 @@ function pauseMarathon() {
   tastaturSchliessen();
   document.getElementById('screen-game').classList.add('pausiert');
   document.getElementById('weiter-btn').focus();
+  sichereMarathon();
 }
 
 function weiterMarathon() {
@@ -3154,8 +3196,12 @@ function nextQuestion() {
 
   game.answered = false;
   game.q = makeQuestion();
-  const q = game.q;
+  zeigeFrage(game.q);
+  if (game.mode === 'turnier') sichereMarathon();
+}
 
+// Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
+function zeigeFrage(q) {
   const qt = document.getElementById('question-text');
   qt.textContent = q.display; qt.classList.remove('loesung');
   document.getElementById('feedback-text').textContent = '';
@@ -3289,6 +3335,7 @@ function processAnswer(ok, xpX, xpY) {
 
   game.qCount++;
   renderCombo();
+  if (game.mode === 'turnier') sichereMarathon();
 
   if (game.mode === 'turnier' && game.lives <= 0) {
     // Die Lösung bleibt auch beim letzten Leben lesbar (#44); pausieren geht nicht mehr (#43).
@@ -3321,6 +3368,7 @@ function renderCombo() {
 }
 
 function quitGame() {
+  if (game.mode === 'turnier') loescheMarathon();
   game.active = false;
   game.pausiert = false;
   document.getElementById('screen-game').classList.remove('pausiert');
@@ -3352,6 +3400,7 @@ function endGame(reason) {
   _challengeConfig = null;
   if (!game.active) return;
   game.active = false;
+  if (game.mode === 'turnier') loescheMarathon();
   tastaturSchliessen();
   if (game.timer) { clearInterval(game.timer); game.timer = null; }
 
@@ -4811,7 +4860,7 @@ window.addEventListener('load', () => {
   document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
   if (!state.name) {
     showScreen('name');
-  } else {
+  } else if (!setzeMarathonFort()) {
     showScreen('home');
   }
 

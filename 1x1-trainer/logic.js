@@ -878,6 +878,43 @@ function loesungsText(q) {
   return `${ohneFrage} ${q.ans}`;
 }
 
+// ── MARATHON FORTSETZEN ────────────────────────────────
+// Ein laufender Marathon wird im Gerät gesichert, damit das Kind nach dem Verlassen der App
+// (iOS beendet PWAs im Hintergrund) dort weiterspielt. Nur Zahlen und die offene Aufgabe.
+var MARATHON_SICHERUNG_VERSION = 1;
+var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarned', 'qCount'];
+
+function marathonSicherung(game) {
+  if (!game || game.mode !== 'turnier' || !game.active || !(game.lives > 0)) return null;
+  const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart };
+  MARATHON_ZAHLEN.forEach(k => { s[k] = game[k]; });
+  s.lives = game.lives;
+  // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
+  s.q = game.answered ? null : (game.q || null);
+  return s;
+}
+
+function marathonWiederherstellen(s) {
+  if (!s || typeof s !== 'object' || s.v !== MARATHON_SICHERUNG_VERSION || s.mode !== 'turnier') return null;
+  if (!MARATHON_ZAHLEN.every(k => Number.isInteger(s[k]) && s[k] >= 0)) return null;
+  if (!Number.isInteger(s.lives) || s.lives < 1 || s.lives > 3) return null;
+  if (s.inputType !== 'tap' && s.inputType !== 'type') return null;
+  if (['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0) return null;
+  let q = null;
+  if (s.q != null) {
+    const f = s.q;
+    const ok = f && typeof f.display === 'string' && Number.isInteger(f.ans) && Number.isInteger(f.a) &&
+      Number.isInteger(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
+    if (!ok) return null;
+    q = f;
+  }
+  const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {},
+                 lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
+                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null };
+  MARATHON_ZAHLEN.forEach(k => { game[k] = s[k]; });
+  return game;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -900,7 +937,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }
