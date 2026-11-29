@@ -518,6 +518,10 @@
     .game-frame { flex: 1; width: 100%; height: 100%; border: 0; background: #0d0d2b; }
   
     /* Zurück-Knopf oben (#45): ohne Scrollen erreichbar, auch unter der iPhone-Kamera-Aussparung. */
+    .marathon-wartet { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; border-color: rgba(59,130,246,0.6); }
+    .marathon-wartet-text { font-weight: 800; font-size: 1rem; text-align: center; }
+    .marathon-wartet-stand { font-size: 0.9rem; text-align: center; color: rgba(255,255,255,0.8); white-space: nowrap; margin-top: -6px; }
+    .marathon-wartet-btn { background: linear-gradient(135deg, #3B82F6, #1D4ED8); box-shadow: none; }
     .nav-oben { align-self: stretch; display: flex; justify-content: space-between; gap: 8px; }
     .zurueck-oben-menue { width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
     .zurueck-oben { align-self: flex-start; width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
@@ -601,6 +605,11 @@
         <span id="stat-diamonds">💎 0</span>
       </div>
     </div>
+  </div>
+  <div class="card marathon-wartet" id="marathon-wartet" style="display:none">
+    <div class="marathon-wartet-text">🏃 Dein Marathon wartet</div>
+    <div class="marathon-wartet-stand" id="marathon-wartet-stand"></div>
+    <button class="btn btn-primary marathon-wartet-btn" id="marathon-weiter-btn" onclick="marathonWeiterspielen()">▶ Weiterspielen</button>
   </div>
   <div class="card level-card">
     <div class="level-header">
@@ -708,6 +717,7 @@
     <div class="pause-titel">⏸ Pause</div>
     <div class="pause-text" id="pause-text">Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.</div>
     <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
+    <button class="btn btn-secondary mt-8" id="spaeter-btn" onclick="spaeterMarathon()">⏭ Später weiterspielen</button>
   </div>
   <div class="spacer"></div>
   <button class="btn btn-secondary mt-12" id="runde-beenden-btn" onclick="quitGame()" style="max-width:200px;padding:10px;font-size:0.9rem">✕ Runde beenden</button>
@@ -2525,6 +2535,7 @@ function resetAll() {
 
 // ── HOME UI ────────────────────────────────────────────
 function updateHomeUI() {
+  zeigeWartendenMarathon();
   const info = getLevelInfo(state.xp);
   document.getElementById('home-avatar').textContent     = info.avatar;
   document.getElementById('stat-level').textContent      = info.level;
@@ -3059,8 +3070,9 @@ function formatReihenLabel(reihen, settings) {
 }
 
 function _doStartGame(mode, reihen, inputType) {
-  // Ein neues Spiel ersetzt einen gesicherten Marathon (ein neuer Marathon sichert sich gleich selbst).
-  loescheMarathon();
+  // Ein neuer Marathon ersetzt einen wartenden (er sichert sich gleich selbst); andere Spiele
+  // lassen ihn stehen, er wartet auf der Startseite.
+  if (mode === 'turnier') loescheMarathon();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   // Training-Modus: reihen muss ein Array sein. Fallback: scalar → [scalar] (BC für ggf. übersehene Callsites).
   if (mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
@@ -3134,6 +3146,44 @@ function sichereMarathon() {
 
 function loescheMarathon() {
   try { localStorage.removeItem(MARATHON_SCHLUESSEL); } catch {}
+}
+
+// Liest die Sicherung; eine ungültige wird weggeräumt. Liefert das rohe Objekt oder null.
+function leseMarathonSicherung() {
+  let roh = null, s = null;
+  try { roh = localStorage.getItem(MARATHON_SCHLUESSEL); s = JSON.parse(roh); } catch {}
+  if (roh !== null && !marathonWiederherstellen(s)) { loescheMarathon(); return null; }
+  return s;
+}
+
+// Karte „Dein Marathon wartet“ auf der Startseite (nach „Später“).
+function zeigeWartendenMarathon() {
+  const karte = document.getElementById('marathon-wartet');
+  const g = marathonWiederherstellen(leseMarathonSicherung());
+  if (!g || g.lives === 0) { karte.style.display = 'none'; return; }
+  document.getElementById('marathon-wartet-stand').textContent = `Frage ${g.qCount + 1} · ${'❤️'.repeat(g.lives)}`;
+  karte.style.display = '';
+}
+
+// „Später“ in der Pause: Lauf gesichert lassen, zur Startseite. Der nächste App-Start öffnet
+// dann die Startseite mit der Karte statt der Pause.
+function spaeterMarathon() {
+  if (game.mode !== 'turnier' || !game.pausiert) return;
+  sichereMarathon();
+  try {
+    const s = JSON.parse(localStorage.getItem(MARATHON_SCHLUESSEL));
+    if (s) { s.spaeter = true; localStorage.setItem(MARATHON_SCHLUESSEL, JSON.stringify(s)); }
+  } catch {}
+  game.active = false;
+  game.pausiert = false;
+  document.getElementById('screen-game').classList.remove('pausiert');
+  tastaturSchliessen();
+  showScreen('home');
+}
+
+// „Weiterspielen“ auf der Startseite: im Klick fortsetzen, damit iOS die Tastatur öffnet.
+function marathonWeiterspielen() {
+  if (setzeMarathonFort() && game.active && game.pausiert) weiterMarathon();
 }
 
 // Beim App-Start: gesicherten Marathon pausiert wieder aufnehmen. Liefert true, wenn ja.
@@ -4871,7 +4921,7 @@ window.addEventListener('load', () => {
   document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
   if (!state.name) {
     showScreen('name');
-  } else if (!setzeMarathonFort()) {
+  } else if (!(marathonSofortOeffnen(leseMarathonSicherung()) && setzeMarathonFort())) {
     showScreen('home');
   }
 

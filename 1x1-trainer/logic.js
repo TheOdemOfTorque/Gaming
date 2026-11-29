@@ -919,6 +919,13 @@ function marathonWiederherstellen(s) {
   return game;
 }
 
+// Beim App-Start den Marathon sofort (pausiert) öffnen? Nicht nach „Später“; dann wartet er
+// als Karte auf der Startseite. Ist das letzte Leben schon verloren, wird das Ergebnis immer nachgeholt.
+function marathonSofortOeffnen(s) {
+  if (!marathonWiederherstellen(s)) return false;
+  return !s.spaeter || s.lives === 0;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -941,7 +948,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }
