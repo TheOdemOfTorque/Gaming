@@ -95,3 +95,15 @@ for (const modus of ['blitz', 'training']) {
     expect(await page.evaluate(() => state.xp)).toBe(vorher);
   });
 }
+
+test('Letztes Leben verloren, dann sofort „Runde beenden“: volle XP und Ergebnis, nicht die Hälfte', async ({ page }) => {
+  await starte(page, 'marathon');
+  await richtig(page, 3);
+  const { vorher, runde } = await page.evaluate(() => ({ vorher: state.xp, runde: game.xpEarned }));
+  await page.evaluate(() => { game.lives = 1; renderLives(); });
+  const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
+  await page.click('#choice-' + idx);
+  await page.click('#runde-beenden-btn'); // innerhalb der 2 s bis zum Ergebnis
+  await expect(page.locator('#screen-results')).toHaveClass(/active/);
+  expect(await page.evaluate(() => state.xp)).toBe(vorher + runde);
+});
