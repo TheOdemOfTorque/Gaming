@@ -1103,17 +1103,6 @@ test.describe('Marathon fortsetzen: Randfälle', () => {
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
   });
 
-  test('Startet ein anderer Modus, ist der gesicherte Marathon weg', async ({ page }) => {
-    await starte(page, 'marathon', 'tap');
-    await page.click('#pause-btn');
-    // Ein Weg in ein anderes Spiel ohne „Runde beenden“ (z. B. eine Challenge): direkt starten.
-    await page.evaluate(() => { game.active = false; startGame('blitz'); });
-    await expect.poll(() => page.evaluate(() => game.mode === 'blitz' && game.active)).toBe(true);
-    await page.click('#runde-beenden-btn');
-    await page.reload();
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
-  });
-
   test('Kaputter Speicherinhalt: die App startet normal und räumt ihn weg', async ({ page }) => {
     await page.evaluate(() => localStorage.setItem('henry_marathon', '{kaputt'));
     await page.reload();
@@ -1173,5 +1162,93 @@ test.describe('Marathon fortsetzen: nach dem Code-Review', () => {
     page.on('dialog', d => d.accept());
     await page.evaluate(() => resetAll());
     expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
+  });
+});
+
+// ── Marathon: „Später“ statt Zwang (Marcos Entscheidung, 29.11.) ────────────
+
+test.describe('Marathon: Später', () => {
+  async function laufMitEinerAntwort(page, inputMode = 'tap') {
+    await starte(page, 'marathon', inputMode);
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    if (inputMode === 'tap') await page.click('#choice-' + idx);
+    else { await page.keyboard.type(String(await page.evaluate(() => game.q.ans))); }
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+    return page.evaluate(() => ({ display: game.q.display, correct: game.correct, qCount: game.qCount, lives: game.lives }));
+  }
+  const karte = (page) => page.locator('#marathon-wartet');
+
+  test('Nach dem App-Start: „Später“ führt zur Startseite, dort wartet der Marathon', async ({ page }) => {
+    await laufMitEinerAntwort(page);
+    await page.reload();
+    await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
+    await page.click('#spaeter-btn');
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(karte(page)).toBeVisible();
+    await expect(karte(page)).toContainText('Dein Marathon wartet');
+    await expect(karte(page)).toContainText('Frage 2');
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).not.toBeNull();
+  });
+
+  test('„Weiterspielen“ auf der Startseite: dieselbe Aufgabe, gleicher Stand, sofort spielbar', async ({ page }) => {
+    const vorher = await laufMitEinerAntwort(page);
+    await page.click('#pause-btn');
+    await page.click('#spaeter-btn');
+    await page.click('#marathon-weiter-btn');
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    await expect(page.locator('#screen-game')).not.toHaveClass(/pausiert/);
+    await expect(page.locator('#question-text')).toHaveText(vorher.display);
+    const nachher = await page.evaluate(() => ({ display: game.q.display, correct: game.correct, qCount: game.qCount, lives: game.lives }));
+    expect(nachher).toEqual(vorher);
+    await expect(karte(page)).toBeHidden();
+  });
+
+  test('Eintippen: nach „Weiterspielen“ hat das Antwortfeld den Fokus', async ({ page }) => {
+    await laufMitEinerAntwort(page, 'type');
+    await page.click('#pause-btn');
+    await page.click('#spaeter-btn');
+    await page.click('#marathon-weiter-btn');
+    await expect(page.locator('#type-answer-input')).toBeFocused();
+  });
+
+  test('Nach „Später“ öffnet der nächste App-Start die Startseite mit der Karte, nicht die Pause', async ({ page }) => {
+    await laufMitEinerAntwort(page);
+    await page.click('#pause-btn');
+    await page.click('#spaeter-btn');
+    await page.reload();
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(karte(page)).toBeVisible();
+  });
+
+  test('Training oder Blitz dazwischen: der Marathon wartet weiter', async ({ page }) => {
+    await laufMitEinerAntwort(page);
+    await page.click('#pause-btn');
+    await page.click('#spaeter-btn');
+    await starte(page, 'blitz', 'tap');
+    await page.click('#runde-beenden-btn');
+    await expect(karte(page)).toBeVisible();
+    await page.reload();
+    await expect(karte(page)).toBeVisible();
+  });
+
+  test('Ein neuer Marathon ersetzt den wartenden', async ({ page }) => {
+    await laufMitEinerAntwort(page);
+    await page.click('#pause-btn');
+    await page.click('#spaeter-btn');
+    await starte(page, 'marathon', 'tap');
+    expect(await page.evaluate(() => ({ correct: game.correct, qCount: game.qCount }))).toEqual({ correct: 0, qCount: 0 });
+    await page.click('#runde-beenden-btn');
+    await expect(karte(page)).toBeHidden();
+  });
+
+  test('Ohne gespeicherten Marathon gibt es keine Karte', async ({ page }) => {
+    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(karte(page)).toBeHidden();
+  });
+
+  test('Auch die normale Pause hat „Später“', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    await expect(page.locator('#spaeter-btn')).toBeVisible();
   });
 });

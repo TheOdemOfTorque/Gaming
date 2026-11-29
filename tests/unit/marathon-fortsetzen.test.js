@@ -1,6 +1,6 @@
 // Marathon nach dem Verlassen der App fortsetzen (Marcos Wunsch, 29.11.2026).
 // Sicherung und Wiederherstellung sind reine Funktionen in logic.js.
-const { marathonSicherung, marathonWiederherstellen } = require('../../1x1-trainer/logic.js');
+const { marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen } = require('../../1x1-trainer/logic.js');
 
 const FRAGE = { a: 7, b: 8, rechenart: 'mult', ans: 56, display: '7 × 8 = ?', choices: [56, 54, 63, 48] };
 
@@ -90,5 +90,24 @@ describe('marathonWiederherstellen', () => {
     ['unbekannte Eingabeart', { ...marathonSicherung(laufenderMarathon()), inputType: 'stift' }],
   ])('%s → null', (_, s) => {
     expect(marathonWiederherstellen(s)).toBeNull();
+  });
+});
+
+describe('marathonSofortOeffnen', () => {
+  test('gültige Sicherung ohne „Später“ → beim App-Start sofort öffnen', () => {
+    expect(marathonSofortOeffnen(marathonSicherung(laufenderMarathon()))).toBe(true);
+  });
+  test('nach „Später“ → nur die Karte auf der Startseite', () => {
+    expect(marathonSofortOeffnen({ ...marathonSicherung(laufenderMarathon()), spaeter: true })).toBe(false);
+  });
+  test('letztes Leben verloren → sofort (Ergebnis nachholen), auch nach „Später“ unmöglich', () => {
+    expect(marathonSofortOeffnen(marathonSicherung(laufenderMarathon({ lives: 0, answered: true })))).toBe(true);
+  });
+  test('ungültig → false', () => {
+    expect(marathonSofortOeffnen(null)).toBe(false);
+    expect(marathonSofortOeffnen({ v: 2 })).toBe(false);
+  });
+  test('„Später“ übersteht die Wiederherstellung nicht als Pause-Grund', () => {
+    expect(marathonWiederherstellen({ ...marathonSicherung(laufenderMarathon()), spaeter: true })).not.toBeNull();
   });
 });
