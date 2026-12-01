@@ -227,7 +227,6 @@
     .training-reihe-btn.mastered     { border-color: rgba(16,185,129,0.6); }
     .training-reihe-btn.selected     { background: rgba(108,99,255,0.28); border-color: #6C63FF; box-shadow: 0 0 0 2px rgba(108,99,255,0.45); }
     .training-reihe-btn.selected::before { content: '✓'; position: absolute; top: 6px; right: 8px; color: #c4b5fd; font-weight: 900; font-size: 1.05rem; }
-    .training-reihe-btn.disabled-by-alle { opacity: 0.4; pointer-events: none; }
     /* RECHENART-TOGGLE (alle Modi) */
     .rechenart-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
     .rechenart-btn {
@@ -2631,6 +2630,7 @@ function getReiheColorClass(i) {
 }
 
 function showTrainingPicker() {
+  state.trainingConfig = reihenAuswahlNormalisieren(state.trainingConfig);
   const cfg = state.trainingConfig;
   const globalR = state.settings.rechenart || 'both';
   document.getElementById('training-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
@@ -2668,12 +2668,10 @@ function showTrainingPicker() {
     if (multMastered && divMastered) classes.push('mastered');
     else if (multPlayed || divPlayed) classes.push('has-progress');
     if (selected)         classes.push('selected');
-    if (cfg.alleReihen)   classes.push('disabled-by-alle');
 
     const btn = document.createElement('button');
     btn.dataset.reihe = i;
     btn.className = classes.join(' ');
-    btn.disabled = cfg.alleReihen;
     btn.innerHTML = `<div style="font-weight:800;font-size:0.95rem">${i}er-Reihe</div>
       <div style="font-size:0.62rem;color:rgba(255,255,255,0.45)">${multText}</div>
       <div style="font-size:0.62rem;color:rgba(255,255,255,0.45)">${divText}</div>`;
@@ -2693,7 +2691,7 @@ function updateTrainingSelectionInfo() {
   if (cfg.alleReihen) {
     info.textContent  = 'Alle Reihen gemischt';
     info.style.color  = '#c4b5fd';
-    clear.style.display = 'inline-block';
+    clear.style.display = 'none'; // schon der Ausgangszustand
   } else if (cfg.reihen.length === 0) {
     info.textContent  = 'Eine, mehrere oder alle Reihen:';
     info.style.color  = 'rgba(255,255,255,0.55)';
@@ -2710,28 +2708,19 @@ function updateTrainingSelectionInfo() {
   }
 }
 
+// „Auswahl löschen“ führt wie „Alle Reihen“ zurück zum Ausgangszustand (nie gar nichts gewählt).
 function clearTrainingSelection() {
-  const cfg = state.trainingConfig;
-  cfg.reihen = [];
-  cfg.alleReihen = false;
-  saveState();
-  showTrainingPicker();
+  toggleTrainingAlle();
 }
 
 function toggleTrainingAlle() {
-  const cfg = state.trainingConfig;
-  cfg.alleReihen = !cfg.alleReihen;
-  if (cfg.alleReihen) cfg.reihen = [];
+  state.trainingConfig = alleReihenWaehlen(state.trainingConfig);
   saveState();
   showTrainingPicker();
 }
 
 function toggleTrainingReihe(n) {
-  const cfg = state.trainingConfig;
-  cfg.alleReihen = false;
-  const idx = cfg.reihen.indexOf(n);
-  if (idx >= 0) cfg.reihen.splice(idx, 1);
-  else          cfg.reihen.push(n);
+  state.trainingConfig = reiheUmschalten(state.trainingConfig, n);
   saveState();
   showTrainingPicker();
 }
@@ -2785,6 +2774,7 @@ document.getElementById('training-modal').addEventListener('click', function(e) 
 
 // ── BLITZ-MODUS PICKER ─────────────────────────────────
 function showBlitzPicker() {
+  state.blitzConfig = reihenAuswahlNormalisieren(state.blitzConfig);
   const cfg = state.blitzConfig;
   const globalR = state.settings.rechenart || 'both';
   document.getElementById('blitz-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
@@ -2804,9 +2794,8 @@ function showBlitzPicker() {
     const btn = document.createElement('button');
     btn.className = 'blitz-reihe-btn' + (cfg.reihen.includes(i) ? ' selected' : '');
     btn.textContent = i + 'er';
-    btn.disabled = cfg.alleReihen;
-    btn.style.opacity = cfg.alleReihen ? '0.4' : '1';
-    btn.onclick = () => toggleBlitzReihe(i, btn);
+    // Auch bei „Alle Reihen“ antippbar: dann ist nur diese Reihe gewählt (reiheUmschalten).
+    btn.onclick = () => toggleBlitzReihe(i);
     grid.appendChild(btn);
   }
   updateBlitzStartBtn();
@@ -2823,34 +2812,15 @@ function selectBlitzRechenart(r) {
 }
 
 function toggleBlitzAlle() {
-  const cfg = state.blitzConfig;
-  cfg.alleReihen = !cfg.alleReihen;
-  if (cfg.alleReihen) cfg.reihen = [];
+  state.blitzConfig = alleReihenWaehlen(state.blitzConfig);
   saveState();
   showBlitzPicker();
 }
 
-function toggleBlitzReihe(n, btn) {
-  const cfg = state.blitzConfig;
-  cfg.alleReihen = false;
-  const idx = cfg.reihen.indexOf(n);
-  if (idx >= 0) {
-    cfg.reihen.splice(idx, 1);
-    btn.classList.remove('selected');
-  } else {
-    if (cfg.reihen.length >= 4) {
-      const oldest = cfg.reihen.shift();
-      document.querySelectorAll('#blitz-reihe-grid .blitz-reihe-btn').forEach(b => {
-        if (b.textContent === oldest + 'er') b.classList.remove('selected');
-      });
-    }
-    cfg.reihen.push(n);
-    btn.classList.add('selected');
-  }
+function toggleBlitzReihe(n) {
+  state.blitzConfig = reiheUmschalten(state.blitzConfig, n, 4);
   saveState();
-  document.getElementById('blitz-alle-icon').textContent = '☐';
-  document.getElementById('blitz-alle-btn').classList.remove('selected');
-  updateBlitzStartBtn();
+  showBlitzPicker();
 }
 
 function updateBlitzStartBtn() {

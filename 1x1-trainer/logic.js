@@ -933,6 +933,30 @@ function xpBeimBeenden(xpVerdient) {
   return Math.floor(xpVerdient / 2);
 }
 
+// ── REIHEN-AUSWAHL (Blitz und Training) ────────────────
+// Nie leer: keine einzelne Reihe heißt „Alle Reihen“. Bei „Alle Reihen“ wählt das Antippen
+// einer Reihe nur diese (ein Klick). maxAnzahl (Blitz: 4) verdrängt die älteste.
+function reiheUmschalten(cfg, n, maxAnzahl) {
+  const reihen = cfg.alleReihen ? [] : (cfg.reihen || []).slice();
+  const i = reihen.indexOf(n);
+  if (i >= 0) reihen.splice(i, 1);
+  else {
+    if (maxAnzahl && reihen.length >= maxAnzahl) reihen.shift();
+    reihen.push(n);
+  }
+  return Object.assign({}, cfg, { reihen, alleReihen: reihen.length === 0 });
+}
+
+function alleReihenWaehlen(cfg) {
+  return Object.assign({}, cfg, { reihen: [], alleReihen: true });
+}
+
+function reihenAuswahlNormalisieren(cfg) {
+  const reihen = Array.isArray(cfg.reihen) ? cfg.reihen : [];
+  if (cfg.alleReihen || reihen.length === 0) return Object.assign({}, cfg, { reihen: [], alleReihen: true });
+  return cfg;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -955,7 +979,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }
