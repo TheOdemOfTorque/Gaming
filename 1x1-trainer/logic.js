@@ -755,7 +755,9 @@ function buildChallengePayload(state, score, correctCount, targetNickname) {
     reihenConfig: {
       alleReihen: state.blitzConfig.alleReihen,
       reihen: state.blitzConfig.reihen,
-      rechenart: state.blitzConfig.rechenart,
+      // Tatsächlich gespielte Rechenart: eine feste Einstellung (nur × oder nur ÷) geht vor.
+      rechenart: (state.settings && state.settings.rechenart && state.settings.rechenart !== 'both')
+        ? state.settings.rechenart : state.blitzConfig.rechenart,
     },
   };
 }
@@ -892,6 +894,7 @@ function marathonSicherung(game) {
   const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart };
   MARATHON_ZAHLEN.forEach(k => { s[k] = game[k]; });
   s.lives = game.lives;
+  s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
   // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
   s.q = game.answered ? null : (game.q || null);
   return s;
@@ -904,6 +907,8 @@ function marathonWiederherstellen(s) {
   if (s.lives === 0 && s.q != null) return null;
   if (s.inputType !== 'tap' && s.inputType !== 'type') return null;
   if (['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0) return null;
+  const fehler = s.ersterFehlerNach;
+  if (fehler != null && !(Number.isInteger(fehler) && fehler >= 0)) return null;
   let q = null;
   if (s.q != null) {
     const f = s.q;
@@ -914,7 +919,8 @@ function marathonWiederherstellen(s) {
   }
   const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {},
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
-                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null };
+                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
+                 ersterFehlerNach: fehler == null ? null : fehler };
   MARATHON_ZAHLEN.forEach(k => { game[k] = s[k]; });
   return game;
 }
@@ -957,6 +963,28 @@ function reihenAuswahlNormalisieren(cfg) {
   return cfg;
 }
 
+// Trophäe „Alle Reihen trainiert“: jede Aufgabe (Reihe × Faktor) aller Reihen mindestens
+// einmal im Training beantwortet, richtig oder falsch.
+function alleAufgabenTrainiert(questionStats, settings) {
+  const maxR = getMaxReihe(settings);
+  for (let r = 1; r <= maxR; r++) {
+    const maxF = getMaxFactor(settings, r);
+    for (let f = 1; f <= maxF; f++) {
+      const qs = questionStats && questionStats[r] && questionStats[r][f];
+      if (!qs || ((qs.correct || 0) + (qs.wrong || 0)) === 0) return false;
+    }
+  }
+  return true;
+}
+
+// Trophäe „Perfekter Marathon“: die ersten 10 Aufgaben eines Marathons ohne Fehler.
+// ersterFehlerNach = Zahl der richtigen Antworten vor dem ersten Fehler (null: noch kein Fehler).
+function perfekterMarathon(game) {
+  if (!game || game.mode !== 'turnier') return false;
+  const fehlerfrei = game.ersterFehlerNach == null ? (game.wrong === 0 ? game.correct : 0) : game.ersterFehlerNach;
+  return fehlerfrei >= 10;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -979,7 +1007,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

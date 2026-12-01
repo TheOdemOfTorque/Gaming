@@ -19,7 +19,7 @@ describe('marathonSicherung', () => {
     expect(marathonSicherung(laufenderMarathon())).toEqual({
       v: 1, mode: 'turnier', inputType: 'tap', rechenart: 'mult',
       score: 46, correct: 4, wrong: 1, combo: 2, maxCombo: 3,
-      lives: 2, xpEarned: 30, qCount: 5, q: FRAGE,
+      lives: 2, xpEarned: 30, qCount: 5, q: FRAGE, ersterFehlerNach: null,
     });
   });
 
@@ -109,5 +109,24 @@ describe('marathonSofortOeffnen', () => {
   });
   test('„Später“ übersteht die Wiederherstellung nicht als Pause-Grund', () => {
     expect(marathonWiederherstellen({ ...marathonSicherung(laufenderMarathon()), spaeter: true })).not.toBeNull();
+  });
+});
+
+describe('Sicherung: erster Fehler (Trophäe „Perfekter Marathon“)', () => {
+  test('wird gesichert und wiederhergestellt', () => {
+    const g = marathonWiederherstellen(marathonSicherung(laufenderMarathon({ ersterFehlerNach: 12 })));
+    expect(g.ersterFehlerNach).toBe(12);
+  });
+  test('noch kein Fehler → null', () => {
+    const g = marathonWiederherstellen(marathonSicherung(laufenderMarathon({ wrong: 0, ersterFehlerNach: null })));
+    expect(g.ersterFehlerNach).toBeNull();
+  });
+  test('alte Sicherung ohne das Feld bleibt gültig', () => {
+    const s = marathonSicherung(laufenderMarathon());
+    delete s.ersterFehlerNach;
+    expect(marathonWiederherstellen(s)).not.toBeNull();
+  });
+  test('Unsinn im Feld macht die Sicherung ungültig', () => {
+    expect(marathonWiederherstellen({ ...marathonSicherung(laufenderMarathon()), ersterFehlerNach: -3 })).toBeNull();
   });
 });

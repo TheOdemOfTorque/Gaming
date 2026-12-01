@@ -682,7 +682,6 @@
   <div class="game-topbar">
     <div>
       <div class="game-score">🌟 <span id="game-xp-live">+0</span> XP</div>
-      <div id="game-punkte-label" style="font-size:0.7rem;color:rgba(255,255,255,0.7);margin-top:2px">Punkte</div>
     </div>
     <div id="game-lives-wrap">
       <div class="lives-row">
@@ -1078,6 +1077,7 @@
     <button class="btn btn-secondary mt-8" onclick="pickInputType('tap')">👆 Antippen</button>
     <button class="btn btn-secondary mt-8" onclick="pickInputType('type')">⌨️ Eintippen</button>
     <button class="btn btn-primary mt-8" onclick="pickInputType('random')">🎲 Zufall entscheiden</button>
+    <button class="btn btn-secondary mt-8" onclick="abbrechenEingabeart()">Abbrechen</button>
   </div>
 </div>
 
@@ -1270,7 +1270,7 @@ const ACHIEVEMENTS = [
   { id: 'combo10',     icon: '⚡', name: 'Unaufhaltbar',          desc: '10er-Combo erreicht' },
   { id: 'combo20',     icon: '💥', name: 'Unstoppable',           desc: '20er-Combo erreicht' },
   // ── Modi ──
-  { id: 'perfect',     icon: '💎', name: 'Perfektes Turnier',     desc: 'Turnier ohne Fehler' },
+  { id: 'perfect',     icon: '💎', name: 'Perfekter Marathon',    desc: 'Die ersten 10 Marathon-Aufgaben ohne Fehler' },
   { id: 'blitz30',     icon: '🚀', name: 'Blitzschnell',          desc: '30+ richtig im Blitz-Modus' },
   { id: 'blitz50',     icon: '🌠', name: 'Blitz-Meister',         desc: '50+ richtig im Blitz-Modus' },
   { id: 'typemaster',  icon: '⌨️', name: 'Tipp-Profi',           desc: 'Übung im Eintippen-Modus abgeschlossen' },
@@ -1287,7 +1287,7 @@ const ACHIEVEMENTS = [
   { id: 'level5',      icon: '🎖️', name: 'Halbzeit',             desc: 'Level 5 erreicht' },
   { id: 'level10',     icon: '👑', name: 'Legende',               desc: 'Level 10 erreicht' },
   // ── Reihen gemeistert ──
-  { id: 'allreihen',   icon: '📊', name: 'Alle Reihen trainiert', desc: 'Alle verfügbaren Reihen trainiert' },
+  { id: 'allreihen',   icon: '📊', name: 'Alle Reihen trainiert', desc: 'Jede Aufgabe aller Reihen einmal geübt' },
   { id: 'kleines1x1',  icon: '🏅', name: 'Kleines 1×1 Experte',  desc: 'Alle Reihen 1–10 gemeistert' },
   { id: 'grosses1x1',  icon: '🏆', name: 'Großes 1×1 Meister',   desc: 'Alle Reihen 1–20 gemeistert' },
   // ── Einzel-Reihen (1–20) ──
@@ -1765,7 +1765,7 @@ async function mpShowChallengeInbox() {
     list.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.4);padding:24px">Keine offenen Challenges</div>';
     return;
   }
-  const rechenartLabel = { mult: '×', div: '÷', both: '×÷' };
+  const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
   list.innerHTML = _pendingChallenges.map((c, i) => {
     const cfg = c.reihen_config || { alleReihen: true, rechenart: 'mult' };
     const reihenText = cfg.alleReihen ? 'alle Reihen' : `Reihen: ${(cfg.reihen||[]).join(', ')}`;
@@ -1813,12 +1813,15 @@ function mpShowChallengeResult(result) {
   rankEl.textContent = icon;
   // Bug 4: echte Nicknames statt hardcoded "Du" / "Gegner".
   const labels = formatChallengeResultLabels(state.mp && state.mp.nickname, result.theirNickname);
+  // Platz-Spalte wie in der Rangliste, damit die Werte unter den vier Überschriften stehen.
+  const meinPlatz  = result.result === 'won' ? '🥇' : result.result === 'tied' ? '🤝' : '🥈';
+  const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
     <tr style="font-weight:700;background:#261d54">
-      <td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myScore}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td>
+      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myScore}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirScore}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td>
+      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirScore}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
@@ -3036,6 +3039,27 @@ function startGame(mode, reihen = null) {
   _doStartGame(mode, reihen, im);
 }
 
+// Antwortart-Dialog verlassen: zurück zum Dialog des Modus, ohne Spiel. Eine angenommene
+// oder ausgehende Challenge wird verworfen wie bei „Runde beenden“.
+function abbrechenEingabeart() {
+  document.getElementById('input-type-modal').classList.remove('active');
+  tastaturSchliessen();
+  const warChallenge = !!(_challengeConfig || _outgoingChallengeTarget || (state.mp && state.mp._activeChallengeId));
+  Object.assign(state, resetActiveChallengeState(state));
+  _outgoingChallengeTarget = null;
+  _challengeConfig = null;
+  resetRNG();
+  saveState();
+  if (warChallenge) return;
+  if (_pendingMode === 'training') showTrainingPicker();
+  else if (_pendingMode === 'blitz') showBlitzPicker();
+  else if (_pendingMode === 'turnier') showTurnierPicker();
+}
+
+document.getElementById('input-type-modal').addEventListener('click', function(e) {
+  if (e.target === this) abbrechenEingabeart();
+});
+
 function pickInputType(type) {
   document.getElementById('input-type-modal').classList.remove('active');
   const resolved = type === 'random' ? (Math.random() < 0.5 ? 'tap' : 'type') : type;
@@ -3357,6 +3381,7 @@ function processAnswer(ok, xpX, xpY) {
     showFeedback(msgs[Math.floor(Math.random()*msgs.length)], '#10B981');
   } else {
     playWrong();
+    if (game.ersterFehlerNach == null) game.ersterFehlerNach = game.correct; // Trophäe „Perfekter Marathon“
     game.combo = 0; game.wrong++;
     // Nur Marathon hat Leben — Training motiviert nicht durch Game-Over, Blitz ist timer-bound.
     if (game.mode === 'turnier') { game.lives--; renderLives(); }
@@ -3485,6 +3510,7 @@ function endGame(reason) {
     const hsKey = game.rechenart === 'div' ? 'blitzDiv'
                 : game.rechenart === 'gemischt' ? 'blitzGemischt'
                 : 'blitz';
+    game.rekordVorher = state.highScores[hsKey] || 0; // fürs Ergebnis: „Neuer Rekord“
     if (game.correct > state.highScores[hsKey]) state.highScores[hsKey] = game.correct;
     if (game.correct > 0) {
       const entry = {
@@ -3615,7 +3641,7 @@ function checkAchievements() {
   give('combo5',     game.maxCombo >= 5);
   give('combo10',    game.maxCombo >= 10);
   give('combo20',    game.maxCombo >= 20);
-  give('perfect',    game.mode==='turnier' && game.wrong===0 && game.qCount===10);
+  give('perfect',    perfekterMarathon(game));
   give('blitz30',    game.mode==='blitz' && game.correct >= 30);
   give('blitz50',    game.mode==='blitz' && game.correct >= 50);
   give('typemaster', game.inputType==='type' && game.correct > 0);
@@ -3629,7 +3655,7 @@ function checkAchievements() {
   give('freezeused', (state.streakFreezeTotal || 0) >= 1);
   give('level5',     getLevelInfo(state.xp).level >= 5);
   give('level10',    getLevelInfo(state.xp).level >= 10);
-  give('allreihen',  trainedSet.size >= getMaxReihe(state.settings));
+  give('allreihen',  alleAufgabenTrainiert(state.questionStats, state.settings));
   give('kleines1x1', [1,2,3,4,5,6,7,8,9,10].every(i => areAllQuestionsMastered(i)));
   give('grosses1x1', Array.from({length:20},(_,i)=>i+1).every(i => areAllQuestionsMastered(i)));
   for (let i = 1; i <= 20; i++) {
@@ -3651,7 +3677,13 @@ function showResults(reason, leveledUp, newAchs) {
   } else if (reason === 'timeout') {
     emoji = game.correct>=40?'🚀':game.correct>=20?'⭐':'💪';
     title = game.correct>=40?(n?`Unglaublich, ${n}!`:'Unglaublich!'):game.correct>=20?'Klasse gemacht!':(n?`Gut geübt, ${n}!`:'Gut geübt!');
-    sub   = `Blitz-Modus · ${game.correct} richtig · Rekord: ${state.highScores.blitz}`;
+    // Rekord der gespielten Rechenart (endGame hat ihn schon aktualisiert), wie beim Marathon.
+    const hsKey = game.rechenart === 'div' ? 'blitzDiv' : game.rechenart === 'gemischt' ? 'blitzGemischt' : 'blitz';
+    const rekord = state.highScores[hsKey] || 0;
+    if (game.correct > 0 && game.correct > (game.rekordVorher || 0)) {
+      emoji = '🏆'; title = n ? `Neuer Rekord, ${n}! 🏆` : 'Neuer Rekord! 🏆';
+    }
+    sub   = `Blitz-Modus · ${game.correct} richtig · Rekord: ${Math.max(rekord, game.correct)}`;
   } else if (reason === 'no-lives') {
     if (game.mode === 'turnier') {
       // Marathon: jeder Run endet mit no-lives. Message basiert auf Anzahl geschaffter Fragen.
