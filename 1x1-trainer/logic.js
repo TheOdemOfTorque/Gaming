@@ -920,7 +920,9 @@ function marathonWiederherstellen(s) {
   const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {},
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
                  rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
-                 ersterFehlerNach: fehler == null ? null : fehler };
+                 // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
+                 // (sonst könnte „Perfekter Marathon“ zu Unrecht kommen).
+                 ersterFehlerNach: fehler != null ? fehler : (s.wrong > 0 ? 0 : null) };
   MARATHON_ZAHLEN.forEach(k => { game[k] = s[k]; });
   return game;
 }
