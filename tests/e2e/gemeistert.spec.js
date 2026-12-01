@@ -81,3 +81,27 @@ test('Trophäe „Ner-Reihe gemeistert“ beschreibt dieselbe Regel', async ({ p
   expect(desc).toMatch(/Jede Aufgabe/);
   expect(desc).not.toMatch(/perfekt/);
 });
+
+test('Reihen-Power und Training-Dialog sind sich nach „Runde beenden“ einig: die Reihe ist geübt', async ({ page }) => {
+  await page.evaluate(() => {
+    state.settings.inputMode = 'tap';
+    state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; state.trainingConfig.rechenart = 'mult';
+    saveState();
+  });
+  await page.click('.mode-card.training');
+  await page.click('#start-training-btn');
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+  await page.click('#choice-' + idx);
+  await page.click('#runde-beenden-btn');
+  // Training-Dialog: geübt
+  await page.click('.mode-card.training');
+  await expect(page.locator('#reihe-grid .training-reihe-btn[data-reihe="7"]')).toContainText('von 10 Aufgaben sicher');
+  await page.click('#training-modal .btn-secondary');
+  // Reihen-Power: ebenfalls geübt (orange, mit „N/M sicher“)
+  await page.evaluate(() => showScreen('stats'));
+  const karte = page.locator('#stats-grid .stats-card').nth(6);
+  await expect(karte).toHaveClass(/orange/);
+  await expect(karte).toContainText('/10 sicher');
+  await expect(karte).not.toContainText('noch nicht geübt');
+});
