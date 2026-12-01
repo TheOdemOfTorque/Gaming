@@ -1000,6 +1000,30 @@ function perfekterMarathon(game) {
   return fehlerfrei >= 10;
 }
 
+// ── „GEMEISTERT“ (eine Regel für Startseite, Training, Reihen-Power, Trophäen) ──
+// Eine Aufgabe ist sicher, wenn sie 6-mal in Folge richtig beantwortet wurde; eine Reihe ist
+// gemeistert, wenn alle ihre Aufgaben sicher sind (Marcos Entscheidung, Option 1, 01.12.2026).
+var SICHER_AB = 6;
+function reiheFortschritt(questionStats, settings, reihe) {
+  const gesamt = getMaxFactor(settings, reihe);
+  let sicher = 0, geuebt = false;
+  for (let f = 1; f <= gesamt; f++) {
+    const qs = questionStats && questionStats[reihe] && questionStats[reihe][f];
+    if (!qs) continue;
+    if ((qs.correct || 0) + (qs.wrong || 0) > 0) geuebt = true;
+    if ((qs.consecutiveCorrect || 0) >= SICHER_AB) sicher++;
+  }
+  return { sicher, gesamt, gemeistert: gesamt > 0 && sicher === gesamt, geuebt };
+}
+
+function gemeisterteReihen(questionStats, settings) {
+  let n = 0;
+  for (let r = 1; r <= getMaxReihe(settings); r++) {
+    if (reiheFortschritt(questionStats, settings, r).gemeistert) n++;
+  }
+  return n;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -1022,7 +1046,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

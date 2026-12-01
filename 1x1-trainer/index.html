@@ -796,10 +796,10 @@
       <span id="stats-mastered-count" style="font-size:0.9rem;color:rgba(255,255,255,0.5)">0 / 12</span>
     </div>
     <div class="xp-bar"><div id="stats-progress-fill" class="xp-fill" style="width:0%;background:linear-gradient(90deg,#EF4444,#F59E0B,#10B981)"></div></div>
-    <div style="font-size:0.7rem;color:rgba(255,255,255,0.35);margin-top:8px;text-align:center">6× fehlerlos = gemeistert (●●●●●●)</div>
+    <div style="font-size:0.7rem;color:rgba(255,255,255,0.6);margin-top:8px;text-align:center">Jede Aufgabe 6× in Folge richtig = gemeistert</div>
   </div>
   <div class="stats-legend">
-    <span>🔴 Üben</span>
+    <span>⚪ Noch nicht geübt</span>
     <span>🟠 Auf dem Weg</span>
     <span>🟢 Gemeistert</span>
   </div>
@@ -1299,7 +1299,7 @@ const ACHIEVEMENTS = [
     const n = i + 1;
     const icons = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟',
                    '⭐','⭐','💫','💫','🌙','🌙','☀️','☀️','🌠','👑'];
-    return { id: `reihe${n}`, icon: icons[i], name: `${n}er-Reihe gemeistert`, desc: `${n}er-Reihe 6× in Folge perfekt` };
+    return { id: `reihe${n}`, icon: icons[i], name: `${n}er-Reihe gemeistert`, desc: `Jede Aufgabe der ${n}er-Reihe 6× in Folge richtig` };
   }),
 ];
 
@@ -2570,8 +2570,8 @@ function updateHomeUI() {
   document.getElementById('xp-fill-home').style.width    = (info.progress * 100) + '%';
   document.getElementById('trophy-progress').textContent = `${state.achievements.length} / ${ACHIEVEMENTS.length}`;
   const maxReihe = getMaxReihe(state.settings);
-  const masteredCount = Object.entries(state.reiheStats).filter(([k, r]) => parseInt(k) <= maxReihe && r.consecutivePerfect >= 6).length;
-  document.getElementById('stats-home-desc').textContent = `${masteredCount} von ${getMaxReihe(state.settings)} Reihen gemeistert`;
+  const masteredCount = gemeisterteReihen(state.questionStats, state.settings);
+  document.getElementById('stats-home-desc').textContent = `${masteredCount} von ${maxReihe} Reihen gemeistert`;
   document.getElementById('footer-note').textContent = state.settings.grosses1x1
     ? 'Einmaleins-Trainer · Großes 1×1 aktiv' : 'Einmaleins-Trainer · Kleines 1×1';
 
@@ -2659,30 +2659,23 @@ function showTrainingPicker() {
   grid.style.gridTemplateColumns = '1fr 1fr';
   grid.style.gap = '8px';
   for (let i = 1; i <= maxR; i++) {
-    const rs = state.reiheStats[i] || {};
-    const multMastered = areAllQuestionsMastered(i);
-    const multPlayed   = (rs.totalQuestions || 0) > 0;
-    const divMastered  = (rs.divConsecutivePerfect || 0) >= 6;
-    const divPlayed    = (rs.divCorrect || 0) + (rs.divWrong || 0) > 0;
-    const multText = multMastered ? '× gemeistert ✅'
-                   : multPlayed   ? `× ${Math.min(rs.consecutivePerfect||0,5)} von 6 ⭐`
-                   : '× noch nicht geübt';
-    const divText  = divMastered  ? '÷ gemeistert ✅'
-                   : divPlayed    ? `÷ ${Math.min(rs.divConsecutivePerfect||0,5)} von 6 ⭐`
-                   : '÷ noch nicht geübt';
+    // Eine Regel überall: reiheFortschritt (logic.js), jede Aufgabe 6× in Folge richtig.
+    const fp = reiheFortschritt(state.questionStats, state.settings, i);
+    const fortschritt = fp.gemeistert ? 'gemeistert ✅'
+                      : fp.geuebt     ? `${fp.sicher} von ${fp.gesamt} Aufgaben sicher`
+                      : 'noch nicht geübt';
     const selected = !cfg.alleReihen && cfg.reihen.includes(i);
 
     const classes = ['training-reihe-btn'];
-    if (multMastered && divMastered) classes.push('mastered');
-    else if (multPlayed || divPlayed) classes.push('has-progress');
+    if (fp.gemeistert)  classes.push('mastered');
+    else if (fp.geuebt) classes.push('has-progress');
     if (selected)         classes.push('selected');
 
     const btn = document.createElement('button');
     btn.dataset.reihe = i;
     btn.className = classes.join(' ');
     btn.innerHTML = `<div style="font-weight:800;font-size:0.95rem">${i}er-Reihe</div>
-      <div style="font-size:0.62rem;color:rgba(255,255,255,0.45)">${multText}</div>
-      <div style="font-size:0.62rem;color:rgba(255,255,255,0.45)">${divText}</div>`;
+      <div style="font-size:0.68rem;color:rgba(255,255,255,0.7)">${fortschritt}</div>`;
     btn.onclick = () => toggleTrainingReihe(i);
     grid.appendChild(btn);
   }
@@ -3005,11 +2998,7 @@ function getQS(reihe, factor) {
 // und ist global verfügbar (via <script src="logic.js">).
 
 function areAllQuestionsMastered(reihe) {
-  const maxF = getMaxFactor(state.settings, reihe);
-  for (let f = 1; f <= maxF; f++) {
-    if ((state.questionStats[reihe]?.[f]?.consecutiveCorrect ?? 0) < 6) return false;
-  }
-  return true;
+  return reiheFortschritt(state.questionStats, state.settings, reihe).gemeistert;
 }
 
 function getActiveRechenartCfg() {
@@ -3848,7 +3837,7 @@ function renderStats() {
     const lastLine = untrained ? 'noch nicht geübt'
                    : (lastAcc === null || lastAcc === undefined) ? '—'
                    : `Letzte: ${lastAcc}%`;
-    const masteryLine = `Gem: ${masteredFactors}/${maxF}`;
+    const masteryLine = untrained ? '' : `${masteredFactors}/${maxF} sicher`;
     const übungenLine = untrained ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
 
     const card = document.createElement('div');
