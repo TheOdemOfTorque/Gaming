@@ -2630,13 +2630,6 @@ function renderTrophies() {
 // Auswahl persistiert über Sessions hinweg — Henry kriegt beim Wiedereintritt
 // die letzte Konfiguration vorgesetzt.
 
-function getReiheColorClass(i) {
-  const rs = state.reiheStats[i];
-  if (!rs || rs.sessions === 0) return '';
-  if (areAllQuestionsMastered(i)) return 'green';
-  return 'orange';
-}
-
 function showTrainingPicker() {
   state.trainingConfig = reihenAuswahlNormalisieren(state.trainingConfig);
   const cfg = state.trainingConfig;
@@ -3591,6 +3584,8 @@ function endGame(reason) {
           else                rs.divConsecutivePerfect = 0;
         }
       } else if (game.rechenart === 'mult' && isSingleRow) {
+        // Rundenzähler (consecutivePerfect, divConsecutivePerfect) werden seit Option 1 (01.12.2026)
+        // nicht mehr angezeigt; „gemeistert“ zählt nach reiheFortschritt (Aufgaben-Regel).
         if (pr.wrong === 0) rs.consecutivePerfect++;
         else                rs.consecutivePerfect = 0;
       }
@@ -3816,16 +3811,14 @@ function renderStats() {
   let masteredRows = 0;
 
   for (let i = 1; i <= maxR; i++) {
-    const rs = state.reiheStats[i];
-    const untrained = rs.sessions === 0;
-    const maxF = getMaxFactor(state.settings, i);
-    // Per-Faktor-Mastery: wie viele Aufgaben dieser Reihe sind gemeistert (consecutiveCorrect >= 6)?
-    // areAllQuestionsMastered prüft alle Faktoren; hier brauchen wir den Count für N/maxF.
-    let masteredFactors = 0;
-    for (let f = 1; f <= maxF; f++) {
-      if ((state.questionStats[i]?.[f]?.consecutiveCorrect ?? 0) >= 6) masteredFactors++;
-    }
-    const fullMastery = masteredFactors === maxF && maxF > 0;
+    const rs = state.reiheStats[i] || {};
+    // Dieselbe Regel wie Startseite und Training-Dialog (reiheFortschritt in logic.js):
+    // geübt = eine Aufgabe der Reihe wurde im Training beantwortet, auch bei „Runde beenden“.
+    const fp = reiheFortschritt(state.questionStats, state.settings, i);
+    const untrained = !fp.geuebt;
+    const maxF = fp.gesamt;
+    const masteredFactors = fp.sicher;
+    const fullMastery = fp.gemeistert;
     if (fullMastery) masteredRows++;
 
     // Farbgebung: grün wenn alle Faktoren gemeistert, orange bei Fortschritt, grau wenn nichts geübt
@@ -3835,10 +3828,10 @@ function renderStats() {
 
     const lastAcc = rs.lastAccuracy;
     const lastLine = untrained ? 'noch nicht geübt'
-                   : (lastAcc === null || lastAcc === undefined) ? '—'
+                   : (lastAcc === null || lastAcc === undefined) ? ''
                    : `Letzte: ${lastAcc}%`;
     const masteryLine = untrained ? '' : `${masteredFactors}/${maxF} sicher`;
-    const übungenLine = untrained ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
+    const übungenLine = !rs.sessions ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
 
     const card = document.createElement('div');
     card.className = `stats-card ${colorClass}`;
