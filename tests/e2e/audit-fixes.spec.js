@@ -126,16 +126,27 @@ test('4: Tippen außerhalb schließt den Antwortart-Dialog wie die anderen Dialo
 });
 
 test('4: Abbrechen bei einer angenommenen Challenge hinterlässt keinen Challenge-Zustand', async ({ page }) => {
+  // So wie mpAcceptChallenge/startBlitz es vorbereiten: Challenge-Kennung, Duell-Einstellungen, fester Zufall.
   await page.evaluate(() => {
     state.settings.inputMode = 'both';
     state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [],
                  _activeChallengeId: 'c1', _activeChallengeTheirScore: 90 };
     saveState();
+    _challengeConfig = { alleReihen: true, reihen: [], rechenart: 'div' };
+    initSeededRNG(4242);
     startGame('blitz');
   });
   await expect(page.locator('#input-type-modal')).toHaveClass(/active/);
   await page.click('#input-type-modal button:has-text("Abbrechen")');
-  expect(await page.evaluate(() => state.mp._activeChallengeId || null)).toBeNull();
+  const rest = await page.evaluate(() => ({
+    challenge: state.mp._activeChallengeId || null,
+    config: _challengeConfig,
+    // Nach resetRNG ist _rng wieder die Math.random-Funktion, nicht der feste Generator.
+    zufallFrei: String(_rng).includes('Math.random'),
+  }));
+  expect(rest).toEqual({ challenge: null, config: null, zufallFrei: true });
+  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  await expect(page.locator('#blitz-modal')).not.toHaveClass(/active/);
 });
 
 // ── 5. Trophäe „Perfekter Marathon“ ist erreichbar ─────────────────────────────
@@ -155,6 +166,7 @@ async function marathonVerlieren(page) {
 }
 
 test('5: Die ersten 10 Marathon-Aufgaben ohne Fehler bringen „Perfekter Marathon“', async ({ page }) => {
+  test.setTimeout(60_000); // 11 Antworten mit Rückmeldephasen
   await page.click('.mode-card.turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
   await marathonRichtig(page, 10);
@@ -166,6 +178,7 @@ test('5: Die ersten 10 Marathon-Aufgaben ohne Fehler bringen „Perfekter Marath
 });
 
 test('5: Ein Fehler vor der zehnten Aufgabe bringt die Trophäe nicht', async ({ page }) => {
+  test.setTimeout(60_000); // 13 Antworten mit Rückmeldephasen
   await page.click('.mode-card.turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
   await marathonRichtig(page, 3);

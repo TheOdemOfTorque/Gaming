@@ -130,3 +130,19 @@ describe('Sicherung: erster Fehler (Trophäe „Perfekter Marathon“)', () => {
     expect(marathonWiederherstellen({ ...marathonSicherung(laufenderMarathon()), ersterFehlerNach: -3 })).toBeNull();
   });
 });
+
+describe('alte Sicherung ohne „ersterFehlerNach“ (vor dem Update gespeichert)', () => {
+  const { perfekterMarathon } = require('../../1x1-trainer/logic.js');
+  test('mit Fehlern: erster Fehler gilt als „vor der ersten Aufgabe“ (0), keine Trophäe zu Unrecht', () => {
+    const s = marathonSicherung(laufenderMarathon({ wrong: 1, correct: 4 }));
+    delete s.ersterFehlerNach;
+    const g = marathonWiederherstellen(s);
+    expect(g.ersterFehlerNach).toBe(0);
+    expect(perfekterMarathon({ ...g, correct: 12 })).toBe(false);
+  });
+  test('ohne Fehler: bleibt offen (null)', () => {
+    const s = marathonSicherung(laufenderMarathon({ wrong: 0, correct: 4 }));
+    delete s.ersterFehlerNach;
+    expect(marathonWiederherstellen(s).ersterFehlerNach).toBeNull();
+  });
+});
