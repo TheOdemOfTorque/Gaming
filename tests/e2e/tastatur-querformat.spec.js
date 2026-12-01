@@ -164,3 +164,46 @@ test('Querformat, Eintippen: eine Antwort lässt sich geben und wird gewertet', 
   await page.keyboard.type(String(ans));
   await expect.poll(() => page.evaluate(() => game.correct)).toBe(1);
 });
+
+// ── Ergänzungen nach dem Review ──────────────────────────────────────────────
+
+test('Querformat, Eintippen, Marathon: die Leben bleiben über der Tastatur sichtbar', async ({ page }) => {
+  await vorbereiten(page, QUER, 'type');
+  await starte(page, 'marathon');
+  await page.evaluate(() => window.__setzeTastatur(150));
+  for (const sel of ['#game-lives-wrap', '#question-text', '#type-answer-input']) {
+    await imAusschnitt(page, sel, 0, 150);
+  }
+});
+
+for (const modus of ['marathon', 'blitz']) {
+  test(`iPhone SE hochkant, Eintippen, ${modus}: mit Tastatur (300 pt) bleibt alles bedienbar`, async ({ page }) => {
+    await vorbereiten(page, { width: 375, height: 667 }, 'type');
+    await starte(page, modus);
+    await page.evaluate(() => window.__setzeTastatur(300));
+    for (const sel of ['#question-text', '#type-answer-input', '.btn-submit', '#runde-beenden-btn']) {
+      await imAusschnitt(page, sel, 0, 300);
+    }
+  });
+}
+
+test('iPhone SE quer: auch eine lange Aufgabe (400 ÷ 20 = ?) bleibt in ihrer Karte', async ({ page }) => {
+  await vorbereiten(page, { width: 667, height: 375 }, 'tap');
+  await starte(page, 'training');
+  await page.evaluate(() => { document.getElementById('question-text').textContent = '400 ÷ 20 = ?'; });
+  const lage = await page.locator('#question-text').evaluate(el => {
+    const r = document.createRange(); r.selectNodeContents(el);
+    const karte = el.closest('.question-card').getBoundingClientRect();
+    const t = r.getBoundingClientRect();
+    return { links: t.left - karte.left, rechts: karte.right - t.right };
+  });
+  expect(lage.links).toBeGreaterThanOrEqual(0);
+  expect(lage.rechts).toBeGreaterThanOrEqual(0);
+});
+
+test('Zoomen mit zwei Fingern ist keine Tastatur: der Spielbildschirm bleibt normal', async ({ page }) => {
+  await vorbereiten(page, HOCH, 'type');
+  await starte(page, 'blitz');
+  await page.evaluate(() => { window.visualViewport.scale = 2; window.__setzeTastatur(422); });
+  await expect(page.locator('#screen-game')).not.toHaveClass(/tastatur-offen/);
+});
