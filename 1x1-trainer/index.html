@@ -524,6 +524,60 @@
     .turnier-wartet { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(59,130,246,0.6); background: rgba(59,130,246,0.12); }
     .turnier-wartet-hinweis { font-size: 0.78rem; text-align: center; color: rgba(255,255,255,0.7); }
     .rekorde-titel { align-self: flex-start; font-size: 1.05rem; font-weight: 800; margin: 14px 0 8px; }
+    /* ── Spielbildschirm bei offener Bildschirmtastatur (Gerätecheck 02.12.) ──
+       iOS rollt sonst die ganze Seite, und die Aufgabe rutscht oben aus dem Bild. Der Spielbildschirm
+       liegt dann fest im sichtbaren Bereich über der Tastatur (visualViewport, passeAnTastaturAn). */
+    #screen-game.tastatur-offen {
+      position: fixed; left: 0; right: 0; margin: 0 auto;
+      top: var(--sicht-oben, 0px); height: var(--sicht-hoehe, 100vh); min-height: 0;
+      padding: 6px 16px; overflow: hidden;
+    }
+    #screen-game.tastatur-offen .combo-badge,
+    #screen-game.tastatur-offen #question-progress,
+    #screen-game.tastatur-offen #game-mode-label { display: none; }
+    #screen-game.tastatur-offen .game-topbar { margin: 0 0 2px; }
+    #screen-game.tastatur-offen .question-card { padding: 10px 14px; margin: 4px 0; }
+    #screen-game.tastatur-offen.mit-pause .question-card { padding-top: 54px; }
+    #screen-game.tastatur-offen .blitz-uhr { margin-top: 4px; height: 2.4rem; }
+    #screen-game.tastatur-offen .game-timer { font-size: 2rem; }
+    #screen-game.tastatur-offen .game-timer.zeit-rot { font-size: 2.4rem; }
+    #screen-game.tastatur-offen .type-input-wrap { margin-top: 4px; gap: 6px; }
+    #screen-game.tastatur-offen .type-answer-input { padding: 8px 12px; font-size: 2rem; border-radius: 14px; }
+    #screen-game.tastatur-offen .btn-submit { padding: 10px; }
+    #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
+    #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 6px; }
+
+    /* ── Querformat (Handy quer): Aufgabe links, Antworten rechts ── */
+    @media (orientation: landscape) and (max-height: 500px) {
+      #screen-game.active {
+        display: grid; max-width: 820px; column-gap: 16px; align-content: start;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas: "oben oben" "karte antwort" "karte rueck" "karte beenden";
+        padding-top: 8px; padding-bottom: 8px;
+      }
+      #screen-game.active .game-topbar { grid-area: oben; margin: 0; }
+      #screen-game.active .combo-badge { display: none; }
+      #screen-game.active .question-card,
+      #screen-game.active .pause-panel { grid-area: karte; margin: 0; align-self: start; }
+      #screen-game.active .choices-grid,
+      #screen-game.active .type-input-wrap { grid-area: antwort; margin-top: 0; }
+      #screen-game.active .feedback-text { grid-area: rueck; min-height: 0; }
+      #screen-game.active #runde-beenden-btn { grid-area: beenden; justify-self: center; margin-top: 6px; }
+      #screen-game.active .choice-btn { padding: 14px 8px; font-size: 1.5rem; }
+      /* Mit Tastatur bleiben quer nur rund 150 pt: Kopfzeile weg, alles kleiner. */
+      #screen-game.active.tastatur-offen { grid-template-areas: "karte antwort" "karte beenden"; }
+      #screen-game.active.tastatur-offen .game-topbar,
+      #screen-game.active.tastatur-offen .feedback-text { display: none; }
+      #screen-game.active.tastatur-offen .question-card { padding: 6px 10px; }
+      #screen-game.active.tastatur-offen.mit-pause .question-card { padding-top: 46px; }
+      #screen-game.active.tastatur-offen .question-text { font-size: 2rem; line-height: 2.2rem; height: 2.2rem; }
+      #screen-game.active.tastatur-offen .blitz-uhr { height: 1.8rem; margin-top: 2px; }
+      #screen-game.active.tastatur-offen .game-timer { font-size: 1.5rem; }
+      #screen-game.active.tastatur-offen .game-timer.zeit-rot { font-size: 1.8rem; }
+      #screen-game.active.tastatur-offen .type-input-wrap { flex-direction: row; }
+      #screen-game.active.tastatur-offen .type-answer-input { font-size: 1.6rem; padding: 6px 10px; }
+      #screen-game.active.tastatur-offen .btn-submit { width: auto; white-space: nowrap; padding: 8px 12px; }
+    }
     .nav-oben { align-self: stretch; display: flex; justify-content: space-between; gap: 8px; }
     .zurueck-oben-menue { width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
     .zurueck-oben { align-self: flex-start; width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
@@ -720,7 +774,6 @@
     <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
     <button class="btn btn-secondary mt-8" id="spaeter-btn" onclick="spaeterMarathon()">⏭ Später weiterspielen</button>
   </div>
-  <div class="spacer"></div>
   <button class="btn btn-secondary mt-12" id="runde-beenden-btn" onclick="quitGame()" style="max-width:200px;padding:10px;font-size:0.9rem">✕ Runde beenden</button>
 </div>
 
@@ -1310,7 +1363,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.13'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.13.1'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1318,6 +1371,11 @@ const APP_VERSION = '2.13'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.13.1', date: '2026-12-02', entries: [
+    '⚡ Eintippen: Aufgabe bleibt über der Tastatur',
+    '⚡ Querformat: Antworten neben der Aufgabe',
+    '⚡ „Runde beenden“ direkt unter den Antworten',
+  ]},
   { version: '2.13', date: '2026-11-28', entries: [
     '🆕 Marathon: Pause und später weiterspielen',
     '⚡ Blitz: große Uhr, grün, gelb, rot',
@@ -2371,6 +2429,7 @@ function showScreen(name) {
   // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
+  passeAnTastaturAn();
   if (name === 'home')             updateHomeUI();
   if (name === 'trophies')         renderTrophies();
   if (name === 'settings')         populateSettings();
@@ -3157,6 +3216,26 @@ function richteSpielAnzeigeEin(mode, reihen) {
     livesWrap.style.display = 'none';
   }
   document.getElementById('game-xp-live').textContent = '+' + (game.xpEarned || 0);
+}
+
+// ── SPIEL ÜBER DER BILDSCHIRMTASTATUR (Gerätecheck 02.12.) ──
+// Mit offener Tastatur (Eintippen) wird der sichtbare Bereich (visualViewport) kleiner, und iOS
+// verschiebt ihn. Der Spielbildschirm liegt dann fest in genau diesem Bereich (CSS .tastatur-offen).
+function passeAnTastaturAn() {
+  const sg = document.getElementById('screen-game');
+  const vv = window.visualViewport;
+  let tippen = false;
+  try { tippen = !!(game && game.active && game.inputType === 'type'); } catch { /* game noch nicht angelegt */ }
+  const offen = !!(vv && sg.classList.contains('active') && tippen && vv.height < window.innerHeight - 80);
+  sg.classList.toggle('tastatur-offen', offen);
+  if (offen) {
+    sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
+    sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', passeAnTastaturAn);
+  window.visualViewport.addEventListener('scroll', passeAnTastaturAn);
 }
 
 // ── MARATHON SICHERN UND FORTSETZEN ────────────────────
