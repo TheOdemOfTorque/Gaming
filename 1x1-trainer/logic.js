@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 13;
+var STATE_VERSION = 14;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -60,7 +60,7 @@ function defaultQS() { return { correct: 0, wrong: 0, consecutiveCorrect: 0 }; }
 function defaultState() {
   return { _version: STATE_VERSION, name: '', xp: 0, achievements: [], totalCorrect: 0, totalGames: 0,
            streak: 0, lastPlayDate: null, lastRoundDate: null,
-           highScores: { blitz: 0, turnier: 0, blitzListe: [],
+           highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
            blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult' },
@@ -213,6 +213,19 @@ var STATE_MIGRATIONS = [
   // wird bewusst nicht übernommen (Streak-Schutz setzt es ohne Runde).
   (s) => {
     if (s.lastRoundDate === undefined) s.lastRoundDate = null;
+    return s;
+  },
+  // v13 → v14: Marathon-Rekordliste für die Rekorde-Seite. Bisherige Bestwerte je
+  // Rechenart werden Einträge ohne Datum (angezeigt als „früher“), bester zuerst.
+  (s) => {
+    if (!s.highScores) s.highScores = {};
+    if (!Array.isArray(s.highScores.marathonListe)) {
+      const alt = [['turnier', 'mult'], ['turnierDiv', 'div'], ['turnierGemischt', 'gemischt']]
+        .filter(([k]) => (s.highScores[k] || 0) > 0)
+        .map(([k, r]) => ({ score: s.highScores[k], rechenart: r, inputType: null, datum: null }));
+      alt.sort((a, b) => b.score - a.score);
+      s.highScores.marathonListe = alt.slice(0, 5);
+    }
     return s;
   },
 ];

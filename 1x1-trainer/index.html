@@ -523,6 +523,7 @@
     .marathon-wartet-btn { background: linear-gradient(135deg, #3B82F6, #1D4ED8); box-shadow: none; }
     .turnier-wartet { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(59,130,246,0.6); background: rgba(59,130,246,0.12); }
     .turnier-wartet-hinweis { font-size: 0.78rem; text-align: center; color: rgba(255,255,255,0.7); }
+    .rekorde-titel { align-self: flex-start; font-size: 1.05rem; font-weight: 800; margin: 14px 0 8px; }
     .nav-oben { align-self: stretch; display: flex; justify-content: space-between; gap: 8px; }
     .zurueck-oben-menue { width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
     .zurueck-oben { align-self: flex-start; width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
@@ -644,7 +645,7 @@
     <div class="mode-card" onclick="showScreen('blitz-highscores')" style="grid-column:1/-1;border-color:rgba(245,158,11,0.3);flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 20px;text-align:left">
       <span style="font-size:2rem">🏆</span>
       <div>
-        <div class="mode-name">Blitz-Rekorde</div>
+        <div class="mode-name">Rekorde</div>
         <div class="mode-desc" id="blitz-highscores-nav-desc">Noch keine Runden gespielt</div>
       </div>
     </div>
@@ -774,10 +775,13 @@
 <div id="screen-blitz-highscores" class="screen">
   <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div style="text-align:center;padding:20px 0 10px;width:100%">
-    <h1 style="font-size:1.8rem;font-weight:900">⚡ Blitz-Rekorde</h1>
-    <p style="font-size:0.85rem;color:rgba(255,255,255,0.4);margin-top:4px">Deine besten 5 Blitz-Runden</p>
+    <h1 style="font-size:1.8rem;font-weight:900">🏆 Rekorde</h1>
+    <p style="font-size:0.85rem;color:rgba(255,255,255,0.7);margin-top:4px">Deine besten 5 Runden je Spiel</p>
   </div>
+  <h2 class="rekorde-titel">⚡ Blitz</h2>
   <div id="blitz-highscores-list" style="width:100%"></div>
+  <h2 class="rekorde-titel">🏃 Marathon</h2>
+  <div id="marathon-highscores-list" style="width:100%"></div>
 </div>
 
 <!-- STATS SCREEN -->
@@ -1319,7 +1323,7 @@ const CHANGELOG = [
     '⚡ Blitz: große Uhr, grün, gelb, rot',
     '⚡ Falsch? Die Lösung steht in Grün da',
     '⚡ Zurück-Knopf jetzt immer oben',
-    '⚡ Kacheln besser lesbar vor den Sternen',
+    '🆕 Rekorde für Blitz und Marathon',
   ]},
   { version: '2.12', date: '2026-11-15', entries: [
     '⚡ Eintippen: Tastatur ist sofort da',
@@ -2528,10 +2532,11 @@ function saveSettingsName() {
 
 function resetHighscores() {
   if (!confirm('Highscores wirklich zurücksetzen?')) return;
-  state.highScores = { blitz: 0, turnier: 0, blitzListe: [],
+  state.highScores = { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                        blitzDiv: 0, blitzGemischt: 0,
                        turnierDiv: 0, turnierGemischt: 0 };
   saveState();
+  updateHomeUI();
 }
 
 function resetAll() {
@@ -2855,13 +2860,15 @@ function updateBlitzRekordLabel() {
   }
 }
 
+// Rekorde-Seite: Blitz- und Marathon-Liste untereinander, je die besten 5 Runden.
 function renderBlitzHighscores() {
+  renderMarathonHighscores();
   const list = state.highScores.blitzListe || [];
   const container = document.getElementById('blitz-highscores-list');
   if (!container) return;
   const medals = ['🥇','🥈','🥉'];
   if (!list.length) {
-    container.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.3);padding:40px 0">Noch keine Blitz-Runde gespielt</div>';
+    container.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.5);padding:24px 0">Noch keine Blitz-Runde gespielt</div>';
     return;
   }
   container.innerHTML = list.map((entry, i) => {
@@ -2877,17 +2884,49 @@ function renderBlitzHighscores() {
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
         <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${entry.score} richtig</div>
-        <div style="font-size:0.72rem;color:rgba(255,255,255,0.35)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
+        <div style="font-size:0.72rem;color:rgba(255,255,255,0.55)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
       </div>
     </div>`;
   }).join('');
 }
 
+function renderMarathonHighscores() {
+  const list = state.highScores.marathonListe || [];
+  const container = document.getElementById('marathon-highscores-list');
+  if (!container) return;
+  const medals = ['🥇','🥈','🥉'];
+  if (!list.length) {
+    container.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.5);padding:24px 0">Noch keine Marathon-Runde gespielt</div>';
+    return;
+  }
+  const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
+  container.innerHTML = list.map((entry, i) => {
+    const teile = [rLabels[entry.rechenart || 'mult']];
+    if (entry.inputType) teile.push(entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen');
+    teile.push(entry.datum || 'früher');
+    const rank = i < 3 ? medals[i] : `<span style="color:rgba(255,255,255,0.5);font-size:0.9rem">${i+1}.</span>`;
+    const highlight = i === 0 ? 'background:#131b43;border-color:rgba(59,130,246,0.45)' : 'background:#171734;border-color:rgba(255,255,255,0.1)';
+    const scoreColor = i === 0 ? '#93c5fd' : i < 3 ? '#e5e7eb' : '#9ca3af';
+    return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
+      <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
+      <div style="flex:1">
+        <div style="font-weight:800;color:${scoreColor}">${entry.score} Fragen geschafft</div>
+        <div style="font-size:0.72rem;color:rgba(255,255,255,0.55)">${teile.join(' · ')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Kachel „Rekorde“ auf der Startseite: die Bestwerte beider Spiele.
 function updateBlitzHighscoresNavDesc() {
-  const list = state.highScores.blitzListe || [];
+  const blitz = state.highScores.blitzListe || [];
+  const marathon = state.highScores.marathonListe || [];
   const el = document.getElementById('blitz-highscores-nav-desc');
   if (!el) return;
-  el.textContent = list.length ? `${list.length} Einträge · Rekord: ${list[0].score}` : 'Noch keine Runden gespielt';
+  const teile = [];
+  if (blitz.length) teile.push(`Blitz: ${blitz[0].score}`);
+  if (marathon.length) teile.push(`Marathon: ${marathon[0].score}`);
+  el.textContent = teile.length ? teile.join(' · ') : 'Noch keine Runden gespielt';
 }
 
 function closeBlitzModal() {
@@ -3530,6 +3569,12 @@ function endGame(reason) {
                 : game.rechenart === 'gemischt' ? 'turnierGemischt'
                 : 'turnier';
     if (game.correct > state.highScores[tsKey]) state.highScores[tsKey] = game.correct;
+    if (game.correct > 0) {
+      state.highScores.marathonListe = addBlitzListeEntry(state.highScores.marathonListe || [], {
+        score: game.correct, rechenart: game.rechenart, inputType: game.inputType,
+        datum: new Date().toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'}),
+      });
+    }
   }
 
   // Per-row stats (training mode only, only if at least 1 question answered).

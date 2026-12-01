@@ -53,7 +53,7 @@ test('Leere Listen: je ein eigener Hinweis', async ({ page }) => {
   await page.click(KACHEL);
   await expect(page.locator(BLITZ_LISTE)).toContainText('Noch keine Blitz-Runde gespielt');
   await expect(page.locator(MARATHON_LISTE)).toContainText('Noch keine Marathon-Runde gespielt');
-  await expect(page.locator(KACHEL)).toHaveCount(0); // Startseite verlassen
+  await expect(page.locator(KACHEL)).toBeHidden(); // Startseite verlassen
 });
 
 test('Ein Marathon bis Game Over landet in der Marathon-Liste, nicht in der Blitz-Liste', async ({ page }) => {
