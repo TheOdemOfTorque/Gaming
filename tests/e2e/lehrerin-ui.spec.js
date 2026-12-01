@@ -654,7 +654,8 @@ test.describe('#46 Kontrast der kleinen Texte im Spiel', () => {
       return (l1 + 0.05) / (l2 + 0.05);
     });
   }
-  for (const sel of ['#game-mode-label', '#question-progress', '#game-punkte-label']) {
+  // „Punkte“ oben links ist seit dem 01.12. entfernt (Marcos Entscheidung).
+  for (const sel of ['#game-mode-label', '#question-progress']) {
     test(`${sel}: Kontrast mindestens 4,5:1`, async ({ page }) => {
       await starte(page, 'blitz', 'tap');
       expect(await kontrast(page, sel)).toBeGreaterThanOrEqual(4.5);
