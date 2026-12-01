@@ -354,3 +354,26 @@ describe('v12 → v13: lastRoundDate', () => {
     expect(require('../../1x1-trainer/logic.js').defaultState().lastRoundDate).toBeNull();
   });
 });
+
+describe('v13 → v14: Marathon-Rekordliste (Rekorde-Seite, 01.12.2026)', () => {
+  test('vorhandene Marathon-Bestwerte werden Einträge ohne Datum, bester zuerst', () => {
+    const r = migrateState({ _version: 13, highScores: { blitz: 5, turnier: 17, turnierDiv: 9, turnierGemischt: 0, blitzListe: [] } });
+    expect(r.highScores.marathonListe).toEqual([
+      { score: 17, rechenart: 'mult', inputType: null, datum: null },
+      { score: 9, rechenart: 'div', inputType: null, datum: null },
+    ]);
+  });
+  test('ohne Marathon-Bestwerte: leere Liste', () => {
+    expect(migrateState({ _version: 13, highScores: { blitz: 5, turnier: 0, blitzListe: [] } }).highScores.marathonListe).toEqual([]);
+  });
+  test('ohne highScores überhaupt: leere Liste, kein Absturz', () => {
+    expect(migrateState({ _version: 13 }).highScores.marathonListe).toEqual([]);
+  });
+  test('vorhandene Liste bleibt unangetastet', () => {
+    const liste = [{ score: 3, rechenart: 'mult', inputType: 'tap', datum: '01.12.2026' }];
+    expect(migrateState({ _version: 13, highScores: { turnier: 20, marathonListe: liste } }).highScores.marathonListe).toEqual(liste);
+  });
+  test('defaultState hat eine leere Marathon-Liste', () => {
+    expect(require('../../1x1-trainer/logic.js').defaultState().highScores.marathonListe).toEqual([]);
+  });
+});

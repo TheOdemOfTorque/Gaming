@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 13;
+var STATE_VERSION = 14;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -60,7 +60,7 @@ function defaultQS() { return { correct: 0, wrong: 0, consecutiveCorrect: 0 }; }
 function defaultState() {
   return { _version: STATE_VERSION, name: '', xp: 0, achievements: [], totalCorrect: 0, totalGames: 0,
            streak: 0, lastPlayDate: null, lastRoundDate: null,
-           highScores: { blitz: 0, turnier: 0, blitzListe: [],
+           highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
            blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult' },
@@ -213,6 +213,19 @@ var STATE_MIGRATIONS = [
   // wird bewusst nicht übernommen (Streak-Schutz setzt es ohne Runde).
   (s) => {
     if (s.lastRoundDate === undefined) s.lastRoundDate = null;
+    return s;
+  },
+  // v13 → v14: Marathon-Rekordliste für die Rekorde-Seite. Bisherige Bestwerte je
+  // Rechenart werden Einträge ohne Datum (angezeigt als „früher“), bester zuerst.
+  (s) => {
+    if (!s.highScores) s.highScores = {};
+    if (!Array.isArray(s.highScores.marathonListe)) {
+      const alt = [['turnier', 'mult'], ['turnierDiv', 'div'], ['turnierGemischt', 'gemischt']]
+        .filter(([k]) => (s.highScores[k] || 0) > 0)
+        .map(([k, r]) => ({ score: s.highScores[k], rechenart: r, inputType: null, datum: null }));
+      alt.sort((a, b) => b.score - a.score);
+      s.highScores.marathonListe = alt.slice(0, 5);
+    }
     return s;
   },
 ];
@@ -755,7 +768,9 @@ function buildChallengePayload(state, score, correctCount, targetNickname) {
     reihenConfig: {
       alleReihen: state.blitzConfig.alleReihen,
       reihen: state.blitzConfig.reihen,
-      rechenart: state.blitzConfig.rechenart,
+      // Tatsächlich gespielte Rechenart: eine feste Einstellung (nur × oder nur ÷) geht vor.
+      rechenart: (state.settings && state.settings.rechenart && state.settings.rechenart !== 'both')
+        ? state.settings.rechenart : state.blitzConfig.rechenart,
     },
   };
 }
@@ -865,6 +880,150 @@ function sollAutoAbsenden(eingabe, ergebnis) {
   return eingabe.length >= String(ergebnis).length;
 }
 
+// Blitz-Restzeit als Ampel (#42): grün über 30 s, gelb bis 11 s, rot ab 10 s.
+function blitzZeitStufe(sekunden) {
+  if (sekunden > 30) return 'gruen';
+  if (sekunden > 10) return 'gelb';
+  return 'rot';
+}
+
+// Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
+function loesungsText(q) {
+  const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
+  return `${ohneFrage} ${q.ans}`;
+}
+
+// ── MARATHON FORTSETZEN ────────────────────────────────
+// Ein laufender Marathon wird im Gerät gesichert, damit das Kind nach dem Verlassen der App
+// (iOS beendet PWAs im Hintergrund) dort weiterspielt. Nur Zahlen und die offene Aufgabe.
+var MARATHON_SICHERUNG_VERSION = 1;
+var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarned', 'qCount'];
+
+function marathonSicherung(game) {
+  if (!game || game.mode !== 'turnier' || !game.active) return null;
+  // 0 Leben nur nach der letzten (gewerteten) Antwort: Das Ergebnis steht noch aus und
+  // wird beim nächsten Start nachgeholt, damit die XP der Runde nicht verloren gehen.
+  if (!(game.lives > 0) && !(game.lives === 0 && game.answered)) return null;
+  const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart };
+  MARATHON_ZAHLEN.forEach(k => { s[k] = game[k]; });
+  s.lives = game.lives;
+  s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
+  // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
+  s.q = game.answered ? null : (game.q || null);
+  return s;
+}
+
+function marathonWiederherstellen(s) {
+  if (!s || typeof s !== 'object' || s.v !== MARATHON_SICHERUNG_VERSION || s.mode !== 'turnier') return null;
+  if (!MARATHON_ZAHLEN.every(k => Number.isInteger(s[k]) && s[k] >= 0)) return null;
+  if (!Number.isInteger(s.lives) || s.lives < 0 || s.lives > 3) return null;
+  if (s.lives === 0 && s.q != null) return null;
+  if (s.inputType !== 'tap' && s.inputType !== 'type') return null;
+  if (['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0) return null;
+  const fehler = s.ersterFehlerNach;
+  if (fehler != null && !(Number.isInteger(fehler) && fehler >= 0)) return null;
+  let q = null;
+  if (s.q != null) {
+    const f = s.q;
+    const ok = f && typeof f.display === 'string' && Number.isInteger(f.ans) && Number.isInteger(f.a) &&
+      Number.isInteger(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
+    if (!ok) return null;
+    q = f;
+  }
+  const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {},
+                 lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
+                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
+                 // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
+                 // (sonst könnte „Perfekter Marathon“ zu Unrecht kommen).
+                 ersterFehlerNach: fehler != null ? fehler : (s.wrong > 0 ? 0 : null) };
+  MARATHON_ZAHLEN.forEach(k => { game[k] = s[k]; });
+  return game;
+}
+
+// Beim App-Start den Marathon sofort (pausiert) öffnen? Nicht nach „Später“; dann wartet er
+// als Karte auf der Startseite. Ist das letzte Leben schon verloren, wird das Ergebnis immer nachgeholt.
+function marathonSofortOeffnen(s) {
+  if (!marathonWiederherstellen(s)) return false;
+  return !s.spaeter || s.lives === 0;
+}
+
+// „Runde beenden“ im Marathon: XP gibt es auch beim vorzeitigen Ende, aber weniger als beim
+// Durchspielen bis zum letzten Leben (Marcos Entscheidung, 29.11.2026): die Hälfte, abgerundet.
+function xpBeimBeenden(xpVerdient) {
+  if (typeof xpVerdient !== 'number' || !(xpVerdient > 0)) return 0;
+  return Math.floor(xpVerdient / 2);
+}
+
+// ── REIHEN-AUSWAHL (Blitz und Training) ────────────────
+// Nie leer: keine einzelne Reihe heißt „Alle Reihen“. Bei „Alle Reihen“ wählt das Antippen
+// einer Reihe nur diese (ein Klick). maxAnzahl (Blitz: 4) verdrängt die älteste.
+function reiheUmschalten(cfg, n, maxAnzahl) {
+  const reihen = cfg.alleReihen ? [] : (cfg.reihen || []).slice();
+  const i = reihen.indexOf(n);
+  if (i >= 0) reihen.splice(i, 1);
+  else {
+    if (maxAnzahl && reihen.length >= maxAnzahl) reihen.shift();
+    reihen.push(n);
+  }
+  return Object.assign({}, cfg, { reihen, alleReihen: reihen.length === 0 });
+}
+
+function alleReihenWaehlen(cfg) {
+  return Object.assign({}, cfg, { reihen: [], alleReihen: true });
+}
+
+function reihenAuswahlNormalisieren(cfg) {
+  const reihen = Array.isArray(cfg.reihen) ? cfg.reihen : [];
+  if (cfg.alleReihen || reihen.length === 0) return Object.assign({}, cfg, { reihen: [], alleReihen: true });
+  return cfg;
+}
+
+// Trophäe „Alle Reihen trainiert“: jede Aufgabe (Reihe × Faktor) aller Reihen mindestens
+// einmal im Training beantwortet, richtig oder falsch.
+function alleAufgabenTrainiert(questionStats, settings) {
+  const maxR = getMaxReihe(settings);
+  for (let r = 1; r <= maxR; r++) {
+    const maxF = getMaxFactor(settings, r);
+    for (let f = 1; f <= maxF; f++) {
+      const qs = questionStats && questionStats[r] && questionStats[r][f];
+      if (!qs || ((qs.correct || 0) + (qs.wrong || 0)) === 0) return false;
+    }
+  }
+  return true;
+}
+
+// Trophäe „Perfekter Marathon“: die ersten 10 Aufgaben eines Marathons ohne Fehler.
+// ersterFehlerNach = Zahl der richtigen Antworten vor dem ersten Fehler (null: noch kein Fehler).
+function perfekterMarathon(game) {
+  if (!game || game.mode !== 'turnier') return false;
+  const fehlerfrei = game.ersterFehlerNach == null ? (game.wrong === 0 ? game.correct : 0) : game.ersterFehlerNach;
+  return fehlerfrei >= 10;
+}
+
+// ── „GEMEISTERT“ (eine Regel für Startseite, Training, Reihen-Power, Trophäen) ──
+// Eine Aufgabe ist sicher, wenn sie 6-mal in Folge richtig beantwortet wurde; eine Reihe ist
+// gemeistert, wenn alle ihre Aufgaben sicher sind (Marcos Entscheidung, Option 1, 01.12.2026).
+var SICHER_AB = 6;
+function reiheFortschritt(questionStats, settings, reihe) {
+  const gesamt = getMaxFactor(settings, reihe);
+  let sicher = 0, geuebt = false;
+  for (let f = 1; f <= gesamt; f++) {
+    const qs = questionStats && questionStats[reihe] && questionStats[reihe][f];
+    if (!qs) continue;
+    if ((qs.correct || 0) + (qs.wrong || 0) > 0) geuebt = true;
+    if ((qs.consecutiveCorrect || 0) >= SICHER_AB) sicher++;
+  }
+  return { sicher, gesamt, gemeistert: gesamt > 0 && sicher === gesamt, geuebt };
+}
+
+function gemeisterteReihen(questionStats, settings) {
+  let n = 0;
+  for (let r = 1; r <= getMaxReihe(settings); r++) {
+    if (reiheFortschritt(questionStats, settings, r).gemeistert) n++;
+  }
+  return n;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
@@ -887,7 +1046,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

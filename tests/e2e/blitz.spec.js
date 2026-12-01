@@ -12,14 +12,9 @@ test.beforeEach(async ({ page }) => {
   }
 });
 
-// Helper: call toggleBlitzReihe(n) directly in the page context.
-// Clicking the button element via DOM doesn't work on disabled buttons.
+// Helper: tippt die nth Reihe (0 = 1er) an. Die Reihen sind auch bei „Alle Reihen“ antippbar.
 async function selectReihe(page, nth) {
-  await page.evaluate((n) => {
-    const btns = document.querySelectorAll('#blitz-reihe-grid .blitz-reihe-btn');
-    // Call the app's toggleBlitzReihe function directly, passing the button element
-    toggleBlitzReihe(n + 1, btns[n]);
-  }, nth);
+  await page.locator('#blitz-reihe-grid .blitz-reihe-btn').nth(nth).click();
 }
 
 test('Blitz-Karte öffnet Reihen-Picker', async ({ page }) => {
@@ -64,7 +59,7 @@ test('Letzte Konfiguration wird beim erneuten Öffnen wiederhergestellt', async 
 });
 
 test('Highscore-Seite ist über Hauptmenü erreichbar', async ({ page }) => {
-  await page.click('text=Blitz-Rekorde');
+  await page.click('#screen-home .mode-card:has-text("Rekorde")'); // seit 01.12. gemeinsame Seite „Rekorde“
   await expect(page.locator('#screen-blitz-highscores')).toBeVisible();
   await expect(page.locator('text=Noch keine Blitz-Runde gespielt')).toBeVisible();
 });

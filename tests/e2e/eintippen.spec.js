@@ -88,10 +88,13 @@ async function starteEintippen(page, modus) {
 
 function stand(page) {
   return page.evaluate(() => ({
-    ans: game.q.ans, qCount: game.qCount, correct: game.correct, wrong: game.wrong,
+    ans: game.q.ans, display: game.q.display, qCount: game.qCount, correct: game.correct, wrong: game.wrong,
     answered: game.answered, active: game.active,
   }));
 }
+
+// Lösungszeile nach #44: "7 × 8 = ?" → "7 × 8 = 56".
+function loesung(display, ans) { return display.replace(/\?\s*$/, String(ans)); }
 
 // Falscher Wert mit gleicher Stellenzahl wie das Ergebnis.
 function falscherWert(ans) {
@@ -308,7 +311,7 @@ test.describe('F2 Fokus bleibt über die Runde', () => {
 // ── F3 Eingaben in der Rückmeldephase ────────────────────────────────────────
 
 test.describe('F3 Eingaben in der Rückmeldephase werden verworfen', () => {
-  // Gemeinsamer Anfang: falsche Antwort (1100 ms Rückmeldephase), danach weitertippen.
+  // Gemeinsamer Anfang: falsche Antwort (2000 ms Rückmeldephase im Training), danach weitertippen.
   // Voraussetzung ist F2: Nur wenn das Feld den Fokus behält, kommen die Tasten überhaupt an.
   // Ohne diese Prüfung wäre der Test wirkungslos (Tasten gingen ins Leere).
   async function tippeInRueckmeldephase(page) {
@@ -356,7 +359,7 @@ test.describe('F4 Fokus nach „Bestätigen“', () => {
     // der Klick selbst sendet ab.
     await page.keyboard.type('1');
     await page.click('button:has-text("Bestätigen")');
-    // Sofort abfragen: Die Rückmeldephase (1100 ms) läuft noch, die nächste Frage ist nicht da.
+    // Sofort abfragen: Die Rückmeldephase (2000 ms) läuft noch, die nächste Frage ist nicht da.
     const erg = await page.evaluate(() => ({
       answered: game.answered, fokus: document.activeElement ? document.activeElement.id : null,
     }));
@@ -376,12 +379,12 @@ test.describe('F5 Fokus endet mit der Runde', () => {
   // Alle vier Wege prüfen den ausdrücklichen blur: Er muss kommen, solange #screen-game noch
   // `active` ist. Fehlt er, blendet erst der Bildschirmwechsel das Feld aus; ein blur käme dann
   // gar nicht oder erst bei schon inaktivem Spielbildschirm (Protokoll [] oder [false]).
-  test('F5: „Aufgeben“ nimmt dem Antwortfeld den Fokus, solange der Spielbildschirm sichtbar ist', async ({ page }) => {
+  test('F5: „Runde beenden“ nimmt dem Antwortfeld den Fokus, solange der Spielbildschirm sichtbar ist', async ({ page }) => {
     await starteEintippen(page, TRAINING);
     await merkeBlur(page);
     // Klick im Seitenkontext: Ein echter Mausklick verschöbe den Fokus in manchen Engines
     // von selbst auf den Knopf, auf dem iPhone geschieht das nicht.
-    const fokus = await klickUndFokus(page.locator('button:has-text("Aufgeben")'));
+    const fokus = await klickUndFokus(page.locator('#runde-beenden-btn'));
     expect(fokus).not.toBe(FELD);
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
     expect(await blurProtokoll(page)).toEqual([true]);
@@ -649,7 +652,7 @@ test.describe('F6c Eigenschaften des Hilfsfelds', () => {
 
   test('F6c: Bekommt das Hilfsfeld erneut den Fokus, ist sein Wert leer, auch wenn in der Wartezeit getippt wurde', async ({ page }) => {
     await tippeInWartezeit(page);
-    await page.click('button:has-text("Aufgeben")');
+    await page.click('#runde-beenden-btn');
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
     // Zweiter Blitz-Start: Das Hilfsfeld bekommt im Klick wieder den Fokus. Die Abfrage wird
     // jetzt sofort beantwortet, die Prüfung liegt aber noch im selben Seitenaufruf wie der Klick.
@@ -788,22 +791,22 @@ test.describe('A3 Kürzere Eingaben', () => {
   test('A3: Enter sendet eine zu kurze Eingabe ab', async ({ page }) => {
     await starteEintippen(page, TRAINING);
     await page.keyboard.type('1');
-    const { ans } = await stand(page);
+    const { ans, display } = await stand(page);
     await page.keyboard.press('Enter');
     const s = await stand(page);
     expect({ answered: s.answered, wrong: s.wrong, qCount: s.qCount }).toEqual({ answered: true, wrong: 1, qCount: 1 });
-    // A5 gilt auch für diesen Weg (Rückmeldephase 1100 ms).
-    await expect(page.locator('#screen-game')).toContainText(`Richtig wäre: ${ans}`, { timeout: 800 });
+    // A5 gilt auch für diesen Weg (Rückmeldephase 2000 ms); seit #44 als ganze Aufgabe.
+    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
   });
 
   test('A3: „Bestätigen“ sendet eine zu kurze Eingabe ab', async ({ page }) => {
     await starteEintippen(page, TRAINING);
     await page.keyboard.type('1');
-    const { ans } = await stand(page);
+    const { ans, display } = await stand(page);
     await page.click('button:has-text("Bestätigen")');
     const s = await stand(page);
     expect({ answered: s.answered, wrong: s.wrong, qCount: s.qCount }).toEqual({ answered: true, wrong: 1, qCount: 1 });
-    await expect(page.locator('#screen-game')).toContainText(`Richtig wäre: ${ans}`, { timeout: 800 });
+    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
   });
 
   test('A3: Der Knopf „Bestätigen“ bleibt im Eintippen-Modus sichtbar', async ({ page }) => {
@@ -844,7 +847,7 @@ test.describe('A4 Genau eine Wertung', () => {
 
 test.describe('A5 Anzeige nach dem Absenden', () => {
   // Nach richtiger Antwort (600 ms Rückmeldephase) liest ein Protokoll in der Seite den Zustand,
-  // nach falscher (1100 ms) genügen kurze Timeouts.
+  // nach falscher (2000 ms im Training) genügen kurze Timeouts.
   test('A5: Nach richtigem Auto-Absenden bekommt das Feld die Klasse correct', async ({ page }) => {
     await starteEintippen(page, TRAINING);
     const { ans } = await stand(page);
@@ -877,10 +880,10 @@ test.describe('A5 Anzeige nach dem Absenden', () => {
     expect(erg).toEqual({ answered: true, wert: String(falsch) });
   });
 
-  test('A5: Nach falschem Auto-Absenden erscheint „Richtig wäre: N“', async ({ page }) => {
+  test('A5: Nach falschem Auto-Absenden erscheint die ganze Aufgabe mit Lösung (#44)', async ({ page }) => {
     await starteEintippen(page, TRAINING);
-    const { ans } = await stand(page);
+    const { ans, display } = await stand(page);
     await page.keyboard.type(String(falscherWert(ans)));
-    await expect(page.locator('#screen-game')).toContainText(`Richtig wäre: ${ans}`, { timeout: 800 });
+    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
   });
 });

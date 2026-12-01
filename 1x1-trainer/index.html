@@ -97,8 +97,29 @@
     /* GAME */
     .game-topbar { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 8px 0 4px; }
     .game-score { font-size: 1.4rem; font-weight: 800; }
-    .game-timer { font-size: 1.6rem; font-weight: 800; min-width: 60px; text-align: center; }
-    .game-timer.warning { color: #EF4444; animation: pulse 0.5s infinite alternate; }
+    /* Blitz-Restzeit (#42): steht in der Aufgabenkarte, damit sie bei offener Tastatur mit der
+       Aufgabe sichtbar bleibt. Ampel grün → gelb → rot, rot pulsiert zusätzlich. */
+    .blitz-uhr { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; height: 3.1rem; } /* Höhe der roten Uhr: kein Sprung beim Wechsel */
+    .game-timer { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    .blitz-uhr-einheit { font-size: 0.85rem; font-weight: 700; color: rgba(255,255,255,0.5); }
+    .game-timer.zeit-gruen { color: #10B981; }
+    .game-timer.zeit-gelb  { color: #FBBF24; }
+    .game-timer.zeit-rot   { color: #EF4444; font-size: 3.1rem; animation: pulse 0.5s infinite alternate; }
+    @media (prefers-reduced-motion: reduce) { .game-timer.zeit-rot { animation: none; } }
+    /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
+    /* In der Aufgabenkarte oben rechts: bleibt mit der Aufgabe sichtbar, auch bei offener Tastatur. */
+    .pause-btn { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; color: #fff; font-size: 0.9rem; font-weight: 700; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+    #screen-game.mit-pause .question-card { padding-top: 56px; } /* Platz für den Pause-Knopf über der Moduszeile */
+    .pause-panel { display: none; width: 100%; text-align: center; padding: 28px 20px; margin: 8px 0; }
+    #screen-game.pausiert .pause-panel { display: block; }
+    #screen-game.pausiert .question-card,
+    #screen-game.pausiert .choices-grid,
+    #screen-game.pausiert .type-input-wrap,
+    #screen-game.pausiert .feedback-text,
+    #screen-game.pausiert .combo-badge,
+    #screen-game.pausiert #pause-btn { display: none !important; }
+    .pause-titel { font-size: 1.6rem; font-weight: 900; margin-bottom: 8px; }
+    .pause-text { font-size: 0.95rem; color: rgba(255,255,255,0.7); margin-bottom: 18px; }
     @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
     .lives-row { display: flex; gap: 4px; }
     .life { font-size: 1.4rem; transition: transform 0.3s, opacity 0.3s; }
@@ -106,9 +127,12 @@
 
     .combo-badge { text-align: center; font-size: 0.85rem; font-weight: 700; min-height: 24px; color: #F59E0B; margin-bottom: 4px; }
 
-    .question-card { text-align: center; padding: 28px 20px; margin: 8px 0; }
-    .question-text { font-size: 3rem; font-weight: 900; letter-spacing: -1px; line-height: 1; }
-    .question-sub { font-size: 0.85rem; color: rgba(255,255,255,0.4); margin-top: 8px; }
+    .question-card { text-align: center; padding: 28px 20px; margin: 8px 0; position: relative; }
+    /* Feste Zeilenhöhe: die längere Lösung (#44) lässt die Karte nicht springen. */
+    .question-text { font-size: min(3rem, 12vw); font-weight: 900; letter-spacing: -1px; line-height: 3rem; height: 3rem; white-space: nowrap; }
+    .question-sub { font-size: 0.85rem; color: rgba(255,255,255,0.7); margin-top: 8px; }
+    /* #44: nach falscher Antwort steht die gelöste Aufgabe grün in der Karte */
+    .question-text.loesung { color: #10B981; font-size: min(3rem, 9.5vw); }
 
     .choices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 10px; }
     .type-input-wrap { width: 100%; margin-top: 10px; display: none; flex-direction: column; gap: 10px; }
@@ -203,7 +227,6 @@
     .training-reihe-btn.mastered     { border-color: rgba(16,185,129,0.6); }
     .training-reihe-btn.selected     { background: rgba(108,99,255,0.28); border-color: #6C63FF; box-shadow: 0 0 0 2px rgba(108,99,255,0.45); }
     .training-reihe-btn.selected::before { content: '✓'; position: absolute; top: 6px; right: 8px; color: #c4b5fd; font-weight: 900; font-size: 1.05rem; }
-    .training-reihe-btn.disabled-by-alle { opacity: 0.4; pointer-events: none; }
     /* RECHENART-TOGGLE (alle Modi) */
     .rechenart-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
     .rechenart-btn {
@@ -492,6 +515,56 @@
     /* Stern-Dialog auch über dem Lumo-Overlay (.game-overlay z-index 300) */
     #star-expired-modal { z-index: 400; }
     .game-frame { flex: 1; width: 100%; height: 100%; border: 0; background: #0d0d2b; }
+  
+    /* Zurück-Knopf oben (#45): ohne Scrollen erreichbar, auch unter der iPhone-Kamera-Aussparung. */
+    .marathon-wartet { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; border-color: rgba(59,130,246,0.6); }
+    .marathon-wartet-text { font-weight: 800; font-size: 1rem; text-align: center; }
+    .marathon-wartet-stand { font-size: 0.9rem; text-align: center; color: rgba(255,255,255,0.8); white-space: nowrap; margin-top: -6px; }
+    .marathon-wartet-btn { background: linear-gradient(135deg, #3B82F6, #1D4ED8); box-shadow: none; }
+    .turnier-wartet { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(59,130,246,0.6); background: rgba(59,130,246,0.12); }
+    .turnier-wartet-hinweis { font-size: 0.78rem; text-align: center; color: rgba(255,255,255,0.7); }
+    .rekorde-titel { align-self: flex-start; font-size: 1.05rem; font-weight: 800; margin: 14px 0 8px; }
+    .nav-oben { align-self: stretch; display: flex; justify-content: space-between; gap: 8px; }
+    .zurueck-oben-menue { width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
+    .zurueck-oben { align-self: flex-start; width: auto; padding: 10px 16px; font-size: 0.95rem; margin-top: env(safe-area-inset-top, 0px); margin-bottom: 4px; }
+
+    /* Kacheln vor dem Sternenhimmel sind deckend (#46): dieselben Farbtöne wie die bisherigen
+       durchsichtigen Werte über #0d0d2b, aber ohne durchscheinende Sterne. Nur in Bildschirmen
+       (.screen); in Dialogen liegen die Elemente auf dem deckenden Dialog-Hintergrund. */
+    .screen .card                       { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .btn-secondary              { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .stat-card                  { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .mode-card                  { background-color: #1c1c38; } /* rgba(255,255,255,0.06) */
+    .screen .type-answer-input          { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .type-answer-input.correct  { background-color: #0e2f3c; } /* rgba(16,185,129,0.2) */
+    .screen .type-answer-input.wrong    { background-color: #3a1830; } /* rgba(239,68,68,0.2) */
+    .screen .seg-btn                    { background-color: #1c1c38; } /* rgba(255,255,255,0.06) */
+    .screen .seg-btn.active             { background-color: #2e2b75; } /* rgba(108,99,255,0.35) */
+    .screen .choice-btn                 { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .choice-btn.correct         { background-color: #0e4145; } /* rgba(16,185,129,0.3) */
+    .screen .choice-btn.wrong           { background-color: #511e32; } /* rgba(239,68,68,0.3) */
+    .screen .result-stat                { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .ach-item                   { background-color: #241c28; } /* rgba(245,158,11,0.1) */
+    .screen .trophy-card                { background-color: #1c1c38; } /* rgba(255,255,255,0.06) */
+    .screen .trophy-card.unlocked       { background-color: #241c28; } /* rgba(245,158,11,0.1) */
+    .screen .text-input                 { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .settings-row               { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .stepper-cell               { background-color: #20203c; } /* rgba(255,255,255,0.08) */
+    .screen .btn-danger                 { background-color: #28142e; } /* rgba(239,68,68,0.12) */
+    .screen .btn-icon                   { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .pause-btn                  { background-color: #252540; } /* rgba(255,255,255,0.1) */
+    .screen .stats-card.untrained       { background-color: #191936; } /* rgba(255,255,255,0.05) */
+    .screen .stats-card.red             { background-color: #28142e; } /* rgba(239,68,68,0.12) */
+    .screen .stats-card.orange          { background-color: #291e27; } /* rgba(245,158,11,0.12) */
+    .screen .stats-card.green           { background-color: #0d2738; } /* rgba(16,185,129,0.15) */
+    /* Spiele-Leiste: Verläufe mit gemischten Farben; „gesperrt“ über gedämpften Inhalt statt opacity */
+    .screen .game-card.ready, .screen .games-bar-inner.ready { background: linear-gradient(135deg, #302326, #24132e); }
+    .screen .game-card.free                                   { background: linear-gradient(135deg, #1e1d51, #18183c); }
+    .screen .game-card.locked, .screen .games-bar-inner.locked { background: #171734; opacity: 1; }
+    .screen .game-card.locked > *, .screen .games-bar-inner.locked > * { opacity: 0.55; }
+    .screen .game-card.locked > .game-card-btn { opacity: 0.2; } /* vorher 0.55 × 0.35: deutlich blass */
+    /* Gesperrter Hauptknopf (z. B. Diamant kaufen): gedämpft, aber deckend statt opacity 0.5 */
+    .screen .btn-primary.btn-gesperrt { background: linear-gradient(135deg, #3d3895, #543371); box-shadow: none; color: rgba(255,255,255,0.6); cursor: default; }
   </style>
 </head>
 <body>
@@ -535,6 +608,11 @@
       </div>
     </div>
   </div>
+  <div class="card marathon-wartet" id="marathon-wartet" style="display:none">
+    <div class="marathon-wartet-text">🏃 Dein Marathon wartet</div>
+    <div class="marathon-wartet-stand" id="marathon-wartet-stand"></div>
+    <button class="btn btn-primary marathon-wartet-btn" id="marathon-weiter-btn" onclick="marathonWeiterspielen()">▶ Weiterspielen</button>
+  </div>
   <div class="card level-card">
     <div class="level-header">
       <span class="level-title-text" id="level-title-home">⭐ Anfänger</span>
@@ -567,7 +645,7 @@
     <div class="mode-card" onclick="showScreen('blitz-highscores')" style="grid-column:1/-1;border-color:rgba(245,158,11,0.3);flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 20px;text-align:left">
       <span style="font-size:2rem">🏆</span>
       <div>
-        <div class="mode-name">Blitz-Rekorde</div>
+        <div class="mode-name">Rekorde</div>
         <div class="mode-desc" id="blitz-highscores-nav-desc">Noch keine Runden gespielt</div>
       </div>
     </div>
@@ -605,11 +683,6 @@
   <div class="game-topbar">
     <div>
       <div class="game-score">🌟 <span id="game-xp-live">+0</span> XP</div>
-      <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);margin-top:2px">Punkte</div>
-    </div>
-    <div id="game-timer-wrap">
-      <div class="game-timer" id="game-timer">60</div>
-      <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);text-align:center">Sek</div>
     </div>
     <div id="game-lives-wrap">
       <div class="lives-row">
@@ -622,8 +695,12 @@
   </div>
   <div class="combo-badge" id="combo-badge"></div>
   <div class="card question-card">
-    <div style="font-size:0.8rem;color:rgba(255,255,255,0.4);margin-bottom:8px" id="game-mode-label">⚡ Blitz-Modus</div>
+    <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none" aria-label="Pause">⏸ Pause</button>
+    <div style="font-size:0.8rem;color:rgba(255,255,255,0.7);margin-bottom:8px" id="game-mode-label">⚡ Blitz-Modus</div>
     <div class="question-text" id="question-text">7 × 8 = ?</div>
+    <div class="blitz-uhr" id="game-timer-wrap" role="timer" aria-label="Restzeit in Sekunden">
+      <span class="game-timer zeit-gruen" id="game-timer">60</span><span class="blitz-uhr-einheit">Sek</span>
+    </div>
     <div class="question-sub" id="question-progress">Frage 1</div>
   </div>
   <div class="choices-grid" id="choices-grid">
@@ -637,12 +714,19 @@
     <button class="btn-submit" onclick="submitTypedAnswer()">✓ Bestätigen</button>
   </div>
   <div class="feedback-text" id="feedback-text"></div>
+  <div class="card pause-panel" id="pause-panel">
+    <div class="pause-titel">⏸ Pause</div>
+    <div class="pause-text" id="pause-text">Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.</div>
+    <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
+    <button class="btn btn-secondary mt-8" id="spaeter-btn" onclick="spaeterMarathon()">⏭ Später weiterspielen</button>
+  </div>
   <div class="spacer"></div>
-  <button class="btn btn-secondary mt-12" onclick="quitGame()" style="max-width:180px;padding:10px;font-size:0.9rem">✕ Aufgeben</button>
+  <button class="btn btn-secondary mt-12" id="runde-beenden-btn" onclick="quitGame()" style="max-width:200px;padding:10px;font-size:0.9rem">✕ Runde beenden</button>
 </div>
 
 <!-- RESULTS -->
 <div id="screen-results" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zum Menü</button>
   <div class="results-hero">
     <span class="results-emoji" id="results-emoji">🎉</span>
     <div class="results-title" id="results-title">Super gemacht!</div>
@@ -674,34 +758,35 @@
   <div class="divider"></div>
   <div class="results-btns">
     <button class="btn btn-primary" id="results-again-btn" onclick="playAgain()">🔄 Nochmal spielen</button>
-    <button class="btn btn-secondary" onclick="showScreen('home')">🏠 Zum Menü</button>
   </div>
 </div>
 
 <!-- TROPHIES -->
 <div id="screen-trophies" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="trophies-header">
     <h1>🏅 Meine Trophäen</h1>
     <p id="trophies-subtitle">0 von 12 freigeschaltet</p>
   </div>
   <div class="trophies-grid" id="trophies-grid"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- BLITZ HIGHSCORES -->
 <div id="screen-blitz-highscores" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div style="text-align:center;padding:20px 0 10px;width:100%">
-    <h1 style="font-size:1.8rem;font-weight:900">⚡ Blitz-Rekorde</h1>
-    <p style="font-size:0.85rem;color:rgba(255,255,255,0.4);margin-top:4px">Deine besten 5 Blitz-Runden</p>
+    <h1 style="font-size:1.8rem;font-weight:900">🏆 Rekorde</h1>
+    <p style="font-size:0.85rem;color:rgba(255,255,255,0.7);margin-top:4px">Deine besten 5 Runden je Spiel</p>
   </div>
+  <h2 class="rekorde-titel">⚡ Blitz</h2>
   <div id="blitz-highscores-list" style="width:100%"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
+  <h2 class="rekorde-titel">🏃 Marathon</h2>
+  <div id="marathon-highscores-list" style="width:100%"></div>
 </div>
 
 <!-- STATS SCREEN -->
 <div id="screen-stats" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div style="text-align:center;padding:20px 0 10px;width:100%">
     <h1 style="font-size:1.8rem;font-weight:900">🌟 Reihen-Power</h1>
   </div>
@@ -711,20 +796,19 @@
       <span id="stats-mastered-count" style="font-size:0.9rem;color:rgba(255,255,255,0.5)">0 / 12</span>
     </div>
     <div class="xp-bar"><div id="stats-progress-fill" class="xp-fill" style="width:0%;background:linear-gradient(90deg,#EF4444,#F59E0B,#10B981)"></div></div>
-    <div style="font-size:0.7rem;color:rgba(255,255,255,0.35);margin-top:8px;text-align:center">6× fehlerlos = gemeistert (●●●●●●)</div>
+    <div style="font-size:0.7rem;color:rgba(255,255,255,0.6);margin-top:8px;text-align:center">Jede Aufgabe 6× in Folge richtig = gemeistert</div>
   </div>
   <div class="stats-legend">
-    <span>🔴 Üben</span>
+    <span>⚪ Noch nicht geübt</span>
     <span>🟠 Auf dem Weg</span>
     <span>🟢 Gemeistert</span>
   </div>
   <div class="stats-grid" id="stats-grid"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- SETTINGS SCREEN -->
 <div id="screen-settings" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">⚙️ Einstellungen</h1>
   </div>
@@ -778,7 +862,7 @@
     <div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-bottom:10px">
       💎 Diamanten schützen deine Tage-Serie, wenn du mal einen Tag verpasst.
     </div>
-    <div style="padding:12px;background:rgba(255,255,255,0.05);border-radius:10px;margin-bottom:10px">
+    <div style="padding:12px;background:#191936;border-radius:10px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <span style="font-size:0.78rem;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:.05em">Du hast</span>
         <span style="font-size:0.78rem;color:rgba(255,255,255,0.5)" id="diamond-shop-cap-info">Maximum: 3</span>
@@ -803,13 +887,12 @@
     <button class="btn btn-danger mt-8" onclick="resetAll()">🗑️ Alle Daten zurücksetzen</button>
   </div>
 
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
   <button id="dev-version-tap" style="background:none;border:none;width:100%;text-align:center;font-size:0.7rem;color:rgba(255,255,255,0.25);margin-top:12px;padding:16px 24px;cursor:default;display:block;-webkit-touch-callout:none">Version <span id="settings-version-number"></span></button>
 </div>
 
 <!-- MULTIPLAYER JOIN / LOGIN SCREEN -->
 <div id="screen-mp-join" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">👥 Gruppe</h1>
   </div>
@@ -827,12 +910,12 @@
   <!-- Tab: beitreten / einloggen -->
   <div id="mp-form-panel">
     <!-- Hinweis: Gruppen-Codes kommen von Erwachsenen, kein Self-Service. Siehe Issue #27. -->
-    <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:rgba(255,255,255,0.85)">
+    <div style="background:#17133b;border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:rgba(255,255,255,0.85)">
       <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern, um beizutreten. Sie können neue Gruppen einrichten.
     </div>
     <div style="display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:20px">
-      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:rgba(139,92,246,0.3);border:none;color:#fff;font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
-      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:rgba(255,255,255,0.05);border:none;color:rgba(255,255,255,0.5);font-weight:700;cursor:pointer;font-size:0.9rem">Einloggen</button>
+      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:#332568;border:none;color:#fff;font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
+      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:#191936;border:none;color:rgba(255,255,255,0.5);font-weight:700;cursor:pointer;font-size:0.9rem">Einloggen</button>
     </div>
 
     <!-- Neu beitreten -->
@@ -873,20 +956,22 @@
   </div>
 
   <div id="mp-group-actions" style="display:none;margin-top:16px">
-    <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Challenges</button>
+    <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:#31282a;border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#201949;border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:#24122e;border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Challenges</button>
   </div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('home')" style="max-width:180px">← Zurück</button>
 </div>
 
 <!-- MULTIPLAYER LEADERBOARD SCREEN -->
 <div id="screen-mp-leaderboard" class="screen">
+  <div class="nav-oben">
+    <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
+    <button class="btn btn-secondary zurueck-oben-menue" onclick="showScreen('home')">🏠 Menü</button>
+  </div>
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste heute</h1>
   </div>
-  <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:rgba(139,92,246,0.15);border-radius:12px;margin-bottom:16px"></div>
+  <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:#201949;border-radius:12px;margin-bottom:16px"></div>
   <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
       <thead>
@@ -903,13 +988,12 @@
   <div id="mp-leaderboard-offline" style="color:rgba(255,255,255,0.4);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
   <button class="btn btn-primary mt-8" onclick="startBlitz()">Nochmal ⚡</button>
-  <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:rgba(139,92,246,0.3);border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
-  <button class="btn btn-secondary mt-8" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
-  <button class="btn btn-secondary mt-8" onclick="showScreen('home')" style="max-width:180px">🏠 Home</button>
+  <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#332568;border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
 </div>
 
 <!-- CHALLENGE SENDEN -->
 <div id="screen-mp-challenge-send" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">⚔️ Herausfordern</h1>
   </div>
@@ -920,28 +1004,24 @@
   <div class="settings-section-title" style="margin-bottom:8px">Wen willst du herausfordern?</div>
   <div id="challenge-player-list" style="display:flex;flex-direction:column;gap:8px"></div>
   <div id="challenge-send-msg" style="text-align:center;font-size:0.85rem;margin-top:12px;min-height:1.2em"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
 </div>
 
 <!-- CHALLENGE ANNEHMEN -->
 <div id="screen-mp-challenge-inbox" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">📬 Challenges</h1>
   </div>
   <div id="challenge-inbox-list" style="display:flex;flex-direction:column;gap:10px"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
 </div>
 
 <div id="screen-mp-challenge-outgoing" class="screen">
+  <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">📤 Ausgehende Challenges</h1>
   </div>
   <p style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-bottom:12px">Hier siehst du, wen du herausgefordert hast und noch auf eine Antwort wartest.</p>
   <div id="challenge-outgoing-list" style="display:flex;flex-direction:column;gap:10px"></div>
-  <div class="spacer"></div>
-  <button class="btn btn-secondary mt-16" onclick="showScreen('mp-join')" style="max-width:180px">← Gruppe</button>
 </div>
 
 <!-- DEV PANEL (nur mit #dev in der URL) -->
@@ -1001,6 +1081,7 @@
     <button class="btn btn-secondary mt-8" onclick="pickInputType('tap')">👆 Antippen</button>
     <button class="btn btn-secondary mt-8" onclick="pickInputType('type')">⌨️ Eintippen</button>
     <button class="btn btn-primary mt-8" onclick="pickInputType('random')">🎲 Zufall entscheiden</button>
+    <button class="btn btn-secondary mt-8" onclick="abbrechenEingabeart()">Abbrechen</button>
   </div>
 </div>
 
@@ -1020,7 +1101,7 @@
       <span id="training-selection-info" style="font-size:0.82rem;color:rgba(255,255,255,0.55)">Eine, mehrere oder alle Reihen:</span>
       <button id="training-clear-btn" type="button" onclick="clearTrainingSelection()"
               style="background:none;border:1px solid rgba(255,255,255,0.18);color:rgba(255,255,255,0.6);font-size:0.72rem;padding:4px 10px;border-radius:8px;cursor:pointer;display:none">
-        Auswahl löschen
+        ↺ Alle Reihen
       </button>
     </div>
     <button class="blitz-alle-btn" id="training-alle-btn" onclick="toggleTrainingAlle()">
@@ -1068,6 +1149,12 @@
   <div class="modal-sheet">
     <div class="modal-title">🏃 Marathon</div>
     <div style="font-size:0.85rem;color:rgba(255,255,255,0.5);margin-bottom:16px;text-align:center">Wie weit kommst du mit 3 Leben?</div>
+    <div class="turnier-wartet" id="turnier-wartet" style="display:none">
+      <div class="marathon-wartet-text">🏃 Dein Marathon wartet</div>
+      <div class="marathon-wartet-stand" id="turnier-wartet-stand"></div>
+      <button class="btn btn-primary marathon-wartet-btn" id="turnier-weiter-btn" onclick="closeTurnierModal(); marathonWeiterspielen()">▶ Weiterspielen</button>
+      <div class="turnier-wartet-hinweis">„Los geht's“ beginnt einen neuen Marathon.</div>
+    </div>
     <div id="turnier-rechenart-wrap">
       <div style="font-size:0.75rem;color:rgba(255,255,255,0.4);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em">Rechenart</div>
       <div class="rechenart-toggle" id="turnier-rechenart-toggle">
@@ -1187,7 +1274,7 @@ const ACHIEVEMENTS = [
   { id: 'combo10',     icon: '⚡', name: 'Unaufhaltbar',          desc: '10er-Combo erreicht' },
   { id: 'combo20',     icon: '💥', name: 'Unstoppable',           desc: '20er-Combo erreicht' },
   // ── Modi ──
-  { id: 'perfect',     icon: '💎', name: 'Perfektes Turnier',     desc: 'Turnier ohne Fehler' },
+  { id: 'perfect',     icon: '💎', name: 'Perfekter Marathon',    desc: 'Die ersten 10 Marathon-Aufgaben ohne Fehler' },
   { id: 'blitz30',     icon: '🚀', name: 'Blitzschnell',          desc: '30+ richtig im Blitz-Modus' },
   { id: 'blitz50',     icon: '🌠', name: 'Blitz-Meister',         desc: '50+ richtig im Blitz-Modus' },
   { id: 'typemaster',  icon: '⌨️', name: 'Tipp-Profi',           desc: 'Übung im Eintippen-Modus abgeschlossen' },
@@ -1204,7 +1291,7 @@ const ACHIEVEMENTS = [
   { id: 'level5',      icon: '🎖️', name: 'Halbzeit',             desc: 'Level 5 erreicht' },
   { id: 'level10',     icon: '👑', name: 'Legende',               desc: 'Level 10 erreicht' },
   // ── Reihen gemeistert ──
-  { id: 'allreihen',   icon: '📊', name: 'Alle Reihen trainiert', desc: 'Alle verfügbaren Reihen trainiert' },
+  { id: 'allreihen',   icon: '📊', name: 'Alle Reihen trainiert', desc: 'Jede Aufgabe aller Reihen einmal geübt' },
   { id: 'kleines1x1',  icon: '🏅', name: 'Kleines 1×1 Experte',  desc: 'Alle Reihen 1–10 gemeistert' },
   { id: 'grosses1x1',  icon: '🏆', name: 'Großes 1×1 Meister',   desc: 'Alle Reihen 1–20 gemeistert' },
   // ── Einzel-Reihen (1–20) ──
@@ -1212,7 +1299,7 @@ const ACHIEVEMENTS = [
     const n = i + 1;
     const icons = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟',
                    '⭐','⭐','💫','💫','🌙','🌙','☀️','☀️','🌠','👑'];
-    return { id: `reihe${n}`, icon: icons[i], name: `${n}er-Reihe gemeistert`, desc: `${n}er-Reihe 6× in Folge perfekt` };
+    return { id: `reihe${n}`, icon: icons[i], name: `${n}er-Reihe gemeistert`, desc: `Jede Aufgabe der ${n}er-Reihe 6× in Folge richtig` };
   }),
 ];
 
@@ -1223,7 +1310,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.12'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.13'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1231,6 +1318,13 @@ const APP_VERSION = '2.12'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.13', date: '2026-11-28', entries: [
+    '🆕 Marathon: Pause und später weiterspielen',
+    '⚡ Blitz: große Uhr, grün, gelb, rot',
+    '⚡ Falsch? Die Lösung steht in Grün da',
+    '⚡ Zurück-Knopf oben, Kacheln gut lesbar',
+    '🆕 Rekorde für Blitz und Marathon',
+  ]},
   { version: '2.12', date: '2026-11-15', entries: [
     '⚡ Eintippen: Tastatur ist sofort da',
     '⚡ Eintippen: Antwort schickt sich selbst ab',
@@ -1364,9 +1458,9 @@ function mpShowTab(tab) {
   const isJoin = tab === 'join';
   document.getElementById('mp-panel-join').style.display  = isJoin ? '' : 'none';
   document.getElementById('mp-panel-login').style.display = isJoin ? 'none' : '';
-  document.getElementById('mp-tab-join').style.background  = isJoin ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.05)';
+  document.getElementById('mp-tab-join').style.background  = isJoin ? '#332568' : '#191936';
   document.getElementById('mp-tab-join').style.color       = isJoin ? '#fff' : 'rgba(255,255,255,0.5)';
-  document.getElementById('mp-tab-login').style.background = isJoin ? 'rgba(255,255,255,0.05)' : 'rgba(139,92,246,0.3)';
+  document.getElementById('mp-tab-login').style.background = isJoin ? '#191936' : '#332568';
   document.getElementById('mp-tab-login').style.color      = isJoin ? 'rgba(255,255,255,0.5)' : '#fff';
 }
 
@@ -1509,7 +1603,7 @@ async function mpShowLeaderboard(myScore) {
       const isMe     = e.nickname === state.mp.nickname;
       const offBadge = e.offline_played ? ' <span title="Offline gespielt" style="opacity:0.6">📴</span>' : '';
       const rowStyle = isMe
-        ? 'font-weight:700;background:rgba(139,92,246,0.2);border-radius:8px'
+        ? 'font-weight:700;background:#261d54;border-radius:8px'
         : '';
       return `<tr style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
@@ -1596,7 +1690,7 @@ async function mpShowOutgoingChallenges() {
   const nowSec = Math.floor(Date.now() / 1000);
   list.innerHTML = _outgoingChallenges.map(c => {
     const r = formatOutgoingChallengeRow(c, nowSec);
-    return `<div style="background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);border-radius:12px;padding:12px 14px">
+    return `<div style="background:#131b43;border:1px solid rgba(59,130,246,0.3);border-radius:12px;padding:12px 14px">
       <div style="font-weight:700;margin-bottom:2px">${r.title}</div>
       <div style="font-size:0.78rem;color:rgba(255,255,255,0.55)">${r.subtitle}</div>
     </div>`;
@@ -1627,7 +1721,7 @@ async function mpShowChallengeSend() {
     }
     list.innerHTML = players.map(p => `
       <button class="btn" onclick="mpPickAndChallenge('${p.nickname}')"
-        style="background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.4);padding:14px 16px;display:flex;align-items:center;gap:10px;width:100%">
+        style="background:#261d54;border:1px solid rgba(139,92,246,0.4);padding:14px 16px;display:flex;align-items:center;gap:10px;width:100%">
         <span style="font-size:1.1rem">⚔️</span>
         <div style="flex:1;text-align:left">
           <div style="font-weight:600">${p.nickname}</div>
@@ -1675,7 +1769,7 @@ async function mpShowChallengeInbox() {
     list.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.4);padding:24px">Keine offenen Challenges</div>';
     return;
   }
-  const rechenartLabel = { mult: '×', div: '÷', both: '×÷' };
+  const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
   list.innerHTML = _pendingChallenges.map((c, i) => {
     const cfg = c.reihen_config || { alleReihen: true, rechenart: 'mult' };
     const reihenText = cfg.alleReihen ? 'alle Reihen' : `Reihen: ${(cfg.reihen||[]).join(', ')}`;
@@ -1723,12 +1817,15 @@ function mpShowChallengeResult(result) {
   rankEl.textContent = icon;
   // Bug 4: echte Nicknames statt hardcoded "Du" / "Gegner".
   const labels = formatChallengeResultLabels(state.mp && state.mp.nickname, result.theirNickname);
+  // Platz-Spalte wie in der Rangliste, damit die Werte unter den vier Überschriften stehen.
+  const meinPlatz  = result.result === 'won' ? '🥇' : result.result === 'tied' ? '🤝' : '🥈';
+  const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
-    <tr style="font-weight:700;background:rgba(139,92,246,0.2)">
-      <td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myScore}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td>
+    <tr style="font-weight:700;background:#261d54">
+      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myScore}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirScore}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td>
+      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirScore}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
@@ -1804,18 +1901,30 @@ function initStars() {
                    r: Math.random()*1.5+.5, phase: Math.random()*Math.PI*2,
                    speed: Math.random()*.025+.005 });
   }
-  let t = 0;
-  function draw() {
-    cx.clearRect(0,0,cv.width,cv.height); t++;
+  // #46: Mit „Bewegung reduzieren“ stehen die Sterne still (einmal zeichnen, kein Funkeln).
+  const ruhig = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let t = 0, laeuft = false;
+  function zeichne() {
+    cx.clearRect(0,0,cv.width,cv.height);
     stars.forEach(s => {
       const o = .3+.7*(.5+.5*Math.sin(s.phase+t*s.speed));
       cx.beginPath(); cx.arc(s.x,s.y,s.r,0,Math.PI*2);
       cx.fillStyle = `rgba(255,255,255,${o})`; cx.fill();
     });
+  }
+  function draw() {
+    if (ruhig && ruhig.matches) { laeuft = false; zeichne(); return; }
+    t++; zeichne();
     requestAnimationFrame(draw);
   }
-  resize(); make(); draw();
-  window.addEventListener('resize', ()=>{ resize(); make(); });
+  function starte() { if (!laeuft) { laeuft = true; draw(); } }
+  resize(); make(); starte();
+  window.addEventListener('resize', ()=>{ resize(); make(); if (ruhig && ruhig.matches) zeichne(); });
+  if (ruhig) {
+    const wechsel = () => { if (ruhig.matches) zeichne(); else starte(); };
+    if (ruhig.addEventListener) ruhig.addEventListener('change', wechsel);
+    else if (ruhig.addListener) ruhig.addListener(wechsel); // ältere Safari-Versionen
+  }
 }
 
 // ── CONFETTI ───────────────────────────────────────────
@@ -2259,6 +2368,9 @@ window.addEventListener('message', (e) => {
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
+  // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
+  // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
+  window.scrollTo(0, 0);
   if (name === 'home')             updateHomeUI();
   if (name === 'trophies')         renderTrophies();
   if (name === 'settings')         populateSettings();
@@ -2323,19 +2435,19 @@ function updateDiamondShopUI() {
 
   if (cost === null) {
     // Cap erreicht — kein Kauf, aber XP-Stand trotzdem zeigen.
-    btn.disabled = true; btn.style.opacity = '0.5';
+    btn.disabled = true; btn.classList.add('btn-gesperrt');
     btn.textContent = '💎 Voll — kein Platz für mehr';
     hint.textContent = '';
     preview.innerHTML = `Du hast <strong>${xp}</strong> XP`;
   } else if (xp < cost) {
     // Zu wenig XP — Preview zeigt "fehlt noch X XP".
-    btn.disabled = true; btn.style.opacity = '0.5';
+    btn.disabled = true; btn.classList.add('btn-gesperrt');
     btn.textContent = `💎 Diamant kaufen (${cost} XP)`;
     hint.textContent = `Du brauchst noch ${cost - xp} XP.`;
     preview.innerHTML = `Du hast <strong>${xp}</strong> XP · für 1 💎 brauchst du <strong>${cost}</strong> XP`;
   } else {
     // Kaufbar — XP-Vorher-Nachher anzeigen.
-    btn.disabled = false; btn.style.opacity = '1';
+    btn.disabled = false; btn.classList.remove('btn-gesperrt');
     btn.textContent = `💎 Diamant kaufen (−${cost} XP)`;
     hint.textContent = '';
     preview.innerHTML = `<strong>${xp}</strong> XP → <strong style="color:#a5b4fc">${xp - cost}</strong> XP nach dem Kauf`;
@@ -2420,22 +2532,25 @@ function saveSettingsName() {
 
 function resetHighscores() {
   if (!confirm('Highscores wirklich zurücksetzen?')) return;
-  state.highScores = { blitz: 0, turnier: 0, blitzListe: [],
+  state.highScores = { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                        blitzDiv: 0, blitzGemischt: 0,
                        turnierDiv: 0, turnierGemischt: 0 };
   saveState();
+  updateHomeUI();
 }
 
 function resetAll() {
   if (!confirm('Alle Daten wirklich löschen? Das kann nicht rückgängig gemacht werden.')) return;
   state = defaultState();
   trainedSet = new Set();
+  loescheMarathon();
   saveState();
   showScreen('name');
 }
 
 // ── HOME UI ────────────────────────────────────────────
 function updateHomeUI() {
+  zeigeWartendenMarathon();
   const info = getLevelInfo(state.xp);
   document.getElementById('home-avatar').textContent     = info.avatar;
   document.getElementById('stat-level').textContent      = info.level;
@@ -2455,8 +2570,8 @@ function updateHomeUI() {
   document.getElementById('xp-fill-home').style.width    = (info.progress * 100) + '%';
   document.getElementById('trophy-progress').textContent = `${state.achievements.length} / ${ACHIEVEMENTS.length}`;
   const maxReihe = getMaxReihe(state.settings);
-  const masteredCount = Object.entries(state.reiheStats).filter(([k, r]) => parseInt(k) <= maxReihe && r.consecutivePerfect >= 6).length;
-  document.getElementById('stats-home-desc').textContent = `${masteredCount} von ${getMaxReihe(state.settings)} Reihen gemeistert`;
+  const masteredCount = gemeisterteReihen(state.questionStats, state.settings);
+  document.getElementById('stats-home-desc').textContent = `${masteredCount} von ${maxReihe} Reihen gemeistert`;
   document.getElementById('footer-note').textContent = state.settings.grosses1x1
     ? 'Einmaleins-Trainer · Großes 1×1 aktiv' : 'Einmaleins-Trainer · Kleines 1×1';
 
@@ -2515,14 +2630,8 @@ function renderTrophies() {
 // Auswahl persistiert über Sessions hinweg — Henry kriegt beim Wiedereintritt
 // die letzte Konfiguration vorgesetzt.
 
-function getReiheColorClass(i) {
-  const rs = state.reiheStats[i];
-  if (!rs || rs.sessions === 0) return '';
-  if (areAllQuestionsMastered(i)) return 'green';
-  return 'orange';
-}
-
 function showTrainingPicker() {
+  state.trainingConfig = reihenAuswahlNormalisieren(state.trainingConfig);
   const cfg = state.trainingConfig;
   const globalR = state.settings.rechenart || 'both';
   document.getElementById('training-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
@@ -2543,32 +2652,23 @@ function showTrainingPicker() {
   grid.style.gridTemplateColumns = '1fr 1fr';
   grid.style.gap = '8px';
   for (let i = 1; i <= maxR; i++) {
-    const rs = state.reiheStats[i] || {};
-    const multMastered = areAllQuestionsMastered(i);
-    const multPlayed   = (rs.totalQuestions || 0) > 0;
-    const divMastered  = (rs.divConsecutivePerfect || 0) >= 6;
-    const divPlayed    = (rs.divCorrect || 0) + (rs.divWrong || 0) > 0;
-    const multText = multMastered ? '× gemeistert ✅'
-                   : multPlayed   ? `× ${Math.min(rs.consecutivePerfect||0,5)} von 6 ⭐`
-                   : '× noch nicht geübt';
-    const divText  = divMastered  ? '÷ gemeistert ✅'
-                   : divPlayed    ? `÷ ${Math.min(rs.divConsecutivePerfect||0,5)} von 6 ⭐`
-                   : '÷ noch nicht geübt';
+    // Eine Regel überall: reiheFortschritt (logic.js), jede Aufgabe 6× in Folge richtig.
+    const fp = reiheFortschritt(state.questionStats, state.settings, i);
+    const fortschritt = fp.gemeistert ? 'gemeistert ✅'
+                      : fp.geuebt     ? `${fp.sicher} von ${fp.gesamt} Aufgaben sicher`
+                      : 'noch nicht geübt';
     const selected = !cfg.alleReihen && cfg.reihen.includes(i);
 
     const classes = ['training-reihe-btn'];
-    if (multMastered && divMastered) classes.push('mastered');
-    else if (multPlayed || divPlayed) classes.push('has-progress');
+    if (fp.gemeistert)  classes.push('mastered');
+    else if (fp.geuebt) classes.push('has-progress');
     if (selected)         classes.push('selected');
-    if (cfg.alleReihen)   classes.push('disabled-by-alle');
 
     const btn = document.createElement('button');
     btn.dataset.reihe = i;
     btn.className = classes.join(' ');
-    btn.disabled = cfg.alleReihen;
     btn.innerHTML = `<div style="font-weight:800;font-size:0.95rem">${i}er-Reihe</div>
-      <div style="font-size:0.62rem;color:rgba(255,255,255,0.45)">${multText}</div>
-      <div style="font-size:0.62rem;color:rgba(255,255,255,0.45)">${divText}</div>`;
+      <div style="font-size:0.68rem;color:rgba(255,255,255,0.7)">${fortschritt}</div>`;
     btn.onclick = () => toggleTrainingReihe(i);
     grid.appendChild(btn);
   }
@@ -2585,7 +2685,7 @@ function updateTrainingSelectionInfo() {
   if (cfg.alleReihen) {
     info.textContent  = 'Alle Reihen gemischt';
     info.style.color  = '#c4b5fd';
-    clear.style.display = 'inline-block';
+    clear.style.display = 'none'; // schon der Ausgangszustand
   } else if (cfg.reihen.length === 0) {
     info.textContent  = 'Eine, mehrere oder alle Reihen:';
     info.style.color  = 'rgba(255,255,255,0.55)';
@@ -2602,28 +2702,19 @@ function updateTrainingSelectionInfo() {
   }
 }
 
+// „Auswahl löschen“ führt wie „Alle Reihen“ zurück zum Ausgangszustand (nie gar nichts gewählt).
 function clearTrainingSelection() {
-  const cfg = state.trainingConfig;
-  cfg.reihen = [];
-  cfg.alleReihen = false;
-  saveState();
-  showTrainingPicker();
+  toggleTrainingAlle();
 }
 
 function toggleTrainingAlle() {
-  const cfg = state.trainingConfig;
-  cfg.alleReihen = !cfg.alleReihen;
-  if (cfg.alleReihen) cfg.reihen = [];
+  state.trainingConfig = alleReihenWaehlen(state.trainingConfig);
   saveState();
   showTrainingPicker();
 }
 
 function toggleTrainingReihe(n) {
-  const cfg = state.trainingConfig;
-  cfg.alleReihen = false;
-  const idx = cfg.reihen.indexOf(n);
-  if (idx >= 0) cfg.reihen.splice(idx, 1);
-  else          cfg.reihen.push(n);
+  state.trainingConfig = reiheUmschalten(state.trainingConfig, n);
   saveState();
   showTrainingPicker();
 }
@@ -2677,6 +2768,7 @@ document.getElementById('training-modal').addEventListener('click', function(e) 
 
 // ── BLITZ-MODUS PICKER ─────────────────────────────────
 function showBlitzPicker() {
+  state.blitzConfig = reihenAuswahlNormalisieren(state.blitzConfig);
   const cfg = state.blitzConfig;
   const globalR = state.settings.rechenart || 'both';
   document.getElementById('blitz-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
@@ -2696,9 +2788,8 @@ function showBlitzPicker() {
     const btn = document.createElement('button');
     btn.className = 'blitz-reihe-btn' + (cfg.reihen.includes(i) ? ' selected' : '');
     btn.textContent = i + 'er';
-    btn.disabled = cfg.alleReihen;
-    btn.style.opacity = cfg.alleReihen ? '0.4' : '1';
-    btn.onclick = () => toggleBlitzReihe(i, btn);
+    // Auch bei „Alle Reihen“ antippbar: dann ist nur diese Reihe gewählt (reiheUmschalten).
+    btn.onclick = () => toggleBlitzReihe(i);
     grid.appendChild(btn);
   }
   updateBlitzStartBtn();
@@ -2715,34 +2806,15 @@ function selectBlitzRechenart(r) {
 }
 
 function toggleBlitzAlle() {
-  const cfg = state.blitzConfig;
-  cfg.alleReihen = !cfg.alleReihen;
-  if (cfg.alleReihen) cfg.reihen = [];
+  state.blitzConfig = alleReihenWaehlen(state.blitzConfig);
   saveState();
   showBlitzPicker();
 }
 
-function toggleBlitzReihe(n, btn) {
-  const cfg = state.blitzConfig;
-  cfg.alleReihen = false;
-  const idx = cfg.reihen.indexOf(n);
-  if (idx >= 0) {
-    cfg.reihen.splice(idx, 1);
-    btn.classList.remove('selected');
-  } else {
-    if (cfg.reihen.length >= 4) {
-      const oldest = cfg.reihen.shift();
-      document.querySelectorAll('#blitz-reihe-grid .blitz-reihe-btn').forEach(b => {
-        if (b.textContent === oldest + 'er') b.classList.remove('selected');
-      });
-    }
-    cfg.reihen.push(n);
-    btn.classList.add('selected');
-  }
+function toggleBlitzReihe(n) {
+  state.blitzConfig = reiheUmschalten(state.blitzConfig, n, 4);
   saveState();
-  document.getElementById('blitz-alle-icon').textContent = '☐';
-  document.getElementById('blitz-alle-btn').classList.remove('selected');
-  updateBlitzStartBtn();
+  showBlitzPicker();
 }
 
 function updateBlitzStartBtn() {
@@ -2774,13 +2846,15 @@ function updateBlitzRekordLabel() {
   }
 }
 
+// Rekorde-Seite: Blitz- und Marathon-Liste untereinander, je die besten 5 Runden.
 function renderBlitzHighscores() {
+  renderMarathonHighscores();
   const list = state.highScores.blitzListe || [];
   const container = document.getElementById('blitz-highscores-list');
   if (!container) return;
   const medals = ['🥇','🥈','🥉'];
   if (!list.length) {
-    container.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.3);padding:40px 0">Noch keine Blitz-Runde gespielt</div>';
+    container.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.5);padding:24px 0">Noch keine Blitz-Runde gespielt</div>';
     return;
   }
   container.innerHTML = list.map((entry, i) => {
@@ -2789,24 +2863,56 @@ function renderBlitzHighscores() {
     const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
     const rText = rLabels[entry.rechenart || 'mult'];
     const rank = i < 3 ? medals[i] : `<span style="color:rgba(255,255,255,0.3);font-size:0.9rem">${i+1}.</span>`;
-    const highlight = i === 0 ? 'background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.35)' : 'background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.1)';
+    const highlight = i === 0 ? 'background:#281e27;border-color:rgba(245,158,11,0.35)' : 'background:#171734;border-color:rgba(255,255,255,0.1)';
     const scoreColor = i === 0 ? '#fbbf24' : i < 3 ? '#e5e7eb' : '#9ca3af';
     const scoreSize = i === 0 ? '1.15rem' : i < 3 ? '1rem' : '0.9rem';
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
         <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${entry.score} richtig</div>
-        <div style="font-size:0.72rem;color:rgba(255,255,255,0.35)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
+        <div style="font-size:0.72rem;color:rgba(255,255,255,0.55)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
       </div>
     </div>`;
   }).join('');
 }
 
+function renderMarathonHighscores() {
+  const list = state.highScores.marathonListe || [];
+  const container = document.getElementById('marathon-highscores-list');
+  if (!container) return;
+  const medals = ['🥇','🥈','🥉'];
+  if (!list.length) {
+    container.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.5);padding:24px 0">Noch keine Marathon-Runde gespielt</div>';
+    return;
+  }
+  const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
+  container.innerHTML = list.map((entry, i) => {
+    const teile = [rLabels[entry.rechenart || 'mult']];
+    if (entry.inputType) teile.push(entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen');
+    teile.push(entry.datum || 'früher');
+    const rank = i < 3 ? medals[i] : `<span style="color:rgba(255,255,255,0.5);font-size:0.9rem">${i+1}.</span>`;
+    const highlight = i === 0 ? 'background:#131b43;border-color:rgba(59,130,246,0.45)' : 'background:#171734;border-color:rgba(255,255,255,0.1)';
+    const scoreColor = i === 0 ? '#93c5fd' : i < 3 ? '#e5e7eb' : '#9ca3af';
+    return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
+      <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
+      <div style="flex:1">
+        <div style="font-weight:800;color:${scoreColor}">${entry.score} Fragen geschafft</div>
+        <div style="font-size:0.72rem;color:rgba(255,255,255,0.55)">${teile.join(' · ')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Kachel „Rekorde“ auf der Startseite: die Bestwerte beider Spiele.
 function updateBlitzHighscoresNavDesc() {
-  const list = state.highScores.blitzListe || [];
+  const blitz = state.highScores.blitzListe || [];
+  const marathon = state.highScores.marathonListe || [];
   const el = document.getElementById('blitz-highscores-nav-desc');
   if (!el) return;
-  el.textContent = list.length ? `${list.length} Einträge · Rekord: ${list[0].score}` : 'Noch keine Runden gespielt';
+  const teile = [];
+  if (blitz.length) teile.push(`Blitz: ${blitz[0].score}`);
+  if (marathon.length) teile.push(`Marathon: ${marathon[0].score}`);
+  el.textContent = teile.length ? teile.join(' · ') : 'Noch keine Runden gespielt';
 }
 
 function closeBlitzModal() {
@@ -2834,6 +2940,10 @@ document.getElementById('blitz-modal').addEventListener('click', function(e) {
 // ── TURNIER-PICKER ─────────────────────────────────────────
 function showTurnierPicker() {
   const cfg = state.turnierConfig;
+  const wartet = marathonWiederherstellen(leseMarathonSicherung());
+  document.getElementById('turnier-wartet').style.display = wartet && wartet.lives > 0 ? '' : 'none';
+  if (wartet && wartet.lives > 0)
+    document.getElementById('turnier-wartet-stand').textContent = `Frage ${wartet.qCount + 1} · ${'❤️'.repeat(wartet.lives)}`;
   const globalR = state.settings.rechenart || 'both';
   document.getElementById('turnier-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
   if (globalR === 'both') {
@@ -2881,11 +2991,7 @@ function getQS(reihe, factor) {
 // und ist global verfügbar (via <script src="logic.js">).
 
 function areAllQuestionsMastered(reihe) {
-  const maxF = getMaxFactor(state.settings, reihe);
-  for (let f = 1; f <= maxF; f++) {
-    if ((state.questionStats[reihe]?.[f]?.consecutiveCorrect ?? 0) < 6) return false;
-  }
-  return true;
+  return reiheFortschritt(state.questionStats, state.settings, reihe).gemeistert;
 }
 
 function getActiveRechenartCfg() {
@@ -2954,6 +3060,27 @@ function startGame(mode, reihen = null) {
   _doStartGame(mode, reihen, im);
 }
 
+// Antwortart-Dialog verlassen: zurück zum Dialog des Modus, ohne Spiel. Eine angenommene
+// oder ausgehende Challenge wird verworfen wie bei „Runde beenden“.
+function abbrechenEingabeart() {
+  document.getElementById('input-type-modal').classList.remove('active');
+  tastaturSchliessen();
+  const warChallenge = !!(_challengeConfig || _outgoingChallengeTarget || (state.mp && state.mp._activeChallengeId));
+  Object.assign(state, resetActiveChallengeState(state));
+  _outgoingChallengeTarget = null;
+  _challengeConfig = null;
+  resetRNG();
+  saveState();
+  if (warChallenge) return;
+  if (_pendingMode === 'training') showTrainingPicker();
+  else if (_pendingMode === 'blitz') showBlitzPicker();
+  else if (_pendingMode === 'turnier') showTurnierPicker();
+}
+
+document.getElementById('input-type-modal').addEventListener('click', function(e) {
+  if (e.target === this) abbrechenEingabeart();
+});
+
 function pickInputType(type) {
   document.getElementById('input-type-modal').classList.remove('active');
   const resolved = type === 'random' ? (Math.random() < 0.5 ? 'tap' : 'type') : type;
@@ -2970,6 +3097,10 @@ function formatReihenLabel(reihen, settings) {
 }
 
 function _doStartGame(mode, reihen, inputType) {
+  stoppeWeiterTimer();
+  // Ein neuer Marathon ersetzt einen wartenden (er sichert sich gleich selbst); andere Spiele
+  // lassen ihn stehen, er wartet auf der Startseite.
+  if (mode === 'turnier') loescheMarathon();
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   // Training-Modus: reihen muss ein Array sein. Fallback: scalar → [scalar] (BC für ggf. übersehene Callsites).
   if (mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
@@ -2992,6 +3123,14 @@ function _doStartGame(mode, reihen, inputType) {
                    : state.trainingConfig).rechenart || 'mult';
            })() };
 
+  richteSpielAnzeigeEin(mode, reihen);
+  showScreen('game');
+  nextQuestion();
+  if (mode === 'blitz') startTimer();
+}
+
+// Modus-Zeile, Uhr, Leben, Pause-Knopf und Punkte für das aktuelle `game` einrichten.
+function richteSpielAnzeigeEin(mode, reihen) {
   const rechenartLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
   const rechenartSuffix = ' · ' + rechenartLabels[game.rechenart];
   const modeLabels = { blitz:'⚡ Blitz-Modus', turnier:'🏃 Marathon', training:'📚 Training' };
@@ -3001,11 +3140,13 @@ function _doStartGame(mode, reihen, inputType) {
 
   const timerWrap = document.getElementById('game-timer-wrap');
   const livesWrap = document.getElementById('game-lives-wrap');
+  document.getElementById('screen-game').classList.remove('pausiert');
+  document.getElementById('pause-btn').style.display = mode === 'turnier' ? '' : 'none';
+  document.getElementById('screen-game').classList.toggle('mit-pause', mode === 'turnier');
   if (mode === 'blitz') {
-    timerWrap.style.display = 'block';
+    timerWrap.style.display = '';
     livesWrap.style.display = 'none';
-    document.getElementById('game-timer').textContent = '60';
-    document.getElementById('game-timer').classList.remove('warning');
+    zeigeRestzeit();
   } else if (mode === 'turnier') {
     timerWrap.style.display = 'none';
     livesWrap.style.display = 'block';
@@ -3015,33 +3156,145 @@ function _doStartGame(mode, reihen, inputType) {
     timerWrap.style.display = 'none';
     livesWrap.style.display = 'none';
   }
-  document.getElementById('game-xp-live').textContent = '+0';
+  document.getElementById('game-xp-live').textContent = '+' + (game.xpEarned || 0);
+}
+
+// ── MARATHON SICHERN UND FORTSETZEN ────────────────────
+// marathonSicherung/marathonWiederherstellen in logic.js. Eigener Schlüssel, damit der
+// Spielstand (henry_einmaleins) und seine Migrationen unberührt bleiben.
+const MARATHON_SCHLUESSEL = 'henry_marathon';
+
+function sichereMarathon() {
+  const s = marathonSicherung(game);
+  try {
+    if (s) localStorage.setItem(MARATHON_SCHLUESSEL, JSON.stringify(s));
+    else localStorage.removeItem(MARATHON_SCHLUESSEL);
+  } catch {}
+}
+
+function loescheMarathon() {
+  try { localStorage.removeItem(MARATHON_SCHLUESSEL); } catch {}
+}
+
+// Liest die Sicherung; eine ungültige wird weggeräumt. Liefert das rohe Objekt oder null.
+function leseMarathonSicherung() {
+  let roh = null, s = null;
+  try { roh = localStorage.getItem(MARATHON_SCHLUESSEL); s = JSON.parse(roh); } catch {}
+  if (roh !== null && !marathonWiederherstellen(s)) { loescheMarathon(); return null; }
+  return s;
+}
+
+// Karte „Dein Marathon wartet“ auf der Startseite (nach „Später“).
+function zeigeWartendenMarathon() {
+  const karte = document.getElementById('marathon-wartet');
+  const g = marathonWiederherstellen(leseMarathonSicherung());
+  if (!g || g.lives === 0) { karte.style.display = 'none'; return; }
+  document.getElementById('marathon-wartet-stand').textContent = `Frage ${g.qCount + 1} · ${'❤️'.repeat(g.lives)}`;
+  karte.style.display = '';
+}
+
+// „Später“ in der Pause: Lauf gesichert lassen, zur Startseite. Der nächste App-Start öffnet
+// dann die Startseite mit der Karte statt der Pause.
+function spaeterMarathon() {
+  if (game.mode !== 'turnier' || !game.pausiert) return;
+  sichereMarathon();
+  try {
+    const s = JSON.parse(localStorage.getItem(MARATHON_SCHLUESSEL));
+    if (s) { s.spaeter = true; localStorage.setItem(MARATHON_SCHLUESSEL, JSON.stringify(s)); }
+  } catch {}
+  stoppeWeiterTimer();
+  game.active = false;
+  game.pausiert = false;
+  document.getElementById('screen-game').classList.remove('pausiert');
+  tastaturSchliessen();
+  showScreen('home');
+}
+
+// „Weiterspielen“ auf der Startseite: im Klick fortsetzen, damit iOS die Tastatur öffnet.
+function marathonWeiterspielen() {
+  if (setzeMarathonFort() && game.active && game.pausiert) weiterMarathon();
+}
+
+// Beim App-Start: gesicherten Marathon pausiert wieder aufnehmen. Liefert true, wenn ja.
+function setzeMarathonFort() {
+  let g = null;
+  try { g = marathonWiederherstellen(JSON.parse(localStorage.getItem(MARATHON_SCHLUESSEL))); } catch {}
+  if (!g) { loescheMarathon(); return false; }
+  stoppeWeiterTimer();
+  game = g;
+  richteSpielAnzeigeEin('turnier', null);
+  renderCombo();
   showScreen('game');
-  nextQuestion();
-  if (mode === 'blitz') startTimer();
+  // Letztes Leben war schon verloren: Ergebnis nachholen und die XP verbuchen.
+  if (game.lives === 0) { endGame('no-lives'); return true; }
+  if (game.q) zeigeFrage(game.q);
+  document.getElementById('question-progress').textContent = `Frage ${game.qCount + 1}`;
+  document.getElementById('screen-game').classList.add('pausiert');
+  document.getElementById('pause-text').textContent =
+    `Dein Marathon wartet: Frage ${game.qCount + 1}, ${'❤️'.repeat(game.lives)}. Tippe auf „Weiter“, wenn du bereit bist.`;
+  // zeigeFrage fokussiert im Eintippen-Modus das Feld; in der Pause gehört der Fokus auf „Weiter“.
+  tastaturSchliessen();
+  document.getElementById('weiter-btn').focus();
+  return true;
 }
 
 function startTimer() {
   game.timer = setInterval(() => {
     if (!game.active) { clearInterval(game.timer); return; }
     game.timeLeft--;
-    const el = document.getElementById('game-timer');
-    el.textContent = game.timeLeft;
-    if (game.timeLeft <= 10) el.classList.add('warning');
+    zeigeRestzeit();
     if (game.timeLeft <= 0) endGame('timeout');
   }, 1000);
+}
+
+// Blitz-Restzeit mit Ampelfarbe (#42, blitzZeitStufe in logic.js).
+function zeigeRestzeit() {
+  const el = document.getElementById('game-timer');
+  const sek = Math.max(0, game.timeLeft);
+  el.textContent = sek;
+  el.classList.remove('zeit-gruen', 'zeit-gelb', 'zeit-rot');
+  el.classList.add('zeit-' + blitzZeitStufe(sek));
+}
+
+// ── MARATHON-PAUSE (#43) ───────────────────────────────
+// Verdeckt Aufgabe und Antworten. Eine in der Pause fällige nächste Frage wartet bis „Weiter“.
+function pauseMarathon() {
+  if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
+  game.pausiert = true;
+  tastaturSchliessen();
+  document.getElementById('pause-text').textContent = 'Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.';
+  document.getElementById('screen-game').classList.add('pausiert');
+  document.getElementById('weiter-btn').focus();
+  sichereMarathon();
+}
+
+function weiterMarathon() {
+  if (!game.pausiert) return;
+  game.pausiert = false;
+  document.getElementById('screen-game').classList.remove('pausiert');
+  if (!game.active) return;
+  if (game.frageWartet) { game.frageWartet = false; nextQuestion(); return; }
+  // Im Klick-Handler fokussieren: iOS öffnet die Tastatur nur innerhalb der Tipp-Geste. Auch in
+  // der Rückmeldephase, sonst käme der Fokus erst aus dem Timer und die Tastatur bliebe zu.
+  if (game.inputType === 'type') document.getElementById('type-answer-input').focus();
 }
 
 // ── NEXT QUESTION ──────────────────────────────────────
 function nextQuestion() {
   if (!game.active) return;
+  if (game.pausiert) { game.frageWartet = true; return; }
   if (game.mode === 'training' && game.qCount >= game.sequence.length) { endGame('complete'); return; }
 
   game.answered = false;
   game.q = makeQuestion();
-  const q = game.q;
+  zeigeFrage(game.q);
+  if (game.mode === 'turnier') sichereMarathon();
+}
 
-  document.getElementById('question-text').textContent = q.display;
+// Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
+function zeigeFrage(q) {
+  const qt = document.getElementById('question-text');
+  qt.textContent = q.display; qt.classList.remove('loesung');
   document.getElementById('feedback-text').textContent = '';
 
   if (game.mode === 'blitz') {
@@ -3072,7 +3325,7 @@ function nextQuestion() {
 
 // ── SELECT ANSWER ──────────────────────────────────────
 function selectAnswer(idx) {
-  if (game.answered || !game.active) return;
+  if (game.answered || !game.active || game.pausiert) return;
   game.answered = true;
 
   const q = game.q;
@@ -3091,7 +3344,7 @@ function selectAnswer(idx) {
 }
 
 function submitTypedAnswer() {
-  if (game.answered || !game.active) return;
+  if (game.answered || !game.active || game.pausiert) return;
   const inp = document.getElementById('type-answer-input');
   const entered = parseInt(inp.value, 10);
   // Der Fokus bleibt immer auf dem Feld (auch nach einem Klick auf „Bestätigen“), sonst schließt iOS die Tastatur.
@@ -3105,8 +3358,6 @@ function submitTypedAnswer() {
   inp.classList.add(ok ? 'correct' : 'wrong');
   const rect = inp.getBoundingClientRect();
   processAnswer(ok, rect.left + rect.width/2 - 20, rect.top - 10);
-  // Nach processAnswer, weil dessen Aufmunterung den Text sonst überschreibt.
-  if (!ok) showFeedback(`Richtig wäre: ${game.q.ans}`, '#EF4444');
 }
 
 // Eintippen-Modus: wertet die Antwort, sobald genug Ziffern getippt sind (der
@@ -3151,11 +3402,15 @@ function processAnswer(ok, xpX, xpY) {
     showFeedback(msgs[Math.floor(Math.random()*msgs.length)], '#10B981');
   } else {
     playWrong();
+    if (game.ersterFehlerNach == null) game.ersterFehlerNach = game.correct; // Trophäe „Perfekter Marathon“
     game.combo = 0; game.wrong++;
     // Nur Marathon hat Leben — Training motiviert nicht durch Game-Over, Blitz ist timer-bound.
     if (game.mode === 'turnier') { game.lives--; renderLives(); }
-    const msgs = ['Fast! Nicht ganz…','Nochmal versuchen!','Das war knapp!', getName() ? `Nicht aufgeben, ${getName()}!` : 'Nicht aufgeben!'];
-    showFeedback(msgs[Math.floor(Math.random()*msgs.length)], '#EF4444');
+    // #44: die gelöste Aufgabe grün in der Aufgabenkarte. Dort schaut das Kind hin, und sie
+    // bleibt bei offener Bildschirmtastatur sichtbar (die Zeile unter dem Feld wäre verdeckt).
+    const qt = document.getElementById('question-text');
+    qt.textContent = loesungsText(game.q); qt.classList.add('loesung');
+    showFeedback('', '#10B981');
   }
 
   // Per-question Leitner tracking (training mode only) — Leitner-Reihe ist die
@@ -3172,11 +3427,15 @@ function processAnswer(ok, xpX, xpY) {
 
   game.qCount++;
   renderCombo();
+  if (game.mode === 'turnier') sichereMarathon();
 
   if (game.mode === 'turnier' && game.lives <= 0) {
-    setTimeout(()=>endGame('no-lives'), 900); return;
+    // Die Lösung bleibt auch beim letzten Leben lesbar (#44); pausieren geht nicht mehr (#43).
+    document.getElementById('pause-btn').style.display = 'none';
+    game.weiterTimer = setTimeout(()=>endGame('no-lives'), 2000); return; // gemerkt: stoppeWeiterTimer
   }
-  setTimeout(nextQuestion, ok ? 600 : 1100);
+  // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
+  game.weiterTimer = setTimeout(nextQuestion, ok ? 600 : (game.mode === 'blitz' ? 1500 : 2000));
 }
 
 function showFeedback(txt, color) {
@@ -3200,8 +3459,30 @@ function renderCombo() {
   }
 }
 
+// Die geplante nächste Frage (bzw. das geplante Ende nach dem letzten Leben) verwerfen, sonst
+// träfe sie ein später gestartetes oder fortgesetztes Spiel und ersetzte oder beendete es.
+function stoppeWeiterTimer() {
+  if (game && game.weiterTimer) { clearTimeout(game.weiterTimer); game.weiterTimer = null; }
+}
+
 function quitGame() {
+  stoppeWeiterTimer();
+  // Letztes Leben schon verloren, Ergebnis kommt gleich: das reguläre Ende vorziehen (volle XP).
+  if (game.mode === 'turnier' && game.active && game.lives <= 0) { endGame('no-lives'); return; }
+  if (game.mode === 'turnier' && game.active) {
+    // XP auch beim vorzeitigen Ende, aber nur die Hälfte (xpBeimBeenden in logic.js).
+    const xp = xpBeimBeenden(game.xpEarned);
+    if (xp > 0) {
+      state.xp += xp;
+      // Zuerst der XP-Hinweis: ein Stern-Hinweis aus earnStars liegt dann obenauf.
+      showToast(`+${xp} XP fürs Durchhalten 🌟`);
+      earnStars();
+    }
+  }
+  if (game.mode === 'turnier') loescheMarathon();
   game.active = false;
+  game.pausiert = false;
+  document.getElementById('screen-game').classList.remove('pausiert');
   tastaturSchliessen();
   if (game.timer) clearInterval(game.timer);
   // Stale-Challenge-State cleanen (#Bug3): aufgegebener Challenge-Run soll keinen
@@ -3230,6 +3511,7 @@ function endGame(reason) {
   _challengeConfig = null;
   if (!game.active) return;
   game.active = false;
+  if (game.mode === 'turnier') loescheMarathon();
   tastaturSchliessen();
   if (game.timer) { clearInterval(game.timer); game.timer = null; }
 
@@ -3249,6 +3531,7 @@ function endGame(reason) {
     const hsKey = game.rechenart === 'div' ? 'blitzDiv'
                 : game.rechenart === 'gemischt' ? 'blitzGemischt'
                 : 'blitz';
+    game.rekordVorher = state.highScores[hsKey] || 0; // fürs Ergebnis: „Neuer Rekord“
     if (game.correct > state.highScores[hsKey]) state.highScores[hsKey] = game.correct;
     if (game.correct > 0) {
       const entry = {
@@ -3268,6 +3551,12 @@ function endGame(reason) {
                 : game.rechenart === 'gemischt' ? 'turnierGemischt'
                 : 'turnier';
     if (game.correct > state.highScores[tsKey]) state.highScores[tsKey] = game.correct;
+    if (game.correct > 0) {
+      state.highScores.marathonListe = addBlitzListeEntry(state.highScores.marathonListe || [], {
+        score: game.correct, rechenart: game.rechenart, inputType: game.inputType,
+        datum: new Date().toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'}),
+      });
+    }
   }
 
   // Per-row stats (training mode only, only if at least 1 question answered).
@@ -3295,6 +3584,8 @@ function endGame(reason) {
           else                rs.divConsecutivePerfect = 0;
         }
       } else if (game.rechenart === 'mult' && isSingleRow) {
+        // Rundenzähler (consecutivePerfect, divConsecutivePerfect) werden seit Option 1 (01.12.2026)
+        // nicht mehr angezeigt; „gemeistert“ zählt nach reiheFortschritt (Aufgaben-Regel).
         if (pr.wrong === 0) rs.consecutivePerfect++;
         else                rs.consecutivePerfect = 0;
       }
@@ -3379,7 +3670,7 @@ function checkAchievements() {
   give('combo5',     game.maxCombo >= 5);
   give('combo10',    game.maxCombo >= 10);
   give('combo20',    game.maxCombo >= 20);
-  give('perfect',    game.mode==='turnier' && game.wrong===0 && game.qCount===10);
+  give('perfect',    perfekterMarathon(game));
   give('blitz30',    game.mode==='blitz' && game.correct >= 30);
   give('blitz50',    game.mode==='blitz' && game.correct >= 50);
   give('typemaster', game.inputType==='type' && game.correct > 0);
@@ -3393,7 +3684,7 @@ function checkAchievements() {
   give('freezeused', (state.streakFreezeTotal || 0) >= 1);
   give('level5',     getLevelInfo(state.xp).level >= 5);
   give('level10',    getLevelInfo(state.xp).level >= 10);
-  give('allreihen',  trainedSet.size >= getMaxReihe(state.settings));
+  give('allreihen',  alleAufgabenTrainiert(state.questionStats, state.settings));
   give('kleines1x1', [1,2,3,4,5,6,7,8,9,10].every(i => areAllQuestionsMastered(i)));
   give('grosses1x1', Array.from({length:20},(_,i)=>i+1).every(i => areAllQuestionsMastered(i)));
   for (let i = 1; i <= 20; i++) {
@@ -3415,7 +3706,13 @@ function showResults(reason, leveledUp, newAchs) {
   } else if (reason === 'timeout') {
     emoji = game.correct>=40?'🚀':game.correct>=20?'⭐':'💪';
     title = game.correct>=40?(n?`Unglaublich, ${n}!`:'Unglaublich!'):game.correct>=20?'Klasse gemacht!':(n?`Gut geübt, ${n}!`:'Gut geübt!');
-    sub   = `Blitz-Modus · ${game.correct} richtig · Rekord: ${state.highScores.blitz}`;
+    // Rekord der gespielten Rechenart (endGame hat ihn schon aktualisiert), wie beim Marathon.
+    const hsKey = game.rechenart === 'div' ? 'blitzDiv' : game.rechenart === 'gemischt' ? 'blitzGemischt' : 'blitz';
+    const rekord = state.highScores[hsKey] || 0;
+    if (game.correct > 0 && game.correct > (game.rekordVorher || 0)) {
+      emoji = '🏆'; title = n ? `Neuer Rekord, ${n}! 🏆` : 'Neuer Rekord! 🏆';
+    }
+    sub   = `Blitz-Modus · ${game.correct} richtig · Rekord: ${Math.max(rekord, game.correct)}`;
   } else if (reason === 'no-lives') {
     if (game.mode === 'turnier') {
       // Marathon: jeder Run endet mit no-lives. Message basiert auf Anzahl geschaffter Fragen.
@@ -3514,16 +3811,14 @@ function renderStats() {
   let masteredRows = 0;
 
   for (let i = 1; i <= maxR; i++) {
-    const rs = state.reiheStats[i];
-    const untrained = rs.sessions === 0;
-    const maxF = getMaxFactor(state.settings, i);
-    // Per-Faktor-Mastery: wie viele Aufgaben dieser Reihe sind gemeistert (consecutiveCorrect >= 6)?
-    // areAllQuestionsMastered prüft alle Faktoren; hier brauchen wir den Count für N/maxF.
-    let masteredFactors = 0;
-    for (let f = 1; f <= maxF; f++) {
-      if ((state.questionStats[i]?.[f]?.consecutiveCorrect ?? 0) >= 6) masteredFactors++;
-    }
-    const fullMastery = masteredFactors === maxF && maxF > 0;
+    const rs = state.reiheStats[i] || {};
+    // Dieselbe Regel wie Startseite und Training-Dialog (reiheFortschritt in logic.js):
+    // geübt = eine Aufgabe der Reihe wurde im Training beantwortet, auch bei „Runde beenden“.
+    const fp = reiheFortschritt(state.questionStats, state.settings, i);
+    const untrained = !fp.geuebt;
+    const maxF = fp.gesamt;
+    const masteredFactors = fp.sicher;
+    const fullMastery = fp.gemeistert;
     if (fullMastery) masteredRows++;
 
     // Farbgebung: grün wenn alle Faktoren gemeistert, orange bei Fortschritt, grau wenn nichts geübt
@@ -3533,10 +3828,10 @@ function renderStats() {
 
     const lastAcc = rs.lastAccuracy;
     const lastLine = untrained ? 'noch nicht geübt'
-                   : (lastAcc === null || lastAcc === undefined) ? '—'
+                   : (lastAcc === null || lastAcc === undefined) ? ''
                    : `Letzte: ${lastAcc}%`;
-    const masteryLine = `Gem: ${masteredFactors}/${maxF}`;
-    const übungenLine = untrained ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
+    const masteryLine = untrained ? '' : `${masteredFactors}/${maxF} sicher`;
+    const übungenLine = !rs.sessions ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
 
     const card = document.createElement('div');
     card.className = `stats-card ${colorClass}`;
@@ -4497,6 +4792,7 @@ document.getElementById('c').addEventListener('touchstart',e=>{
 let _lastSwCheck = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    pauseMarathon(); // #43: wer die App verlässt, findet den Marathon pausiert wieder
     stopStarTimer();
     if (currentGame === 'jnr') sendToGameFrame({ type: 'jnr:pause' });
   } else {
@@ -4688,7 +4984,7 @@ window.addEventListener('load', () => {
   document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
   if (!state.name) {
     showScreen('name');
-  } else {
+  } else if (!(marathonSofortOeffnen(leseMarathonSicherung()) && setzeMarathonFort())) {
     showScreen('home');
   }
 

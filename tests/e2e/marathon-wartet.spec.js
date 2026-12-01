@@ -1,0 +1,136 @@
+/**
+ * Wartender Marathon nach „Später“: Hinweis im Marathon-Startdialog und kein Durcheinander
+ * durch die alte Rückmelde-Verzögerung (Review-Befunde, 29.11.).
+ */
+const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({
+    status: 501, contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' }, body: '{"error":"nicht gemockt"}',
+  }));
+  await page.goto('/1x1-trainer/');
+  await page.evaluate(() => { localStorage.removeItem('henry_einmaleins'); localStorage.removeItem('henry_marathon'); });
+  await page.reload();
+  const nameInput = page.locator('#name-input');
+  if (await nameInput.isVisible()) {
+    await nameInput.fill('Test');
+    await page.click('button:has-text("Los geht")');
+  }
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+});
+
+const LOS = '#turnier-modal button:has-text("Los geht")';
+
+async function marathonMitAntwortUndSpaeter(page) {
+  await page.click('.mode-card.turnier');
+  await page.click(LOS);
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+  await page.click('#choice-' + idx);
+  await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
+  const display = await page.evaluate(() => game.q.display);
+  await page.click('#pause-btn');
+  await page.click('#spaeter-btn');
+  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  return display;
+}
+
+test('Marathon-Dialog: wartet ein Lauf, steht ein Hinweis mit Fragenzahl und „Weiterspielen“ da', async ({ page }) => {
+  await marathonMitAntwortUndSpaeter(page);
+  await page.click('.mode-card.turnier');
+  const hinweis = page.locator('#turnier-wartet');
+  await expect(hinweis).toBeVisible();
+  await expect(hinweis).toContainText('Dein Marathon wartet');
+  await expect(hinweis).toContainText('Frage 2');
+});
+
+test('Marathon-Dialog: „Weiterspielen“ setzt den wartenden Lauf fort', async ({ page }) => {
+  const display = await marathonMitAntwortUndSpaeter(page);
+  await page.click('.mode-card.turnier');
+  await page.click('#turnier-weiter-btn');
+  await expect(page.locator('#turnier-modal')).not.toHaveClass(/active/);
+  await expect(page.locator('#screen-game')).not.toHaveClass(/pausiert/);
+  await expect(page.locator('#question-text')).toHaveText(display);
+  expect(await page.evaluate(() => game.correct)).toBe(1);
+});
+
+test('Marathon-Dialog: „Los geht\'s“ beginnt bewusst neu', async ({ page }) => {
+  await marathonMitAntwortUndSpaeter(page);
+  await page.click('.mode-card.turnier');
+  await page.click(LOS);
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
+  expect(await page.evaluate(() => ({ correct: game.correct, qCount: game.qCount }))).toEqual({ correct: 0, qCount: 0 });
+});
+
+test('Marathon-Dialog ohne wartenden Lauf: kein Hinweis', async ({ page }) => {
+  await page.click('.mode-card.turnier');
+  await expect(page.locator(LOS)).toBeVisible();
+  await expect(page.locator('#turnier-wartet')).toBeHidden();
+});
+
+for (const weg of ['spaeter', 'beenden']) {
+  test(`Neues Spiel direkt nach ${weg === 'spaeter' ? '„Später“' : '„Runde beenden“'} in der Rückmeldephase: die erste Aufgabe bleibt stehen`, async ({ page }) => {
+    await page.click('.mode-card.turnier');
+    await page.click(LOS);
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
+    // Falsch antworten (2 s Rückmeldung), sofort weg und gleich ein Training starten.
+    await page.evaluate((w) => {
+      selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans));
+      if (w === 'spaeter') { pauseMarathon(); spaeterMarathon(); } else { quitGame(); }
+      // Blitz: eine zweite nextQuestion zöge sicher eine andere Aufgabe (keine direkte Wiederholung).
+      startGame('blitz');
+    }, weg);
+    expect(idx).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => game.mode === 'blitz' && !!game.q)).toBe(true);
+    const erste = await page.evaluate(() => game.q.display);
+    await page.waitForTimeout(2600);
+    expect(await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }))).toEqual({ display: erste, qCount: 0 });
+  });
+}
+
+test('„Später“ in der Rückmeldephase und sofort „Weiterspielen“: keine Aufgabe wird übersprungen', async ({ page }) => {
+  await page.click('.mode-card.turnier');
+  await page.click(LOS);
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  await page.evaluate(() => {
+    selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans)); // falsch: 2 s Rückmeldung
+    pauseMarathon(); spaeterMarathon();
+  });
+  await page.click('#marathon-weiter-btn');
+  await expect.poll(() => page.evaluate(() => game.active && !game.answered && !!game.q)).toBe(true);
+  const erste = await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }));
+  await page.waitForTimeout(2600);
+  expect(await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }))).toEqual(erste);
+});
+
+test('Neuer Marathon ersetzt den wartenden auch im Speicher', async ({ page }) => {
+  await marathonMitAntwortUndSpaeter(page);
+  await page.click('.mode-card.turnier');
+  await page.click(LOS);
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_marathon')));
+  expect({ qCount: s.qCount, correct: s.correct, spaeter: s.spaeter }).toEqual({ qCount: 0, correct: 0, spaeter: undefined });
+});
+
+test('Training dazwischen: der Marathon wartet weiter', async ({ page }) => {
+  await marathonMitAntwortUndSpaeter(page);
+  await page.evaluate(() => { state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; saveState(); });
+  await page.click('.mode-card.training');
+  await page.click('#start-training-btn');
+  await page.click('#runde-beenden-btn');
+  await expect(page.locator('#marathon-wartet')).toBeVisible();
+});
+
+test('„Später“, dann Weiterspielen bis Game Over: Ergebnis, Karte und Speicher weg', async ({ page }) => {
+  await marathonMitAntwortUndSpaeter(page);
+  await page.click('#marathon-weiter-btn');
+  await page.evaluate(() => { game.lives = 1; renderLives(); });
+  const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
+  await page.click('#choice-' + idx);
+  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+  expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
+  await page.click('#screen-results .zurueck-oben');
+  await expect(page.locator('#marathon-wartet')).toBeHidden();
+});

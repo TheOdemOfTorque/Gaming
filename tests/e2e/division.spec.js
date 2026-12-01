@@ -56,9 +56,11 @@ test('Training-Picker zeigt Rechenart-Toggle', async ({ page }) => {
   await expect(page.locator('#training-rechenart-toggle .rechenart-btn[data-r="mult"]')).toHaveClass(/active-training/);
 });
 
-test('Training-Picker: Reihen zeigen Dual-Progress-Zeilen', async ({ page }) => {
+// Seit 01.12.2026 (Option 1) eine gemeinsame Fortschrittszeile je Reihe statt getrennter
+// ×- und ÷-Zeilen: × und ÷ einer Aufgabe teilen sich den Leitner-Zähler.
+test('Training-Picker: Reihen zeigen eine gemeinsame Fortschrittszeile', async ({ page }) => {
   await page.click('.mode-card.training');
   const firstCard = page.locator('#reihe-grid button').first();
-  await expect(firstCard).toContainText('×');
-  await expect(firstCard).toContainText('÷');
+  await expect(firstCard).toContainText('noch nicht geübt');
+  await expect(firstCard).not.toContainText('÷');
 });
