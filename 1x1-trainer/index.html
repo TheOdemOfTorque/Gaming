@@ -541,9 +541,9 @@
     #screen-game.tastatur-offen .blitz-uhr { margin-top: 4px; height: 2.4rem; }
     #screen-game.tastatur-offen .game-timer { font-size: 2rem; }
     #screen-game.tastatur-offen .game-timer.zeit-rot { font-size: 2.4rem; }
-    #screen-game.tastatur-offen .type-input-wrap { margin-top: 4px; gap: 6px; }
-    #screen-game.tastatur-offen .type-answer-input { padding: 8px 12px; font-size: 2rem; border-radius: 14px; }
-    #screen-game.tastatur-offen .btn-submit { padding: 10px; }
+    #screen-game.tastatur-offen .type-input-wrap { margin-top: 4px; gap: 6px; flex-direction: row; }
+    #screen-game.tastatur-offen .type-answer-input { padding: 8px 12px; font-size: 2rem; border-radius: 14px; flex: 1; min-width: 0; }
+    #screen-game.tastatur-offen .btn-submit { padding: 10px 14px; width: auto; white-space: nowrap; }
     #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
     #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 6px; }
 
@@ -564,13 +564,22 @@
       #screen-game.active .feedback-text { grid-area: rueck; min-height: 0; }
       #screen-game.active #runde-beenden-btn { grid-area: beenden; justify-self: center; margin-top: 6px; }
       #screen-game.active .choice-btn { padding: 14px 8px; font-size: 1.5rem; }
+      #screen-game.active .question-text,
+      #screen-game.active .question-text.loesung { font-size: min(3rem, 4.5vw); }
       /* Mit Tastatur bleiben quer nur rund 150 pt: Kopfzeile weg, alles kleiner. */
       #screen-game.active.tastatur-offen { grid-template-areas: "karte antwort" "karte beenden"; }
       #screen-game.active.tastatur-offen .game-topbar,
       #screen-game.active.tastatur-offen .feedback-text { display: none; }
       #screen-game.active.tastatur-offen .question-card { padding: 6px 10px; }
       #screen-game.active.tastatur-offen.mit-pause .question-card { padding-top: 46px; }
-      #screen-game.active.tastatur-offen .question-text { font-size: 2rem; line-height: 2.2rem; height: 2.2rem; }
+      #screen-game.active.tastatur-offen .question-text,
+      #screen-game.active.tastatur-offen .question-text.loesung { font-size: min(2rem, 4.5vw); line-height: 2.2rem; height: 2.2rem; }
+      /* Marathon: Leben bleiben sichtbar, als schmale Zeile über Aufgabe und Antwort. */
+      #screen-game.active.tastatur-offen.mit-pause { grid-template-areas: "oben oben" "karte antwort" "karte beenden"; }
+      #screen-game.active.tastatur-offen.mit-pause .game-topbar { display: flex; }
+      #screen-game.active.tastatur-offen.mit-pause .game-score { font-size: 1rem; }
+      #screen-game.active.tastatur-offen.mit-pause .life { font-size: 1rem; }
+      #screen-game.active.tastatur-offen.mit-pause #game-lives-wrap > div:last-child { display: none; }
       #screen-game.active.tastatur-offen .blitz-uhr { height: 1.8rem; margin-top: 2px; }
       #screen-game.active.tastatur-offen .game-timer { font-size: 1.5rem; }
       #screen-game.active.tastatur-offen .game-timer.zeit-rot { font-size: 1.8rem; }
@@ -3226,7 +3235,10 @@ function passeAnTastaturAn() {
   const vv = window.visualViewport;
   let tippen = false;
   try { tippen = !!(game && game.active && game.inputType === 'type'); } catch { /* game noch nicht angelegt */ }
-  const offen = !!(vv && sg.classList.contains('active') && tippen && vv.height < window.innerHeight - 80);
+  // Höhe des Layout-Viewports als Bezug; gezoomt (zwei Finger) ist keine Tastatur.
+  const layoutHoehe = document.documentElement.clientHeight || window.innerHeight;
+  const offen = !!(vv && sg.classList.contains('active') && tippen &&
+                   (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
   sg.classList.toggle('tastatur-offen', offen);
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
