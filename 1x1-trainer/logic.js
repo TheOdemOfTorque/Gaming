@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 14;
+var STATE_VERSION = 15;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -63,7 +63,7 @@ function defaultState() {
            highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
-           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult' },
+           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: 0 },
            trainingConfig: { rechenart: 'mult', reihen: [], alleReihen: false },
            turnierConfig: { rechenart: 'mult' },
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
@@ -226,6 +226,11 @@ var STATE_MIGRATIONS = [
       alt.sort((a, b) => b.score - a.score);
       s.highScores.marathonListe = alt.slice(0, 5);
     }
+    return s;
+  },
+  // v14 → v15: Blitz-Option „Aufgabe verdecken“ (#47), standardmäßig aus.
+  (s) => {
+    if (s.blitzConfig && s.blitzConfig.verdecken === undefined) s.blitzConfig.verdecken = 0;
     return s;
   },
 ];
@@ -822,6 +827,13 @@ function resetActiveChallengeState(state) {
 // Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
 // Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
 // wo eine 0-Punkte-Challenge an den Gegner ginge.
+// #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
+var VERDECK_STUFEN = [0, 500, 1000, 2000];
+function verdeckZeit(cfg) {
+  const ms = cfg ? cfg.verdecken : 0;
+  return VERDECK_STUFEN.includes(ms) ? ms : 0;
+}
+
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
 // Eine Blitz-Runde ohne Antwort ist nicht „geübt“ und zählt nicht für Serie und Spielzähler.
 function rundeHatAntworten(game) {
@@ -1032,7 +1044,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { verdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,

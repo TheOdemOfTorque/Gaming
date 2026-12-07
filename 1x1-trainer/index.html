@@ -236,6 +236,9 @@
       color: rgba(255,255,255,0.4); cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
       -webkit-appearance: none;
     }
+    /* #47: verdeckte Blitz-Aufgabe */
+    .question-text.verdeckt { opacity: 0.55; }
+    .verdecken-toggle .rechenart-btn { font-size: 0.9rem; }
     .rechenart-btn.active-blitz   { background: rgba(245,158,11,0.25); border-color: rgba(245,158,11,0.8);  color: #fbbf24; }
     .rechenart-btn.active-turnier { background: rgba(59,130,246,0.25); border-color: rgba(59,130,246,0.8);  color: #93c5fd; }
     .rechenart-btn.active-training{ background: rgba(16,185,129,0.25); border-color: rgba(16,185,129,0.8);  color: #6ee7b7; }
@@ -1201,6 +1204,14 @@
     </button>
     <div style="font-size:0.72rem;color:rgba(255,255,255,0.4);margin-bottom:6px">Oder bis zu 4 Reihen auswählen:</div>
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px" id="blitz-reihe-grid"></div>
+    <div style="font-size:0.75rem;color:rgba(255,255,255,0.4);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em">Aufgabe verdecken</div>
+    <div class="rechenart-toggle verdecken-toggle" id="blitz-verdecken-toggle">
+      <button class="rechenart-btn" data-ms="0"    onclick="selectBlitzVerdecken(0)">Aus</button>
+      <button class="rechenart-btn" data-ms="500"  onclick="selectBlitzVerdecken(500)">0,5 s</button>
+      <button class="rechenart-btn" data-ms="1000" onclick="selectBlitzVerdecken(1000)">1 s</button>
+      <button class="rechenart-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
+    </div>
+    <div style="font-size:0.72rem;color:rgba(255,255,255,0.4);margin:-6px 0 14px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
     <button class="btn btn-primary" id="blitz-start-btn" onclick="startBlitz()">▶ Los geht's!</button>
     <button class="btn btn-secondary mt-8" onclick="closeBlitzModal()">Abbrechen</button>
   </div>
@@ -2860,8 +2871,23 @@ function showBlitzPicker() {
     btn.onclick = () => toggleBlitzReihe(i);
     grid.appendChild(btn);
   }
+  zeigeBlitzVerdecken();
   updateBlitzStartBtn();
   document.getElementById('blitz-modal').classList.add('active');
+}
+
+// #47: Stufe für „Aufgabe verdecken“ markieren und wählen.
+function zeigeBlitzVerdecken() {
+  const ms = verdeckZeit(state.blitzConfig);
+  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn').forEach(b => {
+    b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms);
+  });
+}
+
+function selectBlitzVerdecken(ms) {
+  state.blitzConfig.verdecken = verdeckZeit({ verdecken: ms });
+  saveState();
+  zeigeBlitzVerdecken();
 }
 
 function selectBlitzRechenart(r) {
@@ -3385,8 +3411,9 @@ function nextQuestion() {
 // Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
 function zeigeFrage(q) {
   const qt = document.getElementById('question-text');
-  qt.textContent = q.display; qt.classList.remove('loesung');
+  qt.textContent = q.display; qt.classList.remove('loesung', 'verdeckt');
   document.getElementById('feedback-text').textContent = '';
+  planeVerdecken(q);
 
   if (game.mode === 'blitz') {
     document.getElementById('question-progress').textContent = `${game.correct} richtig`;
@@ -3412,6 +3439,20 @@ function zeigeFrage(q) {
     });
   }
   renderCombo();
+}
+
+// #47: Im Blitz die Aufgabe nach der eingestellten Zeit verdecken. Antworten geht weiter;
+// ist sie bis dahin schon beantwortet oder eine andere Aufgabe dran, entfällt das Verdecken.
+function planeVerdecken(q) {
+  if (game.verdeckTimer) { clearTimeout(game.verdeckTimer); game.verdeckTimer = null; }
+  const ms = game.mode === 'blitz' ? verdeckZeit(state.blitzConfig) : 0;
+  if (!ms) return;
+  game.verdeckTimer = setTimeout(fuerRunde(() => {
+    game.verdeckTimer = null;
+    if (!game.active || game.answered || game.q !== q) return;
+    const qt = document.getElementById('question-text');
+    qt.textContent = '🙈'; qt.classList.add('verdeckt');
+  }), ms);
 }
 
 // ── SELECT ANSWER ──────────────────────────────────────
@@ -3500,7 +3541,7 @@ function processAnswer(ok, xpX, xpY) {
     // #44: die gelöste Aufgabe grün in der Aufgabenkarte. Dort schaut das Kind hin, und sie
     // bleibt bei offener Bildschirmtastatur sichtbar (die Zeile unter dem Feld wäre verdeckt).
     const qt = document.getElementById('question-text');
-    qt.textContent = loesungsText(game.q); qt.classList.add('loesung');
+    qt.textContent = loesungsText(game.q); qt.classList.remove('verdeckt'); qt.classList.add('loesung');
     showFeedback('', '#10B981');
   }
 
