@@ -3529,6 +3529,15 @@ function processAnswer(ok, xpX, xpY) {
   game.weiterTimer = setTimeout(nextQuestion, ok ? 600 : (game.mode === 'blitz' ? 1500 : 2000));
 }
 
+// Bindet einen verspäteten Schritt nach dem Rundenende (Rangliste, Duell-Ergebnis) an die
+// Runde, die ihn ausgelöst hat. Hat inzwischen eine neue Runde begonnen („Nochmal“, neuer
+// Start), entfällt er; sonst griffe er in die neue Runde ein. Die nächste Frage und das Ende
+// nach dem letzten Leben sichert stattdessen stoppeWeiterTimer().
+function fuerRunde(fn) {
+  const runde = game;
+  return (...args) => { if (game === runde) fn(...args); };
+}
+
 function showFeedback(txt, color) {
   const el = document.getElementById('feedback-text');
   el.textContent = txt; el.style.color = color;
@@ -3703,8 +3712,9 @@ function endGame(reason) {
       // `.finally` deckt auch Offline/Fehler-Fall ab — Upload landet dann in
       // pendingUploads, und der Renderer öffnet trotzdem die Rangliste.
       const uploadP = mpUploadScore(payload);
+      const zeigeRangliste = fuerRunde(() => mpShowLeaderboard(game.score));
       const showLeaderboardAfterUpload = () => uploadP.finally(() =>
-        setTimeout(() => mpShowLeaderboard(game.score), 1500));
+        setTimeout(zeigeRangliste, 1500));
       const activeChallengeId = state.mp._activeChallengeId || null;
       if (activeChallengeId) {
         if (activeChallengeId === '__challenge__') {
@@ -3720,14 +3730,18 @@ function endGame(reason) {
           showLeaderboardAfterUpload();
         } else {
           // Eingehende Challenge beantworten
+          const zeigeDuellErgebnis = fuerRunde(mpShowChallengeResult);
+          // Kennung sofort löschen, nicht erst bei der Server-Antwort: Bis dahin kann schon
+          // eine neue Runde laufen, die sonst dasselbe Duell noch einmal beantwortet oder
+          // deren eigene Kennung (zweites Duell) die verspätete Antwort löschen würde.
+          Object.assign(state, resetActiveChallengeState(state));
           mpRespondToChallenge(activeChallengeId, game.score, game.correct).then(result => {
-            state.mp._activeChallengeId = null;
             _pendingChallenges = _pendingChallenges.filter(c => c.id !== activeChallengeId);
             mpUpdateChallengeBadge();
             saveState();
             // Challenge-Result hat seinen Response im Hand — keine Race. Leaderboard
             // hingegen schon (s. oben).
-            if (result) setTimeout(() => mpShowChallengeResult(result), 1500);
+            if (result) setTimeout(() => zeigeDuellErgebnis(result), 1500);
             else showLeaderboardAfterUpload();
           });
         }
