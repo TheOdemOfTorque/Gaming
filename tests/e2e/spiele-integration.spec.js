@@ -57,8 +57,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
     await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
     await expect(card.locator('button')).toBeDisabled();
-    // Streak-Logik bleibt unverändert: die Runde zählt weiter als gespielt
-    expect(await page.evaluate(() => [state.streak, state.lastPlayDate === new Date().toDateString()])).toEqual([1, true]);
+    // Seit #50 zählt eine Runde ohne jede Antwort auch nicht für die Tage-Serie
+    expect(await page.evaluate(() => [state.streak, state.lastPlayDate])).toEqual([0, null]);
   });
 
   test('Blitz mit vielen richtigen Antworten schaltet die Knobelwerkstatt nicht frei', async ({ page }) => {

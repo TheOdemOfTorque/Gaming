@@ -824,9 +824,6 @@ function resetActiveChallengeState(state) {
   });
 }
 
-// Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
-// Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
-// wo eine 0-Punkte-Challenge an den Gegner ginge.
 // #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
 var VERDECK_STUFEN = [0, 500, 1000, 2000];
 function verdeckZeit(cfg) {
@@ -841,6 +838,9 @@ function rundeHatAntworten(game) {
   return (game.correct || 0) + (game.wrong || 0) > 0;
 }
 
+// Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
+// Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
+// wo eine 0-Punkte-Challenge an den Gegner ginge.
 function shouldSubmitOutgoingChallenge(game) {
   if (!game) return false;
   return (game.correct || 0) > 0;
