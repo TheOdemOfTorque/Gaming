@@ -822,6 +822,13 @@ function resetActiveChallengeState(state) {
 // Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
 // Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
 // wo eine 0-Punkte-Challenge an den Gegner ginge.
+// #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
+// Eine Blitz-Runde ohne Antwort ist nicht „geübt“ und zählt nicht für Serie und Spielzähler.
+function rundeHatAntworten(game) {
+  if (!game) return false;
+  return (game.correct || 0) + (game.wrong || 0) > 0;
+}
+
 function shouldSubmitOutgoingChallenge(game) {
   if (!game) return false;
   return (game.correct || 0) > 0;
@@ -1025,7 +1032,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,

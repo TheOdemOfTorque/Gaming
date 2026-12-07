@@ -3615,10 +3615,11 @@ function endGame(reason) {
   tastaturSchliessen();
   if (game.timer) { clearInterval(game.timer); game.timer = null; }
 
-  // Streak logic
+  // Streak logic. Eine Runde ohne jede Antwort (Blitz einfach ablaufen lassen) zählt nicht (#50).
+  const geuebt = rundeHatAntworten(game);
   const today = new Date().toDateString();
   const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
-  if (state.lastPlayDate !== today) {
+  if (geuebt && state.lastPlayDate !== today) {
     state.streak = state.lastPlayDate === yesterday.toDateString() ? state.streak+1 : 1;
     state.lastPlayDate = today;
   }
@@ -3626,7 +3627,7 @@ function endGame(reason) {
   if (rundeSchaltetKnobelFrei(game, reason)) state.lastRoundDate = today;
 
   state.totalCorrect += game.correct;
-  state.totalGames++;
+  if (geuebt) state.totalGames++;
   if (game.mode === 'blitz') {
     const hsKey = game.rechenart === 'div' ? 'blitzDiv'
                 : game.rechenart === 'gemischt' ? 'blitzGemischt'
@@ -3818,6 +3819,11 @@ function showResults(reason, leveledUp, newAchs) {
       emoji = '🏆'; title = n ? `Neuer Rekord, ${n}! 🏆` : 'Neuer Rekord! 🏆';
     }
     sub   = `Blitz-Modus · ${game.correct} richtig · Rekord: ${Math.max(rekord, game.correct)}`;
+    if (!rundeHatAntworten(game)) {
+      // Nichts beantwortet: kein Lob, sondern eine freundliche Einladung (#50).
+      emoji = '⏰'; title = 'Die Zeit ist um!';
+      sub   = `Probier's gleich nochmal! · Rekord: ${rekord}`;
+    }
   } else if (reason === 'no-lives') {
     if (game.mode === 'turnier') {
       // Marathon: jeder Run endet mit no-lives. Message basiert auf Anzahl geschaffter Fragen.
