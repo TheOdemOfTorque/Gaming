@@ -3777,6 +3777,7 @@ function endGame(reason) {
           // eine neue Runde laufen, die sonst dasselbe Duell noch einmal beantwortet oder
           // deren eigene Kennung (zweites Duell) die verspätete Antwort löschen würde.
           Object.assign(state, resetActiveChallengeState(state));
+          saveState(); // sonst bliebe die Kennung bis zur Server-Antwort gespeichert
           mpRespondToChallenge(activeChallengeId, game.score, game.correct).then(result => {
             _pendingChallenges = _pendingChallenges.filter(c => c.id !== activeChallengeId);
             mpUpdateChallengeBadge();
