@@ -130,6 +130,8 @@ async function ladeEinzelspieler(page, inputMode) {
     state.blitzConfig.reihen = [10];
     state.blitzConfig.alleReihen = false;
     state.blitzConfig.rechenart = 'mult';
+    // Diese Tests beobachten, ob die Aufgabe stehen bleibt; das Verdecken (Standard 1 s) würde sie ändern.
+    state.blitzConfig.verdecken = 0;
     state.turnierConfig.rechenart = 'mult';
     saveState();
   }, inputMode);

@@ -9,12 +9,12 @@ function v15Stand(extra = {}) {
 }
 
 describe('Migration v15 → v16', () => {
-  test('STATE_VERSION ist 16', () => {
-    expect(STATE_VERSION).toBe(16);
+  test('STATE_VERSION ist mindestens 16 (v17: Blitz-Verdecken als Standard)', () => {
+    expect(STATE_VERSION).toBeGreaterThanOrEqual(16);
   });
   test('frischer Spielstand hat Profil ohne Klasse und leeren Plus/Minus-Stand', () => {
     const s = defaultState();
-    expect(s._version).toBe(16);
+    expect(s._version).toBe(STATE_VERSION);
     expect(s.profil).toEqual({ klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] });
     expect(s.pm).toEqual({
       plus: { stats: {}, pakete: null, blitzRekord: 0 },
@@ -23,7 +23,7 @@ describe('Migration v15 → v16', () => {
   });
   test('alter Stand bekommt Profil ohne Klasse (löst die Klassenfrage aus)', () => {
     const s = migrateState(v15Stand({ xp: 1234, name: 'Henry' }));
-    expect(s._version).toBe(16);
+    expect(s._version).toBe(STATE_VERSION);
     expect(s.profil.klasse).toBeNull();
     expect(s.pm.plus.stats).toEqual({});
     expect(s.xp).toBe(1234);
@@ -42,9 +42,9 @@ describe('Migration v15 → v16', () => {
     const s = migrateState(alt);
     expect(s.profil.klasse).toBe(3);
   });
-  test('sehr alter Stand (v0) läuft bis v16 durch', () => {
+  test('sehr alter Stand (v0) läuft bis zur aktuellen Version durch', () => {
     const s = migrateState({ name: 'Alt', xp: 5 });
-    expect(s._version).toBe(16);
+    expect(s._version).toBe(STATE_VERSION);
     expect(s.profil.klasse).toBeNull();
     expect(s.pm.minus.blitzRekord).toBe(0);
   });

@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 16;
+var STATE_VERSION = 17;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -63,7 +63,7 @@ function defaultState() {
            highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
-           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: 0 },
+           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: null },
            trainingConfig: { rechenart: 'mult', reihen: [], alleReihen: false },
            turnierConfig: { rechenart: 'mult' },
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
@@ -250,6 +250,12 @@ var STATE_MIGRATIONS = [
       if (s.settings && s.settings.grosses1x1) s.profil.zusatz = ['grosses1x1'];
     }
     if (!s.pm) s.pm = defaultPM();
+    return s;
+  },
+  // v16 → v17: Blitz verdeckt die Aufgabe jetzt standardmäßig (Marco, 08.12.2026). Das alte „Aus“
+  // war nur die Vorgabe aus v15 (2.14 kam nie in den Betrieb), also gilt nun der Standard der Klasse.
+  (s) => {
+    if (s.blitzConfig && (s.blitzConfig.verdecken === 0 || s.blitzConfig.verdecken === undefined)) s.blitzConfig.verdecken = null;
     return s;
   },
 ];
@@ -844,10 +850,12 @@ function resetActiveChallengeState(state) {
 }
 
 // #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
+// Ohne eigene Wahl (null) gilt der Standard: 1 s, in Klasse 1 2 s (Marco, 08.12.2026).
 var VERDECK_STUFEN = [0, 500, 1000, 2000];
-function verdeckZeit(cfg) {
-  const ms = cfg ? cfg.verdecken : 0;
-  return VERDECK_STUFEN.includes(ms) ? ms : 0;
+function standardVerdeckZeit(klasse) { return klasse === 1 ? 2000 : 1000; }
+function verdeckZeit(cfg, klasse) {
+  const ms = cfg ? cfg.verdecken : null;
+  return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse);
 }
 
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
@@ -1065,7 +1073,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { defaultProfil, defaultPM, verdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { defaultProfil, defaultPM, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,

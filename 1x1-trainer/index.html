@@ -1146,6 +1146,17 @@
   </div>
 
   <div class="settings-section">
+    <div class="settings-section-title">Blitz: Aufgabe verdecken</div>
+    <div class="seg-control" id="verdecken-seg">
+      <button class="seg-btn" data-ms="0" onclick="selectBlitzVerdecken(0)">Aus</button>
+      <button class="seg-btn" data-ms="500" onclick="selectBlitzVerdecken(500)">0,5 s</button>
+      <button class="seg-btn" data-ms="1000" onclick="selectBlitzVerdecken(1000)">1 s</button>
+      <button class="seg-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
+    </div>
+    <div class="settings-hinweis" id="verdecken-hinweis">Im Blitz siehst du die Aufgabe nur kurz. Ohne eigene Wahl: 1 s, in Klasse 1: 2 s.</div>
+  </div>
+
+  <div class="settings-section">
     <div class="settings-section-title">Dein Name</div>
     <div style="display:flex;gap:8px;width:100%">
       <input type="text" class="text-input" id="settings-name-input" placeholder="Name…" maxlength="20" autocomplete="off" style="flex:1">
@@ -1423,6 +1434,16 @@
     <div class="modal-title" id="pm-modal-titel">Welche Aufgaben möchtest du üben?</div>
     <div class="paket-liste" id="pm-pakete"></div>
     <details id="pm-mehr"><summary>Mehr Aufgaben</summary><div class="paket-liste" id="pm-pakete-mehr"></div></details>
+    <div id="pm-verdecken-wrap" hidden>
+      <div style="font-size:0.75rem;color:var(--text2);margin:12px 0 6px">Aufgabe verdecken</div>
+      <div class="rechenart-toggle verdecken-toggle" id="pm-verdecken-toggle">
+        <button class="rechenart-btn" data-ms="0" onclick="selectBlitzVerdecken(0)">Aus</button>
+        <button class="rechenart-btn" data-ms="500" onclick="selectBlitzVerdecken(500)">0,5 s</button>
+        <button class="rechenart-btn" data-ms="1000" onclick="selectBlitzVerdecken(1000)">1 s</button>
+        <button class="rechenart-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
+      </div>
+      <div style="font-size:0.72rem;color:var(--text2);margin-top:6px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
+    </div>
     <button class="btn btn-primary mt-12" id="pm-start" onclick="startePM()">▶ Los geht's!</button>
     <button class="btn btn-secondary mt-8" onclick="schliessePMPicker()">Abbrechen</button>
   </div>
@@ -1676,9 +1697,10 @@ const CHANGELOG = [
     '🆕 Plus und Minus üben',
     '🆕 Plus-Pyramiden beim Knobeln',
     '⚡ Neue Startseite, Spiele auf eigener Seite',
+    '🎨 Neue Farben und Hintergründe: Tag, Nacht, Dino',
   ]},
   { version: '2.14', date: '2026-12-07', entries: [
-    '🆕 Blitz: Aufgabe verdecken und im Kopf rechnen',
+    '🆕 Blitz: Aufgabe blitzt nur kurz auf, rechne im Kopf',
     '⚡ Eintippen: Aufgabe bleibt über der Tastatur',
     '⚡ Querformat: Antworten neben der Aufgabe',
     '⚡ „Runde beenden“ direkt unter den Antworten',
@@ -2771,6 +2793,7 @@ function saveName() {
 function populateSettings() {
   renderMeineKlasse();
   renderHintergrundWahl();
+  zeigeBlitzVerdecken();
   document.getElementById('settings-name-input').value = state.name || '';
   const cb = document.getElementById('toggle-grosses1x1');
   cb.checked = state.settings.grosses1x1;
@@ -3079,6 +3102,8 @@ function zeigePMPicker(modus) {
   const inh = inhalte()[_pmBereich];
   document.getElementById('pm-mehr').open = _pmAuswahl.some(p => !inh.voreingestellt.includes(p));
   renderPMPakete();
+  document.getElementById('pm-verdecken-wrap').hidden = modus !== 'blitz';
+  zeigeBlitzVerdecken();
   modal.classList.add('active');
 }
 function schliessePMPicker() { document.getElementById('pm-modal').classList.remove('active'); }
@@ -3473,15 +3498,18 @@ function showBlitzPicker() {
 }
 
 // #47: Stufe für „Aufgabe verdecken“ markieren und wählen.
+// Eine Einstellung für jeden Blitz (Einmaleins, Plus, Minus); ohne eigene Wahl 1 s, in Klasse 1 2 s.
+function blitzVerdeckZeit() { return verdeckZeit(state.blitzConfig, state.profil && state.profil.klasse); }
 function zeigeBlitzVerdecken() {
-  const ms = verdeckZeit(state.blitzConfig);
-  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn').forEach(b => {
+  const ms = blitzVerdeckZeit();
+  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn, #pm-verdecken-toggle .rechenart-btn').forEach(b => {
     b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms);
   });
+  document.querySelectorAll('#verdecken-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
 }
 
 function selectBlitzVerdecken(ms) {
-  state.blitzConfig.verdecken = verdeckZeit({ verdecken: ms });
+  if (VERDECK_STUFEN.includes(ms)) state.blitzConfig.verdecken = ms;
   saveState();
   zeigeBlitzVerdecken();
 }
@@ -4075,7 +4103,7 @@ function zeigeFrage(q) {
 // ist sie bis dahin schon beantwortet oder eine andere Aufgabe dran, entfällt das Verdecken.
 function planeVerdecken(q) {
   if (game.verdeckTimer) { clearTimeout(game.verdeckTimer); game.verdeckTimer = null; }
-  const ms = game.mode === 'blitz' && !istPM() ? verdeckZeit(state.blitzConfig) : 0;
+  const ms = game.mode === 'blitz' ? blitzVerdeckZeit() : 0;
   if (!ms) return;
   game.verdeckTimer = setTimeout(fuerRunde(() => {
     game.verdeckTimer = null;
