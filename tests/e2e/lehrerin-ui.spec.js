@@ -397,6 +397,8 @@ test.describe('#46 Weniger Bewegung', () => {
 
   test('Mit „Bewegung reduzieren“ stehen die Sterne still, sind aber da', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Sterne gibt es nur im Nacht-Thema.
+    await page.evaluate(() => { state.settings.hintergrund = 'nacht'; saveState(); });
     await page.reload();
     const [a, b] = await canvasBilder(page);
     expect(a).toBe(b);
@@ -411,6 +413,8 @@ test.describe('#46 Weniger Bewegung', () => {
 
   test('Ohne die Einstellung funkeln die Sterne weiter', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // Sterne gibt es nur im Nacht-Thema.
+    await page.evaluate(() => { state.settings.hintergrund = 'nacht'; saveState(); });
     await page.reload();
     const [a, b] = await canvasBilder(page);
     expect(a).not.toBe(b);

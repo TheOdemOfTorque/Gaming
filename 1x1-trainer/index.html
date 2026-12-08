@@ -7,6 +7,15 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="1×1 Trainer">
   <meta name="theme-color" content="#0d0d2b">
+  <script>
+    // Thema schon vor dem ersten Zeichnen setzen, damit tagsüber nicht kurz die Nacht aufblitzt.
+    // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag); themaAnwenden() übernimmt danach.
+    (function () { try {
+      var w = ((JSON.parse(localStorage.getItem('henry_einmaleins') || '{}').settings) || {}).hintergrund;
+      var h = new Date().getHours();
+      document.documentElement.dataset.thema = (w === 'tag' || w === 'nacht' || w === 'dino') ? w : (h >= 7 && h < 19 ? 'tag' : 'nacht');
+    } catch (e) {} })();
+  </script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>🌟 Einmaleins-Trainer</title>
@@ -186,7 +195,7 @@
     .type-answer-input.wrong   { border-color: #EF4444; background: rgba(239,68,68,0.2);  animation: wrongShake 0.3s ease; }
     /* Unsichtbares Hilfsfeld: hält die iOS-Tastatur offen, solange der Blitz-Start auf das Netz wartet. 16px verhindert den iOS-Zoom. */
     #tastatur-halter { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
-    .btn-submit { background: linear-gradient(135deg,#6C63FF,#9B59B6); border: none; border-radius: 16px; color: var(--text); font-size: 1.1rem; font-weight: 700; padding: 16px; width: 100%; cursor: pointer; transition: transform 0.1s; }
+    .btn-submit { background: linear-gradient(135deg,#6C63FF,#9B59B6); border: none; border-radius: 16px; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 16px; width: 100%; cursor: pointer; transition: transform 0.1s; }
     .btn-submit:active { transform: scale(0.96); }
     .seg-control { display: flex; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--linie); }
     .seg-btn { flex: 1; padding: 12px 4px; background: var(--flaeche); border: none; color: var(--text2); font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: background 0.15s, color 0.15s; }
@@ -256,7 +265,7 @@
     .reihe-btn { padding: 14px 4px; background: var(--flaeche); border: 2px solid var(--linie); border-radius: 12px; color: var(--text); font-size: 1rem; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
     .reihe-btn:active { transform: scale(0.93); }
     .reihe-btn.selected { background: rgba(16,185,129,0.3); border-color: #10B981; }
-    .reihe-btn.red    { border-color: rgba(239,68,68,0.6);   color: #fca5a5; }
+    .reihe-btn.red    { border-color: rgba(239,68,68,0.6);   color: var(--schlecht-text); }
     .reihe-btn.orange { border-color: rgba(245,158,11,0.6);  color: #fcd34d; }
     .reihe-btn.green  { border-color: rgba(16,185,129,0.6);  color: #6ee7b7; }
     .blitz-reihe-btn { padding: 10px 4px; background: var(--flaeche); border: 2px solid var(--linie); border-radius: 10px; color: var(--text); font-size: 0.95rem; font-weight: 700; cursor: pointer; text-align: center; transition: transform 0.1s; }
@@ -282,7 +291,7 @@
     .question-text.verdeckt { opacity: 0.55; }
     .verdecken-toggle .rechenart-btn { font-size: 0.9rem; }
     .rechenart-btn.active-blitz   { background: rgba(245,158,11,0.25); border-color: rgba(245,158,11,0.8);  color: var(--gold); }
-    .rechenart-btn.active-turnier { background: rgba(59,130,246,0.25); border-color: rgba(59,130,246,0.8);  color: #93c5fd; }
+    .rechenart-btn.active-turnier { background: rgba(59,130,246,0.25); border-color: rgba(59,130,246,0.8);  color: var(--einmaleins-text); }
     .rechenart-btn.active-training{ background: rgba(16,185,129,0.25); border-color: rgba(16,185,129,0.8);  color: #6ee7b7; }
     .blitz-alle-btn { width: 100%; padding: 12px; background: var(--flaeche); border: 2px solid var(--linie); border-radius: 12px; color: var(--text); font-size: 0.95rem; font-weight: 700; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .blitz-alle-btn.selected { background: rgba(245,158,11,0.15); border-color: #F59E0B; color: var(--gold); }
@@ -808,6 +817,7 @@
     .reihe-balken > span { display: block; height: 100%; border-radius: 6px; background: var(--gut); }
     .reihe-stand { font-size: 0.72rem; color: var(--text2); }
     .btn-training { background: var(--haupt); color: var(--haupt-text); box-shadow: 0 4px 0 var(--haupt-schatten); }
+    .screen .mode-card#mp-home-card { min-height: 0; }
     #screen-results .divider { display: none; }
   </style>
 </head>
@@ -900,8 +910,8 @@
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
       <div id="mp-home-badge" style="display:none;background:rgba(139,92,246,0.25);border:1px solid rgba(139,92,246,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--einmaleins-text);white-space:nowrap"></div>
-      <div id="mp-challenge-badge" style="display:none;background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:#fca5a5;white-space:nowrap;cursor:pointer" onclick="showScreen('mp-challenge-inbox')"></div>
-      <div id="mp-outgoing-badge" style="display:none;background:rgba(59,130,246,0.25);border:1px solid rgba(59,130,246,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:#93c5fd;white-space:nowrap;cursor:pointer" onclick="showScreen('mp-challenge-outgoing')"></div>
+      <div id="mp-challenge-badge" style="display:none;background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--schlecht-text);white-space:nowrap;cursor:pointer" onclick="showScreen('mp-challenge-inbox')"></div>
+      <div id="mp-outgoing-badge" style="display:none;background:rgba(59,130,246,0.25);border:1px solid rgba(59,130,246,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--einmaleins-text);white-space:nowrap;cursor:pointer" onclick="showScreen('mp-challenge-outgoing')"></div>
     </div>
   </div>
   <div class="spacer"></div>
@@ -1232,11 +1242,11 @@
   <!-- Tab: beitreten / einloggen -->
   <div id="mp-form-panel">
     <!-- Hinweis: Gruppen-Codes kommen von Erwachsenen, kein Self-Service. Siehe Issue #27. -->
-    <div style="background:#17133b;border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
+    <div style="background:var(--karte);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
       <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern, um beizutreten. Sie können neue Gruppen einrichten.
     </div>
     <div style="display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--linie);margin-bottom:20px">
-      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:#332568;border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
+      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:var(--wahl);border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
       <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Einloggen</button>
     </div>
 
@@ -1254,7 +1264,7 @@
         <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
         <input type="password" id="mp-join-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
-      <div id="mp-join-error" style="color:#f87171;font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
+      <div id="mp-join-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
       <button class="btn btn-primary mt-8" onclick="mpJoin()">Gruppe beitreten ✓</button>
     </div>
 
@@ -1272,15 +1282,15 @@
         <div class="settings-section-title">PIN</div>
         <input type="password" id="mp-login-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
-      <div id="mp-login-error" style="color:#f87171;font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
+      <div id="mp-login-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
       <button class="btn btn-primary mt-8" onclick="mpLogin()">Einloggen →</button>
     </div>
   </div>
 
   <div id="mp-group-actions" style="display:none;margin-top:16px">
-    <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:#31282a;border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#201949;border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:#24122e;border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Challenges</button>
+    <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:var(--karte);border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:var(--karte);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Challenges</button>
   </div>
 </div>
 
@@ -1293,7 +1303,7 @@
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste heute</h1>
   </div>
-  <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:#201949;border-radius:12px;margin-bottom:16px"></div>
+  <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:var(--wahl);border-radius:12px;margin-bottom:16px"></div>
   <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
       <thead>
@@ -1310,7 +1320,7 @@
   <div id="mp-leaderboard-offline" style="color:var(--text2);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
   <button class="btn btn-primary mt-8" onclick="startBlitz()">Nochmal ⚡</button>
-  <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:#332568;border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
+  <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
 </div>
 
 <!-- CHALLENGE SENDEN -->
@@ -1509,7 +1519,7 @@
 </div>
 
 <!-- SPACE INVADER SCREEN -->
-<div id="space-invader" class="screen" style="padding:0;max-width:none;overflow:hidden;background:#000;">
+<div id="space-invader" class="screen" style="padding:0;max-width:none;overflow:hidden;background:#000;--text:#fff;--text2:rgba(255,255,255,0.8);--text3:rgba(255,255,255,0.6);--linie:rgba(255,255,255,0.25);--flaeche:rgba(255,255,255,0.1);--karte:#1a1a3e;--schlecht-text:#EF4444;--gut-text:#10B981;--gold:#F59E0B;color-scheme:dark;">
 
   <!-- Trainer overlay: timer + exit button (z-index 200, above invader) -->
   <div style="position:fixed;top:0;left:0;right:0;z-index:200;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;pointer-events:none;">
@@ -1814,9 +1824,9 @@ function mpShowTab(tab) {
   const isJoin = tab === 'join';
   document.getElementById('mp-panel-join').style.display  = isJoin ? '' : 'none';
   document.getElementById('mp-panel-login').style.display = isJoin ? 'none' : '';
-  document.getElementById('mp-tab-join').style.background  = isJoin ? '#332568' : '#191936';
+  document.getElementById('mp-tab-join').style.background  = isJoin ? 'var(--wahl)' : 'var(--karte)';
   document.getElementById('mp-tab-join').style.color       = isJoin ? 'var(--text)' : 'var(--text2)';
-  document.getElementById('mp-tab-login').style.background = isJoin ? '#191936' : '#332568';
+  document.getElementById('mp-tab-login').style.background = isJoin ? 'var(--karte)' : 'var(--wahl)';
   document.getElementById('mp-tab-login').style.color      = isJoin ? 'var(--text2)' : 'var(--text)';
 }
 
@@ -1959,7 +1969,7 @@ async function mpShowLeaderboard(myScore) {
       const isMe     = e.nickname === state.mp.nickname;
       const offBadge = e.offline_played ? ' <span title="Offline gespielt" style="opacity:0.6">📴</span>' : '';
       const rowStyle = isMe
-        ? 'font-weight:700;background:#261d54;border-radius:8px'
+        ? 'font-weight:700;background:var(--wahl);border-radius:8px'
         : '';
       return `<tr style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
@@ -2046,7 +2056,7 @@ async function mpShowOutgoingChallenges() {
   const nowSec = Math.floor(Date.now() / 1000);
   list.innerHTML = _outgoingChallenges.map(c => {
     const r = formatOutgoingChallengeRow(c, nowSec);
-    return `<div style="background:#131b43;border:1px solid rgba(59,130,246,0.3);border-radius:12px;padding:12px 14px">
+    return `<div style="background:var(--karte);border:1px solid rgba(59,130,246,0.3);border-radius:12px;padding:12px 14px">
       <div style="font-weight:700;margin-bottom:2px">${r.title}</div>
       <div style="font-size:0.78rem;color:var(--text2)">${r.subtitle}</div>
     </div>`;
@@ -2065,7 +2075,7 @@ async function mpShowChallengeSend() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      list.innerHTML = `<div style="color:#f87171">Fehler ${res.status}: ${err.error || 'Unbekannt'}</div>`;
+      list.innerHTML = `<div style="color:var(--schlecht-text)">Fehler ${res.status}: ${err.error || 'Unbekannt'}</div>`;
       return;
     }
     const data = await res.json();
@@ -2077,7 +2087,7 @@ async function mpShowChallengeSend() {
     }
     list.innerHTML = players.map(p => `
       <button class="btn" onclick="mpPickAndChallenge('${p.nickname}')"
-        style="background:#261d54;border:1px solid rgba(139,92,246,0.4);padding:14px 16px;display:flex;align-items:center;gap:10px;width:100%">
+        style="background:var(--wahl);border:1px solid rgba(139,92,246,0.4);padding:14px 16px;display:flex;align-items:center;gap:10px;width:100%">
         <span style="font-size:1.1rem">⚔️</span>
         <div style="flex:1;text-align:left">
           <div style="font-weight:600">${p.nickname}</div>
@@ -2085,7 +2095,7 @@ async function mpShowChallengeSend() {
         </div>
       </button>`).join('');
   } catch (e) {
-    list.innerHTML = `<div style="color:#f87171">Netzwerkfehler: ${e.message}</div>`;
+    list.innerHTML = `<div style="color:var(--schlecht-text)">Netzwerkfehler: ${e.message}</div>`;
   }
 }
 
@@ -2177,7 +2187,7 @@ function mpShowChallengeResult(result) {
   const meinPlatz  = result.result === 'won' ? '🥇' : result.result === 'tied' ? '🤝' : '🥈';
   const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
-    <tr style="font-weight:700;background:#261d54">
+    <tr style="font-weight:700;background:var(--wahl)">
       <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myScore}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td>
     </tr>
     <tr>
@@ -2233,6 +2243,7 @@ function themaAnwenden() {
   clearTimeout(_themaTimer);
   const wechsel = ThemaLogic.naechsterWechsel(wahl, jetzt);
   if (wechsel) _themaTimer = setTimeout(themaAnwenden, Math.max(1000, wechsel - jetzt + 500));
+  if (thema === 'nacht' && typeof window.sterneStarten === 'function') window.sterneStarten();
 }
 function setzeHintergrund(wahl) {
   state.settings.hintergrund = wahl;
@@ -2241,7 +2252,8 @@ function setzeHintergrund(wahl) {
   renderHintergrundWahl();
 }
 function renderHintergrundWahl() {
-  const wahl = state.settings.hintergrund || 'auto';
+  const w = state.settings.hintergrund;
+  const wahl = ThemaLogic.WAHLEN.includes(w) ? w : 'auto';
   document.querySelectorAll('#hintergrund-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wahl === wahl));
 }
 themaAnwenden();
@@ -2303,11 +2315,13 @@ function initStars() {
     });
   }
   function draw() {
+    if (document.documentElement.dataset.thema !== 'nacht') { laeuft = false; return; }
     if (ruhig && ruhig.matches) { laeuft = false; zeichne(); return; }
     t++; zeichne();
     requestAnimationFrame(draw);
   }
   function starte() { if (!laeuft) { laeuft = true; draw(); } }
+  window.sterneStarten = starte; // themaAnwenden startet die Sterne wieder, wenn es Nacht wird
   resize(); make(); starte();
   window.addEventListener('resize', ()=>{ resize(); make(); if (ruhig && ruhig.matches) zeichne(); });
   if (ruhig) {
@@ -2808,7 +2822,7 @@ function updateDiamondShopUI() {
     btn.disabled = false; btn.classList.remove('btn-gesperrt');
     btn.textContent = `💎 Diamant kaufen (−${cost} XP)`;
     hint.textContent = '';
-    preview.innerHTML = `<strong>${xp}</strong> XP → <strong style="color:#a5b4fc">${xp - cost}</strong> XP nach dem Kauf`;
+    preview.innerHTML = `<strong>${xp}</strong> XP → <strong style="color:var(--einmaleins-text)">${xp - cost}</strong> XP nach dem Kauf`;
   }
 }
 
@@ -2903,6 +2917,7 @@ function resetAll() {
   trainedSet = new Set();
   loescheMarathon();
   saveState();
+  themaAnwenden();
   showScreen('name');
 }
 

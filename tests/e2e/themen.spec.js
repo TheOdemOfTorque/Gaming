@@ -90,3 +90,43 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
   await page.click('#kachel-plus');
   await expect(page.locator('#screen-pm')).toBeVisible();
 });
+
+// Review 08.12.2026: Nach der Umstellung auf Themen darf nirgends Schrift auf gleichfarbigem Grund stehen.
+// Prüft jedes sichtbare Textelement gegen den nächsten deckenden Hintergrund (WCAG-Kontrast, mindestens 3:1).
+async function kontrastFehler(page, wurzel) {
+  return page.evaluate((wurzel) => {
+    const parse = (c) => { const m = c.match(/[\d.]+/g).map(Number); return m.length === 3 ? [...m, 1] : m; };
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const grund = (el) => { for (let p = el; p; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.backgroundImage !== 'none' && !p.matches('html, body')) return null; const c = parse(cs.backgroundColor); if (c[3] === 1) return c; } return parse(getComputedStyle(document.body).backgroundColor); };
+    const fehler = [];
+    for (const el of document.querySelectorAll(`${wurzel} *`)) {
+      if (!el.offsetParent || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.5) continue;
+      const bg = grund(el); if (!bg) continue;
+      const fg = parse(cs.color); if (fg[3] < 1) { for (let i = 0; i < 3; i++) fg[i] = fg[i] * fg[3] + bg[i] * (1 - fg[3]); }
+      const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      const k = (a + 0.05) / (b + 0.05);
+      if (k < 3) fehler.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} „${el.textContent.trim().slice(0, 20)}“ ${k.toFixed(1)}`);
+    }
+    return fehler;
+  }, wurzel);
+}
+
+for (const wahl of ['tag', 'dino', 'nacht']) {
+  test(`Kontrast im Thema ${wahl}: alle Seiten lesbar`, async ({ page }) => {
+    await page.route('**/api/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"entries":[],"players":[],"challenges":[]}' }));
+    await stand(page, new Date(2027, 2, 15, 12, 0), { hintergrund: wahl });
+    const fehler = {};
+    for (const s of ['home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'trophies', 'blitz-highscores', 'mp-join', 'space-invader']) {
+      // Space Invader ist ein eigener Bildschirm ohne „screen-“-Präfix.
+      const wurzel = s === 'space-invader' ? '#space-invader' : `#screen-${s}`;
+      await page.evaluate(({ s, wurzel }) => {
+        if (s === 'space-invader') { document.querySelectorAll('.screen').forEach((x) => x.classList.remove('active')); document.querySelector(wurzel).classList.add('active'); }
+        else { showScreen(s); if (s === 'settings') populateSettings(); }
+      }, { s, wurzel });
+      const f = await kontrastFehler(page, wurzel);
+      if (f.length) fehler[s] = f;
+    }
+    expect(fehler).toEqual({});
+  });
+}
