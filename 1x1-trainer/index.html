@@ -11,10 +11,13 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>🌟 Einmaleins-Trainer</title>
   <style>
+    /* Nunito (SIL Open Font License, fonts/OFL.txt), lokal für den Offline-Start */
+    @font-face { font-family: 'Nunito'; font-style: normal; font-weight: 600 900; font-display: swap; src: url('fonts/nunito.woff2') format('woff2'); }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    button, input, select, textarea { font-family: inherit; } /* Knöpfe erben die Schrift sonst nicht */
     html { height: 100%; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
       background: #0d0d2b;
       color: #fff;
       min-height: 100vh;
@@ -57,7 +60,7 @@
       color: #fff;
     }
     .btn:active { transform: scale(0.95); }
-    .btn-primary { background: linear-gradient(135deg, #6C63FF, #9B59B6); color: #fff; box-shadow: 0 4px 20px rgba(108,99,255,0.4); }
+    .btn-primary { background: #6C63FF; color: #fff; box-shadow: none; }
     .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
     .btn-training { background: linear-gradient(135deg, #10B981, #059669); color: #fff; box-shadow: 0 4px 20px rgba(16,185,129,0.4); }
 
@@ -512,6 +515,7 @@
     #screen-game.tastatur-offen .combo-badge,
     #screen-game.tastatur-offen #question-progress,
     #screen-game.tastatur-offen #game-mode-label { display: none; }
+    #screen-game.tastatur-offen .spiel-fortschritt { display: none; } /* iPhone SE mit Tastatur: jeder Pixel zählt */
     #screen-game.tastatur-offen .game-topbar { margin: 0 0 2px; }
     #screen-game.tastatur-offen .question-card { padding: 10px 14px; margin: 4px 0; }
     #screen-game.tastatur-offen.mit-pause .question-card { padding-top: 54px; }
@@ -522,7 +526,7 @@
     #screen-game.tastatur-offen .type-answer-input { padding: 8px 12px; font-size: 2rem; border-radius: 14px; flex: 1; min-width: 0; }
     #screen-game.tastatur-offen .btn-submit { padding: 10px 14px; width: auto; white-space: nowrap; }
     #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
-    #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 6px; }
+    #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 4px; padding: 6px; }
 
     /* ── Querformat (Handy quer): Aufgabe links, Antworten rechts ── */
     @media (orientation: landscape) and (max-height: 500px) {
@@ -604,7 +608,7 @@
     .screen .game-card.locked > * { opacity: 0.55; }
     .screen .game-card.locked > .game-card-btn { opacity: 0.2; } /* vorher 0.55 × 0.35: deutlich blass */
     /* Gesperrter Hauptknopf (z. B. Diamant kaufen): gedämpft, aber deckend statt opacity 0.5 */
-    .screen .btn-primary.btn-gesperrt { background: linear-gradient(135deg, #3d3895, #543371); box-shadow: none; color: rgba(255,255,255,0.6); cursor: default; }
+    .screen .btn-primary.btn-gesperrt { background: #3d3895; box-shadow: none; color: rgba(255,255,255,0.6); cursor: default; }
     /* ── KLASSENSTUFEN (#37): Bereichsfarben, Startseite als Übersicht ── */
     :root { --plus: #34D399; --minus: #FB7185; --einmaleins: #8B7CFF; --knobeln: #22D3EE; --spiele: #FBBF24; }
     .home-klasse { display: inline-block; margin-top: 6px; padding: 3px 12px; border: 0; border-radius: 12px; background: #2a2560; color: #c4b5fd; font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
@@ -614,49 +618,81 @@
     .rechen-kachel[hidden] { display: none; }
     .rechen-kachel:active { transform: scale(0.97); }
     .rechen-kachel:focus-visible, .klasse-btn:focus-visible, .paket-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-    .rechen-zeichen { font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-size: 76px; font-weight: 900; line-height: 0.95; }
+    .rechen-zeichen { font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-size: 76px; font-weight: 900; line-height: 0.95; }
     .rechen-kachel.k-einmaleins .rechen-zeichen { font-size: 54px; line-height: 1.3; }
     .rechen-wort { font-size: 1rem; font-weight: 900; color: #fff; }
     .k-plus { --farbe: var(--plus); } .k-minus { --farbe: var(--minus); } .k-einmaleins { --farbe: var(--einmaleins); }
     .hub-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 12px; }
-    .hub-zwei .game-card { padding: 14px 8px; border-radius: 20px; }
-    #kachel-spiele { border-radius: 20px; border: 2px solid rgba(251,191,36,0.45); background: #241f14; color: #fff; font-family: inherit; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; -webkit-appearance: none; }
-    #kachel-spiele .game-card-icon { font-size: 1.8rem; }
-    #kachel-spiele .game-card-title { font-weight: 800; }
-    #kachel-spiele .game-card-sub { font-size: 0.78rem; color: rgba(255,255,255,0.75); }
+        .home-kopf { display: flex; align-items: center; gap: 14px; width: 100%; margin: 8px 0 14px; }
+    .home-kopf .home-avatar { width: 56px; height: 56px; border-radius: 28px; background: #1a1a3e; font-size: 30px; display: flex; align-items: center; justify-content: center; margin: 0; flex: none; }
+    .home-kopf-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+    .home-kopf .home-greeting { font-size: 1.5rem; font-weight: 900; line-height: 1.15; }
+    .home-kopf .home-zahnrad { position: static; width: 44px; height: 44px; border-radius: 22px; padding: 0; display: flex; align-items: center; justify-content: center; background: #1a1a3e; color: #fff; flex: none; }
+    .home-serie { font-size: 0.85rem; color: rgba(255,255,255,0.7); margin-top: 10px; }
+    .hub-kachel { border-radius: 22px; border: 2px solid var(--farbe); background: #17173a; color: #fff; font-family: inherit; padding: 16px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-align: center; -webkit-appearance: none; min-height: 112px; }
+    .hub-kachel:disabled { cursor: default; border-color: rgba(255,255,255,0.15); }
+    .hub-kachel:disabled .hub-symbol { color: rgba(255,255,255,0.45); }
+    .hub-kachel:active:not(:disabled) { transform: scale(0.97); }
+    .hub-kachel:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .hub-kachel .game-card-title { font-size: 1.05rem; font-weight: 900; }
+    .hub-kachel .game-card-sub { font-size: 0.8rem; color: rgba(255,255,255,0.75); }
+    .hub-symbol { color: var(--farbe); }
+    #kachel-knobeln { --farbe: var(--knobeln); }
+    #kachel-spiele { --farbe: var(--spiele); }
+    .screen .hub-kachel.game-card { background: #17173a; opacity: 1; }
+    .screen .hub-kachel.game-card.locked > * { opacity: 1; }
     .zurueck-btn { align-self: flex-start; }
     .bereich-titel { font-size: 1.6rem; font-weight: 900; margin: 4px 0 10px; align-self: flex-start; }
     #screen-pm[data-bereich="plus"]  { --farbe: var(--plus); }
     #screen-pm[data-bereich="minus"] { --farbe: var(--minus); }
     #screen-pm .bereich-titel { color: var(--farbe); }
     #screen-pm .mode-card { border-color: var(--farbe); }
-    #screen-game[data-bereich="plus"]  .question-card { border: 2px solid var(--plus); }
-    #screen-game[data-bereich="minus"] .question-card { border: 2px solid var(--minus); }
+    #screen-game { --farbe: var(--einmaleins); }
+    #screen-game[data-bereich="plus"]  { --farbe: var(--plus); }
+    #screen-game[data-bereich="minus"] { --farbe: var(--minus); }
+    #screen-game .question-card { border: 3px solid var(--farbe); border-radius: 26px; }
+    .spiel-kopf { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 900; color: var(--farbe); }
+    #screen-game .game-topbar { gap: 12px; }
+    #screen-game .game-score { font-size: 1rem; font-weight: 900; }
+    .spiel-fortschritt { width: 100%; margin: 4px 0 6px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    .spiel-fortschritt[hidden] { display: none; }
+    .spiel-fortschritt-balken { height: 100%; border-radius: 4px; background: var(--farbe); transition: width 0.3s; }
+    .runde-beenden { width: 100%; background: transparent; border: 2px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.85); font-size: 0.95rem; padding: 12px; }
     #spiele-karten { display: grid; grid-auto-rows: 1fr; gap: 12px; width: 100%; }
-    #spiele-karten .game-card { flex-direction: row; text-align: left; padding: 16px; gap: 12px; }
-    #spiele-karten .game-card-icon { font-size: 2.2rem; }
-    #spiele-karten .game-card-title { font-size: 1.1rem; font-weight: 900; }
-    #spiele-karten .game-card-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    #spiele-karten .game-card-info { font-size: 0.8rem; color: rgba(255,255,255,0.7); }
-    .sternzeit-box { width: 100%; border-radius: 18px; border: 1px solid rgba(251,191,36,0.5); background: #2a2410; padding: 14px 16px; font-size: 1.2rem; font-weight: 900; color: var(--spiele); margin-bottom: 10px; }
-    .sternzeit-hinweis { font-size: 0.85rem; color: rgba(255,255,255,0.7); margin-bottom: 12px; align-self: flex-start; }
+    #spiele-karten .spiel-karte { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 14px; padding: 16px; border-radius: 22px; border: 2px solid rgba(251,191,36,0.45); background: #17173a; text-align: left; }
+    #spiele-karten .spiel-symbol { width: 60px; height: 60px; border-radius: 16px; background: #0d0d2b; color: var(--spiele); display: flex; align-items: center; justify-content: center; flex: none; }
+    #spiele-karten .game-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    #spiele-karten .game-card-title { font-size: 1.15rem; font-weight: 900; }
+    #spiele-karten .game-card-sub { font-size: 0.85rem; color: rgba(255,255,255,0.7); }
+    #spiele-karten .spielen-btn { border: 0; border-radius: 16px; background: var(--spiele); color: #0d0d2b; font-family: inherit; font-size: 1rem; font-weight: 900; padding: 12px 18px; cursor: pointer; flex: none; -webkit-appearance: none; }
+    #spiele-karten .spielen-btn:disabled { background: #2a2a4a; color: rgba(255,255,255,0.5); cursor: default; }
+    #spiele-karten .spiel-karte.locked { border-color: rgba(255,255,255,0.15); }
+    #spiele-karten .spiel-karte.locked .spiel-symbol { color: rgba(255,255,255,0.45); }
+    .sternzeit-box { width: 100%; border-radius: 20px; border: 2px solid rgba(251,191,36,0.5); background: #2a2410; padding: 14px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .sternzeit-label { font-size: 0.85rem; font-weight: 700; color: rgba(255,255,255,0.75); }
+    .sternzeit-wert { font-size: 2.2rem; font-weight: 900; color: var(--spiele); line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .sternzeit-wert.weiss { color: #fff; }
+    .sternzeit-rechts { text-align: right; }
+    .sternzeit-hinweis { font-size: 0.9rem; color: rgba(255,255,255,0.75); margin-bottom: 12px; align-self: flex-start; }
     /* Klassenfrage und Wechselfrage */
     .frage-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; width: 100%; padding-top: 24px; }
     .frage-wrap h1 { font-size: 2rem; font-weight: 900; line-height: 1.15; margin: 0; }
     .klasse-hallo { font-size: 0.95rem; font-weight: 800; color: rgba(255,255,255,0.7); }
     .klasse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
-    .klasse-btn { min-height: 100px; border-radius: 24px; border: 2px solid rgba(255,255,255,0.15); background: #1a1a3e; color: #fff; font-family: ui-rounded, system-ui, sans-serif; font-size: 3.6rem; font-weight: 900; cursor: pointer; -webkit-appearance: none; }
+    .klasse-btn { min-height: 100px; border-radius: 24px; border: 2px solid rgba(255,255,255,0.15); background: #1a1a3e; color: #fff; font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-size: 3.6rem; font-weight: 900; cursor: pointer; -webkit-appearance: none; }
     .klasse-btn[data-klasse="5"] { grid-column: 1 / -1; min-height: 76px; font-size: 1.8rem; }
     .vorlesen-btn { border-radius: 24px; border: 1px solid rgba(255,255,255,0.2); background: #1a1a3e; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800; padding: 10px 18px; cursor: pointer; }
     .vorlesen-btn[hidden] { display: none; }
-    .schuljahr-zahlen { display: flex; align-items: center; gap: 16px; font-family: ui-rounded, system-ui, sans-serif; font-weight: 900; }
+    .vorlesen-btn { display: inline-flex; align-items: center; gap: 8px; }
+    .ico { display: block; flex: none; }
+    .schuljahr-zahlen { display: flex; align-items: center; gap: 16px; font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-weight: 900; }
     .schuljahr-zahlen .von { width: 84px; height: 84px; border-radius: 42px; background: #1a1a3e; color: rgba(255,255,255,0.55); font-size: 3rem; display: flex; align-items: center; justify-content: center; }
     .schuljahr-zahlen .nach { width: 110px; height: 110px; border-radius: 55px; background: var(--plus); color: #0d0d2b; font-size: 4rem; display: flex; align-items: center; justify-content: center; }
     #schuljahr-text { font-size: 1.2rem; font-weight: 800; line-height: 1.35; margin: 0; }
     /* Paket-Auswahl für Plus und Minus */
     .paket-liste { display: flex; flex-direction: column; gap: 8px; width: 100%; }
     .paket-btn { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; border-radius: 14px; border: 2px solid rgba(255,255,255,0.12); background: #1c1c38; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800; padding: 12px 14px; text-align: left; cursor: pointer; -webkit-appearance: none; }
-    .paket-btn .paket-bsp { font-family: ui-rounded, system-ui, sans-serif; color: rgba(255,255,255,0.65); white-space: nowrap; }
+    .paket-btn .paket-bsp { color: rgba(255,255,255,0.65); white-space: nowrap; }
     .paket-btn.selected { border-color: var(--pm-farbe, #6C63FF); background: #232056; }
     .paket-btn.selected::before { content: '✓ '; }
     #pm-mehr { width: 100%; margin-top: 10px; }
@@ -697,7 +733,7 @@
   <div class="frage-wrap">
     <div class="klasse-hallo" id="klasse-hallo">Schön, dass du da bist!</div>
     <h1>In welche Klasse gehst du?</h1>
-    <button class="vorlesen-btn" onclick="vorlesen('In welche Klasse gehst du?')" aria-label="Frage vorlesen">🔊 Vorlesen</button>
+    <button class="vorlesen-btn" onclick="vorlesen('In welche Klasse gehst du?')" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
     <div class="klasse-grid">
       <button class="klasse-btn" data-klasse="1" onclick="waehleKlasse(1)">1</button>
       <button class="klasse-btn" data-klasse="2" onclick="waehleKlasse(2)">2</button>
@@ -715,7 +751,7 @@
     <h1>Neues Schuljahr! 🎒</h1>
     <div class="schuljahr-zahlen"><span class="von" id="schuljahr-von">1</span><span aria-hidden="true">➜</span><span class="nach" id="schuljahr-nach">2</span></div>
     <p id="schuljahr-text"></p>
-    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('schuljahr-text').textContent)" aria-label="Frage vorlesen">🔊 Vorlesen</button>
+    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('schuljahr-text').textContent)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
     <button class="btn btn-primary" id="schuljahr-ja" onclick="wechselJa()">Ja, klar!</button>
     <button class="btn btn-secondary" id="schuljahr-nein" onclick="wechselNein()">Noch nicht</button>
     <div style="font-size:0.85rem;color:rgba(255,255,255,0.7)">Deine Sterne, XP und Rekorde bleiben.</div>
@@ -724,29 +760,13 @@
 
 <!-- HOME -->
 <div id="screen-home" class="screen active">
-  <button class="btn-icon" onclick="showScreen('settings')">⚙️</button>
-  <div class="home-header">
+  <div class="home-kopf">
     <span class="home-avatar" id="home-avatar">🚀</span>
-    <div class="home-greeting" id="home-greeting">Hallo! 👋</div>
-    <div class="home-subtitle" id="home-subtitle">Bereit zum Rechnen?</div>
-    <button type="button" class="home-klasse" id="home-klasse" onclick="showScreen('settings')"></button>
-  </div>
-  <div class="stats-row">
-    <div class="stat-card">
-      <div class="stat-value" id="stat-level">1</div>
-      <div class="stat-label">Level</div>
+    <div class="home-kopf-text">
+      <div class="home-greeting" id="home-greeting">Hallo!</div>
+      <button type="button" class="home-klasse" id="home-klasse" onclick="showScreen('settings')"></button>
     </div>
-    <div class="stat-card">
-      <div class="stat-value" id="stat-total">0</div>
-      <div class="stat-label">Richtig</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value" id="stat-streak">🔥 0</div>
-      <div class="stat-label">Tage-Serie</div>
-      <div id="stat-diamonds-wrap" style="display:none;margin-top:4px;font-size:0.85rem;color:#a5b4fc;font-weight:700">
-        <span id="stat-diamonds">💎 0</span>
-      </div>
-    </div>
+    <button class="btn-icon home-zahnrad" onclick="showScreen('settings')" aria-label="Einstellungen"><svg class="ico" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="card marathon-wartet" id="marathon-wartet" style="display:none">
     <div class="marathon-wartet-text">🏃 Dein Marathon wartet</div>
@@ -759,6 +779,7 @@
       <span class="level-xp-text" id="level-xp-home">0 / 100 XP</span>
     </div>
     <div class="xp-bar"><div class="xp-fill" id="xp-fill-home" style="width:0%"></div></div>
+    <div class="home-serie" id="home-serie"></div>
   </div>
   <div class="hub-titel">Rechnen</div>
   <div class="hub-rechnen">
@@ -767,8 +788,8 @@
     <button class="rechen-kachel k-einmaleins" id="kachel-einmaleins" onclick="showScreen('einmaleins')"><span class="rechen-zeichen" aria-hidden="true">×÷</span><span class="rechen-wort">Einmaleins</span></button>
   </div>
   <div class="hub-zwei">
-    <div id="kachel-knobeln"></div>
-    <button id="kachel-spiele" onclick="showScreen('spiele')"><span class="game-card-icon">🎮</span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
+    <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
+    <button type="button" class="hub-kachel" id="kachel-spiele" onclick="showScreen('spiele')"><span class="hub-symbol" id="kachel-spiele-symbol"></span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
   </div>
   <!-- MULTIPLAYER GRUPPE BUTTON -->
   <div class="mode-card" id="mp-home-card" onclick="showScreen('mp-join')" style="grid-column:1/-1;border-color:rgba(139,92,246,0.35);flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 20px;text-align:left;margin-top:8px">
@@ -852,8 +873,11 @@
 <!-- SPIELE-SEITE (#37): Space Invader und Lumo -->
 <div id="screen-spiele" class="screen">
   <button class="btn btn-secondary zurueck-oben zurueck-btn" onclick="showScreen('home')">← Zurück</button>
-  <div class="bereich-titel" style="color:var(--spiele)">🎮 Spiele</div>
-  <div class="sternzeit-box" id="spiele-sternzeit"></div>
+  <div class="bereich-titel" style="color:var(--spiele)">Spiele</div>
+  <div class="sternzeit-box">
+    <div><div class="sternzeit-label">Stern-Zeit</div><div class="sternzeit-wert" id="spiele-sternzeit"></div></div>
+    <div class="sternzeit-rechts"><div class="sternzeit-label">Sterne</div><div class="sternzeit-wert weiss" id="spiele-sterne"></div></div>
+  </div>
   <div class="sternzeit-hinweis">Stern-Zeit verdienst du beim Rechnen. Sie läuft nur, solange du spielst.</div>
   <div id="spiele-karten"></div>
 </div>
@@ -861,9 +885,8 @@
 <!-- GAME -->
 <div id="screen-game" class="screen">
   <div class="game-topbar">
-    <div>
-      <div class="game-score">🌟 <span id="game-xp-live">+0</span> XP</div>
-    </div>
+    <div class="spiel-kopf" id="spiel-kopf"></div>
+    <div class="game-score"><span id="game-xp-live">+0</span> XP</div>
     <div id="game-lives-wrap">
       <div class="lives-row">
         <span class="life" id="life-1">❤️</span>
@@ -873,16 +896,17 @@
       <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);text-align:center;margin-top:2px">Leben</div>
     </div>
   </div>
+  <div class="spiel-fortschritt" id="spiel-fortschritt"><div class="spiel-fortschritt-balken" id="spiel-fortschritt-balken" style="width:0%"></div></div>
   <div class="combo-badge" id="combo-badge"></div>
   <div class="card question-card">
     <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none" aria-label="Pause">⏸ Pause</button>
-    <div style="font-size:0.8rem;color:rgba(255,255,255,0.7);margin-bottom:8px" id="game-mode-label">⚡ Blitz-Modus</div>
+    <div style="font-size:0.8rem;color:rgba(255,255,255,0.7);margin-bottom:8px;display:none" id="game-mode-label">⚡ Blitz-Modus</div>
     <div class="question-text" id="question-text">7 × 8 = ?</div>
     <div class="blitz-uhr" id="game-timer-wrap" role="timer" aria-label="Restzeit in Sekunden">
       <span class="game-timer zeit-gruen" id="game-timer">60</span><span class="blitz-uhr-einheit">Sek</span>
     </div>
     <div class="question-sub" id="question-progress">Frage 1</div>
-    <button class="vorlesen-btn" id="frage-vorlesen" onclick="frageVorlesen()" hidden aria-label="Aufgabe vorlesen">🔊</button>
+    <button class="vorlesen-btn" id="frage-vorlesen" onclick="frageVorlesen()" hidden aria-label="Aufgabe vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
     <div id="zwanzigerfeld" hidden></div>
   </div>
   <div class="choices-grid" id="choices-grid">
@@ -902,7 +926,7 @@
     <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
     <button class="btn btn-secondary mt-8" id="spaeter-btn" onclick="spaeterMarathon()">⏭ Später weiterspielen</button>
   </div>
-  <button class="btn btn-secondary mt-12" id="runde-beenden-btn" onclick="quitGame()" style="max-width:200px;padding:10px;font-size:0.9rem">✕ Runde beenden</button>
+  <button class="btn mt-12 runde-beenden" id="runde-beenden-btn" onclick="quitGame()">Runde beenden</button>
 </div>
 
 <!-- RESULTS -->
@@ -2376,35 +2400,6 @@ function spielLadeTimerStoppen() {
   if (spielLadeTimer) { clearTimeout(spielLadeTimer); spielLadeTimer = null; }
 }
 
-function gameCardHtml(gameId, icon, title, onClick) {
-  const access = getGameAccess(state, gameId);
-  const rule = GAME_RULES[gameId];
-  const cls = !access.spielbar ? 'locked' : (rule.kostetSternZeit ? 'ready' : 'free');
-  let sub;
-  if (!access.spielbar && access.grund === 'streak') {
-    sub = `🔒 ab 3 Tagen Streak (${state.streak})`;
-  } else if (!access.spielbar && access.grund === 'keine_sterne') {
-    sub = '🔒 keine Sterne übrig';
-  } else if (!access.spielbar && access.grund === 'keine_runde') {
-    sub = '🔒 Erst ein Training durchspielen';
-  } else if (rule.kostetSternZeit) {
-    const totalMin = state.gameSecondsLeft > 0
-      ? Math.ceil(state.gameSecondsLeft / 60) + state.stars * 10
-      : state.stars * 10;
-    const starsDisplay = '⭐'.repeat(Math.min(state.stars, 5)) + (state.stars > 5 ? ` ×${state.stars}` : '');
-    sub = `${starsDisplay} · ${totalMin} min`;
-  } else {
-    sub = 'heute frei';
-  }
-  return `<div class="game-card ${cls}" data-game="${gameId}">
-    <div class="game-card-icon">${icon}</div>
-    <div class="game-card-title">${title}</div>
-    <div class="game-card-sub">${sub}</div>
-    <button class="game-card-btn" ${access.spielbar ? `onclick="${onClick}"` : 'disabled'}>Los! →</button>
-  </div>`;
-}
-
-
 function updateLumoTimerDisplay() {
   const el = document.getElementById('game-overlay-timer');
   if (!el) return;
@@ -2985,6 +2980,18 @@ function zeigeZwanzigerfeld(q) {
 function sternZeitMinuten() {
   return state.gameSecondsLeft > 0 ? Math.ceil(state.gameSecondsLeft / 60) + state.stars * 10 : state.stars * 10;
 }
+const SYMBOLE = {
+  knobeln: '<svg class="ico" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="3" width="7" height="6" rx="1.5"/><rect x="4.5" y="9" width="7" height="6" rx="1.5"/><rect x="12.5" y="9" width="7" height="6" rx="1.5"/><rect x="1" y="15" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><rect x="16" y="15" width="7" height="6" rx="1.5"/></svg>',
+  spiele: '<svg class="ico" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/></svg>',
+  invader: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2 3h4l2-3"/><rect x="5" y="6" width="14" height="10" rx="2.5"/><circle cx="9.5" cy="11" r="1.3"/><circle cx="14.5" cy="11" r="1.3"/><path d="M5 16l-2 4M19 16l2 4M9.5 16v3M14.5 16v3"/></svg>',
+  jnr: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'
+};
+// Satz zur Tage-Serie in der XP-Karte der Startseite (Diamanten nur, wenn vorhanden).
+function serieText() {
+  const n = state.streak || 0, d = state.diamonds || 0;
+  const satz = n === 0 ? 'Heute schon gerechnet?' : `${n} ${n === 1 ? 'Tag' : 'Tage'} hintereinander geübt`;
+  return d > 0 ? `${satz} · 💎 ${d}` : satz;
+}
 function renderHubKacheln() {
   const inh = inhalte();
   const k = state.profil && state.profil.klasse;
@@ -2992,22 +2999,45 @@ function renderHubKacheln() {
   badge.textContent = k ? klassenText(k) : '';
   badge.style.display = k ? '' : 'none';
   document.getElementById('kachel-einmaleins').hidden = !inh.einmaleins.sichtbar;
-  document.getElementById('kachel-knobeln').innerHTML = gameCardHtml('knobel', '🧩', 'Knobeln', "openGame('knobel')");
+  const knobel = getGameAccess(state, 'knobel');
+  const kk = document.getElementById('kachel-knobeln');
+  kk.disabled = !knobel.spielbar;
+  kk.classList.toggle('locked', !knobel.spielbar);
+  kk.classList.toggle('gesperrt', !knobel.spielbar);
+  document.getElementById('kachel-knobeln-symbol').innerHTML = SYMBOLE.knobeln;
+  document.getElementById('kachel-knobeln-sub').textContent = knobel.spielbar ? 'heute frei' : '🔒 Erst ein Training durchspielen';
+  document.getElementById('kachel-spiele-symbol').innerHTML = SYMBOLE.spiele;
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
-  if (zugang.spielbar) sub.textContent = `⏱ ${sternZeitMinuten()} min`;
+  if (zugang.spielbar) sub.textContent = `${sternZeitMinuten()} min Stern-Zeit`;
   else if (zugang.grund === 'streak') sub.textContent = '🔒 ab 3 Tagen Serie';
   else sub.textContent = '🔒 keine Stern-Zeit';
 }
+function sternZeitText() {
+  const sek = Math.max(0, state.gameSecondsLeft || 0) + (state.stars || 0) * 600;
+  return `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`;
+}
+function sperrSatz(zugang) {
+  if (zugang.grund === 'streak') {
+    const fehlt = GAME_RULES.invader.minStreak - (state.streak || 0);
+    return `Spiele gibt es ab 3 Tagen hintereinander. Noch ${fehlt} ${fehlt === 1 ? 'Tag' : 'Tage'}!`;
+  }
+  return 'Keine Stern-Zeit übrig. Beim Rechnen verdienst du neue.';
+}
 function renderSpieleSeite() {
-  const sterne = state.stars || 0;
-  document.getElementById('spiele-sternzeit').textContent = `⏱ ${sternZeitMinuten()} min Stern-Zeit · ⭐ ${sterne}`;
-  const karte = (id, icon, titel, text, onClick) => gameCardHtml(id, icon, titel, onClick)
-    .replace('<div class="game-card-title">', `<div class="game-card-text"><div class="game-card-title">`)
-    .replace(/(<div class="game-card-sub">[\s\S]*?<\/div>)/, `$1<div class="game-card-info">${text}</div></div>`);
+  document.getElementById('spiele-sternzeit').textContent = sternZeitText();
+  document.getElementById('spiele-sterne').textContent = String(state.stars || 0);
+  const karte = (id, titel, text, onClick) => {
+    const z = getGameAccess(state, id);
+    return `<div class="game-card spiel-karte ${z.spielbar ? 'ready' : 'locked'}" data-game="${id}">
+      <div class="spiel-symbol">${SYMBOLE[id]}</div>
+      <div class="game-card-text"><div class="game-card-title">${titel}</div><div class="game-card-sub">${z.spielbar ? text : sperrSatz(z)}</div></div>
+      <button class="spielen-btn" ${z.spielbar ? `onclick="${onClick}"` : 'disabled'}>Spielen</button>
+    </div>`;
+  };
   document.getElementById('spiele-karten').innerHTML =
-    karte('invader', '👾', 'Space Invader', 'Rechnen und schießen', 'enterInvaderScreen()') +
-    karte('jnr', '🌙', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')");
+    karte('invader', 'Space Invader', 'Rechnen und schießen', 'enterInvaderScreen()') +
+    karte('jnr', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')");
 }
 
 // ── Einstellungen „Meine Klasse“ ──
@@ -3047,18 +3077,7 @@ function updateHomeUI() {
   zeigeWartendenMarathon();
   const info = getLevelInfo(state.xp);
   document.getElementById('home-avatar').textContent     = info.avatar;
-  document.getElementById('stat-level').textContent      = info.level;
-  document.getElementById('stat-total').textContent      = state.totalCorrect;
-  document.getElementById('stat-streak').textContent     = '🔥 ' + state.streak;
-  // Diamant-Anzeige nur wenn vorhanden (clutter-frei für neue User mit 0 Diamanten)
-  const diamondsWrap = document.getElementById('stat-diamonds-wrap');
-  const diamondsCount = state.diamonds || 0;
-  if (diamondsCount > 0) {
-    document.getElementById('stat-diamonds').textContent = '💎 ' + diamondsCount;
-    diamondsWrap.style.display = 'block';
-  } else {
-    diamondsWrap.style.display = 'none';
-  }
+  document.getElementById('home-serie').textContent      = serieText();
   document.getElementById('level-title-home').textContent = info.title;
   document.getElementById('level-xp-home').textContent   = `${info.xpIn} / ${info.xpNeed} XP`;
   document.getElementById('xp-fill-home').style.width    = (info.progress * 100) + '%';
@@ -3069,18 +3088,8 @@ function updateHomeUI() {
   document.getElementById('footer-note').textContent = state.settings.grosses1x1
     ? 'Einmaleins-Trainer · Großes 1×1 aktiv' : 'Einmaleins-Trainer · Kleines 1×1';
 
-  // Greeting by time of day
   const name = getName();
-  const h = new Date().getHours();
-  let greetWord, greetIcon, sub = 'Bereit zum Rechnen?';
-  if      (h >= 5  && h < 12) { greetWord = 'Guten Morgen'; greetIcon = '☀️';  }
-  else if (h >= 12 && h < 18) { greetWord = 'Guten Tag';    greetIcon = '🌤️'; }
-  else if (h >= 18 && h < 22) { greetWord = 'Guten Abend';  greetIcon = '🌆'; }
-  else                         { greetWord = 'Gute Nacht';   greetIcon = '🌙'; }
-  const greeting = name ? `${greetWord}, ${name}! ${greetIcon}` : `${greetWord}! ${greetIcon}`;
-  if (state.totalGames > 0) sub = `${info.title} · ${state.xp} XP gesamt`;
-  document.getElementById('home-greeting').textContent = greeting;
-  document.getElementById('home-subtitle').textContent  = sub;
+  document.getElementById('home-greeting').textContent = name ? `Hallo ${name}!` : 'Hallo!';
 
   // ── Kacheln je Klasse (#37) ─────────────────────────
   renderHubKacheln();
@@ -3093,7 +3102,7 @@ function updateHomeUI() {
     if (result.saved || result.broken) {
       Object.assign(state, result.state);
       saveState();
-      document.getElementById('stat-streak').textContent = '🔥 ' + state.streak;
+      document.getElementById('home-serie').textContent = serieText();
       if (result.saved) {
         showToast(`💎 Dein Diamant hat deine ${state.streak}-Tage-Streak gerettet!`);
       }
@@ -3658,6 +3667,17 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   if (mode === 'blitz') startTimer();
 }
 
+// Kopfzeile im Spiel: Bereich und Modus, beim Einmaleins-Training dazu die Reihen.
+function spielKopfText(mode, reihen) {
+  const modus = { blitz: 'Blitz', turnier: 'Marathon', training: 'Training' }[mode] || '';
+  if (istPM()) return `${PM_ZEICHEN[game.bereich]} ${PM_NAMEN[game.bereich]} · ${modus}`;
+  const teile = ['×÷ Einmaleins', modus];
+  if (mode === 'training') { const r = formatReihenLabel(reihen, state.settings); if (r) teile.push(r); }
+  const ra = { div: '÷', gemischt: '× ÷' }[game.rechenart];
+  if (ra) teile.push(ra);
+  return teile.join(' · ');
+}
+
 // Modus-Zeile, Uhr, Leben, Pause-Knopf und Punkte für das aktuelle `game` einrichten.
 function richteSpielAnzeigeEin(mode, reihen) {
   const rechenartLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
@@ -3666,6 +3686,9 @@ function richteSpielAnzeigeEin(mode, reihen) {
   document.getElementById('screen-game').dataset.bereich = game.bereich || 'einmaleins';
   document.getElementById('frage-vorlesen').hidden = !pm || !('speechSynthesis' in window);
   zeigeZwanzigerfeld(null);
+  document.getElementById('spiel-kopf').textContent = spielKopfText(mode, reihen);
+  document.getElementById('spiel-fortschritt').hidden = mode !== 'training';
+  document.getElementById('spiel-fortschritt-balken').style.width = '0%';
   if (pm) {
     document.getElementById('game-mode-label').textContent =
       `${PM_ZEICHEN[game.bereich]} ${PM_NAMEN[game.bereich]} · ${mode === 'blitz' ? '⚡ Blitz' : '📚 Training'}`;
@@ -3866,6 +3889,7 @@ function zeigeFrage(q) {
     document.getElementById('question-progress').textContent = `Frage ${game.qCount+1}`;
   } else {
     document.getElementById('question-progress').textContent = `Frage ${game.qCount+1} von ${game.sequence.length}`;
+    document.getElementById('spiel-fortschritt-balken').style.width = Math.round(100 * game.qCount / game.sequence.length) + '%';
   }
 
   const useType = game.inputType === 'type';

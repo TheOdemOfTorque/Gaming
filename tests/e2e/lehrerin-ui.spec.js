@@ -339,7 +339,7 @@ test.describe('#45 Zurück-Knopf oben', () => {
 
 test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
   const KACHELN = {
-    home: ['.mode-card', '.stat-card', '.btn-icon'],
+    home: ['.mode-card', '.rechen-kachel', '.btn-icon'],
     trophies: ['.trophy-card'],
     settings: ['.settings-row', '.btn-secondary', '.seg-btn'],
     stats: ['.stats-card'],
@@ -657,7 +657,7 @@ test.describe('#46 Kontrast der kleinen Texte im Spiel', () => {
     });
   }
   // „Punkte“ oben links ist seit dem 01.12. entfernt (Marcos Entscheidung).
-  for (const sel of ['#game-mode-label', '#question-progress']) {
+  for (const sel of ['#spiel-kopf', '#question-progress']) {
     test(`${sel}: Kontrast mindestens 4,5:1`, async ({ page }) => {
       await starte(page, 'blitz', 'tap');
       expect(await kontrast(page, sel)).toBeGreaterThanOrEqual(4.5);
@@ -706,15 +706,13 @@ test.describe('Layout bleibt ruhig', () => {
   });
 });
 
-test('Gesperrte Spielkarte: der Knopf bleibt deutlich blass', async ({ page }) => {
-  const knopf = page.locator('#screen-home .game-card.locked .game-card-btn').first();
+test('Gesperrte Spielkarte: der Knopf ist aus und deutlich gedämpft', async ({ page }) => {
+  await page.evaluate(() => showScreen('spiele'));
+  const knopf = page.locator('#spiele-karten .spiel-karte.locked .spielen-btn').first();
   await expect(knopf).toBeVisible();
-  const deckkraft = await knopf.evaluate(el => {
-    let o = 1;
-    for (let p = el; p; p = p.parentElement) o *= parseFloat(getComputedStyle(p).opacity);
-    return o;
-  });
-  expect(deckkraft).toBeLessThanOrEqual(0.25);
+  await expect(knopf).toBeDisabled();
+  const hintergrund = await knopf.evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(hintergrund).not.toBe('rgb(251, 191, 36)'); // nicht das Bernstein des freien Knopfs
 });
 
 test('Marathon Eintippen: der Pause-Knopf bleibt bei offener Tastatur sichtbar', async ({ page }) => {

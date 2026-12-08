@@ -27,7 +27,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await seedState(page, { lastRoundDate: 'Sat Oct 24 2026', lastPlayDate: new Date().toDateString() });
     const card = page.locator('.game-card[data-game="knobel"]');
     await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card.locator('button')).toBeDisabled();
+    await expect(card).toBeDisabled();
     await page.evaluate(() => openGame('knobel'));
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   });
@@ -35,14 +35,14 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   test('Knobelwerkstatt schaltet nach einer echten Runde (endGame) ohne Reload frei', async ({ page }) => {
     await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
     const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card.locator('button')).toBeDisabled();
+    await expect(card).toBeDisabled();
     await page.evaluate(() => {
       game.active = true; game.mode = 'training'; game.correct = 1; game.wrong = 0;
       endGame('complete');
       showScreen('home');
     });
     await expect(card.locator('.game-card-sub')).toHaveText('heute frei');
-    await expect(card.locator('button')).toBeEnabled();
+    await expect(card).toBeEnabled();
     await page.evaluate(() => openGame('knobel'));
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
   });
@@ -57,7 +57,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     });
     expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
     await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card.locator('button')).toBeDisabled();
+    await expect(card).toBeDisabled();
     // Seit #50 zählt eine Runde ohne jede Antwort auch nicht für die Tage-Serie
     expect(await page.evaluate(() => [state.streak, state.lastPlayDate])).toEqual([0, null]);
   });
@@ -71,24 +71,24 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
       showScreen('home');
     });
     expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
-    await expect(card.locator('button')).toBeDisabled();
+    await expect(card).toBeDisabled();
   });
 
   test('Streak-Schutz (lastPlayDate heute ohne Runde) schaltet Knobelwerkstatt nicht frei', async ({ page }) => {
     await seedState(page, { lastRoundDate: null, lastPlayDate: new Date().toDateString() });
-    await expect(page.locator('.game-card[data-game="knobel"] button')).toBeDisabled();
+    await expect(page.locator('#kachel-knobeln')).toBeDisabled();
   });
 
   test('Knobelwerkstatt nach Runde heute: Untertitel "heute frei", keine Stern-Zeit', async ({ page }) => {
     await seedState(page, {});
     const card = page.locator('.game-card[data-game="knobel"]');
     await expect(card.locator('.game-card-sub')).toHaveText('heute frei');
-    await expect(card.locator('button')).toBeEnabled();
+    await expect(card).toBeEnabled();
   });
 
   test('Knobelwerkstatt im iframe: Ergebnis kommt an, XP steigt, kostet keine Stern-Zeit', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 0 });
-    await page.locator('.game-card[data-game="knobel"] button').click();
+    await page.locator('#kachel-knobeln').click();
 
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     await expect(page.locator('#game-frame')).toHaveAttribute('src', /knobel\/index\.html/);
@@ -698,7 +698,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Knobelwerkstatt im iframe: "Zum Trainer"-Link ist nicht sichtbar/klickbar (würde den Trainer im iframe verschachteln)', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 0 });
-    await page.locator('.game-card[data-game="knobel"] button').click();
+    await page.locator('#kachel-knobeln').click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 
     const backlink = page.frameLocator('#game-frame').locator('#backlink');

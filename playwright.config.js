@@ -22,7 +22,10 @@ module.exports = defineConfig({
     // (05.11.: 6 von 219 im Lauf mit drei Engines, einzeln 1 von 78). Wiederholte Tests
     // meldet Playwright als „flaky“.
     { name: 'firefox', retries: 2, use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    // WebKit braucht je Worker viel Speicher (5 Worker rund 2 GB). Auf dem MacBook Air mit
+    // fast voller Auslagerung hingen dann alle WebKit-Worker zugleich 30 s in goto, während
+    // der Testserver weiter antwortete (08.12.2026). Drei Worker halten den Lauf stabil.
+    { name: 'webkit', workers: 3, use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
     command: `python3 -m http.server ${PORT} --directory .`,

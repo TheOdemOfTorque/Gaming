@@ -27,7 +27,7 @@ test('Kachel Spiele öffnet die Seite mit Invader und Lumo', async ({ page }) =>
   await expect(page.locator('#screen-spiele .game-card[data-game="invader"]')).toBeVisible();
   await expect(page.locator('#screen-spiele .game-card[data-game="jnr"]')).toBeVisible();
   await expect(page.locator('#screen-spiele .game-card[data-game="knobel"]')).toHaveCount(0);
-  await expect(page.locator('#spiele-sternzeit')).toContainText('20 min');
+  await expect(page.locator('#spiele-sternzeit')).toHaveText('20:00');
   await page.locator('#screen-spiele .zurueck-btn').click();
   await expect(page.locator('#screen-home')).toBeVisible();
 });
@@ -36,7 +36,7 @@ test('Sperrgrund bei weniger als 3 Tagen Serie, auch auf der Kachel', async ({ p
   await stand(page, { streak: 1, stars: 1 });
   await expect(page.locator('#kachel-spiele')).toContainText('🔒');
   await page.locator('#kachel-spiele').click();
-  await expect(page.locator('#screen-spiele .game-card[data-game="invader"] .game-card-sub')).toHaveText('🔒 ab 3 Tagen Streak (1)');
+  await expect(page.locator('#screen-spiele .game-card[data-game="invader"] .game-card-sub')).toHaveText('Spiele gibt es ab 3 Tagen hintereinander. Noch 2 Tage!');
   await expect(page.locator('#screen-spiele .game-card[data-game="invader"] button')).toBeDisabled();
 });
 
@@ -44,13 +44,13 @@ test('Knobeln-Kachel: gesperrt ohne Training, sonst öffnet sie die Knobelwerkst
   await stand(page, { lastRoundDate: null });
   await expect(page.locator('#kachel-knobeln .game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
   await stand(page, { lastRoundDate: new Date().toDateString() });
-  await page.locator('#kachel-knobeln button').click();
+  await page.locator('#kachel-knobeln').click();
   await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 });
 
 test('Knobelwerkstatt bekommt die Inhalte der Klasse', async ({ page }) => {
   await stand(page, { lastRoundDate: new Date().toDateString(), profil: profilFuer(1) });
-  await page.locator('#kachel-knobeln button').click();
+  await page.locator('#kachel-knobeln').click();
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(2);
   await expect(frame.locator('.mode[data-modus="mauer"]')).toBeHidden();
@@ -78,16 +78,16 @@ test('Space Invader verlassen führt zurück auf die Spiele-Seite', async ({ pag
   await expect(page.locator('#space-invader')).toHaveClass(/active/);
   await page.evaluate(() => exitInvaderScreen());
   await expect(page.locator('#screen-spiele')).toBeVisible();
-  await expect(page.locator('#spiele-sternzeit')).toContainText('⭐ 1');
+  await expect(page.locator('#spiele-sterne')).toHaveText('1');
 });
 
 test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ page }) => {
   await stand(page, { streak: 5, stars: 2 });
   await page.locator('#kachel-spiele').click();
-  await expect(page.locator('#spiele-sternzeit')).toContainText('⭐ 2');
+  await expect(page.locator('#spiele-sterne')).toHaveText('2');
   await page.evaluate(() => { state.stars = 1; closeGame(); });
   await expect(page.locator('#screen-spiele')).toBeVisible();
-  await expect(page.locator('#spiele-sternzeit')).toContainText('⭐ 1');
+  await expect(page.locator('#spiele-sterne')).toHaveText('1');
 });
 
 // Review Klein 7: das Klassen-Abzeichen ist per Tastatur erreichbar.

@@ -46,7 +46,7 @@ test('Plus-Training durchspielen: Ergebnis, XP, Tage-Serie, Statistik', async ({
   await pmTraining(page, 'plus');
   await page.locator('#pm-start').click();
   await expect(page.locator('#screen-game')).toBeVisible();
-  await expect(page.locator('#game-mode-label')).toContainText('Plus');
+  await expect(page.locator('#spiel-kopf')).toContainText('Plus');
   for (let i = 0; i < 10; i++) await antworte(page, true);
   await expect(page.locator('#screen-results')).toBeVisible();
   await expect(page.locator('#res-correct')).toHaveText('10');

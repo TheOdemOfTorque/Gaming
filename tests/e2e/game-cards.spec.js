@@ -37,10 +37,10 @@ async function seedState(page, over) {
 
 async function kartenMasse(page, container) {
   return page.evaluate((container) => {
-    const karten = [...document.querySelectorAll(container + ' .game-card')];
+    const karten = [...document.querySelectorAll(`${container}.game-card, ${container} .game-card`)];
     return karten.map(k => {
       const sub = k.querySelector('.game-card-sub');
-      const btn = k.querySelector('.game-card-btn');
+      const btn = k.querySelector('.spielen-btn');
       const cs = getComputedStyle(sub);
       const m = cs.color.match(/rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*([\d.]+))?\s*\)/);
       return {
@@ -51,7 +51,7 @@ async function kartenMasse(page, container) {
         subScrollW: sub.scrollWidth, subClientW: sub.clientWidth,
         kartScrollW: k.scrollWidth, kartClientW: k.clientWidth,
         kartH: k.getBoundingClientRect().height,
-        btnBottom: btn.getBoundingClientRect().bottom,
+        btnBottom: btn ? btn.getBoundingClientRect().bottom : null,
       };
     });
   }, container);
@@ -80,7 +80,7 @@ for (const vp of VIEWPORTS) {
     for (const [name, over] of Object.entries(ZUSTAENDE)) {
       test(`${name}: Untertitel lesbar, nicht abgeschnitten, Karten gleich hoch`, async ({ page }) => {
         await seedState(page, over);
-        await expect(page.locator('#kachel-knobeln .game-card')).toHaveCount(1);
+        await expect(page.locator('#kachel-knobeln.game-card')).toHaveCount(1);
         pruefeLesbar(await kartenMasse(page, '#kachel-knobeln'));
         await page.click('#kachel-spiele');
         await expect(page.locator('#spiele-karten .game-card')).toHaveCount(2);
