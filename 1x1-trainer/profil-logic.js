@@ -29,6 +29,8 @@
     var d = alsDatum(datum);
     return d.getMonth() >= STICHTAG_MONAT ? d.getFullYear() : d.getFullYear() - 1;
   }
+  // Im Juli (Sommerferien) zählt eine Klassenwahl schon fürs kommende Schuljahr (Marco, 08.12.2026).
+  function nachDenFerien(datum) { return alsDatum(datum).getMonth() === STICHTAG_MONAT - 1; }
   // 1. Halbjahr: August bis Januar, 2. Halbjahr: Februar bis Juli.
   function halbjahrVon(datum) {
     var m = alsDatum(datum).getMonth();
@@ -46,12 +48,12 @@
     return q;
   }
 
-  // Klasse von Hand setzen (Klassenfrage, Einstellungen). Gilt für das laufende Schuljahr;
-  // die Wechselfrage kommt erst im nächsten.
+  // Klasse von Hand setzen (Klassenfrage, Einstellungen). Gilt für das laufende Schuljahr,
+  // im Juli schon für das kommende; die Wechselfrage kommt erst im Schuljahr danach.
   function klasseSetzen(profil, klasse, datum) {
     if (!istKlasse(klasse)) throw new Error('Ungültige Klasse: ' + klasse);
     var p = kopie(profil);
-    var sj = schuljahrVon(datum);
+    var sj = schuljahrVon(datum) + (nachDenFerien(datum) ? 1 : 0);
     p.klasse = klasse; p.schuljahr = sj; p.gefragtSchuljahr = sj; p.abgelehnt = 0; p.abgelehntAm = null;
     return p;
   }
@@ -148,7 +150,7 @@
 
   var api = {
     KLASSEN: KLASSEN, PAKETE: PAKETE,
-    schuljahrVon: schuljahrVon, halbjahrVon: halbjahrVon, ymd: ymd,
+    schuljahrVon: schuljahrVon, halbjahrVon: halbjahrVon, nachDenFerien: nachDenFerien, ymd: ymd,
     neuesProfil: neuesProfil, klasseSetzen: klasseSetzen,
     wechselFrage: wechselFrage, wechselAnnehmen: wechselAnnehmen, wechselAblehnen: wechselAblehnen,
     inhalteFuer: inhalteFuer, schalterFuer: schalterFuer,

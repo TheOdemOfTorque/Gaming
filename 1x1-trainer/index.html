@@ -683,6 +683,8 @@
     .klasse-btn[data-klasse="5"] { grid-column: 1 / -1; min-height: 76px; font-size: 1.8rem; }
     .vorlesen-btn { border-radius: 24px; border: 1px solid rgba(255,255,255,0.2); background: #1a1a3e; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800; padding: 10px 18px; cursor: pointer; }
     .vorlesen-btn[hidden] { display: none; }
+    .klasse-ferien-hinweis { font-size: 0.85rem; color: rgba(255,255,255,0.75); margin: -4px 0 8px; }
+    .klasse-ferien-hinweis[hidden] { display: none; }
     .vorlesen-btn { display: inline-flex; align-items: center; gap: 8px; }
     .ico { display: block; flex: none; }
     .schuljahr-zahlen { display: flex; align-items: center; gap: 16px; font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-weight: 900; }
@@ -732,8 +734,8 @@
 <div id="screen-klasse" class="screen">
   <div class="frage-wrap">
     <div class="klasse-hallo" id="klasse-hallo">Schön, dass du da bist!</div>
-    <h1>In welche Klasse gehst du?</h1>
-    <button class="vorlesen-btn" onclick="vorlesen('In welche Klasse gehst du?')" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
+    <h1 id="klasse-titel">In welche Klasse gehst du?</h1>
+    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('klasse-titel').textContent)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
     <div class="klasse-grid">
       <button class="klasse-btn" data-klasse="1" onclick="waehleKlasse(1)">1</button>
       <button class="klasse-btn" data-klasse="2" onclick="waehleKlasse(2)">2</button>
@@ -1020,6 +1022,7 @@
 
   <div class="settings-section" id="meine-klasse">
     <div class="settings-section-title">Meine Klasse</div>
+    <div class="klasse-ferien-hinweis" id="klasse-ferien-hinweis" hidden>Wähle die Klasse, in die du nach den Ferien kommst.</div>
     <div class="seg-control" id="klasse-seg">
       <button class="seg-btn klasse-seg" data-klasse="1" onclick="setzeKlasse(1)">1</button>
       <button class="seg-btn klasse-seg" data-klasse="2" onclick="setzeKlasse(2)">2</button>
@@ -2805,6 +2808,8 @@ function profilFrageOffen() {
 function zeigeKlassenfrage() {
   const n = getName();
   document.getElementById('klasse-hallo').textContent = n ? `Schön, dass du da bist, ${n}!` : 'Schön, dass du da bist!';
+  document.getElementById('klasse-titel').textContent = ProfilLogic.nachDenFerien(heuteDatum())
+    ? 'In welche Klasse kommst du nach den Ferien?' : 'In welche Klasse gehst du?';
   showScreen('klasse');
 }
 function waehleKlasse(k) {
@@ -3058,6 +3063,7 @@ function renderMeineKlasse() {
       </div>`).join('')
     : '';
   document.getElementById('grosses1x1-toggle').style.display = inhalte().einmaleins.grosses1x1 ? '' : 'none';
+  document.getElementById('klasse-ferien-hinweis').hidden = !ProfilLogic.nachDenFerien(heuteDatum());
 }
 function setzeKlasse(k) {
   state.profil = ProfilLogic.klasseSetzen(state.profil, k, heuteDatum());

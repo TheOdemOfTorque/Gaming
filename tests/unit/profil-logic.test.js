@@ -201,3 +201,39 @@ describe('inhalteFuer', () => {
     expect(P.schalterFuer(5)).toEqual([]);
   });
 });
+
+// Marco, 08.12.2026: Eine Klassenwahl ab dem 1. Juli gilt schon für das kommende Schuljahr.
+// Die Klassenfrage fragt dann nach der Klasse „nach den Ferien“.
+describe('Klassenwahl im Juli zählt fürs neue Schuljahr', () => {
+  test.each([
+    ['2027-06-30', false],
+    ['2027-07-01', true],
+    ['2027-07-31', true],
+    ['2027-08-01', false],
+    ['2027-01-15', false],
+  ])('%s: nachDenFerien = %s', (datum, erwartet) => {
+    expect(P.nachDenFerien(d(datum))).toBe(erwartet);
+  });
+
+  test('Wahl am 20.07.2027 gehört zum Schuljahr 2027/28', () => {
+    const p = P.klasseSetzen(P.neuesProfil(), 1, d('2027-07-20'));
+    expect({ klasse: p.klasse, schuljahr: p.schuljahr }).toEqual({ klasse: 1, schuljahr: 2027 });
+  });
+
+  test('nach einer Wahl im Juli kommt am 1. August keine Wechselfrage', () => {
+    const p = P.klasseSetzen(P.neuesProfil(), 1, d('2027-07-20'));
+    expect(P.wechselFrage(p, d('2027-07-25'))).toBeNull();
+    expect(P.wechselFrage(p, d('2027-08-03'))).toBeNull();
+  });
+
+  test('ein Jahr später kommt die Wechselfrage wie gewohnt', () => {
+    const p = P.klasseSetzen(P.neuesProfil(), 1, d('2027-07-20'));
+    expect(P.wechselFrage(p, d('2028-08-02'))).toEqual({ von: 1, nach: 2 });
+  });
+
+  test('Wahl am 30.06. gilt weiter fürs laufende Schuljahr', () => {
+    const p = P.klasseSetzen(P.neuesProfil(), 1, d('2027-06-30'));
+    expect(p.schuljahr).toBe(2026);
+    expect(P.wechselFrage(p, d('2027-08-02'))).toEqual({ von: 1, nach: 2 });
+  });
+});

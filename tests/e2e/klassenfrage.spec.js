@@ -97,3 +97,44 @@ test.describe('Klassenfrage', () => {
     await expect(page.locator('#home-klasse')).toHaveText('Klasse 2');
   });
 });
+
+// Marco, 08.12.2026: Im Juli zählt die Klassenwahl schon fürs neue Schuljahr.
+test.describe('Klassenwahl im Juli', () => {
+  test('Klassenfrage fragt nach der Klasse nach den Ferien, Wahl gilt ab August ohne Wechselfrage', async ({ page }) => {
+    await page.goto('/1x1-trainer/?heute=2027-07-20');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator('#name-input').fill('Mia');
+    await page.click('button:has-text("Los geht")');
+    await expect(page.locator('#klasse-titel')).toHaveText('In welche Klasse kommst du nach den Ferien?');
+    await page.click('#screen-klasse .klasse-btn[data-klasse="1"]');
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await page.goto('/1x1-trainer/?heute=2027-08-03');
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await expect(page.locator('#screen-schuljahr')).toBeHidden();
+    await expect(page.locator('#home-klasse')).toHaveText('Klasse 1');
+  });
+
+  test('außerhalb des Juli bleibt die gewohnte Frage, Einstellungen ohne Hinweis', async ({ page }) => {
+    await page.goto('/1x1-trainer/?heute=2027-06-30');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator('#name-input').fill('Mia');
+    await page.click('button:has-text("Los geht")');
+    await expect(page.locator('#klasse-titel')).toHaveText('In welche Klasse gehst du?');
+    await page.click('#screen-klasse .klasse-btn[data-klasse="2"]');
+    await page.evaluate(() => showScreen('settings'));
+    await expect(page.locator('#klasse-ferien-hinweis')).toBeHidden();
+  });
+
+  test('Einstellungen im Juli: Hinweis, dass die Wahl fürs neue Schuljahr gilt', async ({ page }) => {
+    await page.goto('/1x1-trainer/?heute=2027-07-20');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator('#name-input').fill('Mia');
+    await page.click('button:has-text("Los geht")');
+    await page.click('#screen-klasse .klasse-btn[data-klasse="2"]');
+    await page.evaluate(() => showScreen('settings'));
+    await expect(page.locator('#klasse-ferien-hinweis')).toHaveText('Wähle die Klasse, in die du nach den Ferien kommst.');
+  });
+});
