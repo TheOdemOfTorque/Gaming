@@ -513,7 +513,7 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
     await ladeMehrspieler(page);
     await spieleDuellZuEnde(page);
     await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 5000 });
-    await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Challenge-Ergebnis/);
+    await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Ergebnis der Herausforderung/);
   });
 
   test('Duell: Server-Antwort kommt erst nach dem Start der neuen Runde: kein Duell-Ergebnis', async ({ page }) => {
