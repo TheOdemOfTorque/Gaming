@@ -1,4 +1,4 @@
-const { test, expect, devices } = require('@playwright/test');
+const { test, expect, devices } = require('./fixtures');
 
 // Loest das aktuelle Raetsel ueber die Oberflaeche (Debug-Seed liefert die Loesung ueber window.__knobel).
 async function loeseAktuelles(page) {

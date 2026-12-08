@@ -2,7 +2,7 @@
  * Rekorde-Seite (Marcos Wunsch, 01.12.2026): statt „Blitz-Rekorde“ eine Seite „Rekorde“ mit
  * zwei Listen untereinander, Blitz und Marathon, je die besten 5 Runden.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
@@ -114,7 +114,7 @@ test('Kachel auf der Startseite zeigt beide Bestwerte', async ({ page }) => {
   await expect(page.locator(KACHEL)).toContainText('Marathon: 17');
 });
 
-test('„Highscores zurücksetzen“ leert beide Listen', async ({ page }) => {
+test('„Rekorde zurücksetzen“ leert beide Listen', async ({ page }) => {
   await marathonMit(page, 5);
   page.on('dialog', d => d.accept());
   await page.evaluate(() => resetHighscores());

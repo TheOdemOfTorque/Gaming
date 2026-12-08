@@ -13,7 +13,9 @@
     (function () { try {
       var w = ((JSON.parse(localStorage.getItem('henry_einmaleins') || '{}').settings) || {}).hintergrund;
       var h = new Date().getHours();
-      document.documentElement.dataset.thema = (w === 'tag' || w === 'nacht' || w === 'dino') ? w : (h >= 7 && h < 19 ? 'tag' : 'nacht');
+      var t = window.__pwThema; // nur Browser-Tests setzen das (tests/e2e/fixtures.js)
+      document.documentElement.dataset.thema = (w === 'tag' || w === 'nacht' || w === 'dino') ? w
+        : (t === 'tag' || t === 'nacht' || t === 'dino') ? t : (h >= 7 && h < 19 ? 'tag' : 'nacht');
     } catch (e) {} })();
   </script>
   <link rel="manifest" href="manifest.json">
@@ -171,6 +173,7 @@
     #screen-game.pausiert #pause-btn { display: none !important; }
     .pause-titel { font-size: 1.6rem; font-weight: 900; margin-bottom: 8px; }
     .pause-text { font-size: 0.95rem; color: var(--text2); margin-bottom: 18px; }
+    .pause-text:empty { display: none; }
     @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
     .lives-row { display: flex; gap: 4px; }
     .life { font-size: 1.4rem; transition: transform 0.3s, opacity 0.3s; }
@@ -1023,7 +1026,7 @@
   <div class="feedback-text" id="feedback-text"></div>
   <div class="card pause-panel" id="pause-panel">
     <div class="pause-titel">⏸ Pause</div>
-    <div class="pause-text" id="pause-text">Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.</div>
+    <div class="pause-text" id="pause-text"></div>
     <button class="btn btn-primary" id="weiter-btn" onclick="weiterMarathon()">▶ Weiter</button>
     <button class="btn btn-secondary mt-8" id="spaeter-btn" onclick="spaeterMarathon()">⏭ Später weiterspielen</button>
   </div>
@@ -1170,7 +1173,7 @@
     <div class="settings-row" id="grosses1x1-toggle">
       <div>
         <div style="font-size:0.95rem;font-weight:700">Großes 1×1</div>
-        <div style="font-size:0.72rem;color:var(--text2);margin-top:2px">Reihen und Faktoren über 10 zulassen</div>
+        <div style="font-size:0.72rem;color:var(--text2);margin-top:2px">Reihen und Zahlen über 10 zulassen</div>
       </div>
       <label class="toggle">
         <input type="checkbox" id="toggle-grosses1x1" onchange="toggleGrosses1x1()">
@@ -1178,7 +1181,7 @@
       </label>
     </div>
     <div id="reihe-max-section" style="display:none">
-      <div class="settings-section-title" style="margin-top:12px">Maximaler Faktor pro Reihe</div>
+      <div class="settings-section-title" style="margin-top:12px">Größte Zahl pro Reihe</div>
       <div class="stepper-grid" id="stepper-grid"></div>
     </div>
   </div>
@@ -1186,8 +1189,8 @@
   <div class="settings-section">
     <div class="settings-section-title">Rechenart</div>
     <div class="seg-control" id="rechenart-mode-seg">
-      <button class="seg-btn" onclick="setRechenartMode('mult')">× Mult</button>
-      <button class="seg-btn" onclick="setRechenartMode('div')">÷ Div</button>
+      <button class="seg-btn" onclick="setRechenartMode('mult')">× Mal</button>
+      <button class="seg-btn" onclick="setRechenartMode('div')">÷ Geteilt</button>
       <button class="seg-btn" onclick="setRechenartMode('both')">× ÷ Beides</button>
     </div>
   </div>
@@ -1221,13 +1224,12 @@
   </div>
 
   <div class="settings-section">
-    <div class="settings-section-title">Was-ist-neu</div>
-    <button class="btn btn-secondary" onclick="replayChangelog()">📰 Letzte Updates ansehen</button>
+    <button class="btn btn-secondary" onclick="replayChangelog()">📰 Was ist neu?</button>
   </div>
 
   <div class="settings-section">
     <div class="settings-section-title">Zurücksetzen</div>
-    <button class="btn btn-danger" onclick="resetHighscores()">🏆 Highscores zurücksetzen</button>
+    <button class="btn btn-danger" onclick="resetHighscores()">🏆 Rekorde zurücksetzen</button>
     <button class="btn btn-danger mt-8" onclick="resetAll()">🗑️ Alle Daten zurücksetzen</button>
   </div>
 
@@ -1255,11 +1257,11 @@
   <div id="mp-form-panel">
     <!-- Hinweis: Gruppen-Codes kommen von Erwachsenen, kein Self-Service. Siehe Issue #27. -->
     <div style="background:var(--karte);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
-      <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern, um beizutreten. Sie können neue Gruppen einrichten.
+      <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.
     </div>
     <div style="display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--linie);margin-bottom:20px">
       <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:var(--wahl);border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
-      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Einloggen</button>
+      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Anmelden</button>
     </div>
 
     <!-- Neu beitreten -->
@@ -1280,7 +1282,7 @@
       <button class="btn btn-primary mt-8" onclick="mpJoin()">Gruppe beitreten ✓</button>
     </div>
 
-    <!-- Einloggen -->
+    <!-- Anmelden -->
     <div id="mp-panel-login" style="display:none">
       <div class="settings-section">
         <div class="settings-section-title">Gruppen-Code</div>
@@ -1295,14 +1297,14 @@
         <input type="password" id="mp-login-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div id="mp-login-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
-      <button class="btn btn-primary mt-8" onclick="mpLogin()">Einloggen →</button>
+      <button class="btn btn-primary mt-8" onclick="mpLogin()">Anmelden →</button>
     </div>
   </div>
 
   <div id="mp-group-actions" style="display:none;margin-top:16px">
     <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:var(--karte);border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
     <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:var(--karte);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Challenges</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:var(--karte);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Herausforderungen</button>
   </div>
 </div>
 
@@ -1342,8 +1344,7 @@
     <h1 style="font-size:1.8rem;font-weight:900">⚔️ Herausfordern</h1>
   </div>
   <div class="card" style="text-align:center;padding:16px;margin-bottom:16px">
-    <div style="font-size:0.82rem;color:var(--text2)">Dein Score</div>
-    <div id="challenge-my-score" style="font-size:2rem;font-weight:900;color:var(--gold)"></div>
+    <div id="challenge-my-score" style="font-size:0.95rem;font-weight:700;color:var(--text2)"></div>
   </div>
   <div class="settings-section-title" style="margin-bottom:8px">Wen willst du herausfordern?</div>
   <div id="challenge-player-list" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -1354,7 +1355,7 @@
 <div id="screen-mp-challenge-inbox" class="screen">
   <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
-    <h1 style="font-size:1.8rem;font-weight:900">📬 Challenges</h1>
+    <h1 style="font-size:1.8rem;font-weight:900">📬 Herausforderungen</h1>
   </div>
   <div id="challenge-inbox-list" style="display:flex;flex-direction:column;gap:10px"></div>
 </div>
@@ -1362,9 +1363,8 @@
 <div id="screen-mp-challenge-outgoing" class="screen">
   <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
-    <h1 style="font-size:1.8rem;font-weight:900">📤 Ausgehende Challenges</h1>
+    <h1 style="font-size:1.8rem;font-weight:900">📤 Deine Herausforderungen</h1>
   </div>
-  <p style="font-size:0.82rem;color:var(--text2);margin-bottom:12px">Hier siehst du, wen du herausgefordert hast und noch auf eine Antwort wartest.</p>
   <div id="challenge-outgoing-list" style="display:flex;flex-direction:column;gap:10px"></div>
 </div>
 
@@ -1408,8 +1408,7 @@
     <div style="text-align:center;font-size:3rem;margin-bottom:8px">⭐</div>
     <div class="modal-title">Deine Spielzeit ist um!</div>
     <div style="text-align:center;font-size:0.9rem;color:var(--text2);margin:8px 0 16px">
-      Du hast noch <strong id="star-count-in-modal">0 Sterne</strong> übrig.<br>
-      Möchtest du einen einsetzen und weiterspielen?
+      Du hast noch <strong id="star-count-in-modal">0 Sterne</strong> übrig.
     </div>
     <button class="btn btn-primary mt-8" onclick="continueWithStar()">⭐ Stern einsetzen &amp; weiterspielen</button>
     <button class="btn btn-secondary mt-8" onclick="sternDialogAufhoeren()">🏠 Aufhören</button>
@@ -1493,7 +1492,6 @@
         <button class="rechenart-btn" data-r="gemischt" onclick="selectBlitzRechenart('gemischt')">× ÷</button>
       </div>
     </div>
-    <div style="font-size:0.8rem;color:var(--text2);margin-bottom:12px">Welche Reihen sollen abgefragt werden?</div>
     <button class="blitz-alle-btn" id="blitz-alle-btn" onclick="toggleBlitzAlle()">
       <span id="blitz-alle-icon">☐</span>
       <div>
@@ -1645,9 +1643,9 @@ const ACHIEVEMENTS = [
   { id: 'total500',    icon: '📚', name: '500 Richtige',          desc: '500 richtige Antworten' },
   { id: 'total1000',   icon: '🏅', name: '1000 Richtige',         desc: '1000 richtige Antworten' },
   // ── Combos ──
-  { id: 'combo5',      icon: '🔥', name: 'Heiße Reihe',          desc: '5er-Combo erreicht' },
-  { id: 'combo10',     icon: '⚡', name: 'Unaufhaltbar',          desc: '10er-Combo erreicht' },
-  { id: 'combo20',     icon: '💥', name: 'Unstoppable',           desc: '20er-Combo erreicht' },
+  { id: 'combo5',      icon: '🔥', name: 'Heiße Reihe',          desc: '5 richtig in Folge' },
+  { id: 'combo10',     icon: '⚡', name: 'Unaufhaltbar',          desc: '10 richtig in Folge' },
+  { id: 'combo20',     icon: '💥', name: 'Nicht zu bremsen',      desc: '20 richtig in Folge' },
   // ── Modi ──
   { id: 'perfect',     icon: '💎', name: 'Perfekter Marathon',    desc: 'Die ersten 10 Marathon-Aufgaben ohne Fehler' },
   { id: 'blitz30',     icon: '🚀', name: 'Blitzschnell',          desc: '30+ richtig im Blitz-Modus' },
@@ -1661,10 +1659,10 @@ const ACHIEVEMENTS = [
   { id: 'streak30',    icon: '🌟', name: 'Ein Monat',             desc: '30 Tage hintereinander' },
   { id: 'streak60',    icon: '💎', name: 'Zwei Monate',           desc: '60 Tage hintereinander' },
   { id: 'streak100',   icon: '👑', name: '100 Tage',              desc: '100 Tage hintereinander' },
-  { id: 'freezeused',  icon: '🧊', name: 'Streak gerettet',       desc: 'Streak-Freeze eingesetzt' },
+  { id: 'freezeused',  icon: '🧊', name: 'Serie gerettet',        desc: 'Diamant hat die Tage-Serie gerettet' },
   // ── Level ──
-  { id: 'level5',      icon: '🎖️', name: 'Halbzeit',             desc: 'Level 5 erreicht' },
-  { id: 'level10',     icon: '👑', name: 'Legende',               desc: 'Level 10 erreicht' },
+  { id: 'level5',      icon: '🎖️', name: 'Halbzeit',             desc: 'Stufe 5 erreicht' },
+  { id: 'level10',     icon: '👑', name: 'Legende',               desc: 'Stufe 10 erreicht' },
   // ── Reihen gemeistert ──
   { id: 'allreihen',   icon: '📊', name: 'Alle Reihen trainiert', desc: 'Jede Aufgabe aller Reihen einmal geübt' },
   { id: 'kleines1x1',  icon: '🏅', name: 'Kleines 1×1 Experte',  desc: 'Alle Reihen 1–10 gemeistert' },
@@ -1873,7 +1871,7 @@ async function mpJoin() {
   const err  = document.getElementById('mp-join-error');
   err.style.display = 'none';
   if (!code || !nick || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
-    err.textContent = 'Bitte alle Felder korrekt ausfüllen (PIN = 4 Ziffern).';
+    err.textContent = 'Füll alle Felder aus. Die PIN hat 4 Ziffern.';
     err.style.display = 'block';
     return;
   }
@@ -1896,7 +1894,7 @@ async function mpJoin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
-    err.textContent = 'Netzwerkfehler — bitte prüfe deine Verbindung.';
+    err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
 }
@@ -1908,7 +1906,7 @@ async function mpLogin() {
   const err  = document.getElementById('mp-login-error');
   err.style.display = 'none';
   if (!code || !nick || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
-    err.textContent = 'Bitte alle Felder korrekt ausfüllen (PIN = 4 Ziffern).';
+    err.textContent = 'Füll alle Felder aus. Die PIN hat 4 Ziffern.';
     err.style.display = 'block';
     return;
   }
@@ -1931,7 +1929,7 @@ async function mpLogin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
-    err.textContent = 'Netzwerkfehler — bitte prüfe deine Verbindung.';
+    err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
 }
@@ -1957,10 +1955,10 @@ function mpUpdateStatusPanel() {
     document.getElementById('mp-status-group').textContent = `Gruppe: ${state.mp.groupCode}`;
     const inboxBtn = document.getElementById('mp-inbox-btn');
     if (_pendingChallenges.length > 0) {
-      inboxBtn.textContent = `📬 Offene Challenges (${_pendingChallenges.length})`;
+      inboxBtn.textContent = `📬 Offene Herausforderungen (${_pendingChallenges.length})`;
       inboxBtn.style.borderColor = 'rgba(239,68,68,0.6)';
     } else {
-      inboxBtn.textContent = '📬 Offene Challenges';
+      inboxBtn.textContent = '📬 Offene Herausforderungen';
       inboxBtn.style.borderColor = 'rgba(239,68,68,0.3)';
     }
   }
@@ -1977,9 +1975,12 @@ async function mpShowLeaderboard(myScore) {
   rankEl.textContent    = '';
 
   if (!navigator.onLine) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">📴 Offline — keine Rangliste</td></tr>';
-    offlineEl.textContent = 'Dein Ergebnis wird beim nächsten Start synchronisiert.';
-    rankEl.textContent = `Dein Score: ${myScore} Punkte`;
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">📴 Offline: keine Rangliste</td></tr>';
+    // Ohne gespielte Runde (Knopf „Rangliste anzeigen“) gibt es kein Ergebnis zu melden.
+    if (myScore != null) {
+      offlineEl.textContent = 'Dein Ergebnis kommt später in die Rangliste.';
+      rankEl.textContent = `Deine Punkte: ${myScore}`;
+    }
     return;
   }
 
@@ -2006,9 +2007,9 @@ async function mpShowLeaderboard(myScore) {
     if (myScore != null) {
       rankEl.textContent = myRank > 0
         ? `Platz #${myRank} von ${entries.length} · ${myScore} Punkte 🎯`
-        : `Dein Score: ${myScore} Punkte`;
+        : `Deine Punkte: ${myScore}`;
     } else {
-      rankEl.textContent = myRank > 0 ? `Du bist auf Platz #${myRank}` : 'Rangliste heute';
+      rankEl.textContent = myRank > 0 ? `Du bist auf Platz #${myRank}` : '';
     }
   } catch (e) {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">Rangliste konnte nicht geladen werden.</td></tr>';
@@ -2073,7 +2074,7 @@ async function mpShowOutgoingChallenges() {
   list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Lade…</div>';
   await mpCheckPendingChallenges();
   if (!_outgoingChallenges.length) {
-    list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Keine ausgehenden Challenges.<br><small>Über „Jemanden herausfordern" eine starten.</small></div>';
+    list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Du hast gerade niemanden herausgefordert.</div>';
     return;
   }
   const nowSec = Math.floor(Date.now() / 1000);
@@ -2087,7 +2088,7 @@ async function mpShowOutgoingChallenges() {
 }
 
 async function mpShowChallengeSend() {
-  document.getElementById('challenge-my-score').textContent = 'Wähle einen Gegner — dann spielst du Blitz';
+  document.getElementById('challenge-my-score').textContent = 'Du spielst danach sofort Blitz.';
   document.getElementById('challenge-send-msg').textContent = '';
   const list = document.getElementById('challenge-player-list');
   list.innerHTML = '<div style="color:var(--text2);text-align:center">Lade Spieler…</div>';
@@ -2098,7 +2099,7 @@ async function mpShowChallengeSend() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      list.innerHTML = `<div style="color:var(--schlecht-text)">Fehler ${res.status}: ${err.error || 'Unbekannt'}</div>`;
+      list.innerHTML = '<div style="color:var(--schlecht-text)">Das hat nicht geklappt. Versuch es später nochmal.</div>';
       return;
     }
     const data = await res.json();
@@ -2114,11 +2115,10 @@ async function mpShowChallengeSend() {
         <span style="font-size:1.1rem">⚔️</span>
         <div style="flex:1;text-align:left">
           <div style="font-weight:600">${p.nickname}</div>
-          <div style="font-size:0.75rem;color:var(--text2)">Herausfordern → du spielst sofort Blitz</div>
         </div>
       </button>`).join('');
   } catch (e) {
-    list.innerHTML = `<div style="color:var(--schlecht-text)">Netzwerkfehler: ${e.message}</div>`;
+    list.innerHTML = '<div style="color:var(--schlecht-text)">Kein Internet? Versuch es nochmal.</div>';
   }
 }
 
@@ -2155,7 +2155,7 @@ async function mpShowChallengeInbox() {
   list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Lade…</div>';
   await mpCheckPendingChallenges();
   if (!_pendingChallenges.length) {
-    list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Keine offenen Challenges</div>';
+    list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Keine offenen Herausforderungen</div>';
     return;
   }
   const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
@@ -2166,7 +2166,7 @@ async function mpShowChallengeInbox() {
     return `<div class="card" style="padding:16px">
       <div style="font-weight:700;font-size:1rem">⚔️ ${c.challenger_nickname} fordert dich heraus!</div>
       <div style="font-size:0.82rem;color:var(--text2);margin-top:4px">
-        Score: ${c.challenger_score} Punkte · ${opText} · ${reihenText} · ${c.seed_date}
+        ${c.challenger_score} Punkte · ${opText} · ${reihenText} · ${c.seed_date}
       </div>
       <button class="btn btn-primary mt-8" onclick="mpAcceptChallenge(_pendingChallenges[${i}].id, _pendingChallenges[${i}].seed, _pendingChallenges[${i}].seed_date, _pendingChallenges[${i}].challenger_score, _pendingChallenges[${i}].reihen_config)">
         Annehmen &amp; spielen ⚡
@@ -2198,7 +2198,7 @@ async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihen
 
 function mpShowChallengeResult(result) {
   showScreen('mp-leaderboard');
-  document.getElementById('mp-leaderboard-title').textContent = '⚔️ Challenge-Ergebnis';
+  document.getElementById('mp-leaderboard-title').textContent = '⚔️ Ergebnis der Herausforderung';
   const rankEl    = document.getElementById('mp-own-rank');
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
@@ -2253,7 +2253,9 @@ let _themaTimer = null;
 function themaAnwenden() {
   const wahl = state.settings.hintergrund || 'auto';
   const jetzt = new Date();
-  const thema = ThemaLogic.themaFuer(wahl, jetzt);
+  // Browser-Tests legen fest, was „Auto“ zeigt (tests/e2e/fixtures.js); Kinder haben das nie.
+  const testThema = wahl === 'auto' && ['tag', 'nacht', 'dino'].includes(window.__pwThema) ? window.__pwThema : null;
+  const thema = testThema || ThemaLogic.themaFuer(wahl, jetzt);
   document.documentElement.dataset.thema = thema;
   const bild = document.getElementById('hintergrund-bild');
   if (bild.dataset.motiv !== thema) {
@@ -2832,7 +2834,7 @@ function updateDiamondShopUI() {
   if (cost === null) {
     // Cap erreicht — kein Kauf, aber XP-Stand trotzdem zeigen.
     btn.disabled = true; btn.classList.add('btn-gesperrt');
-    btn.textContent = '💎 Voll — kein Platz für mehr';
+    btn.textContent = '💎 Voll, kein Platz für mehr';
     hint.textContent = '';
     preview.innerHTML = `Du hast <strong>${xp}</strong> XP`;
   } else if (xp < cost) {
@@ -2927,7 +2929,7 @@ function saveSettingsName() {
 }
 
 function resetHighscores() {
-  if (!confirm('Highscores wirklich zurücksetzen?')) return;
+  if (!confirm('Rekorde wirklich zurücksetzen?')) return;
   state.highScores = { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                        blitzDiv: 0, blitzGemischt: 0,
                        turnierDiv: 0, turnierGemischt: 0 };
@@ -2936,7 +2938,7 @@ function resetHighscores() {
 }
 
 function resetAll() {
-  if (!confirm('Alle Daten wirklich löschen? Das kann nicht rückgängig gemacht werden.')) return;
+  if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.')) return;
   state = defaultState();
   trainedSet = new Set();
   loescheMarathon();
@@ -3056,13 +3058,8 @@ function oeffnePM(bereich) {
 }
 
 function pmVoreinstellung(bereich) {
-  const inh = inhalte()[bereich];
-  const gespeichert = state.pm[bereich].pakete;
-  if (Array.isArray(gespeichert)) {
-    const gueltig = gespeichert.filter(p => inh.sichtbar.includes(p));
-    if (gueltig.length) return gueltig;
-  }
-  return inh.voreingestellt.slice();
+  const pm = state.pm[bereich];
+  return PlusMinusLogic.auswahlBeimOeffnen(pm.pakete, pm.klasse ?? null, state.profil && state.profil.klasse, inhalte()[bereich]);
 }
 
 function paketKnopf(p, bereich) {
@@ -3081,11 +3078,19 @@ function paketKnopf(p, bereich) {
   return b;
 }
 
+// Oben stehen die Typen der Klasse und alle gewählten; unter „Mehr“ liegt nie ein gewählter Typ
+// (Marco, 08.12.2026). Die Einteilung bleibt beim Antippen stehen, damit kein Knopf wegspringt;
+// beim Zuklappen von „Mehr“ rücken dort gewählte Typen nach oben.
+let _pmOben = [];
+function pmObenSetzen() {
+  const inh = inhalte()[_pmBereich];
+  _pmOben = inh.sichtbar.filter(p => inh.voreingestellt.includes(p) || _pmAuswahl.includes(p) || _pmOben.includes(p));
+}
 function renderPMPakete() {
   const bereich = _pmBereich, inh = inhalte()[bereich];
   const oben = document.getElementById('pm-pakete'), mehr = document.getElementById('pm-pakete-mehr');
   oben.innerHTML = ''; mehr.innerHTML = '';
-  inh.sichtbar.forEach(p => (inh.voreingestellt.includes(p) ? oben : mehr).appendChild(paketKnopf(p, bereich)));
+  inh.sichtbar.forEach(p => (_pmOben.includes(p) ? oben : mehr).appendChild(paketKnopf(p, bereich)));
   document.getElementById('pm-mehr').style.display = mehr.children.length ? '' : 'none';
   const start = document.getElementById('pm-start');
   start.disabled = _pmAuswahl.length === 0;
@@ -3100,19 +3105,27 @@ function zeigePMPicker(modus) {
   document.getElementById('pm-modal-titel').textContent = modus === 'blitz'
     ? `⚡ ${PM_NAMEN[_pmBereich]}-Blitz: welche Aufgaben?` : `📚 ${PM_NAMEN[_pmBereich]}: welche Aufgaben möchtest du üben?`;
   document.getElementById('pm-start').textContent = modus === 'blitz' ? '⚡ Blitz starten' : "▶ Los geht's!";
-  const inh = inhalte()[_pmBereich];
-  document.getElementById('pm-mehr').open = _pmAuswahl.some(p => !inh.voreingestellt.includes(p));
+  _pmOben = [];
+  pmObenSetzen();
+  document.getElementById('pm-mehr').open = false;
   renderPMPakete();
   document.getElementById('pm-verdecken-wrap').hidden = modus !== 'blitz';
   zeigeBlitzVerdecken();
   modal.classList.add('active');
 }
 function schliessePMPicker() { document.getElementById('pm-modal').classList.remove('active'); }
+document.getElementById('pm-mehr').addEventListener('toggle', function () {
+  if (this.open) return;
+  pmObenSetzen();
+  renderPMPakete();
+});
 document.getElementById('pm-modal').addEventListener('click', function (e) { if (e.target === this) schliessePMPicker(); });
 
 function startePM() {
   if (!_pmAuswahl.length) return;
   state.pm[_pmBereich].pakete = _pmAuswahl.slice();
+  // Für neue Typen beim Klassenwechsel; 0 = ohne Klasse gespielt (null heißt: alter Spielstand).
+  state.pm[_pmBereich].klasse = (state.profil && state.profil.klasse) || 0;
   saveState();
   schliessePMPicker();
   startGame(_pmModus, null, _pmBereich);
@@ -3189,7 +3202,7 @@ function renderHubKacheln() {
   kk.classList.toggle('locked', !knobel.spielbar);
   kk.classList.toggle('gesperrt', !knobel.spielbar);
   document.getElementById('kachel-knobeln-symbol').innerHTML = SYMBOLE.knobeln;
-  document.getElementById('kachel-knobeln-sub').textContent = knobel.spielbar ? 'heute frei' : '🔒 Erst ein Training durchspielen';
+  document.getElementById('kachel-knobeln-sub').textContent = knobel.spielbar ? 'heute offen' : '🔒 Erst ein Training durchspielen';
   document.getElementById('kachel-spiele-symbol').innerHTML = SYMBOLE.spiele;
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
@@ -3289,7 +3302,7 @@ function updateHomeUI() {
       saveState();
       document.getElementById('home-serie').textContent = serieText();
       if (result.saved) {
-        showToast(`💎 Dein Diamant hat deine ${state.streak}-Tage-Streak gerettet!`);
+        showToast(`💎 Dein Diamant hat deine ${state.streak}-Tage-Serie gerettet!`);
       }
     }
   }
@@ -4005,7 +4018,7 @@ function setzeMarathonFort() {
   document.getElementById('question-progress').textContent = `Frage ${game.qCount + 1}`;
   document.getElementById('screen-game').classList.add('pausiert');
   document.getElementById('pause-text').textContent =
-    `Dein Marathon wartet: Frage ${game.qCount + 1}, ${'❤️'.repeat(game.lives)}. Tippe auf „Weiter“, wenn du bereit bist.`;
+    `Dein Marathon wartet: Frage ${game.qCount + 1}, ${'❤️'.repeat(game.lives)}`;
   // zeigeFrage fokussiert im Eintippen-Modus das Feld; in der Pause gehört der Fokus auf „Weiter“.
   tastaturSchliessen();
   document.getElementById('weiter-btn').focus();
@@ -4036,7 +4049,7 @@ function pauseMarathon() {
   if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
   game.pausiert = true;
   tastaturSchliessen();
-  document.getElementById('pause-text').textContent = 'Die Aufgabe ist versteckt. Tippe auf „Weiter“, wenn du bereit bist.';
+  document.getElementById('pause-text').textContent = '';
   document.getElementById('screen-game').classList.add('pausiert');
   document.getElementById('weiter-btn').focus();
   sichereMarathon();
@@ -4254,8 +4267,8 @@ function renderLives() {
 function renderCombo() {
   const el = document.getElementById('combo-badge');
   if (game.combo >= 2) {
-    const labels = {2:'🔥 2er-Combo!',3:'🔥🔥 3er-Combo!',5:'⚡ Super-Combo!',10:'💫 UNAUFHALTBAR!'};
-    el.textContent = labels[game.combo>=10?10:game.combo>=5?5:game.combo] || `🔥 ${game.combo}er-Combo!`;
+    const labels = {2:'🔥 2 in Folge!',3:'🔥🔥 3 in Folge!',5:`⚡ ${game.combo} in Folge!`,10:'💫 Nicht zu bremsen!'};
+    el.textContent = labels[game.combo>=10?10:game.combo>=5?5:game.combo] || `🔥 ${game.combo} in Folge!`;
   } else {
     el.textContent = '';
   }
@@ -4525,7 +4538,7 @@ function showResults(reason, leveledUp, newAchs) {
   let emoji = '🎉', title = n ? `Gut gemacht, ${n}!` : 'Gut gemacht!', sub = '';
 
   if (leveledUp) {
-    emoji = '🎊'; title = `LEVEL UP! ${getLevelInfo(state.xp).title}`;
+    emoji = '🎊'; title = `Neue Stufe! ${getLevelInfo(state.xp).title}`;
   } else if (reason === 'timeout') {
     emoji = game.correct>=40?'🚀':game.correct>=20?'⭐':'💪';
     title = game.correct>=40?(n?`Unglaublich, ${n}!`:'Unglaublich!'):game.correct>=20?'Klasse gemacht!':(n?`Gut geübt, ${n}!`:'Gut geübt!');
@@ -4652,7 +4665,7 @@ function renderStats() {
     const fullMastery = fp.gemeistert;
     if (fullMastery) masteredRows++;
 
-    // Farbgebung: grün wenn alle Faktoren gemeistert, orange bei Fortschritt, grau wenn nichts geübt
+    // Farbgebung: grün wenn alle Aufgaben der Reihe gemeistert, orange bei Fortschritt, grau wenn nichts geübt
     const colorClass = untrained ? 'untrained'
                      : fullMastery ? 'green'
                      : 'orange';
@@ -5713,7 +5726,7 @@ function dismissChangelog() {
 // NICHT, damit ein "Verstanden!"-Klick danach trotzdem korrekt aktualisiert.
 function replayChangelog() {
   if (!Array.isArray(CHANGELOG) || CHANGELOG.length === 0) {
-    showToast('Keine Updates gespeichert.');
+    showToast('Noch keine Neuigkeiten.');
     return;
   }
   const entries = CHANGELOG.filter(e => compareVersion(e.version, APP_VERSION) <= 0)
@@ -5721,7 +5734,7 @@ function replayChangelog() {
   if (entries.length === 0) return;
   const title = entries.length === 1
     ? `Was war in v${entries[0].version}?`
-    : `Letzte Updates`;
+    : `Neuigkeiten`;
   document.getElementById('changelog-title').textContent = title;
   const showHeaders = entries.length > 1;
   const html = entries.map(e => {

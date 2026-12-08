@@ -2,7 +2,7 @@
  * „Runde beenden“ im Marathon gibt die Hälfte der verdienten XP (Marcos Entscheidung, 29.11.).
  * Blitz und Training bleiben wie bisher (keine XP beim Beenden).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {

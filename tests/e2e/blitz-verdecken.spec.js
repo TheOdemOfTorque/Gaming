@@ -2,7 +2,7 @@
  * #47: Blitz-Option „Aufgabe verdecken“. Die Aufgabe blitzt kurz auf und wird dann verdeckt;
  * antworten geht weiter. Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {

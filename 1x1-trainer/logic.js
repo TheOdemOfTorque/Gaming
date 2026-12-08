@@ -89,7 +89,7 @@ function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 function defaultPM() {
-  return { plus: { stats: {}, pakete: null, blitzRekord: 0 }, minus: { stats: {}, pakete: null, blitzRekord: 0 } };
+  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0 } };
 }
 
 var STATE_MIGRATIONS = [

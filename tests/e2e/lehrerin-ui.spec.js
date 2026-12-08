@@ -4,12 +4,12 @@
  * Tests vor dem Code: Jede Gruppe beschreibt das gewünschte Verhalten aus dem Issue.
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 // Seit den Themen (08.12.2026) hängen die Farben vom Hintergrund ab. Die Spec legt ihn fest;
 // PW_THEMA=tag prüft dieselben Kontrast- und Deckungs-Tests auf dem hellen Hintergrund.
-const THEMA = process.env.PW_THEMA || 'nacht';
+const THEMA = process.env.PW_THEMA || 'tag';
 const GRUEN = THEMA === 'nacht' ? 'rgb(94, 232, 176)' : 'rgb(11, 115, 80)'; // --gut-text
 
 test.beforeEach(async ({ page }) => {
@@ -204,6 +204,14 @@ test.describe('#43 Marathon-Pause', () => {
     await expect(page.locator('#question-text')).toBeHidden();
     await expect(page.locator('#choices-grid')).toBeHidden();
     await expect(page.locator('#weiter-btn')).toBeVisible();
+  });
+
+  test('Die Pause zeigt nur „Pause“ und die Knöpfe, ohne Erklärsatz', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    await expect(page.locator('#pause-panel')).toBeVisible();
+    await expect(page.locator('#pause-text')).toBeHidden();
+    await expect(page.locator('#pause-panel')).not.toContainText('versteckt');
   });
 
   test('In der Pause zählt keine Antwort', async ({ page }) => {
@@ -854,7 +862,7 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
     expect(await durchsichtigeStellen(page, '#screen-mp-challenge-send')).toEqual([]);
   });
 
-  test('Ausgehende Challenges: Einträge deckend', async ({ page }) => {
+  test('Deine Herausforderungen: Einträge deckend', async ({ page }) => {
     await einloggen(page);
     await page.evaluate(() => { showScreen('mp-challenge-outgoing'); mpShowOutgoingChallenges(); });
     // Erst der echte Eintrag zählt, nicht der Platzhalter „Lade…“.
@@ -1146,6 +1154,7 @@ test.describe('Marathon fortsetzen: nach dem Code-Review', () => {
     await page.reload();
     await expect(page.locator('#pause-panel')).toContainText('Dein Marathon wartet');
     await expect(page.locator('#pause-panel')).toContainText('Frage 2');
+    await expect(page.locator('#pause-panel')).not.toContainText('Tippe');
   });
 
   test('Eintippen: vor „Weiter“ getippte Ziffern landen nicht im Antwortfeld', async ({ page }) => {

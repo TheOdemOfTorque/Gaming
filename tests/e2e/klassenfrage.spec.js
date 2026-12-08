@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { frischerStart, profilFuer } = require('./helfer/start');
 
 // Klassenfrage beim ersten Start und Startseite je Klasse (#37, Spec Abschnitte 5.2 und 5.3).

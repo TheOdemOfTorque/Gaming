@@ -2,7 +2,7 @@
  * „Gemeistert“ überall gleich (Option 1, 01.12.2026): jede Aufgabe einer Reihe 6× in Folge richtig.
  * Startseite, Training-Dialog, Reihen-Power und Trophäen-Text zeigen dieselbe Regel.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { profilFuer } = require('./helfer/start');
 
 // Angleichung der übrigen Seiten an die Claude-Design-Entwürfe (Marco, 08.12.2026):

@@ -17,8 +17,8 @@ describe('Migration v15 → v16', () => {
     expect(s._version).toBe(STATE_VERSION);
     expect(s.profil).toEqual({ klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] });
     expect(s.pm).toEqual({
-      plus: { stats: {}, pakete: null, blitzRekord: 0 },
-      minus: { stats: {}, pakete: null, blitzRekord: 0 },
+      plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0 },
+      minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0 },
     });
   });
   test('alter Stand bekommt Profil ohne Klasse (löst die Klassenfrage aus)', () => {

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
 
 // Einstellungen „Meine Klasse“ (#37, Spec 5.7) und Einmaleins nach Klasse (Spec 3.2).

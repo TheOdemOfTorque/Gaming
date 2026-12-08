@@ -2,7 +2,7 @@
  * #50: Blitz ohne eine einzige Antwort. Kein „Gut geübt“, keine Tage-Serie, kein Spielzähler.
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {

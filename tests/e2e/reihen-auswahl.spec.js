@@ -6,7 +6,7 @@
  * - „Alle Reihen“ antippen wählt die einzelnen Reihen ab und bleibt dann gewählt.
  * Echte Klicks, keine direkten Funktionsaufrufe: genau das Klicken war bisher gesperrt.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {

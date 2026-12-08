@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
 
 // Plus- und Minus-Trainer (#37, Spec Abschnitt 5.5 und 6.5).
@@ -128,4 +128,60 @@ test('Runde beenden führt zurück zur Startseite', async ({ page }) => {
   await warteAufFrage(page);
   await page.locator('#runde-beenden-btn').click();
   await expect(page.locator('#screen-home')).toBeVisible();
+});
+
+// Fehler (Marco, 08.12.2026): Klasse 5+ zeigte oben P9 und P10 ohne Haken, die gewählten Typen
+// lagen unter dem zugeklappten „Mehr Aufgaben“. Regel: Jeder gewählte Typ ist sichtbar, und
+// unter dem zugeklappten „Mehr“ ist nichts gewählt.
+async function sichtbarGewaehlt(page) {
+  return page.locator('#pm-modal .paket-btn.selected').evaluateAll((b) => b.map((x) => [x.dataset.paket, x.checkVisibility()]));
+}
+
+test('Klasse 5+ mit Auswahl aus Klasse 1: alle gewählten Typen stehen oberhalb von „Mehr“', async ({ page }) => {
+  await page.evaluate(() => { state.pm.plus.pakete = ['P1', 'P2', 'P3', 'P4']; state.profil.klasse = 5; saveState(); });
+  await page.reload();
+  await pmTraining(page, 'plus');
+  await page.evaluate(() => { document.getElementById('pm-mehr').open = false; });
+  const gewaehlt = await sichtbarGewaehlt(page);
+  expect(gewaehlt.map(([p]) => p)).toEqual(['P1', 'P2', 'P3', 'P4']);
+  expect(gewaehlt.every(([, sichtbar]) => sichtbar)).toBe(true);
+  const imMehr = await page.locator('#pm-pakete-mehr .paket-btn.selected').count();
+  expect(imMehr).toBe(0);
+});
+
+test('Ein unter „Mehr“ gewählter Typ bleibt nach dem Zuklappen sichtbar', async ({ page }) => {
+  await pmTraining(page, 'plus');
+  await page.locator('#pm-mehr summary').click();
+  await page.locator('#pm-modal .paket-btn[data-paket="P5"]').click();
+  await page.locator('#pm-mehr summary').click();
+  await expect(page.locator('#pm-modal .paket-btn[data-paket="P5"]')).toBeVisible();
+  await expect(page.locator('#pm-modal .paket-btn[data-paket="P5"]')).toHaveClass(/selected/);
+});
+
+for (const klasse of [1, 2, 3, 4, 5]) {
+  test(`Klasse ${klasse}: frisch geöffnet ist jeder gewählte Typ sichtbar, „Mehr“ zugeklappt`, async ({ page }) => {
+    await page.evaluate((k) => { state.profil.klasse = k; saveState(); }, klasse);
+    await page.reload();
+    for (const bereich of ['plus', 'minus']) {
+      await page.evaluate(() => showScreen('home'));
+      await pmTraining(page, bereich);
+      await expect(page.locator('#pm-mehr')).not.toHaveAttribute('open', '');
+      const gewaehlt = await sichtbarGewaehlt(page);
+      expect(gewaehlt.length).toBeGreaterThan(0);
+      expect(gewaehlt.every(([, sichtbar]) => sichtbar)).toBe(true);
+      await page.evaluate(() => schliessePMPicker());
+    }
+  });
+}
+
+test('Schuljahreswechsel von Klasse 1 nach 2: die neuen Plus-Typen sind automatisch mit ausgewählt', async ({ page }) => {
+  await pmTraining(page, 'plus');
+  await page.locator('#pm-start').click();
+  await expect(page.locator('#screen-game')).toBeVisible();
+  await page.evaluate(() => { game.active = false; state.profil.klasse = 2; saveState(); });
+  await page.reload();
+  await pmTraining(page, 'plus');
+  const gewaehlt = await sichtbarGewaehlt(page);
+  expect(gewaehlt.map(([p]) => p)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+  expect(gewaehlt.every(([, sichtbar]) => sichtbar)).toBe(true);
 });

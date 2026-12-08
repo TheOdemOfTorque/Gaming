@@ -8,7 +8,7 @@
  * Versatz (offsetTop), um den iOS den sichtbaren Ausschnitt verschiebt. Die App muss den
  * Spielbildschirm in genau diesen Ausschnitt legen.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const HOCH = { width: 390, height: 844 };

@@ -1,7 +1,7 @@
 // Offline-Verhalten der installierten Trainer-PWA mit den eingebetteten Spielen.
 // Hier laufen die Service Worker wirklich (playwright.config blockiert sie sonst).
 // Netz nur localhost: alles andere wird abgebrochen, mp bleibt aus (defaultState).
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { profilFuer } = require('./helfer/start');
 

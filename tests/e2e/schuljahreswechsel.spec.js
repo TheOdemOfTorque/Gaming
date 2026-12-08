@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 // Wechselfrage im neuen Schuljahr (#37, Spec Abschnitt 5.4). Datum per page.clock.
 

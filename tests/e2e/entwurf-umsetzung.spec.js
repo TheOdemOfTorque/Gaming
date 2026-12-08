@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { defaultState } = require('../../1x1-trainer/logic.js');
 const { profilFuer } = require('./helfer/start');
 

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 // Knobelwerkstatt nach Klassenstufe (#38, #39): Plus-Pyramiden als eigener Modus,
 // der Trainer schickt mit knobel:init, welche Inhalte die Klasse sieht.

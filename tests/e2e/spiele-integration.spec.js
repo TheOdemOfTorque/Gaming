@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { profilFuer, zuSpiel } = require('./helfer/start');
 
@@ -41,7 +41,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
       endGame('complete');
       showScreen('home');
     });
-    await expect(card.locator('.game-card-sub')).toHaveText('heute frei');
+    await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
     await expect(card).toBeEnabled();
     await page.evaluate(() => openGame('knobel'));
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
@@ -79,10 +79,10 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#kachel-knobeln')).toBeDisabled();
   });
 
-  test('Knobelwerkstatt nach Runde heute: Untertitel "heute frei", keine Stern-Zeit', async ({ page }) => {
+  test('Knobelwerkstatt nach Runde heute: Untertitel "heute offen", keine Stern-Zeit', async ({ page }) => {
     await seedState(page, {});
     const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card.locator('.game-card-sub')).toHaveText('heute frei');
+    await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
     await expect(card).toBeEnabled();
   });
 

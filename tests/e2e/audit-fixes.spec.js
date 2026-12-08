@@ -2,7 +2,7 @@
  * Befunde der UI-Prüfung (01.12.2026), freigegeben von Marco: Punkte 1 bis 5, Trophäe
  * „Alle Reihen trainiert“ und „Punkte“ oben links im Spiel entfernen.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const HOST = 'https://1x1-api.marco-moebus.workers.dev';

@@ -1,8 +1,11 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { profilFuer } = require('./helfer/start');
 
 // Hintergrund-Themen (Marco, 08.12.2026): Auto (7 bis 19 Uhr Tag, sonst Nacht), Tag, Nacht, Dino.
 // Entwürfe: Claude Design „1x1-Trainer: Klassenstufen-Entwürfe“, Reihen Nacht, Tag und Dino.
+
+// Diese Datei prüft die echte Umschaltung nach Uhrzeit, also ohne festes Test-Design.
+test.use({ autoThema: null });
 
 const HEUTE = new Date().toDateString();
 async function stand(page, uhr, settings = {}) {

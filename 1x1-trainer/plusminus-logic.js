@@ -183,8 +183,23 @@
     return { erste: erste, zweite: zweite, weg: weg, minus: !plus };
   }
 
+  // Auswahl beim Öffnen des Dialogs (Marco, 09.12.2026): Die gespeicherte Auswahl bleibt. Hat sich
+  // die Klasse seit dem Speichern geändert (Schuljahreswechsel), kommen die Typen dazu, die die neue
+  // Klasse voreinstellt. Typen, die es in der Klasse nicht gibt, fallen heraus.
+  // inh: { voreingestellt, sichtbar } der aktuellen Klasse; gemerkteKlasse null = alter Spielstand.
+  function auswahlBeimOeffnen(gespeichert, gemerkteKlasse, klasse, inh) {
+    if (!Array.isArray(gespeichert)) return inh.voreingestellt.slice();
+    var auswahl = gespeichert.filter(function (p) { return inh.sichtbar.indexOf(p) !== -1; });
+    if (gemerkteKlasse != null && gemerkteKlasse !== klasse) {
+      inh.voreingestellt.forEach(function (p) { if (auswahl.indexOf(p) === -1) auswahl.push(p); });
+    }
+    if (!auswahl.length) return inh.voreingestellt.slice();
+    return auswahl.sort(function (x, y) { return PAKETE.indexOf(x) - PAKETE.indexOf(y); });
+  }
+
   var api = { PAKETE: PAKETE, PAKET_INFO: PAKET_INFO, erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker,
-              gewicht: gewicht, erzeugeSequenz: erzeugeSequenz, zwanzigerfeld: zwanzigerfeld };
+              gewicht: gewicht, erzeugeSequenz: erzeugeSequenz, zwanzigerfeld: zwanzigerfeld,
+              auswahlBeimOeffnen: auswahlBeimOeffnen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlusMinusLogic = api;
 })(typeof self !== 'undefined' ? self : this);

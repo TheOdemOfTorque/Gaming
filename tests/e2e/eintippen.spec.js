@@ -12,7 +12,7 @@
  * - `game` ist eine let-Variable des klassischen Skripts und in page.evaluate erreichbar.
  * - Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const FELD = 'type-answer-input';

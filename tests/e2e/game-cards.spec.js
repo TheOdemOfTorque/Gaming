@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { profilFuer } = require('./helfer/start');
 
@@ -13,11 +13,11 @@ const HEUTE = new Date().toDateString();
 const ZUSTAENDE = {
   // invader/jnr: "🔒 ab 3 Tagen Streak (0)", knobel: "🔒 Erst ein Training durchspielen"
   'streak-und-runde-gesperrt': { streak: 0, stars: 0, gameSecondsLeft: 0, lastRoundDate: null },
-  // invader/jnr: "🔒 keine Sterne übrig", knobel: "heute frei"
+  // invader/jnr: "🔒 keine Sterne übrig", knobel: "heute offen"
   'keine-sterne':              { streak: 5, stars: 0, gameSecondsLeft: 0, lastRoundDate: HEUTE },
   // invader/jnr: "⭐⭐ · 20 min", knobel: "🔒 Erst ein Training durchspielen"
   'zwei-sterne-keine-runde':   { streak: 5, stars: 2, gameSecondsLeft: 0, lastRoundDate: null },
-  // invader/jnr: "⭐⭐⭐⭐⭐ ×7 · 72 min", knobel: "heute frei"
+  // invader/jnr: "⭐⭐⭐⭐⭐ ×7 · 72 min", knobel: "heute offen"
   'viele-sterne':              { streak: 5, stars: 7, gameSecondsLeft: 90, lastRoundDate: HEUTE },
 };
 

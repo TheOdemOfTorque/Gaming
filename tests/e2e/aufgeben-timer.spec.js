@@ -15,7 +15,7 @@
  * - Kein echtes Netz: jede /api/-Anfrage beantwortet ein Mock; unbekannte Pfade bekommen 501
  *   und lassen den Test in afterEach scheitern.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const STORAGE_KEY = 'henry_einmaleins';
