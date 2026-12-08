@@ -1549,7 +1549,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.14'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1557,6 +1557,12 @@ const APP_VERSION = '2.14'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.15', date: '2026-12-08', entries: [
+    '🆕 Sag uns deine Klasse, dann passen die Aufgaben',
+    '🆕 Plus und Minus üben',
+    '🆕 Plus-Pyramiden beim Knobeln',
+    '⚡ Neue Startseite, Spiele auf eigener Seite',
+  ]},
   { version: '2.14', date: '2026-12-07', entries: [
     '🆕 Blitz: Aufgabe verdecken und im Kopf rechnen',
     '⚡ Eintippen: Aufgabe bleibt über der Tastatur',
