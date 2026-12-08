@@ -526,13 +526,13 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     new Function('return (' + src + ')()')();
   }, { sammelMs, src: String(aktion) });
 
-  test('Space Invader in der letzten Sekunde verlassen: kein Stern-Dialog auf dem Startbildschirm', async ({ page }) => {
+  test('Space Invader in der letzten Sekunde verlassen: kein Stern-Dialog auf der Spiele-Seite', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
     await zuSpiel(page, 'invader');
     await page.waitForTimeout(500);
     await inDerLetztenSekunde(page, 990, () => exitInvaderScreen());
     await page.waitForTimeout(1500);
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-spiele')).toHaveClass(/active/); // zurück auf die Spiele-Seite
     expect(await tr(page)).toEqual({ sek: 0, stars: 1, dialog: null, timer: false, modal: false });
     // beim nächsten Start kostet es wie immer einen Stern
     await zuSpiel(page, 'invader');
@@ -831,7 +831,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await invaderAblaufImMenue(page);
     await page.getByRole('button', { name: /Aufhören/ }).click();
     await expect(page.locator('#star-expired-modal')).not.toHaveClass(/active/);
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-spiele')).toHaveClass(/active/);
     await expect(page.locator('#space-invader')).not.toHaveClass(/active/);
     expect(await page.evaluate(() => [state.stars, state.gameSecondsLeft, starTimerInterval])).toEqual([1, 0, null]);
   });

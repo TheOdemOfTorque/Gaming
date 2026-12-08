@@ -81,4 +81,30 @@ test.describe('Knobelwerkstatt nach Klasse', () => {
     await expect(page.locator('#board.plus')).toBeVisible();
     expect(await page.evaluate(() => window.__knobel.cur.stufe)).toBeLessThanOrEqual(2);
   });
+
+  // Review W1: „Weiter“ nach dem Lösen darf nicht über die Stufen der Klasse hinausführen.
+  test('Klasse 1: „Weiter“ nach einem Aufstieg bleibt bei Stufe 2', async ({ page }) => {
+    await page.goto('/knobel/index.html?debug=1&modus=plus&stufe=2&seed=4');
+    await init(page, { plusStufen: [1, 2], mal: false, kaefige: [] });
+    await expect(page.locator('#board.plus')).toBeVisible();
+    await loese(page);
+    await expect(page.locator('#solved')).toBeVisible();
+    await page.evaluate(() => { window.__knobel.cur.naechsteStufe = 3; }); // Aufstieg wie nach zwei sauberen Runden
+    await page.locator('#s-next').click();
+    await expect(page.locator('#board.plus')).toBeVisible();
+    expect(await page.evaluate(() => window.__knobel.cur.stufe)).toBe(2);
+  });
+
+  // Review Klein 5: kein „Weiterknobeln“ für eine Rätselart, die die Klasse nicht sieht.
+  test('Weiterknobeln wird ausgeblendet, wenn die Rätselart der Klasse fehlt', async ({ page }) => {
+    await page.goto('/knobel/index.html?debug=1');
+    await page.evaluate(() => {
+      const k = window.__knobel;
+      k.S.laufend = { modus: 'mauer', stufe: 2, genVersion: k.L.GEN_VERSION };
+    });
+    await init(page, { plusStufen: [1, 2, 3, 4, 5], mal: true, kaefige: [] });
+    await expect(page.locator('#resume')).toBeVisible();
+    await init(page, { plusStufen: [1, 2, 3, 4, 5], mal: false, kaefige: [] });
+    await expect(page.locator('#resume')).toBeHidden();
+  });
 });

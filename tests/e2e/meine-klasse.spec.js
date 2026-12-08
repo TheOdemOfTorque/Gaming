@@ -74,3 +74,18 @@ test('Klasse 2 Blitz mit „Alle Reihen“ stellt nur Mal-Aufgaben aus erlaubten
     expect([1, 2, 5, 10]).toContain(q.a);
   }
 });
+
+// Review W2: gespeicherte Auswahl außerhalb der Klasse darf den Start nicht blockieren.
+test('Klasse 2, gespeicherte 7er-Auswahl: Training zeigt nur erlaubte Auswahl und startet', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-01T10:00:00'));
+  await frischerStart(page, { klasse: 2 });
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; state.trainingConfig.alleReihen = false; state.trainingConfig.reihen = [7]; saveState(); });
+  await page.locator('#kachel-einmaleins').click();
+  await page.locator('#screen-einmaleins .mode-card.training').click();
+  await expect(page.locator('#training-modal')).toBeVisible();
+  await expect(page.locator('#training-modal')).not.toContainText('7er');
+  await page.locator('#start-training-btn').click();
+  await expect(page.locator('#training-modal')).toBeHidden();
+  const a = await page.evaluate(() => game.q && game.q.a);
+  expect([1, 2, 5, 10]).toContain(a);
+});

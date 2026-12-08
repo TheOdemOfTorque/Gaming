@@ -158,6 +158,20 @@ describe('erzeugeSequenz', () => {
     }
     expect(mit).toBeGreaterThan(ohne * 1.5);
   });
+  // Review Klein 3: auch in P2 (Lücke) und P6 bis P10 kommt eine Fehleraufgabe gezielt wieder.
+  test.each(['plus', 'minus'])('%s: Fehleraufgabe kommt in jedem Paket wieder, mit gleicher Lösung', (ra) => {
+    for (const p of PM.PAKETE) {
+      const q = PM.erzeugeAufgabe(ra, p, rngVon(11));
+      const stats = { [q.key]: { correct: 0, wrong: 5, consecutiveCorrect: 0 } };
+      let treffer = 0;
+      for (let s = 1; s <= 20; s++) {
+        PM.erzeugeSequenz(ra, [p], stats, 10, rngVon(s)).forEach((x) => {
+          if (x.key === q.key) { treffer++; expect(x.ans).toBe(q.ans); expect(x.paket).toBe(p); expect(x.display).toBe(q.display); }
+        });
+      }
+      expect({ [`${ra} ${p} ${q.key}`]: treffer > 20 }).toEqual({ [`${ra} ${p} ${q.key}`]: true });
+    }
+  });
   test('leere Paketliste fällt auf P1 zurück', () => {
     const seq = PM.erzeugeSequenz('minus', [], {}, 5, rngVon(1));
     seq.forEach((q) => expect(q.paket).toBe('P1'));

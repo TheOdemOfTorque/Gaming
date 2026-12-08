@@ -126,26 +126,45 @@
   }
 
   // Aufgabe aus einem Statistik-Schlüssel zurückbauen, nur wenn sie zu einem gewählten Paket passt.
+  // Schlüssel: 'a+b' bzw. 'a-b', bei Lückenaufgaben (P2) 'a+_=ziel' bzw. 'a-_=ziel'.
   function ausSchluessel(rechenart, key, pakete) {
+    var plus = rechenart === 'plus';
+    var zeichen = plus ? '+' : '−';
+    var l = /^(\d+)([+-])_=(\d+)$/.exec(key);
+    if (l) {
+      if ((l[2] === '+') !== plus || pakete.indexOf('P2') === -1) return null;
+      var start = +l[1], ziel = +l[3], luecke = plus ? ziel - start : start - ziel;
+      if (!(plus ? start >= 1 && ziel >= 5 && ziel <= 10 && luecke >= 1 : start >= 5 && start <= 10 && ziel >= 1 && luecke >= 1)) return null;
+      return { rechenart: rechenart, paket: 'P2', op: l[2], a: start, b: luecke, ans: luecke, ziel: ziel, luecke: true, key: key,
+               display: start + ' ' + zeichen + ' _ = ' + ziel };
+    }
     var m = /^(\d+)([+-])(\d+)$/.exec(key);
     if (!m) return null;
     var a = +m[1], b = +m[3];
-    if ((m[2] === '+') !== (rechenart === 'plus')) return null;
+    if ((m[2] === '+') !== plus) return null;
     var paket = null;
     for (var i = 0; i < pakete.length && !paket; i++) if (passt(rechenart, pakete[i], a, b)) paket = pakete[i];
     if (!paket) return null;
-    var plus = rechenart === 'plus';
     var e = plus ? a + b : a - b;
     return { rechenart: rechenart, paket: paket, op: m[2], a: a, b: b, ans: e, luecke: false, key: key,
-             display: a + ' ' + (plus ? '+' : '−') + ' ' + b + ' = ?' };
+             display: a + ' ' + zeichen + ' ' + b + ' = ?' };
   }
+  // Gleiche Grenzen wie die Erzeuger PLUS und MINUS oben.
   function passt(rechenart, paket, a, b) {
     var plus = rechenart === 'plus', e = plus ? a + b : a - b;
+    var z = function (x) { return x % 10 === 0; };
+    if (e < 1) return false;
     switch (paket) {
-      case 'P1': return plus ? e <= 10 : a <= 10;
-      case 'P3': return plus ? a >= 10 && a <= 19 && (a % 10) + b <= 9 : a >= 11 && a <= 19 && b <= a % 10;
+      case 'P1': return plus ? a >= 1 && b >= 1 && e <= 10 : a <= 10 && b >= 1;
+      case 'P3': return plus ? a >= 10 && a <= 19 && b >= 1 && (a % 10) + b <= 9 : a >= 11 && a <= 19 && b >= 1 && b <= a % 10;
       case 'P4': return plus ? a < 10 && b < 10 && e > 10 : a > 10 && a <= 18 && b < 10 && b > a % 10;
-      case 'P5': return plus ? a === b : a === 2 * b;
+      case 'P5': return plus ? a === b && a <= 10 : a === 2 * b && b <= 10;
+      case 'P6': return z(a) && z(b) && b >= 10 && (plus ? a >= 10 && e <= 100 : a <= 100);
+      case 'P7': return b >= 1 && b <= 9 && (plus ? a >= 11 && !z(a) && e <= 100 : a >= 11 && a <= 99);
+      case 'P8': return b >= 11 && !z(b) && (plus ? a >= 11 && !z(a) && e <= 100 : a <= 99);
+      case 'P9': return a % 100 === 0 && b % 100 === 0 && a > 0 && b > 0 && (plus ? e <= 1000 : a <= 1000)
+        || z(a) && z(b) && a >= 110 && b >= 10 && b <= 90 && (plus ? e <= 1000 : a <= 990);
+      case 'P10': return a >= 100 && b >= 11 && b <= 99 && (plus ? e <= 1000 : a <= 999);
       default: return false;
     }
   }

@@ -1228,8 +1228,9 @@ h1 { margin: 0; font-size: 26px; }
     var rest = Math.max(0, L.TAGES_CAP - L.tagesXpFuer(S.tagesXp, heute()));
     $('xpinfo').textContent = rest > 0 ? 'Heute noch ' + rest + ' Knobel-XP' : 'Heute alle Knobel-XP geholt';
     var lf = S.laufend;
-    $('resume').hidden = !(lf && lf.genVersion === L.GEN_VERSION);
-    if (lf && lf.genVersion === L.GEN_VERSION) $('resume').textContent = 'Weiterknobeln: ' + NAMEN[lf.modus] + ', Stufe ' + lf.stufe;
+    var fortsetzbar = !!(lf && lf.genVersion === L.GEN_VERSION && INHALTE[lf.modus] && INHALTE[lf.modus].indexOf(lf.stufe) !== -1);
+    $('resume').hidden = !fortsetzbar;
+    if (fortsetzbar) $('resume').textContent = 'Weiterknobeln: ' + NAMEN[lf.modus] + ', Stufe ' + lf.stufe;
     var d = S.tagesraetsel && S.tagesraetsel.datum === heute() && S.tagesraetsel.geloest;
     $('daily').disabled = !!d;
     $('daily').textContent = d ? 'Tagesrätsel heute erledigt' : 'Tagesrätsel (mehr XP)';
@@ -1323,7 +1324,7 @@ h1 { margin: 0; font-size: 26px; }
   $('mute-menu').onclick = toggleMute;
   $('dublette-warnung').onchange = function (ev) { UI.dubletteWarnung = ev.target.checked; saveUI(); };
   $('s-next').onclick = function () {
-    var m = cur.modus, stufe = cur.naechsteStufe;
+    var m = cur.modus, stufe = erlaubteStufe(m, cur.naechsteStufe);
     gewaehlt[m] = stufe;
     startGame(m, stufe, newSeed());
   };

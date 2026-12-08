@@ -69,3 +69,32 @@ test('Zurück aus dem Hintergrund: kein Skriptfehler, Kacheln werden neu berechn
   expect(fehler).toEqual([]);
   await expect(page.locator('#kachel-spiele-sub')).not.toHaveText('alt');
 });
+
+// Review Klein 6: aus den Spielen zurück auf die Spiele-Seite, mit aktueller Stern-Zeit.
+test('Space Invader verlassen führt zurück auf die Spiele-Seite', async ({ page }) => {
+  await stand(page, { streak: 5, stars: 2 });
+  await page.locator('#kachel-spiele').click();
+  await page.locator('#spiele-karten .game-card[data-game="invader"] button').click();
+  await expect(page.locator('#space-invader')).toHaveClass(/active/);
+  await page.evaluate(() => exitInvaderScreen());
+  await expect(page.locator('#screen-spiele')).toBeVisible();
+  await expect(page.locator('#spiele-sternzeit')).toContainText('⭐ 1');
+});
+
+test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ page }) => {
+  await stand(page, { streak: 5, stars: 2 });
+  await page.locator('#kachel-spiele').click();
+  await expect(page.locator('#spiele-sternzeit')).toContainText('⭐ 2');
+  await page.evaluate(() => { state.stars = 1; closeGame(); });
+  await expect(page.locator('#screen-spiele')).toBeVisible();
+  await expect(page.locator('#spiele-sternzeit')).toContainText('⭐ 1');
+});
+
+// Review Klein 7: das Klassen-Abzeichen ist per Tastatur erreichbar.
+test('Klassen-Abzeichen ist ein Knopf und öffnet die Einstellungen', async ({ page }) => {
+  await stand(page, {});
+  const badge = page.locator('#home-klasse');
+  expect(await badge.evaluate((el) => el.tagName)).toBe('BUTTON');
+  await badge.click();
+  await expect(page.locator('#screen-settings')).toBeVisible();
+});
