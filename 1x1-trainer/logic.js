@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 15;
+var STATE_VERSION = 16;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -80,7 +80,16 @@ function defaultState() {
            knobel: { tagesXp: { datum: null, xp: 0 }, stufe: { mauer: 1, kaefige: 1 } },
            jnr: { v: 1, levels: {}, lastLevel: null, funkenTotal: 0, xpAwarded: {},
                   options: { steuerung: 'standard', mathe: 'ziel', farbhilfe: true, musik: true },
-                  tutorialGesehen: false } };
+                  tutorialGesehen: false },
+           // v16: Klassenstufen-Profil (#37, profil-logic.js) und Stand der Plus/Minus-Trainer
+           profil: defaultProfil(), pm: defaultPM() };
+}
+
+function defaultProfil() {
+  return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
+}
+function defaultPM() {
+  return { plus: { stats: {}, pakete: null, blitzRekord: 0 }, minus: { stats: {}, pakete: null, blitzRekord: 0 } };
 }
 
 var STATE_MIGRATIONS = [
@@ -231,6 +240,16 @@ var STATE_MIGRATIONS = [
   // v14 → v15: Blitz-Option „Aufgabe verdecken“ (#47), standardmäßig aus.
   (s) => {
     if (s.blitzConfig && s.blitzConfig.verdecken === undefined) s.blitzConfig.verdecken = 0;
+    return s;
+  },
+  // v15 → v16: Klassenstufen-Profil (klasse null löst die Klassenfrage aus) und Plus/Minus-Stand.
+  // Wer das große 1×1 schon eingeschaltet hatte, behält es als freigeschalteten Zusatz.
+  (s) => {
+    if (!s.profil) {
+      s.profil = defaultProfil();
+      if (s.settings && s.settings.grosses1x1) s.profil.zusatz = ['grosses1x1'];
+    }
+    if (!s.pm) s.pm = defaultPM();
     return s;
   },
 ];
@@ -1044,7 +1063,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { verdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { defaultProfil, defaultPM, verdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
