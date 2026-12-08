@@ -7,7 +7,10 @@
 const { test, expect } = require('@playwright/test');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
-const GRUEN = 'rgb(16, 185, 129)'; // #10B981, Grün der App für „richtig“
+// Seit den Themen (08.12.2026) hängen die Farben vom Hintergrund ab. Die Spec legt ihn fest;
+// PW_THEMA=tag prüft dieselben Kontrast- und Deckungs-Tests auf dem hellen Hintergrund.
+const THEMA = process.env.PW_THEMA || 'nacht';
+const GRUEN = THEMA === 'nacht' ? 'rgb(94, 232, 176)' : 'rgb(11, 115, 80)'; // --gut-text
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -24,6 +27,7 @@ test.beforeEach(async ({ page }) => {
     await page.click('button:has-text("Los geht")');
     await klasseWaehlen(page);
   }
+  await page.evaluate((thema) => { state.settings.hintergrund = thema; saveState(); themaAnwenden(); }, THEMA);
 });
 
 // ── Helfer ───────────────────────────────────────────────────────────────────
@@ -313,6 +317,13 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
   });
 });
 
+// Zurück steht über dem Titel oder, seit der Design-Angleichung (08.12.2026), links daneben in derselben Zeile.
+function zurueckVorTitel(k, h) {
+  const darueber = k.y + k.height <= h.y + 1;
+  const daneben = k.x + k.width <= h.x + 1 && Math.abs((k.y + k.height / 2) - (h.y + h.height / 2)) < 12;
+  return darueber || daneben;
+}
+
 // ── #45 „Zurück“ oben ────────────────────────────────────────────────────────
 
 test.describe('#45 Zurück-Knopf oben', () => {
@@ -326,11 +337,12 @@ test.describe('#45 Zurück-Knopf oben', () => {
       await expect(zurueck).toHaveText(/Zurück/);
       const kBox = await zurueck.boundingBox();
       const hBox = await root.locator('h1').first().boundingBox();
-      expect(kBox.y + kBox.height).toBeLessThanOrEqual(hBox.y + 1);
+      expect(zurueckVorTitel(kBox, hBox)).toBe(true);
       expect(kBox.y).toBeGreaterThanOrEqual(0);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await zurueck.click();
-      await expect(page.locator('#screen-home')).toHaveClass(/active/);
+      // Seit der Design-Angleichung liegen diese Seiten unter „Einmaleins“ und führen dorthin zurück.
+      await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     });
   }
 });
@@ -914,7 +926,7 @@ test.describe('Zurück-Knöpfe überall oben', () => {
       await expect(oben).toHaveText(new RegExp('← ' + b.text));
       const kBox = await oben.boundingBox();
       const hBox = await root.locator('h1').first().boundingBox();
-      expect(kBox.y + kBox.height).toBeLessThanOrEqual(hBox.y + 1);
+      expect(zurueckVorTitel(kBox, hBox)).toBe(true);
       // Kein weiterer Knopf mit „←“ auf dem Bildschirm.
       await expect(root.locator('button', { hasText: '←' })).toHaveCount(1);
       await oben.click();

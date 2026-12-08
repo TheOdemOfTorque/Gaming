@@ -133,7 +133,12 @@ test.describe('Spielbildschirm nach Entwurf', () => {
     await page.locator('#pm-start').click();
     const kopf = page.locator('#spiel-kopf');
     await expect(kopf).toHaveText('+ Plus · Training');
-    expect(await kopf.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(52, 211, 153)'); // --plus
+    const farben = await kopf.evaluate((el) => {
+      const probe = document.createElement('span'); probe.style.color = 'var(--plus-text)'; document.body.appendChild(probe);
+      const soll = getComputedStyle(probe).color; probe.remove();
+      return { ist: getComputedStyle(el).color, soll };
+    });
+    expect(farben.ist).toBe(farben.soll); // --plus-text des aktuellen Themas
     const breite = () => page.locator('#spiel-fortschritt-balken').evaluate((el) => el.style.width);
     expect(await breite()).toBe('0%');
     await page.locator('#choice-0').click();
