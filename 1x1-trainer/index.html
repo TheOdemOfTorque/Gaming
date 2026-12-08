@@ -812,6 +812,7 @@
     .blitz-alle-btn.selected, .training-reihe-btn.selected, .blitz-reihe-btn.selected { background: var(--wahl); border: 3px solid var(--wahl-rand); color: var(--text); box-shadow: 0 4px 0 var(--schatten); }
     .training-reihe-btn.has-progress, .training-reihe-btn.mastered { border-color: var(--linie); }
     .training-reihe-btn.selected::before { color: var(--text); }
+    .training-reihe-btn { padding: 7px 12px; gap: 3px; } /* mit Balken: Dialog passt auf 390 × 844 ohne Scrollen, auch in Firefox */
     .reihe-name { font-weight: 900; font-size: 1rem; }
     .reihe-balken { display: block; height: 6px; border-radius: 6px; background: var(--spur); overflow: hidden; }
     .reihe-balken > span { display: block; height: 100%; border-radius: 6px; background: var(--gut); }
