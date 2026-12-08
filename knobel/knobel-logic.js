@@ -94,6 +94,14 @@
       4: { n: 5, fmin: 2, fmax: 9,  regeln: ['', 'mul', 'mul', 'add', 'add'],  hinweise: 7 },
       5: { n: 5, fmin: 2, fmax: 12, regeln: ['', 'mul', 'mul', 'add', 'add'],  hinweise: 5, nurMitte: true }
     },
+    // Plus-Pyramiden (#38): nur Addition, max = groesster Stein (Zahlenraum der Klasse).
+    plus: {
+      1: { n: 2, fmin: 1,  fmax: 10, max: 20,   regeln: ['', 'add'],                    hinweise: 2 },
+      2: { n: 3, fmin: 1,  fmax: 5,  max: 20,   regeln: ['', 'add', 'add'],             hinweise: 3 },
+      3: { n: 3, fmin: 5,  fmax: 25, max: 100,  regeln: ['', 'add', 'add'],             hinweise: 3 },
+      4: { n: 4, fmin: 2,  fmax: 12, max: 100,  regeln: ['', 'add', 'add', 'add'],      hinweise: 4 },
+      5: { n: 5, fmin: 10, fmax: 60, max: 1000, regeln: ['', 'add', 'add', 'add', 'add'], hinweise: 5 }
+    },
     kaefige: {
       1: { n: 3, groessen: [2, 2, 2, 3],       ops: ['+', '×', '×'] },
       2: { n: 4, groessen: [2, 2, 3, 3],    ops: ['×', '×', '×', '+'] },
@@ -172,8 +180,11 @@
     return { geloest: geloest, schritte: schritte, zeilen: z };
   }
 
-  function generatePyramid(stufe, rng) {
-    var P = STUFEN.mauer[stufe], n = P.n, loesung, tries = 0;
+  function istMauer(modus) { return modus === 'mauer' || modus === 'plus'; }
+
+  function generatePyramid(stufe, rng, modus) {
+    modus = modus || 'mauer';
+    var P = STUFEN[modus][stufe], n = P.n, loesung, tries = 0, grenze = P.max || MAX_STEIN;
     for (;;) {
       var basis = [], ones = 0;
       for (var i = 0; i < n; i++) {
@@ -183,7 +194,7 @@
       }
       loesung = buildPyramid(basis, P.regeln);
       var maxV = Math.max.apply(null, loesung.map(function (row) { return Math.max.apply(null, row); }));
-      if (maxV <= MAX_STEIN || ++tries > 500) break;
+      if (maxV <= grenze || ++tries > 5000) break;
     }
     var gegeben = loesung.map(function (row) { return row.slice(); });
     var zellen = [];
@@ -198,7 +209,7 @@
     }
     var sichtbar = zellen.length;
     var puzzle = {
-      modus: 'mauer', stufe: stufe, n: n, regeln: P.regeln, fmin: P.fmin, fmax: P.fmax,
+      modus: modus, stufe: stufe, n: n, regeln: P.regeln, fmin: P.fmin, fmax: P.fmax,
       gegeben: gegeben, loesung: loesung
     };
     for (var k = 0; k < reihenfolge.length && sichtbar > P.hinweise; k++) {
@@ -290,7 +301,7 @@
     }
     if (r.op === '=') return 'Diese Zahl ist geschenkt.';
     var wort = OP_WORT[r.op];
-    if (kontext.modus === 'mauer') {
+    if (istMauer(kontext.modus)) {
       if (r.vollstaendig) return r.erfuellt ? 'Stein fertig.' : 'Das stimmt noch nicht.';
       if (r.ergebnisIstLuecke) return wort + ': ' + r.glieder[0] + ' ' + OP_KLEIN[r.op] + ' ' + r.glieder[1] + ' ergibt …';
       return wort + ': Welche Zahl fehlt noch?';
@@ -529,7 +540,7 @@
   // ===== Raetsel, Pruefen, Tipp, Zuege =====
   function generatePuzzle(modus, stufe, seed) {
     var rng = mulberry32(seed), p;
-    if (modus === 'mauer') p = generatePyramid(stufe, rng);
+    if (istMauer(modus)) p = generatePyramid(stufe, rng, modus);
     else if (modus === 'kaefige') p = generateCages(stufe, rng);
     else throw new Error('Unbekannter Modus: ' + modus);
     p.seed = seed >>> 0;
@@ -548,12 +559,12 @@
   }
   // Ist die Zelle vorgegeben (nicht vom Kind zu fuellen)?
   function istFest(modus, p, r, c) {
-    if (modus === 'mauer') return p.gegeben[r][c] !== null;
+    if (istMauer(modus)) return p.gegeben[r][c] !== null;
     var k = kaefigFuer(p, r, c);
     return !!k && k.op === '=';
   }
   function festerWert(modus, p, r, c) {
-    if (modus === 'mauer') return p.gegeben[r][c];
+    if (istMauer(modus)) return p.gegeben[r][c];
     return kaefigFuer(p, r, c).ziel;
   }
   function wirksam(modus, p, e, r, c) {
@@ -563,7 +574,7 @@
   }
   function zellenListe(modus, p) {
     var out = [], r, c;
-    if (modus === 'mauer') {
+    if (istMauer(modus)) {
       for (r = 0; r < p.n; r++) for (c = 0; c < p.n - r; c++) out.push([r, c]);
     } else {
       for (r = 0; r < p.n; r++) for (c = 0; c < p.n; c++) out.push([r, c]);
@@ -603,7 +614,7 @@
     }
     var offen = liste.filter(function (q) { return wirksam(modus, p, e, q[0], q[1]) === null; });
     if (!offen.length) return null;
-    if (modus === 'mauer') {
+    if (istMauer(modus)) {
       var bekannt = function (r, c) { return wirksam(modus, p, e, r, c) !== null; };
       var leitbar = function (q) {
         var r = q[0], c = q[1], dreiecke = [];
@@ -671,11 +682,11 @@
   function defaultKnobelState() {
     return {
       v: KNOBEL_STATE_VERSION,
-      stufe: { mauer: 1, kaefige: 1 },
-      serie: { mauer: 0, kaefige: 0 },
-      geloest: { mauer: 0, kaefige: 0 },
-      ohneTipp: { mauer: 0, kaefige: 0 },
-      bestSek: { mauer: {}, kaefige: {} },
+      stufe: { mauer: 1, kaefige: 1, plus: 1 },
+      serie: { mauer: 0, kaefige: 0, plus: 0 },
+      geloest: { mauer: 0, kaefige: 0, plus: 0 },
+      ohneTipp: { mauer: 0, kaefige: 0, plus: 0 },
+      bestSek: { mauer: {}, kaefige: {}, plus: {} },
       tagesXp: { datum: null, xp: 0 },
       tagesraetsel: { datum: null, modus: null, geloest: false },
       laufend: null,
@@ -689,7 +700,7 @@
     var P = STUFEN[modus] && STUFEN[modus][stufe];
     if (!P || !Array.isArray(e) || e.length !== P.n) return false;
     for (var r = 0; r < P.n; r++) {
-      var breite = modus === 'mauer' ? P.n - r : P.n;
+      var breite = istMauer(modus) ? P.n - r : P.n;
       if (!Array.isArray(e[r]) || e[r].length !== breite) return false;
     }
     return true;
@@ -707,13 +718,13 @@
         out[k] = sv === undefined ? dv : sv;
       }
     });
-    ['mauer', 'kaefige'].forEach(function (m) {
+    ['mauer', 'kaefige', 'plus'].forEach(function (m) {
       if (!istGueltigeStufe(out.stufe[m])) out.stufe[m] = d.stufe[m];
       if (!istPlainObject(out.bestSek[m])) out.bestSek[m] = {};
     });
     if (!istGueltigeXp(out.tagesXp.xp)) out.tagesXp.xp = 0;
     var lf = out.laufend;
-    if (lf && (typeof lf !== 'object' || (lf.modus !== 'mauer' && lf.modus !== 'kaefige') ||
+    if (lf && (typeof lf !== 'object' || (!istMauer(lf.modus) && lf.modus !== 'kaefige') ||
         !istGueltigeStufe(lf.stufe) || !istGueltigeEingabe(lf.modus, lf.stufe, lf.eingabe))) {
       out.laufend = null;
     }
@@ -728,7 +739,7 @@
     GEN_VERSION: GEN_VERSION, STUFEN: STUFEN, MAX_STEIN: MAX_STEIN,
     mulberry32: mulberry32, randInt: randInt, shuffle: shuffle, pick: pick,
     buildPyramid: buildPyramid, solvePyramid: solvePyramid,
-    logicSolvePyramid: logicSolvePyramid, generatePyramid: generatePyramid,
+    logicSolvePyramid: logicSolvePyramid, generatePyramid: generatePyramid, istMauer: istMauer,
     cageZiel: cageZiel, cageOk: cageOk, rechnungFuer: rechnungFuer, satzFuer: satzFuer,
     zellenZusammenhaengend: zellenZusammenhaengend,
     solveCages: solveCages, logicSolveCages: logicSolveCages, generateCages: generateCages,
