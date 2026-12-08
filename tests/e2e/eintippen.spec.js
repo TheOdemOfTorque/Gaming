@@ -13,6 +13,7 @@
  * - Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt.
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const FELD = 'type-answer-input';
 const HALTER = 'tastatur-halter';
@@ -39,6 +40,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
@@ -58,7 +60,7 @@ async function einstellen(page, inputMode) {
 
 // Öffnet den Start-Dialog des Modus, der Start-Knopf ist danach sichtbar.
 async function oeffneStartDialog(page, modus) {
-  await page.click(modus.karte);
+  await zuKarte(page, modus.karte);
   await expect(page.locator(modus.start)).toBeVisible();
 }
 

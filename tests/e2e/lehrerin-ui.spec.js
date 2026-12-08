@@ -5,6 +5,7 @@
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const GRUEN = 'rgb(16, 185, 129)'; // #10B981, Grün der App für „richtig“
 
@@ -21,6 +22,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
@@ -41,7 +43,7 @@ async function starte(page, modus, inputMode) {
     state.trainingConfig.rechenart = 'mult';
     saveState();
   }, inputMode);
-  await page.click(MODI[modus].karte);
+  await zuKarte(page, MODI[modus].karte);
   await expect(page.locator(MODI[modus].start)).toBeVisible();
   await page.click(MODI[modus].start);
   await expect(page.locator('#screen-game')).toHaveClass(/active/);

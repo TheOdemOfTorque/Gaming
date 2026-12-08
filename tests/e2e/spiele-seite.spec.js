@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { profilFuer } = require('./helfer/start');
+const { profilFuer, frischerStart } = require('./helfer/start');
 
 // Eigene Spiele-Seite für Space Invader und Lumo, Knobeln als Kachel (#37, Spec 5.2 und 5.6).
 
@@ -55,4 +55,17 @@ test('Knobelwerkstatt bekommt die Inhalte der Klasse', async ({ page }) => {
   await expect(frame.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(2);
   await expect(frame.locator('.mode[data-modus="mauer"]')).toBeHidden();
   await expect(frame.locator('.mode[data-modus="kaefige"]')).toBeHidden();
+});
+
+test('Zurück aus dem Hintergrund: kein Skriptfehler, Kacheln werden neu berechnet', async ({ page }) => {
+  const fehler = [];
+  page.on('pageerror', (e) => fehler.push(e.message));
+  await frischerStart(page);
+  await page.evaluate(() => {
+    document.getElementById('kachel-spiele-sub').textContent = 'alt';
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(fehler).toEqual([]);
+  await expect(page.locator('#kachel-spiele-sub')).not.toHaveText('alt');
 });

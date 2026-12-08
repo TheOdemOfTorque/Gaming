@@ -3,6 +3,7 @@
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -17,12 +18,13 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
 async function starteBlitz(page) {
   await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await page.click('#blitz-start-btn');
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);

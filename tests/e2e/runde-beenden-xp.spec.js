@@ -3,6 +3,7 @@
  * Blitz und Training bleiben wie bisher (keine XP beim Beenden).
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -16,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate(() => {
     state.settings.inputMode = 'tap';
@@ -28,7 +30,7 @@ const KARTE = { marathon: '.mode-card.turnier', blitz: '.mode-card.blitz', train
 const START = { marathon: '#turnier-modal button:has-text("Los geht")', blitz: '#blitz-start-btn', training: '#start-training-btn' };
 
 async function starte(page, modus) {
-  await page.click(KARTE[modus]);
+  await zuKarte(page, KARTE[modus]);
   await page.click(START[modus]);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
 }

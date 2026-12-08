@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
+const { profilFuer, zuSpiel } = require('./helfer/start');
 
 // Vollständiger State (über migrateState(defaultState()) statt eines handgebauten
 // Teil-Objekts — ein Teil-Objekt ohne z.B. `achievements` lässt updateHomeUI crashen,
@@ -10,7 +11,7 @@ async function seedState(page, over) {
   await page.goto('/1x1-trainer/');
   const base = migrateState(defaultState());
   const seeded = Object.assign({}, base, {
-    name: 'TestKind', streak: 5, stars: 0, gameSecondsLeft: 3,
+    name: 'TestKind', profil: profilFuer(), streak: 5, stars: 0, gameSecondsLeft: 3,
     lastRoundDate: new Date().toDateString(), // Runde heute gespielt -> Knobelwerkstatt frei
     changelogSeenVersion: '9.9',
   }, over);
@@ -111,7 +112,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   // bekommt im Trainer nichts gutgeschrieben. Medaillen und Funken kommen an.
   test('Lumo im iframe: Ergebnis kommt an, Medaillen ja, XP nein (auch wenn ein altes Lumo XP meldet)', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
 
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     await expect(page.locator('#game-frame')).toHaveAttribute('src', /jumpnrun\/index\.html/);
@@ -132,7 +133,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Lumo-Fortschritt übersteht ein Neuladen des Trainers', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await page.frameLocator('#game-frame').locator('body').evaluate(() => {
       window.parent.postMessage(
         { type: 'jnr:result', level: '1-2', medaillen: 2, funken: 10, xp: 60 },
@@ -156,7 +157,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
       xpAwarded: { '1-1': true }, lastLevel: '1-1', tutorialGesehen: true });
     await seedState(page, { gameSecondsLeft: 600, xp: 50, jnr });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#levellist button')).toHaveCount(3);
     await expect(frame.locator('button[data-level="1-2"]')).toBeEnabled();
@@ -175,7 +176,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, Object.assign({ gameSecondsLeft: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) }, over));
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     const frame = page.frameLocator('#game-frame');
     // Die Stern-Zeit läuft auch in Lumos Menü (gleiche Regel wie Space Invader): kein Level nötig
@@ -203,7 +204,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     }));
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 6000 }).toBe(0); // Timer läuft ohne jnr:aktiv durch
     await page.waitForTimeout(2500);
@@ -216,8 +217,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await lumoBisZeitablauf(page);
     await page.locator('#game-overlay-close').click();
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
-    await page.evaluate(() => { state.stars = 1; renderGamesBar(); }); // neuer Stern, z.B. aus dem Training
-    await page.locator('.game-card[data-game="jnr"] button').click(); // Stern: 10 Minuten
+    await page.evaluate(() => { state.stars = 1; renderHubKacheln(); renderSpieleSeite(); }); // neuer Stern, z.B. aus dem Training
+    await zuSpiel(page, 'jnr'); // Stern: 10 Minuten
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible();
     await page.waitForTimeout(6000);
@@ -233,7 +234,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 3, stars: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
@@ -276,7 +277,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 2, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#menu')).toBeVisible();
     await frame.locator('#menu').click({ position: { x: 5, y: 5 } }); // Fokus ins iframe
@@ -303,7 +304,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 2, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 6000 });
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
@@ -321,7 +322,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 2, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 6000 });
     await expect(page.locator('#star-count-in-modal')).toHaveText('1 Stern');
     await page.getByRole('button', { name: /Aufhören/ }).click();
@@ -334,7 +335,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 122, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const timer = page.locator('#game-overlay-timer');
     await expect(timer).toHaveText(/⏱ 2:0[12]/);
     await expect(timer).not.toHaveClass(/warning/);
@@ -348,7 +349,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
@@ -363,7 +364,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
     await expect(page.locator('#game-frame')).toHaveAttribute('src', 'about:blank');
 
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await expect(frame.locator('#menu')).toBeVisible();
     await page.locator('#game-overlay-close').click();
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
@@ -373,7 +374,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#btn-trainer')).toBeVisible();
     await frame.locator('#btn-trainer').click();
@@ -389,7 +390,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#btn-trainer')).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true); // Voraussetzung: Maus
@@ -426,7 +427,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
       const vorher = await sekunden();
       await expect.poll(sekunden, { timeout: 5000 }).toBeLessThan(vorher);
     };
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#menu')).toBeVisible();
     // Der Trainer reicht keine Debug-Parameter durch: im iframe gibt es kein window.__jnr
@@ -464,7 +465,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
@@ -488,7 +489,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Space Invader: kurze Pausen im Wechsel verbrauchen trotzdem die gespielte Zeit', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
     await page.evaluate(() => showPause());
     await page.waitForTimeout(300);
@@ -527,21 +528,21 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Space Invader in der letzten Sekunde verlassen: kein Stern-Dialog auf dem Startbildschirm', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await page.waitForTimeout(500);
     await inDerLetztenSekunde(page, 990, () => exitInvaderScreen());
     await page.waitForTimeout(1500);
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
     expect(await tr(page)).toEqual({ sek: 0, stars: 1, dialog: null, timer: false, modal: false });
     // beim nächsten Start kostet es wie immer einen Stern
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
     expect(await page.evaluate(() => [state.stars, state.gameSecondsLeft <= 600 && state.gameSecondsLeft > 590])).toEqual([0, true]);
   });
 
   test('Space Invader: Pause in der letzten Sekunde, der Stern-Dialog kommt erst nach „Weiter“', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await page.waitForTimeout(500);
     await inDerLetztenSekunde(page, 990, () => showPause());
     await page.waitForTimeout(600);
@@ -561,7 +562,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible();
     await page.waitForTimeout(500);
     await inDerLetztenSekunde(page, 990, () => closeGame());
@@ -574,7 +575,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
@@ -616,7 +617,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Space Invader: Zeit steht in Game Over, Namenseingabe, Bestenliste und Einstellungen daraus, nach „Nochmal“ läuft sie', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await laeuft(page);
     await page.evaluate(() => { lives = 1; puShield = 0; onHit(); }); // letztes Leben weg
     expect(await page.evaluate(() => invState)).toBe('dying');
@@ -641,7 +642,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Space Invader: letzte Sekunde beim Game Over, kein Dialog darüber, erst „Nochmal“ bringt ihn', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await page.waitForTimeout(500);
     await inDerLetztenSekunde(page, 999, () => { lives = 1; puShield = 0; onHit(); });
     await expect(page.locator('#goOv')).toHaveClass(/show/, { timeout: 4000 });
@@ -664,7 +665,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await seedState(page, { gameSecondsLeft: 600, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => { GAME_SRC.jnr += '?jnrDebug=1&jnrSeed=1'; });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
@@ -708,7 +709,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 }); // iPhone 13 Querformat
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 
     const frame = page.frameLocator('#game-frame');
@@ -736,7 +737,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const jnr = Object.assign({}, base.jnr, { levels: { '1-1': { medals: 2, bestTimeMs: 1000, bestFunken: 5 } }, tutorialGesehen: true });
     await seedState(page, { gameSecondsLeft: 600, questionStats, jnr });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await expect(frame.locator('#reihenwahl')).toBeVisible();
@@ -750,7 +751,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   test('Lumo-Tutorial: erster Start zeigt es, Überspringen merkt sich der Trainer, beim nächsten Öffnen kommt es nicht mehr', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     let frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await expect(frame.locator('#tut-box')).toBeVisible();
@@ -762,7 +763,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(await page.evaluate(() => state.xp)).toBe(0); // das Tutorial bringt keine XP
 
     await page.locator('#game-overlay-close').click();
-    await page.locator('.game-card[data-game="jnr"] button').click();
+    await zuSpiel(page, 'jnr');
     frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await expect(frame.locator('#reihenwahl')).toBeVisible(); // direkt zur Reihenwahl, kein Tutorial mehr
@@ -771,7 +772,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Space Invader bleibt unverändert spielbar (Regression)', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
     await expect(page.locator('#invader-timer')).toContainText('⏱');
   });
@@ -790,7 +791,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
       await page.waitForTimeout(ms);
       expect(await sekunden()).toBe(vorher);
     };
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
     expect(await page.evaluate(() => invState)).toBe('playing');
     await laeuft();
@@ -813,7 +814,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   // Review B2: läuft die Zeit im Invader-Menü ab, startet Leertaste oder Enter unter dem Dialog kein Spiel.
   async function invaderAblaufImMenue(page) {
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     await page.locator('#bPause').click();
     await page.locator('#pauseRestart').click(); // „Zum Menü“
     expect(await page.evaluate(() => invState)).toBe('menu');
@@ -844,7 +845,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
 
   test('Space Invader: bei 0:00 mit Stern „Stern einsetzen & weiterspielen“, Zeitanzeige ab 2 Minuten rot', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 121, stars: 1 });
-    await page.locator('.game-card[data-game="invader"] button').click();
+    await zuSpiel(page, 'invader');
     const timer = page.locator('#invader-timer');
     await expect(timer).not.toHaveClass(/warning/);
     await expect(timer).toHaveClass(/warning/, { timeout: 4000 });

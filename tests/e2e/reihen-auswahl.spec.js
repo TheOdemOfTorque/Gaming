@@ -7,6 +7,7 @@
  * Echte Klicks, keine direkten Funktionsaufrufe: genau das Klicken war bisher gesperrt.
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -20,6 +21,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
@@ -41,14 +43,14 @@ const DIALOGE = {
 for (const [name, d] of Object.entries(DIALOGE)) {
   test.describe(`${name}: Reihen-Auswahl`, () => {
     test('Beim ersten Öffnen ist „Alle Reihen“ gewählt und Starten möglich', async ({ page }) => {
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await expect(page.locator(d.alle)).toHaveClass(/selected/);
       await expect(page.locator(d.gewaehlt)).toHaveCount(0);
       await expect(page.locator(d.start)).toBeEnabled();
     });
 
     test('Eine Reihe antippen: nur diese ist gewählt, „Alle Reihen“ ist aus (ein Klick)', async ({ page }) => {
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await d.reihe(page, 3).click();
       await expect(d.reihe(page, 3)).toHaveClass(/selected/);
       await expect(page.locator(d.gewaehlt)).toHaveCount(1);
@@ -57,7 +59,7 @@ for (const [name, d] of Object.entries(DIALOGE)) {
     });
 
     test('Danach weitere Reihen dazutippen', async ({ page }) => {
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await d.reihe(page, 3).click();
       await d.reihe(page, 5).click();
       await expect(page.locator(d.gewaehlt)).toHaveCount(2);
@@ -66,7 +68,7 @@ for (const [name, d] of Object.entries(DIALOGE)) {
     });
 
     test('Letzte Reihe abwählen: wieder „Alle Reihen“, nie gar nichts', async ({ page }) => {
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await d.reihe(page, 3).click();
       await d.reihe(page, 3).click();
       await expect(page.locator(d.alle)).toHaveClass(/selected/);
@@ -75,7 +77,7 @@ for (const [name, d] of Object.entries(DIALOGE)) {
     });
 
     test('„Alle Reihen“ antippen wählt die einzelnen Reihen ab und bleibt beim zweiten Tippen gewählt', async ({ page }) => {
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await d.reihe(page, 3).click();
       await d.reihe(page, 4).click();
       await page.click(d.alle);
@@ -87,10 +89,10 @@ for (const [name, d] of Object.entries(DIALOGE)) {
     });
 
     test('Die Auswahl bleibt beim nächsten Öffnen erhalten', async ({ page }) => {
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await d.reihe(page, 6).click();
       await page.click(d.abbrechen);
-      await page.click(d.karte);
+      await zuKarte(page, d.karte);
       await expect(d.reihe(page, 6)).toHaveClass(/selected/);
       await expect(page.locator(d.alle)).not.toHaveClass(/selected/);
     });
@@ -100,13 +102,13 @@ for (const [name, d] of Object.entries(DIALOGE)) {
 test('Training: ein alter Spielstand ohne jede Auswahl öffnet mit „Alle Reihen“', async ({ page }) => {
   await page.evaluate(() => { state.trainingConfig.reihen = []; state.trainingConfig.alleReihen = false; saveState(); });
   await page.reload();
-  await page.click(DIALOGE.training.karte);
+  await zuKarte(page, DIALOGE.training.karte);
   await expect(page.locator('#training-alle-btn')).toHaveClass(/selected/);
   await expect(page.locator('#start-training-btn')).toBeEnabled();
 });
 
 test('Training: „Auswahl löschen“ führt zurück zu „Alle Reihen“', async ({ page }) => {
-  await page.click(DIALOGE.training.karte);
+  await zuKarte(page, DIALOGE.training.karte);
   await DIALOGE.training.reihe(page, 3).click();
   await DIALOGE.training.reihe(page, 4).click();
   await page.click('#training-clear-btn');
@@ -115,7 +117,7 @@ test('Training: „Auswahl löschen“ führt zurück zu „Alle Reihen“', asy
 });
 
 test('Blitz: höchstens 4 Reihen, die fünfte verdrängt die älteste (wie bisher)', async ({ page }) => {
-  await page.click(DIALOGE.blitz.karte);
+  await zuKarte(page, DIALOGE.blitz.karte);
   for (const n of [1, 2, 3, 4, 5]) await DIALOGE.blitz.reihe(page, n).click();
   await expect(page.locator(DIALOGE.blitz.gewaehlt)).toHaveCount(4);
   await expect(DIALOGE.blitz.reihe(page, 1)).not.toHaveClass(/selected/);

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 // Modal-Sheets (Training, Blitz) im Querformat: Das Sheet war höher als der Viewport
 // und ließ sich nicht scrollen (Overlay ist position:fixed). Headless Chromium schneidet
@@ -14,6 +15,7 @@ async function frischStarten(page) {
   if (await nameInput.isVisible({ timeout: 1000 }).catch(() => false)) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 }
 
@@ -75,7 +77,7 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     for (const m of MODALE) {
       test(`${m.name}-Modal: Sheet passt in den Viewport, Titel und Startknopf erreichbar`, async ({ page }) => {
         await frischStarten(page);
-        await page.click(m.karte);
+        await zuKarte(page, m.karte);
         const sheet = page.locator(`${m.modal} .modal-sheet`);
         await expect(sheet).toBeVisible();
         await animationAbwarten(sheet);
@@ -113,7 +115,7 @@ test.describe('Hochformat 390x844 bleibt unverändert', () => {
   for (const m of MODALE) {
     test(`${m.name}-Modal: Startknopf ohne Scrollen sichtbar, Sheet scrollt nicht`, async ({ page }) => {
       await frischStarten(page);
-      await page.click(m.karte);
+      await zuKarte(page, m.karte);
       const sheet = page.locator(`${m.modal} .modal-sheet`);
       await expect(sheet).toBeVisible();
       await animationAbwarten(sheet);

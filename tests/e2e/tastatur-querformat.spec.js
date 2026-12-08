@@ -9,6 +9,7 @@
  * Spielbildschirm in genau diesen Ausschnitt legen.
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const HOCH = { width: 390, height: 844 };
 const QUER = { width: 844, height: 390 };
@@ -40,6 +41,7 @@ async function vorbereiten(page, vp, inputMode) {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate((m) => {
     state.settings.inputMode = m;
@@ -54,7 +56,7 @@ const START = {
   marathon: ['.mode-card.turnier', '#turnier-modal button:has-text("Los geht")'],
 };
 async function starte(page, modus) {
-  await page.click(START[modus][0]);
+  await zuKarte(page, START[modus][0]);
   await page.click(START[modus][1]);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
 }

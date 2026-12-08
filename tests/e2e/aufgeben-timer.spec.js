@@ -16,6 +16,7 @@
  *   und lassen den Test in afterEach scheitern.
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const STORAGE_KEY = 'henry_einmaleins';
 
@@ -83,6 +84,7 @@ test.afterEach(() => {
 function mpState() {
   return {
     _version: 7,
+    profil: profilFuer(),
     name: 'TestUser',
     xp: 0, totalCorrect: 0, totalGames: 0, streak: 0,
     lastPlayDate: null, achievements: [],
@@ -117,6 +119,7 @@ async function ladeEinzelspieler(page, inputMode) {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate((m) => {
     state.settings.inputMode = m;

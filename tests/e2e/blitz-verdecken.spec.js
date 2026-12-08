@@ -3,6 +3,7 @@
  * antworten geht weiter. Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -17,12 +18,13 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
 async function oeffneBlitz(page, inputMode = 'tap') {
   await page.evaluate((m) => { state.settings.inputMode = m; saveState(); }, inputMode);
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await expect(page.locator('#blitz-start-btn')).toBeVisible();
 }
 
@@ -106,7 +108,7 @@ test('Training und Marathon verdecken nie, auch wenn die Blitz-Option an ist', a
     state.blitzConfig.verdecken = 500; state.settings.inputMode = 'tap';
     state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; saveState();
   });
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await page.click('#start-training-btn');
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
   await page.waitForTimeout(1000);

@@ -3,6 +3,7 @@
  * Startseite, Training-Dialog, Reihen-Power und Trophäen-Text zeigen dieselbe Regel.
  */
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -16,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
@@ -57,7 +59,7 @@ test('Reihen-Power zählt gleich und zeigt „N/M sicher“', async ({ page }) =
 
 test('Training-Dialog: „gemeistert ✅“ bzw. „N von M Aufgaben sicher“, keine Runden-Sterne mehr', async ({ page }) => {
   await profil(page);
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   const kachel = (n) => page.locator(`#reihe-grid .training-reihe-btn[data-reihe="${n}"]`);
   await expect(kachel(3)).toContainText('gemeistert ✅');
   await expect(kachel(3)).toHaveClass(/mastered/);
@@ -88,14 +90,14 @@ test('Reihen-Power und Training-Dialog sind sich nach „Runde beenden“ einig:
     state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; state.trainingConfig.rechenart = 'mult';
     saveState();
   });
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await page.click('#start-training-btn');
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
   const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
   await page.click('#choice-' + idx);
   await page.click('#runde-beenden-btn');
   // Training-Dialog: geübt
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await expect(page.locator('#reihe-grid .training-reihe-btn[data-reihe="7"]')).toContainText('von 10 Aufgaben sicher');
   await page.click('#training-modal .btn-secondary');
   // Reihen-Power: ebenfalls geübt (orange, mit „N/M sicher“)

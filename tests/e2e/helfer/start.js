@@ -40,6 +40,22 @@ async function zuModus(page, modus) {
   await page.locator(`#screen-einmaleins .mode-card.${modus}`).click();
 }
 
+// Wie zuModus, aber mit dem alten Karten-Selektor ('.mode-card.blitz' usw.).
+async function zuKarte(page, selektor) {
+  const m = /\.mode-card\.(\w+)/.exec(selektor);
+  if (!m) throw new Error('zuKarte: unbekannter Selektor ' + selektor);
+  await zuModus(page, m[1]);
+}
+
+// Öffnet die Spiele-Seite und tippt dort ein Spiel an: 'invader' | 'jnr'.
+async function zuSpiel(page, spiel) {
+  if (!(await page.locator('#screen-spiele').isVisible().catch(() => false))) {
+    await page.evaluate(() => showScreen('home'));
+    await page.locator('#kachel-spiele').click();
+  }
+  await page.locator(`#spiele-karten .game-card[data-game="${spiel}"] button`).click();
+}
+
 // Profil-Teil für Spielstände, die eine Spec direkt in localStorage schreibt.
 // Ohne Angabe gilt das laufende Schuljahr, damit keine Wechselfrage aufspringt.
 function aktuellesSchuljahr(d = new Date()) { return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; }
@@ -47,4 +63,4 @@ function profilFuer(klasse = 5, schuljahr = aktuellesSchuljahr()) {
   return { klasse, schuljahr, gefragtSchuljahr: schuljahr, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 
-module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, profilFuer, aktuellesSchuljahr };
+module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr };

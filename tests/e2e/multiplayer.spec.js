@@ -20,6 +20,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 const { createHash } = require('node:crypto');
 
 const API  = 'https://1x1-api.marco-moebus.workers.dev';
@@ -33,6 +34,7 @@ function sha256hex(s) {
 async function buildMpState(nickname, token, extraMp = {}) {
   return {
     _version: 6,
+    profil: profilFuer(),
     name: nickname,
     xp: 0, stars: 0, streak: 0,
     lastPlayDate: null, streakFreezeUsedDate: null, streakFreezeTotal: 0,
@@ -79,7 +81,7 @@ async function loginAs(page, nickname, token, extraMp = {}) {
 // Gibt den finalen Score zurück.
 async function playBlitzRound(page) {
   // Blitz-Modal öffnen und sofort starten (alleReihen, inputMode=tap)
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await page.locator('#blitz-modal').waitFor({ state: 'visible' });
   await page.click('#blitz-start-btn');
 
@@ -232,7 +234,7 @@ test.describe('Blitz mit Multiplayer', () => {
     await loginAs(page, 'E2E-Anna', p1Token);
 
     // Blitz direkt starten (inputMode=tap, alleReihen)
-    await page.click('.mode-card.blitz');
+    await zuModus(page, 'blitz');
     await page.locator('#blitz-modal').waitFor({ state: 'visible' });
     await page.click('#blitz-start-btn');
     await page.locator('#screen-game.active').waitFor({ timeout: 5000 });

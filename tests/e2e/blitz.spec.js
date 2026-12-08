@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/1x1-trainer/');
@@ -9,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible({ timeout: 1000 }).catch(() => false)) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
@@ -18,23 +20,23 @@ async function selectReihe(page, nth) {
 }
 
 test('Blitz-Karte öffnet Reihen-Picker', async ({ page }) => {
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await expect(page.locator('#blitz-modal')).toBeVisible();
 });
 
 test('Alle-Reihen ist nach erstem Start vorausgewählt', async ({ page }) => {
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await expect(page.locator('#blitz-alle-btn')).toHaveClass(/selected/);
 });
 
 test('Reihe auswählen deaktiviert Alle-Reihen-Toggle', async ({ page }) => {
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await selectReihe(page, 0); // 1er — also sets alleReihen=false
   await expect(page.locator('#blitz-alle-btn')).not.toHaveClass(/selected/);
 });
 
 test('Maximal 4 Reihen auswählbar — 5. verdrängt älteste', async ({ page }) => {
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   for (let i = 0; i < 5; i++) await selectReihe(page, i); // 1er–5er
   const btns = page.locator('#blitz-reihe-grid .blitz-reihe-btn');
   await expect(btns.nth(0)).not.toHaveClass(/selected/);
@@ -43,7 +45,7 @@ test('Maximal 4 Reihen auswählbar — 5. verdrängt älteste', async ({ page })
 });
 
 test('Start-Button zeigt gewählte Reihen an', async ({ page }) => {
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await selectReihe(page, 2); // 3er
   await selectReihe(page, 4); // 5er
   await expect(page.locator('#blitz-start-btn')).toContainText('3er');
@@ -51,15 +53,16 @@ test('Start-Button zeigt gewählte Reihen an', async ({ page }) => {
 });
 
 test('Letzte Konfiguration wird beim erneuten Öffnen wiederhergestellt', async ({ page }) => {
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await selectReihe(page, 2); // 3er
   await page.click('#blitz-modal .btn-secondary'); // Abbrechen
-  await page.click('.mode-card.blitz');
+  await zuModus(page, 'blitz');
   await expect(page.locator('#blitz-reihe-grid .blitz-reihe-btn').nth(2)).toHaveClass(/selected/);
 });
 
 test('Highscore-Seite ist über Hauptmenü erreichbar', async ({ page }) => {
-  await page.click('#screen-home .mode-card:has-text("Rekorde")'); // seit 01.12. gemeinsame Seite „Rekorde“
+  await zuEinmaleins(page);
+  await page.click('#screen-einmaleins .mode-card:has-text("Rekorde")'); // seit 01.12. gemeinsame Seite „Rekorde“
   await expect(page.locator('#screen-blitz-highscores')).toBeVisible();
   await expect(page.locator('text=Noch keine Blitz-Runde gespielt')).toBeVisible();
 });
