@@ -927,6 +927,8 @@ function blitzZeitStufe(sekunden) {
 
 // Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
 function loesungsText(q) {
+  // Lückenaufgabe (Plus/Minus P2): das Kästchen ist die gesuchte Zahl.
+  if (String(q.display).includes('□')) return String(q.display).replace('□', String(q.ans));
   const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
   return `${ohneFrage} ${q.ans}`;
 }

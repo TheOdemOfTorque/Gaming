@@ -9,6 +9,8 @@ const ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './logic.js',
+  './profil-logic.js',
+  './plusminus-logic.js',
   // Von der Trainer-Seite selbst per <script> geladen (XP-Rechnung der Spiele):
   '../knobel/knobel-logic.js',
   '../jumpnrun/core/rewards.js',
