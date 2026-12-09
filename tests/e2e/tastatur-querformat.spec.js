@@ -104,12 +104,12 @@ test('Tastatur wieder zu: der Spielbildschirm nutzt wieder die volle Höhe', asy
   expect(h).toBeGreaterThanOrEqual(HOCH.height - 1);
 });
 
-test('Nach der Runde: Startseite ist wieder normal (kein festgelegter Spielbereich)', async ({ page }) => {
+test('Nach der Runde: Einmaleins-Seite ist wieder normal (kein festgelegter Spielbereich)', async ({ page }) => {
   await vorbereiten(page, HOCH, 'type');
   await starte(page, 'blitz');
   await page.evaluate(() => window.__setzeTastatur(430));
   await page.click('#runde-beenden-btn');
-  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   await expect(page.locator('#screen-game')).not.toHaveClass(/tastatur-offen/);
 });
 

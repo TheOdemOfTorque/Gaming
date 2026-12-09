@@ -479,7 +479,7 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
     // wäre erlaubt), danach darf die alte Rangliste auch auf dem Startbildschirm nicht kommen.
     await page.evaluate(() => window.__t.gibAuf());
     const danach = await page.evaluate(() => window.__t.beobachte(2500));
-    erwarteKeineRangliste(danach, 'screen-home', 'nach der neuen Runde');
+    erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
 
   test('Score-Upload kommt erst nach dem Start der neuen Runde zurück: keine alte Rangliste', async ({ page }) => {
@@ -494,7 +494,7 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
     erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
     await page.evaluate(() => window.__t.gibAuf());
     const danach = await page.evaluate(() => window.__t.beobachte(2500));
-    erwarteKeineRangliste(danach, 'screen-home', 'nach der neuen Runde');
+    erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
 
   // Angenommene Herausforderung, gestartet über mpAcceptChallenge (wie der Knopf „Annehmen & spielen“).
@@ -528,7 +528,7 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
     erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
     await page.evaluate(() => window.__t.gibAuf());
     const danach = await page.evaluate(() => window.__t.beobachte(2500));
-    erwarteKeineRangliste(danach, 'screen-home', 'nach der neuen Runde');
+    erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
 });
 
@@ -543,10 +543,10 @@ test.describe('T5b Rangliste nach aufgegebener neuer Runde', () => {
     await nochmal(page);
     expect(api.calls.filter(c => c === 'POST /api/scores').length, 'Upload wurde gesendet').toBe(1);
     await page.evaluate(() => window.__t.gibAuf());
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     freigeben();
     const danach = await page.evaluate(() => window.__t.beobachte(3000));
-    erwarteKeineRangliste(danach, 'screen-home', 'nach Freigabe auf dem Startbildschirm');
+    erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach Freigabe auf der Einmaleins-Seite');
   });
 });
 

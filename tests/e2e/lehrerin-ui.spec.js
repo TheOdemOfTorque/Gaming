@@ -101,10 +101,10 @@ test.describe('#41 Runde beenden', () => {
     await expect(page.locator('#screen-game button', { hasText: 'Aufgeben' })).toHaveCount(0);
   });
 
-  test('„Runde beenden“ führt zurück ins Menü', async ({ page }) => {
+  test('„Runde beenden“ führt zurück zur Einmaleins-Seite', async ({ page }) => {
     await starte(page, 'training', 'tap');
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   });
 });
 
@@ -177,7 +177,7 @@ test.describe('#42 Blitz-Restzeit', () => {
     await page.evaluate(() => { game.timeLeft = 11; });
     await expect(page.locator('#game-timer')).toHaveClass(/zeit-rot/, { timeout: 2500 });
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     await starte(page, 'blitz', 'tap');
     await expect(page.locator('#game-timer')).toHaveClass(/zeit-gruen/);
     await expect(page.locator('#game-timer')).not.toHaveClass(/zeit-rot/);
@@ -496,7 +496,7 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
     await starte(page, 'marathon', 'tap');
     await page.click('#pause-btn');
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     await starte(page, 'marathon', 'tap');
     await expect(page.locator('#question-text')).toBeVisible();
     await expect(page.locator('#weiter-btn')).toBeHidden();
@@ -950,7 +950,7 @@ test.describe('Zurück-Knöpfe überall oben', () => {
 // ── Menü nach der Runde oben (Marcos Wunsch, 29.11.) ────────────────────────
 
 test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
-  test('Ergebnis: „Zum Menü“ steht oben, „Nochmal spielen“ bleibt unten', async ({ page }) => {
+  test('Ergebnis: „Zurück“ steht oben, „Nochmal spielen“ bleibt unten', async ({ page }) => {
     await starte(page, 'training', 'tap');
     await page.evaluate(() => { game.sequence.length = 1; });
     await antworteFalsch(page);
@@ -958,15 +958,15 @@ test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
     const root = page.locator('#screen-results');
     const menue = root.locator('.zurueck-oben');
     await expect(menue).toHaveCount(1);
-    await expect(menue).toHaveText(/Zum Menü/);
-    await expect(root.locator('button', { hasText: 'Zum Menü' })).toHaveCount(1);
+    await expect(menue).toHaveText(/Zurück/);
+    await expect(root.locator('button', { hasText: 'Zurück' })).toHaveCount(1);
     const mBox = await menue.boundingBox();
     const heroBox = await root.locator('.results-hero').boundingBox();
     expect(mBox.y + mBox.height).toBeLessThanOrEqual(heroBox.y + 1);
     const nochmal = await root.locator('#results-again-btn').boundingBox();
     expect(nochmal.y).toBeGreaterThan(heroBox.y);
     await menue.click();
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   });
 
   test('Rangliste: „Menü“ steht oben neben „← Gruppe“, unten nur noch Aktionen', async ({ page }) => {
@@ -1204,12 +1204,12 @@ test.describe('Marathon: Später', () => {
   }
   const karte = (page) => page.locator('#marathon-wartet');
 
-  test('Nach dem App-Start: „Später“ führt zur Startseite, dort wartet der Marathon', async ({ page }) => {
+  test('Nach dem App-Start: „Später“ führt zur Einmaleins-Seite, dort wartet der Marathon', async ({ page }) => {
     await laufMitEinerAntwort(page);
     await page.reload();
     await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
     await page.click('#spaeter-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     await expect(karte(page)).toBeVisible();
     await expect(karte(page)).toContainText('Dein Marathon wartet');
     await expect(karte(page)).toContainText('Frage 2');

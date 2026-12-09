@@ -34,7 +34,8 @@ async function marathonMitAntwortUndSpaeter(page) {
   const display = await page.evaluate(() => game.q.display);
   await page.click('#pause-btn');
   await page.click('#spaeter-btn');
-  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  // „Später“ führt eine Ebene hoch, zur Einmaleins-Seite (Marco, 09.12.2026).
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   return display;
 }
 

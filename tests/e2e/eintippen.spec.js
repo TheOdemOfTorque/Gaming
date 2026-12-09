@@ -388,7 +388,7 @@ test.describe('F5 Fokus endet mit der Runde', () => {
     // von selbst auf den Knopf, auf dem iPhone geschieht das nicht.
     const fokus = await klickUndFokus(page.locator('#runde-beenden-btn'));
     expect(fokus).not.toBe(FELD);
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     expect(await blurProtokoll(page)).toEqual([true]);
   });
 
@@ -655,7 +655,7 @@ test.describe('F6c Eigenschaften des Hilfsfelds', () => {
   test('F6c: Bekommt das Hilfsfeld erneut den Fokus, ist sein Wert leer, auch wenn in der Wartezeit getippt wurde', async ({ page }) => {
     await tippeInWartezeit(page);
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     // Zweiter Blitz-Start: Das Hilfsfeld bekommt im Klick wieder den Fokus. Die Abfrage wird
     // jetzt sofort beantwortet, die Prüfung liegt aber noch im selben Seitenaufruf wie der Klick.
     await oeffneStartDialog(page, BLITZ);

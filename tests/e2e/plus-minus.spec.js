@@ -118,16 +118,17 @@ test('Blitz Plus: eigener Rekord, keine Einmaleins-Rekorde', async ({ page }) =>
   expect(s.pm.plus.blitzRekord).toBe(3);
   expect(s.highScores.blitz).toBe(0);
   await page.locator('#screen-results .zurueck-oben').click();
-  await page.locator('#kachel-plus').click();
+  await expect(page.locator('#screen-pm')).toHaveClass(/active/);
   await expect(page.locator('#pm-rekord')).toContainText('3');
 });
 
-test('Runde beenden führt zurück zur Startseite', async ({ page }) => {
+test('Runde beenden führt zurück zur Plus-Seite', async ({ page }) => {
   await pmTraining(page, 'plus');
   await page.locator('#pm-start').click();
   await warteAufFrage(page);
   await page.locator('#runde-beenden-btn').click();
-  await expect(page.locator('#screen-home')).toBeVisible();
+  await expect(page.locator('#screen-pm')).toBeVisible();
+  await expect(page.locator('#screen-pm')).toHaveAttribute('data-bereich', 'plus');
 });
 
 // Fehler (Marco, 08.12.2026): Klasse 5+ zeigte oben P9 und P10 ohne Haken, die gewählten Typen

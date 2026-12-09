@@ -49,7 +49,7 @@ test('Marathon: „Runde beenden“ gibt die Hälfte der verdienten XP und sagt 
   const { vorher, runde } = await page.evaluate(() => ({ vorher: state.xp, runde: game.xpEarned }));
   expect(runde).toBeGreaterThan(1);
   await page.click('#runde-beenden-btn');
-  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   const nachher = await page.evaluate(() => state.xp);
   expect(nachher).toBe(vorher + Math.floor(runde / 2));
   // Gezielt der Hinweis (Toast), nicht die schwebenden „+N XP“ der einzelnen Antworten.
