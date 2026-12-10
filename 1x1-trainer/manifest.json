@@ -1,7 +1,7 @@
 {
-  "name": "Einmaleins-Trainer",
-  "short_name": "1×1 Trainer",
-  "description": "Einmaleins üben mit Blitz-Modus, Turnier und Training",
+  "name": "Rechenheld",
+  "short_name": "Rechenheld",
+  "description": "Rechnen üben: Plus, Minus, Einmaleins und Knobeln",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="1×1 Trainer">
+  <meta name="apple-mobile-web-app-title" content="Rechenheld">
   <meta name="theme-color" content="#0d0d2b">
   <script>
     // Thema schon vor dem ersten Zeichnen setzen, damit tagsüber nicht kurz die Nacht aufblitzt.
@@ -20,7 +20,7 @@
   </script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>🌟 Einmaleins-Trainer</title>
+  <title>🌟 Rechenheld</title>
   <style>
     /* ── THEMEN (Marco, 08.12.2026): Nacht, Tag, Dino. Farben aus den Claude-Design-Entwürfen. ──
        Bereichsfarben: --x Rand/Akzent, --x-grund Kachelfläche, --x-text Schrift und Zeichen. */
@@ -919,7 +919,7 @@
     </div>
   </div>
   <div class="spacer"></div>
-  <div class="footer-note" id="footer-note">Einmaleins-Trainer · Kleines 1×1</div>
+  <div class="footer-note" id="footer-note">Rechenheld · Kleines 1×1</div>
 </div>
 
 <!-- EINMALEINS-SEITE (#37): die bisherigen Kacheln der Startseite -->
@@ -1693,8 +1693,8 @@ const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases 
 const CHANGELOG = [
   { version: '2.15', date: '2026-12-08', entries: [
     '🆕 Sag uns deine Klasse, dann passen die Aufgaben',
-    '🆕 Plus und Minus üben',
-    '🆕 Plus-Pyramiden beim Knobeln',
+    '🦸 Neuer Name: Rechenheld!',
+    '🆕 Plus und Minus üben, beim Knobeln auch Plus-Pyramiden',
     '⚡ Neue Startseite, Spiele auf eigener Seite',
     '🎨 Neue Farben und Hintergründe: Tag, Nacht, Dino',
   ]},
@@ -3284,7 +3284,7 @@ function updateHomeUI() {
   const masteredCount = gemeisterteReihen(state.questionStats, state.settings);
   document.getElementById('stats-home-desc').textContent = `${masteredCount} von ${maxReihe} Reihen gemeistert`;
   document.getElementById('footer-note').textContent = state.settings.grosses1x1
-    ? 'Einmaleins-Trainer · Großes 1×1 aktiv' : 'Einmaleins-Trainer · Kleines 1×1';
+    ? 'Rechenheld · Großes 1×1 aktiv' : 'Rechenheld · Kleines 1×1';
 
   const name = getName();
   document.getElementById('home-greeting').textContent = name ? `Hallo ${name}!` : 'Hallo!';
