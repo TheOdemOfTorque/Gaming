@@ -73,6 +73,7 @@ h1 { margin: 0; font-size: 26px; }
 .linkbtn { background: var(--card); border-radius: 12px; padding: 0 14px; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; color: var(--text); text-decoration: none; font-size: 15px; }
 .mode { background: var(--card); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mode[hidden] { display: none; }
 .mode h2 { margin: 0; font-size: 20px; }
 .lvls { display: flex; gap: 6px; }
 .lvl { flex: 1; min-height: 44px; border-radius: 10px; background: var(--card-hi); font-size: 17px; position: relative; }
@@ -96,7 +97,7 @@ h1 { margin: 0; font-size: 26px; }
 
 /* Zahlenmauer: Rechenzeichen sitzt als Kreis in der Fuge, direkt unter dem
    Ergebnisstein (nicht mehr als Prefix im Stein selbst). */
-#board.mauer { display: grid; gap: 14px 0; width: 100%; }
+#board.mauer, #board.plus { display: grid; gap: 14px 0; width: 100%; }
 .stone { position: relative; height: var(--sh, 52px); margin: 0 3px; border-radius: 10px; background: var(--feld);
   color: var(--kreide); border: 2px solid transparent; font-size: 22px; font-weight: 700; display: flex;
   align-items: center; justify-content: center; }
@@ -238,6 +239,12 @@ h1 { margin: 0; font-size: 26px; }
   <button class="primary gold" id="resume" hidden>Weiterknobeln</button>
   <button class="secondary" id="daily">Tagesrätsel</button>
 
+  <div class="mode" data-modus="plus">
+    <h2>Plus-Pyramide</h2>
+    <div class="sub">Jeder Stein ist die Summe der zwei Steine darunter.</div>
+    <div class="lvls" role="group" aria-label="Stufe Plus-Pyramide"></div>
+    <button class="primary" id="start-plus">Neue Pyramide</button>
+  </div>
   <div class="mode" data-modus="mauer">
     <h2>Zahlenmauer</h2>
     <div class="sub">Jeder Stein ist das Produkt der zwei Steine darunter. Reihen mit + addieren.</div>
@@ -327,7 +334,8 @@ h1 { margin: 0; font-size: 26px; }
   var L = window.KnobelLogic;
   var STORE = 'henry_knobel';
   var UI_STORE = 'henry_knobel_ui';
-  var NAMEN = { mauer: 'Zahlenmauer', kaefige: 'Rechenkäfige' };
+  var NAMEN = { plus: 'Plus-Pyramide', mauer: 'Zahlenmauer', kaefige: 'Rechenkäfige' };
+  var MODI = ['plus', 'mauer', 'kaefige'];
   var OP_KLASSE = { '+': 'op-plus', '×': 'op-mal', '−': 'op-minus', '÷': 'op-geteilt', '=': 'op-eins' };
   var embedded = window.parent !== window;
   var params = new URLSearchParams(location.search);
@@ -339,7 +347,7 @@ h1 { margin: 0; font-size: 26px; }
   // Raetsel-Zustand. Getrennt von henry_knobel, damit ein zurueckgesetztes
   // Raetsel die Einstellungen nicht mitreisst. Siehe Vertragskommentar in
   // knobel-logic.js fuer die vollstaendige Speicher-Uebersicht.
-  function defaultUI() { return { dubletteWarnung: true, tutorialGesehen: { mauer: false, kaefige: false } }; }
+  function defaultUI() { return { dubletteWarnung: true, tutorialGesehen: { mauer: false, kaefige: false, plus: false } }; }
   function loadUI() {
     try {
       var v = JSON.parse(localStorage.getItem(UI_STORE));
@@ -406,7 +414,7 @@ h1 { margin: 0; font-size: 26px; }
 
   function emptyInput(modus, p) {
     var rows = [], r;
-    if (modus === 'mauer') { for (r = 0; r < p.n; r++) rows.push(new Array(p.n - r).fill(null)); }
+    if (L.istMauer(modus)) { for (r = 0; r < p.n; r++) rows.push(new Array(p.n - r).fill(null)); }
     else { for (r = 0; r < p.n; r++) rows.push(new Array(p.n).fill(0)); }
     return rows;
   }
@@ -426,7 +434,9 @@ h1 { margin: 0; font-size: 26px; }
     show('game');
     say('');
     $('title').textContent = NAMEN[modus] + ' · Stufe ' + stufe + (cur.tagesraetsel ? ' · Tagesrätsel' : '');
-    $('rule').textContent = modus === 'mauer'
+    $('rule').textContent = modus === 'plus'
+      ? 'Jeder Stein ist die Summe der zwei Steine darunter.'
+      : modus === 'mauer'
       ? 'Zahlen von ' + p.fmin + ' bis ' + p.fmax + ' stehen in der untersten Reihe. × multipliziert, + addiert.'
       : 'Zahlen 1 bis ' + p.n + ', keine doppelt in Zeile oder Spalte.';
     $('t-notes').hidden = modus !== 'kaefige';
@@ -449,7 +459,7 @@ h1 { margin: 0; font-size: 26px; }
     b.innerHTML = '';
     b.className = cur.modus;
     b.setAttribute('aria-label', NAMEN[cur.modus]);
-    if (cur.modus === 'mauer') {
+    if (L.istMauer(cur.modus)) {
       b.style.gridTemplateColumns = 'repeat(' + (p.n * 2) + ', 1fr)';
       for (r = p.n - 1; r >= 0; r--) {
         for (c = 0; c < p.n - r; c++) {
@@ -502,7 +512,7 @@ h1 { margin: 0; font-size: 26px; }
   var OP_NAME = { '×': 'malnehmen', '+': 'zusammenzählen' };
   function renderLegende() {
     var el = $('legende');
-    if (cur.modus !== 'mauer') { el.hidden = true; el.innerHTML = ''; return; }
+    if (!L.istMauer(cur.modus)) { el.hidden = true; el.innerHTML = ''; return; }
     var vorkommend = [];
     cur.puzzle.regeln.forEach(function (regel) {
       var sym = regel === 'mul' ? '×' : regel === 'add' ? '+' : null;
@@ -524,10 +534,10 @@ h1 { margin: 0; font-size: 26px; }
 
   function buildPad() {
     var pad = $('pad'), keys = [], i;
-    if (cur.modus === 'mauer') { for (i = 1; i <= 9; i++) keys.push(i); keys.push(0); }
+    if (L.istMauer(cur.modus)) { for (i = 1; i <= 9; i++) keys.push(i); keys.push(0); }
     else { for (i = 1; i <= cur.puzzle.n; i++) keys.push(i); }
     keys.push('del');
-    pad.style.gridTemplateColumns = 'repeat(' + (cur.modus === 'mauer' ? 6 : keys.length) + ', 1fr)';
+    pad.style.gridTemplateColumns = 'repeat(' + (L.istMauer(cur.modus) ? 6 : keys.length) + ', 1fr)';
     pad.innerHTML = '';
     keys.forEach(function (kk) {
       var bt = document.createElement('button');
@@ -587,14 +597,14 @@ h1 { margin: 0; font-size: 26px; }
   // fuer den gewaehlten Stein: key -> Farb-Var fuer den Rand.
   function quellenFuerAuswahl() {
     var out = {};
-    if (!cur || cur.modus !== 'mauer' || !cur.sel) return out;
+    if (!cur || !L.istMauer(cur.modus) || !cur.sel) return out;
     var p = cur.puzzle, r = cur.sel[0], c = cur.sel[1];
     var farbe = function (regel) { return regel === 'mul' ? 'var(--mal)' : 'var(--plus)'; };
     if (r >= 1) {
       out[key(r - 1, c)] = farbe(p.regeln[r]);
       out[key(r - 1, c + 1)] = farbe(p.regeln[r]);
     }
-    var eigenerWert = L.wirksam('mauer', p, cur.eingabe, r, c);
+    var eigenerWert = L.wirksam(cur.modus, p, cur.eingabe, r, c);
     if (r + 1 < p.n && eigenerWert === null) {
       var oben = r + 1, istLinks = c < p.n - oben, nc = istLinks ? c : c - 1;
       out[key(oben, nc)] = farbe(p.regeln[oben]);
@@ -611,7 +621,7 @@ h1 { margin: 0; font-size: 26px; }
       var r = +el.dataset.r, c = +el.dataset.c, kk = key(r, c);
       var fest = L.istFest(modus, p, r, c), hint = !!cur.hinweise[kk];
       var v = fest ? L.festerWert(modus, p, r, c) : cur.eingabe[r][c];
-      var base = modus === 'mauer' ? 'stone' : 'cell';
+      var base = L.istMauer(modus) ? 'stone' : 'cell';
       var cls = [base];
       var old = el.className.split(' ');
       STRUKTUR_KLASSEN.forEach(function (x) { if (old.indexOf(x) >= 0) cls.push(x); });
@@ -627,7 +637,7 @@ h1 { margin: 0; font-size: 26px; }
       else el.style.removeProperty('--qc');
       el.className = cls.join(' ');
       el.innerHTML = '';
-      if (modus === 'mauer' && r >= 1) {
+      if (L.istMauer(modus) && r >= 1) {
         var kreis = document.createElement('span');
         kreis.className = 'stone-op';
         kreis.setAttribute('aria-hidden', 'true');
@@ -664,7 +674,7 @@ h1 { margin: 0; font-size: 26px; }
         }
       }
       if (v) el.appendChild(document.createTextNode(v));
-      var lab = modus === 'mauer'
+      var lab = L.istMauer(modus)
         ? 'Reihe ' + (r + 1) + ', Stein ' + (c + 1) + (fest ? ', vorgegeben ' + v : (v ? ', ' + v : ', leer'))
         : 'Zeile ' + (r + 1) + ', Spalte ' + (c + 1) + (fest ? ', vorgegeben ' + v : (v ? ', ' + v : ', leer')) + kaefigLabel(p, r, c);
       el.setAttribute('aria-label', lab);
@@ -714,7 +724,7 @@ h1 { margin: 0; font-size: 26px; }
     glHost.innerHTML = '';
     if (!cur.sel) {
       wrap.style.removeProperty('--c');
-      wort.textContent = cur.modus === 'mauer' ? 'Tippe einen leeren Stein an.' : 'Tippe ein leeres Feld an.';
+      wort.textContent = L.istMauer(cur.modus) ? 'Tippe einen leeren Stein an.' : 'Tippe ein leeres Feld an.';
       wort.className = 'wort';
       cur.streifenZustand = {};
       return;
@@ -752,6 +762,7 @@ h1 { margin: 0; font-size: 26px; }
   // ===== Regelkarte ("?"): Kurzregel + gezeichnetes Mini-Beispiel aus =====
   // denselben Bausteinen (Käfig/Streifen) wie das Spiel selbst.
   var REGELTEXT = {
+    plus: 'Jeder Stein ist die Summe der beiden Steine direkt darunter.',
     mauer: 'Jeder Stein ist das Ergebnis der beiden Steine direkt darunter.',
     kaefige: 'In jeder Zeile und Spalte steht 1 bis n genau einmal. Die Zahlen in einem Käfig ergeben zusammen gerechnet seine Zielzahl.'
   };
@@ -789,15 +800,16 @@ h1 { margin: 0; font-size: 26px; }
     host.appendChild(brett);
     buildBeispielStreifen(host, { op: '×', ziel: 6 }, [2, 3], 'kaefig');
   }
-  function buildMiniMauerBeispiel(host) {
-    buildBeispielStreifen(host, { op: 'mul' }, [2, 3, 6], 'mauer');
+  function buildMiniMauerBeispiel(host, modus) {
+    if (modus === 'plus') buildBeispielStreifen(host, { op: 'add' }, [3, 4, 7], 'mauer');
+    else buildBeispielStreifen(host, { op: 'mul' }, [2, 3, 6], 'mauer');
   }
   function openHelp() {
     if (!cur) return;
     $('hilfe-regel').textContent = REGELTEXT[cur.modus];
     var host = $('hilfe-beispiel');
     host.innerHTML = '';
-    if (cur.modus === 'kaefige') buildMiniKaefigBeispiel(host); else buildMiniMauerBeispiel(host);
+    if (cur.modus === 'kaefige') buildMiniKaefigBeispiel(host); else buildMiniMauerBeispiel(host, cur.modus);
     $('hilfe').classList.add('on');
   }
   function closeHelp() { $('hilfe').classList.remove('on'); }
@@ -813,6 +825,10 @@ h1 { margin: 0; font-size: 26px; }
       { typ: 'kaefig-interaktiv', text: 'Welche zwei Zahlen ergeben malgenommen 6?', op: '×', ziel: 6, bereich: [1, 2, 3] },
       { typ: 'streifen-statisch', text: 'Bei − und ÷ steht die größere Zahl vorne.', op: '−', ziel: 2, glieder: [3, 1] },
       { typ: 'gift', text: 'Ein Käfig mit = verrät dir die Zahl. Jetzt löst du den Rest ganz allein!' }
+    ],
+    plus: [
+      { typ: 'mauer-interaktiv', text: 'Jeder Stein ist die Summe der beiden Steine direkt darunter. Rechne aus: 3 plus 4.', op: 'add', bekannt: [3, 4, null], index: 2, bereich: [6, 7, 8, 9] },
+      { typ: 'mauer-interaktiv', text: 'Fehlt ein unterer Stein, findest du ihn genauso. 5 plus welche Zahl ergibt 12?', op: 'add', bekannt: [5, null, 12], index: 1, bereich: [5, 6, 7, 8] }
     ],
     mauer: [
       { typ: 'mauer-interaktiv', text: 'Jeder Stein ist das Ergebnis der beiden Steine direkt darunter. Rechne aus: 2 mal 3.', op: 'mul', bekannt: [2, 3, null], index: 2, bereich: [4, 5, 6, 7] },
@@ -1027,7 +1043,7 @@ h1 { margin: 0; font-size: 26px; }
     var r = cur.sel[0], c = cur.sel[1], kkey = key(r, c);
     if (cur.hinweise[kkey]) { say('Dieses Feld hat dir der Tipp verraten.'); return; }
     var p = cur.puzzle, alt = cur.eingabe[r][c];
-    if (cur.modus === 'mauer') {
+    if (L.istMauer(cur.modus)) {
       if (kk === 'del') doMove(r, c, alt ? (Math.floor(alt / 10) || null) : null);
       else {
         var neu = (alt || 0) * 10 + kk;
@@ -1115,7 +1131,7 @@ h1 { margin: 0; font-size: 26px; }
     var p = cur.puzzle, r, c;
     if (!cur.sel) { cur.sel = firstFree(); renderAll(); return; }
     r = cur.sel[0]; c = cur.sel[1];
-    if (cur.modus === 'mauer') {
+    if (L.istMauer(cur.modus)) {
       if (dr) { r = Math.max(0, Math.min(p.n - 1, r - dr)); c = Math.max(0, Math.min(p.n - r - 1, c)); }
       else c = Math.max(0, Math.min(p.n - r - 1, c + dc));
     } else {
@@ -1127,7 +1143,7 @@ h1 { margin: 0; font-size: 26px; }
   }
   function firstFree() {
     var p = cur.puzzle, r, c;
-    for (r = 0; r < p.n; r++) for (c = 0; c < (cur.modus === 'mauer' ? p.n - r : p.n); c++) {
+    for (r = 0; r < p.n; r++) for (c = 0; c < (L.istMauer(cur.modus) ? p.n - r : p.n); c++) {
       if (!L.istFest(cur.modus, p, r, c) && !cur.eingabe[r][c]) return [r, c];
     }
     return null;
@@ -1177,17 +1193,29 @@ h1 { margin: 0; font-size: 26px; }
   function fmtTime(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
   // ===== Menue =====
-  var gewaehlt = { mauer: 1, kaefige: 1 };
+  var gewaehlt = { plus: 1, mauer: 1, kaefige: 1 };
+  // Inhalte nach Klassenstufe (#37): kommt vom Trainer per knobel:init, sonst alles.
+  var INHALTE = { plus: [1, 2, 3, 4, 5], mauer: [1, 2, 3, 4, 5], kaefige: [1, 2, 3, 4, 5] };
+  function erlaubteStufe(m, s) {
+    var liste = INHALTE[m];
+    if (!liste.length) return s;
+    if (liste.indexOf(s) !== -1) return s;
+    return liste.filter(function (x) { return x <= s; }).pop() || liste[0];
+  }
+  function erlaubteModi() { return MODI.filter(function (m) { return INHALTE[m].length > 0; }); }
   function show(id) {
     $('menu').classList.toggle('on', id === 'menu');
     $('game').classList.toggle('on', id === 'game');
     if (id === 'menu') renderMenu();
   }
   function renderMenu() {
-    ['mauer', 'kaefige'].forEach(function (m) {
-      var box = document.querySelector('.mode[data-modus="' + m + '"] .lvls');
+    MODI.forEach(function (m) {
+      var karte = document.querySelector('.mode[data-modus="' + m + '"]');
+      karte.hidden = INHALTE[m].length === 0;
+      var box = karte.querySelector('.lvls');
       box.innerHTML = '';
-      for (var s = 1; s <= 5; s++) {
+      gewaehlt[m] = erlaubteStufe(m, gewaehlt[m]);
+      INHALTE[m].forEach(function (s) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'lvl'; b.dataset.modus = m; b.dataset.stufe = s;
         b.setAttribute('aria-pressed', gewaehlt[m] === s ? 'true' : 'false');
@@ -1195,13 +1223,14 @@ h1 { margin: 0; font-size: 26px; }
         b.textContent = s;
         if (S.stufe[m] === s) { var rec = document.createElement('span'); rec.className = 'rec'; rec.textContent = '★'; b.appendChild(rec); }
         box.appendChild(b);
-      }
+      });
     });
     var rest = Math.max(0, L.TAGES_CAP - L.tagesXpFuer(S.tagesXp, heute()));
     $('xpinfo').textContent = rest > 0 ? 'Heute noch ' + rest + ' Knobel-XP' : 'Heute alle Knobel-XP geholt';
     var lf = S.laufend;
-    $('resume').hidden = !(lf && lf.genVersion === L.GEN_VERSION);
-    if (lf && lf.genVersion === L.GEN_VERSION) $('resume').textContent = 'Weiterknobeln: ' + NAMEN[lf.modus] + ', Stufe ' + lf.stufe;
+    var fortsetzbar = !!(lf && lf.genVersion === L.GEN_VERSION && INHALTE[lf.modus] && INHALTE[lf.modus].indexOf(lf.stufe) !== -1);
+    $('resume').hidden = !fortsetzbar;
+    if (fortsetzbar) $('resume').textContent = 'Weiterknobeln: ' + NAMEN[lf.modus] + ', Stufe ' + lf.stufe;
     var d = S.tagesraetsel && S.tagesraetsel.datum === heute() && S.tagesraetsel.geloest;
     $('daily').disabled = !!d;
     $('daily').textContent = d ? 'Tagesrätsel heute erledigt' : 'Tagesrätsel (mehr XP)';
@@ -1270,14 +1299,16 @@ h1 { margin: 0; font-size: 26px; }
       startNew(modus, stufe);
     }
   }
+  $('start-plus').onclick = function () { tutorialOderStart('plus', gewaehlt.plus); };
   $('start-mauer').onclick = function () { tutorialOderStart('mauer', gewaehlt.mauer); };
   $('start-kaefige').onclick = function () { tutorialOderStart('kaefige', gewaehlt.kaefige); };
   $('resume').onclick = resume;
   $('daily').onclick = function () {
     var datum = heute();
-    var modus = L.dailySeed(datum, 'wahl') % 2 ? 'kaefige' : 'mauer';
+    var modi = erlaubteModi();
+    var modus = modi[L.dailySeed(datum, 'wahl') % modi.length];
     abandonRun();
-    startGame(modus, S.stufe[modus], L.dailySeed(datum, modus), { tagesraetsel: true });
+    startGame(modus, erlaubteStufe(modus, S.stufe[modus]), L.dailySeed(datum, modus), { tagesraetsel: true });
   };
   $('back').onclick = function () { persistRun(); show('menu'); };
   $('t-undo').onclick = undo;
@@ -1293,7 +1324,7 @@ h1 { margin: 0; font-size: 26px; }
   $('mute-menu').onclick = toggleMute;
   $('dublette-warnung').onchange = function (ev) { UI.dubletteWarnung = ev.target.checked; saveUI(); };
   $('s-next').onclick = function () {
-    var m = cur.modus, stufe = cur.naechsteStufe;
+    var m = cur.modus, stufe = erlaubteStufe(m, cur.naechsteStufe);
     gewaehlt[m] = stufe;
     startGame(m, stufe, newSeed());
   };
@@ -1340,20 +1371,32 @@ h1 { margin: 0; font-size: 26px; }
     var d = ev.data;
     if (!d || d.type !== 'knobel:init') return;
     if (d.tagesXp && typeof d.tagesXp.xp === 'number' && d.tagesXp.datum) S.tagesXp = { datum: d.tagesXp.datum, xp: d.tagesXp.xp };
-    if (d.stufe) ['mauer', 'kaefige'].forEach(function (m) {
+    if (d.stufe) MODI.forEach(function (m) {
       var v = d.stufe[m];
       if (Number.isInteger(v) && v >= 1 && v <= 5) { S.stufe[m] = v; gewaehlt[m] = v; }
     });
+    if (d.inhalte && typeof d.inhalte === 'object') {
+      var stufenListe = function (x) {
+        return Array.isArray(x) ? x.filter(function (v) { return Number.isInteger(v) && v >= 1 && v <= 5; }) : [1, 2, 3, 4, 5];
+      };
+      INHALTE = {
+        plus: stufenListe(d.inhalte.plusStufen),
+        mauer: d.inhalte.mal === false ? [] : [1, 2, 3, 4, 5],
+        kaefige: stufenListe(d.inhalte.kaefige),
+      };
+      if (!erlaubteModi().length) INHALTE.plus = [1];
+      MODI.forEach(function (m) { if (INHALTE[m].length) gewaehlt[m] = erlaubteStufe(m, gewaehlt[m]); });
+    }
     if (typeof d.stumm === 'boolean') S.stumm = d.stumm;
     save();
     if ($('menu').classList.contains('on')) renderMenu();
   });
 
   // ===== Start =====
-  gewaehlt.mauer = S.stufe.mauer; gewaehlt.kaefige = S.stufe.kaefige;
+  gewaehlt.plus = S.stufe.plus; gewaehlt.mauer = S.stufe.mauer; gewaehlt.kaefige = S.stufe.kaefige;
   renderMenu();
   var dm = params.get('modus'), dseed = params.get('seed');
-  if (debug && dseed !== null && (dm === 'mauer' || dm === 'kaefige')) {
+  if (debug && dseed !== null && (dm === 'plus' || dm === 'mauer' || dm === 'kaefige')) {
     startGame(dm, Math.max(1, Math.min(5, +params.get('stufe') || 1)), (+dseed) >>> 0);
   }
   if (debug) window.__knobel = { get cur() { return cur; }, get S() { return S; }, L: L };

@@ -1,0 +1,33 @@
+// Hintergrund-Themen des Trainers (Marco, 08.12.2026): Auto, Tag, Nacht, Dino.
+// Auto zeigt von 7 bis 19 Uhr den Tageshimmel, sonst die Sterne; fest statt Sonnenuntergang,
+// damit die App keinen Standort braucht. Tests: tests/unit/thema-logic.test.js
+(function (root) {
+  'use strict';
+
+  var WAHLEN = ['auto', 'tag', 'nacht', 'dino'];
+  var TAG_AB = 7, NACHT_AB = 19;
+
+  function wahlOderAuto(wahl) { return WAHLEN.indexOf(wahl) !== -1 ? wahl : 'auto'; }
+
+  function themaFuer(wahl, datum) {
+    var w = wahlOderAuto(wahl);
+    if (w !== 'auto') return w;
+    var h = datum.getHours();
+    return (h >= TAG_AB && h < NACHT_AB) ? 'tag' : 'nacht';
+  }
+
+  // Zeitpunkt, an dem Auto das nächste Mal umschaltet; null bei fester Wahl.
+  function naechsterWechsel(wahl, datum) {
+    if (wahlOderAuto(wahl) !== 'auto') return null;
+    var h = datum.getHours();
+    var d = new Date(datum.getFullYear(), datum.getMonth(), datum.getDate(), 0, 0, 0);
+    if (h < TAG_AB) d.setHours(TAG_AB);
+    else if (h < NACHT_AB) d.setHours(NACHT_AB);
+    else { d.setDate(d.getDate() + 1); d.setHours(TAG_AB); }
+    return d;
+  }
+
+  var api = { WAHLEN: WAHLEN.slice(), themaFuer: themaFuer, naechsterWechsel: naechsterWechsel };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ThemaLogic = api;
+})(this);

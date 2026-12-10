@@ -1,4 +1,5 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 // Diese Datei prüft die App samt Service Worker. Die globale Einstellung serviceWorkers: 'block'
 // (nötig für page.route() in den gemockten Multiplayer-Tests) lässt navigator.serviceWorker.register()
@@ -44,16 +45,18 @@ test.describe('with clean state', () => {
     if (await nameInput.isVisible({ timeout: 1000 }).catch(() => false)) {
       await nameInput.fill('Test');
       await page.click('button:has-text("Los geht")');
+      await klasseWaehlen(page);
     }
   });
 
   test('Home-Screen zeigt Trainingskarten', async ({ page }) => {
+    await zuEinmaleins(page);
     await expect(page.locator('.mode-card.training')).toBeVisible();
     await expect(page.locator('.mode-card.blitz')).toBeVisible();
   });
 
   test('Training-Flow: Reihe 3 öffnen, Frage erscheint', async ({ page }) => {
-    await page.click('.mode-card.training');
+    await zuModus(page, 'training');
     await page.click('#reihe-grid button:has-text("3er-Reihe")');
     await page.click('#start-training-btn');
     // Default inputMode='both' shows an intermediate picker — choose tap to proceed

@@ -2,7 +2,8 @@
  * Rekorde-Seite (Marcos Wunsch, 01.12.2026): statt „Blitz-Rekorde“ eine Seite „Rekorde“ mit
  * zwei Listen untereinander, Blitz und Marathon, je die besten 5 Runden.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -16,16 +17,17 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
 });
 
-const KACHEL = '#screen-home .mode-card:has-text("Rekorde")';
+const KACHEL = '#screen-einmaleins .mode-card:has-text("Rekorde")';
 const BLITZ_LISTE = '#blitz-highscores-list';
 const MARATHON_LISTE = '#marathon-highscores-list';
 
 async function marathonMit(page, richtig) {
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
   await page.evaluate((n) => { game.correct = n; game.lives = 0; endGame('no-lives'); }, richtig);
@@ -35,6 +37,7 @@ async function marathonMit(page, richtig) {
 
 test('Startseite: Kachel heißt „Rekorde“ und öffnet eine Seite mit Blitz oben und Marathon darunter', async ({ page }) => {
   await expect(page.locator('#screen-home')).not.toContainText('Blitz-Rekorde');
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   const root = page.locator('#screen-blitz-highscores');
   await expect(root).toHaveClass(/active/);
@@ -50,14 +53,16 @@ test('Startseite: Kachel heißt „Rekorde“ und öffnet eine Seite mit Blitz o
 });
 
 test('Leere Listen: je ein eigener Hinweis', async ({ page }) => {
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(BLITZ_LISTE)).toContainText('Noch keine Blitz-Runde gespielt');
   await expect(page.locator(MARATHON_LISTE)).toContainText('Noch keine Marathon-Runde gespielt');
-  await expect(page.locator(KACHEL)).toBeHidden(); // Startseite verlassen
+  await expect(page.locator(KACHEL)).toBeHidden(); // Einmaleins-Seite verlassen
 });
 
 test('Ein Marathon bis Game Over landet in der Marathon-Liste, nicht in der Blitz-Liste', async ({ page }) => {
   await marathonMit(page, 3);
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(MARATHON_LISTE)).toContainText('3 Fragen geschafft');
   await expect(page.locator(BLITZ_LISTE)).toContainText('Noch keine Blitz-Runde gespielt');
@@ -65,6 +70,7 @@ test('Ein Marathon bis Game Over landet in der Marathon-Liste, nicht in der Blit
 
 test('Marathon-Liste: höchstens 5 Einträge, bester zuerst', async ({ page }) => {
   for (const n of [4, 9, 2, 7, 5, 8]) await marathonMit(page, n);
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   const eintraege = page.locator(`${MARATHON_LISTE} > div`);
   await expect(eintraege).toHaveCount(5);
@@ -74,11 +80,12 @@ test('Marathon-Liste: höchstens 5 Einträge, bester zuerst', async ({ page }) =
 });
 
 test('„Runde beenden“ im Marathon trägt nichts ein', async ({ page }) => {
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
   await page.evaluate(() => { game.correct = 6; });
   await page.click('#runde-beenden-btn');
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(MARATHON_LISTE)).toContainText('Noch keine Marathon-Runde gespielt');
 });
@@ -90,6 +97,7 @@ test('Alter Spielstand: der bisherige Marathon-Rekord erscheint als Eintrag „f
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
   });
   await page.reload();
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(MARATHON_LISTE)).toContainText('17 Fragen geschafft');
   await expect(page.locator(MARATHON_LISTE)).toContainText('früher');
@@ -100,16 +108,18 @@ test('Kachel auf der Startseite zeigt beide Bestwerte', async ({ page }) => {
     state.highScores.blitzListe = [{ score: 12, reihen: [], alleReihen: true, inputType: 'tap', rechenart: 'mult', datum: '01.12.2026' }];
     saveState(); updateHomeUI();
   });
+  await zuEinmaleins(page);
   await expect(page.locator(KACHEL)).toContainText('Blitz: 12');
   await marathonMit(page, 17);
   await expect(page.locator(KACHEL)).toContainText('Marathon: 17');
 });
 
-test('„Highscores zurücksetzen“ leert beide Listen', async ({ page }) => {
+test('„Rekorde zurücksetzen“ leert beide Listen', async ({ page }) => {
   await marathonMit(page, 5);
   page.on('dialog', d => d.accept());
   await page.evaluate(() => resetHighscores());
   await page.evaluate(() => showScreen('home'));
+  await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(MARATHON_LISTE)).toContainText('Noch keine Marathon-Runde gespielt');
 });

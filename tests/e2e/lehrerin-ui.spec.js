@@ -4,9 +4,13 @@
  * Tests vor dem Code: Jede Gruppe beschreibt das gewünschte Verhalten aus dem Issue.
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
-const GRUEN = 'rgb(16, 185, 129)'; // #10B981, Grün der App für „richtig“
+// Seit den Themen (08.12.2026) hängen die Farben vom Hintergrund ab. Die Spec legt ihn fest;
+// PW_THEMA=tag prüft dieselben Kontrast- und Deckungs-Tests auf dem hellen Hintergrund.
+const THEMA = process.env.PW_THEMA || 'tag';
+const GRUEN = THEMA === 'nacht' ? 'rgb(94, 232, 176)' : 'rgb(11, 115, 80)'; // --gut-text
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -21,7 +25,9 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
+  await page.evaluate((thema) => { state.settings.hintergrund = thema; saveState(); themaAnwenden(); }, THEMA);
 });
 
 // ── Helfer ───────────────────────────────────────────────────────────────────
@@ -41,7 +47,7 @@ async function starte(page, modus, inputMode) {
     state.trainingConfig.rechenart = 'mult';
     saveState();
   }, inputMode);
-  await page.click(MODI[modus].karte);
+  await zuKarte(page, MODI[modus].karte);
   await expect(page.locator(MODI[modus].start)).toBeVisible();
   await page.click(MODI[modus].start);
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
@@ -95,10 +101,10 @@ test.describe('#41 Runde beenden', () => {
     await expect(page.locator('#screen-game button', { hasText: 'Aufgeben' })).toHaveCount(0);
   });
 
-  test('„Runde beenden“ führt zurück ins Menü', async ({ page }) => {
+  test('„Runde beenden“ führt zurück zur Einmaleins-Seite', async ({ page }) => {
     await starte(page, 'training', 'tap');
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   });
 });
 
@@ -171,7 +177,7 @@ test.describe('#42 Blitz-Restzeit', () => {
     await page.evaluate(() => { game.timeLeft = 11; });
     await expect(page.locator('#game-timer')).toHaveClass(/zeit-rot/, { timeout: 2500 });
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     await starte(page, 'blitz', 'tap');
     await expect(page.locator('#game-timer')).toHaveClass(/zeit-gruen/);
     await expect(page.locator('#game-timer')).not.toHaveClass(/zeit-rot/);
@@ -198,6 +204,14 @@ test.describe('#43 Marathon-Pause', () => {
     await expect(page.locator('#question-text')).toBeHidden();
     await expect(page.locator('#choices-grid')).toBeHidden();
     await expect(page.locator('#weiter-btn')).toBeVisible();
+  });
+
+  test('Die Pause zeigt nur „Pause“ und die Knöpfe, ohne Erklärsatz', async ({ page }) => {
+    await starte(page, 'marathon', 'tap');
+    await page.click('#pause-btn');
+    await expect(page.locator('#pause-panel')).toBeVisible();
+    await expect(page.locator('#pause-text')).toBeHidden();
+    await expect(page.locator('#pause-panel')).not.toContainText('versteckt');
   });
 
   test('In der Pause zählt keine Antwort', async ({ page }) => {
@@ -311,6 +325,13 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
   });
 });
 
+// Zurück steht über dem Titel oder, seit der Design-Angleichung (08.12.2026), links daneben in derselben Zeile.
+function zurueckVorTitel(k, h) {
+  const darueber = k.y + k.height <= h.y + 1;
+  const daneben = k.x + k.width <= h.x + 1 && Math.abs((k.y + k.height / 2) - (h.y + h.height / 2)) < 12;
+  return darueber || daneben;
+}
+
 // ── #45 „Zurück“ oben ────────────────────────────────────────────────────────
 
 test.describe('#45 Zurück-Knopf oben', () => {
@@ -324,11 +345,12 @@ test.describe('#45 Zurück-Knopf oben', () => {
       await expect(zurueck).toHaveText(/Zurück/);
       const kBox = await zurueck.boundingBox();
       const hBox = await root.locator('h1').first().boundingBox();
-      expect(kBox.y + kBox.height).toBeLessThanOrEqual(hBox.y + 1);
+      expect(zurueckVorTitel(kBox, hBox)).toBe(true);
       expect(kBox.y).toBeGreaterThanOrEqual(0);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await zurueck.click();
-      await expect(page.locator('#screen-home')).toHaveClass(/active/);
+      // Seit der Design-Angleichung liegen diese Seiten unter „Einmaleins“ und führen dorthin zurück.
+      await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     });
   }
 });
@@ -337,7 +359,7 @@ test.describe('#45 Zurück-Knopf oben', () => {
 
 test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
   const KACHELN = {
-    home: ['.mode-card', '.stat-card', '.btn-icon'],
+    home: ['.mode-card', '.rechen-kachel', '.btn-icon'],
     trophies: ['.trophy-card'],
     settings: ['.settings-row', '.btn-secondary', '.seg-btn'],
     stats: ['.stats-card'],
@@ -383,6 +405,8 @@ test.describe('#46 Weniger Bewegung', () => {
 
   test('Mit „Bewegung reduzieren“ stehen die Sterne still, sind aber da', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Sterne gibt es nur im Nacht-Thema.
+    await page.evaluate(() => { state.settings.hintergrund = 'nacht'; saveState(); });
     await page.reload();
     const [a, b] = await canvasBilder(page);
     expect(a).toBe(b);
@@ -397,6 +421,8 @@ test.describe('#46 Weniger Bewegung', () => {
 
   test('Ohne die Einstellung funkeln die Sterne weiter', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // Sterne gibt es nur im Nacht-Thema.
+    await page.evaluate(() => { state.settings.hintergrund = 'nacht'; saveState(); });
     await page.reload();
     const [a, b] = await canvasBilder(page);
     expect(a).not.toBe(b);
@@ -470,7 +496,7 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
     await starte(page, 'marathon', 'tap');
     await page.click('#pause-btn');
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     await starte(page, 'marathon', 'tap');
     await expect(page.locator('#question-text')).toBeVisible();
     await expect(page.locator('#weiter-btn')).toBeHidden();
@@ -655,7 +681,7 @@ test.describe('#46 Kontrast der kleinen Texte im Spiel', () => {
     });
   }
   // „Punkte“ oben links ist seit dem 01.12. entfernt (Marcos Entscheidung).
-  for (const sel of ['#game-mode-label', '#question-progress']) {
+  for (const sel of ['#spiel-kopf', '#question-progress']) {
     test(`${sel}: Kontrast mindestens 4,5:1`, async ({ page }) => {
       await starte(page, 'blitz', 'tap');
       expect(await kontrast(page, sel)).toBeGreaterThanOrEqual(4.5);
@@ -704,15 +730,13 @@ test.describe('Layout bleibt ruhig', () => {
   });
 });
 
-test('Gesperrte Spielkarte: der Knopf bleibt deutlich blass', async ({ page }) => {
-  const knopf = page.locator('#screen-home .game-card.locked .game-card-btn').first();
+test('Gesperrte Spielkarte: der Knopf ist aus und deutlich gedämpft', async ({ page }) => {
+  await page.evaluate(() => showScreen('spiele'));
+  const knopf = page.locator('#spiele-karten .spiel-karte.locked .spielen-btn').first();
   await expect(knopf).toBeVisible();
-  const deckkraft = await knopf.evaluate(el => {
-    let o = 1;
-    for (let p = el; p; p = p.parentElement) o *= parseFloat(getComputedStyle(p).opacity);
-    return o;
-  });
-  expect(deckkraft).toBeLessThanOrEqual(0.25);
+  await expect(knopf).toBeDisabled();
+  const hintergrund = await knopf.evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(hintergrund).not.toBe('rgb(251, 191, 36)'); // nicht das Bernstein des freien Knopfs
 });
 
 test('Marathon Eintippen: der Pause-Knopf bleibt bei offener Tastatur sichtbar', async ({ page }) => {
@@ -838,7 +862,7 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
     expect(await durchsichtigeStellen(page, '#screen-mp-challenge-send')).toEqual([]);
   });
 
-  test('Ausgehende Challenges: Einträge deckend', async ({ page }) => {
+  test('Deine Herausforderungen: Einträge deckend', async ({ page }) => {
     await einloggen(page);
     await page.evaluate(() => { showScreen('mp-challenge-outgoing'); mpShowOutgoingChallenges(); });
     // Erst der echte Eintrag zählt, nicht der Platzhalter „Lade…“.
@@ -914,7 +938,7 @@ test.describe('Zurück-Knöpfe überall oben', () => {
       await expect(oben).toHaveText(new RegExp('← ' + b.text));
       const kBox = await oben.boundingBox();
       const hBox = await root.locator('h1').first().boundingBox();
-      expect(kBox.y + kBox.height).toBeLessThanOrEqual(hBox.y + 1);
+      expect(zurueckVorTitel(kBox, hBox)).toBe(true);
       // Kein weiterer Knopf mit „←“ auf dem Bildschirm.
       await expect(root.locator('button', { hasText: '←' })).toHaveCount(1);
       await oben.click();
@@ -926,7 +950,7 @@ test.describe('Zurück-Knöpfe überall oben', () => {
 // ── Menü nach der Runde oben (Marcos Wunsch, 29.11.) ────────────────────────
 
 test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
-  test('Ergebnis: „Zum Menü“ steht oben, „Nochmal spielen“ bleibt unten', async ({ page }) => {
+  test('Ergebnis: „Zurück“ steht oben, „Nochmal spielen“ bleibt unten', async ({ page }) => {
     await starte(page, 'training', 'tap');
     await page.evaluate(() => { game.sequence.length = 1; });
     await antworteFalsch(page);
@@ -934,15 +958,15 @@ test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
     const root = page.locator('#screen-results');
     const menue = root.locator('.zurueck-oben');
     await expect(menue).toHaveCount(1);
-    await expect(menue).toHaveText(/Zum Menü/);
-    await expect(root.locator('button', { hasText: 'Zum Menü' })).toHaveCount(1);
+    await expect(menue).toHaveText(/Zurück/);
+    await expect(root.locator('button', { hasText: 'Zurück' })).toHaveCount(1);
     const mBox = await menue.boundingBox();
     const heroBox = await root.locator('.results-hero').boundingBox();
     expect(mBox.y + mBox.height).toBeLessThanOrEqual(heroBox.y + 1);
     const nochmal = await root.locator('#results-again-btn').boundingBox();
     expect(nochmal.y).toBeGreaterThan(heroBox.y);
     await menue.click();
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   });
 
   test('Rangliste: „Menü“ steht oben neben „← Gruppe“, unten nur noch Aktionen', async ({ page }) => {
@@ -1130,6 +1154,7 @@ test.describe('Marathon fortsetzen: nach dem Code-Review', () => {
     await page.reload();
     await expect(page.locator('#pause-panel')).toContainText('Dein Marathon wartet');
     await expect(page.locator('#pause-panel')).toContainText('Frage 2');
+    await expect(page.locator('#pause-panel')).not.toContainText('Tippe');
   });
 
   test('Eintippen: vor „Weiter“ getippte Ziffern landen nicht im Antwortfeld', async ({ page }) => {
@@ -1179,12 +1204,12 @@ test.describe('Marathon: Später', () => {
   }
   const karte = (page) => page.locator('#marathon-wartet');
 
-  test('Nach dem App-Start: „Später“ führt zur Startseite, dort wartet der Marathon', async ({ page }) => {
+  test('Nach dem App-Start: „Später“ führt zur Einmaleins-Seite, dort wartet der Marathon', async ({ page }) => {
     await laufMitEinerAntwort(page);
     await page.reload();
     await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
     await page.click('#spaeter-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     await expect(karte(page)).toBeVisible();
     await expect(karte(page)).toContainText('Dein Marathon wartet');
     await expect(karte(page)).toContainText('Frage 2');

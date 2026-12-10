@@ -10,7 +10,8 @@
  * Issue #28 Strategie B.
  */
 
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { profilFuer } = require('./helfer/start');
 
 const API_HOST = 'https://1x1-api.marco-moebus.workers.dev';
 
@@ -19,6 +20,7 @@ const API_HOST = 'https://1x1-api.marco-moebus.workers.dev';
 function loggedInMpState(over = {}) {
   return {
     _version: 7,
+    profil: profilFuer(),
     name: 'TestUser',
     xp: 0, totalCorrect: 0, totalGames: 0, streak: 0,
     lastPlayDate: null, achievements: [],
@@ -235,7 +237,7 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
     await expect(badge).toBeVisible();
     await expect(badge).toContainText('2');
 
-    // Gruppe-Screen → Inbox-Button zeigt "Offene Challenges (2)"
+    // Gruppe-Screen → Inbox-Button zeigt "Offene Herausforderungen (2)"
     await page.evaluate(() => showScreen('mp-join'));
     await expect(page.locator('#mp-inbox-btn')).toContainText('(2)');
   });
@@ -248,6 +250,7 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
     await page.evaluate(() => {
       localStorage.setItem('henry_einmaleins', JSON.stringify({
         _version: 7, name: 'Henry-Test',
+        profil: (() => { const d = new Date(); const sj = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return { klasse: 5, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] }; })(),
         settings: { grosses1x1: false, reiheMax: {}, inputMode: 'both', rechenart: 'both' },
         mp: { enabled: false, groupCode: null, nickname: null,
               pinHash: null, token: null, pendingUploads: [],
@@ -272,6 +275,7 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
     await page.evaluate(() => {
       localStorage.setItem('henry_einmaleins', JSON.stringify({
         _version: 7, name: 'Henry-Test',
+        profil: (() => { const d = new Date(); const sj = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return { klasse: 5, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] }; })(),
         settings: { grosses1x1: false, reiheMax: {}, inputMode: 'both', rechenart: 'both' },
         mp: { enabled: false, groupCode: null, nickname: null,
               pinHash: null, token: null, pendingUploads: [],
@@ -299,6 +303,7 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
     await page.evaluate(() => {
       localStorage.setItem('henry_einmaleins', JSON.stringify({
         _version: 7, name: '',
+        profil: (() => { const d = new Date(); const sj = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return { klasse: 5, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] }; })(),
         settings: { grosses1x1: false, reiheMax: {}, inputMode: 'both', rechenart: 'both' },
         mp: { enabled: false, groupCode: null, nickname: null,
               pinHash: null, token: null, pendingUploads: [],
@@ -315,4 +320,16 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
 
     expect(await page.locator('#mp-join-nick').inputValue()).toBe('');
   });
+});
+
+test('Rangliste offline ohne gespielte Runde: kein „null“ und keine Ergebnis-Meldung', async ({ page, context }) => {
+  await page.route(/\/api\/challenges\/pending$/, route =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) }));
+  await loginMocked(page);
+  await context.setOffline(true);
+  await page.evaluate(() => mpShowLeaderboard(null));
+  await expect(page.locator('#mp-leaderboard-body')).toContainText('Offline');
+  await expect(page.locator('#screen-mp-leaderboard')).not.toContainText('null');
+  await expect(page.locator('#mp-leaderboard-offline')).toHaveText('');
+  await context.setOffline(false);
 });

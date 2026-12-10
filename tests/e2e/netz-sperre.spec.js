@@ -1,6 +1,6 @@
 // Der Standardlauf darf nur localhost erreichen. Sonst landet ein vergessener
 // Mock still im Produktions-Backend (siehe multiplayer.mocked.spec.js).
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 test.skip(!!process.env.PW_PROD, 'Mit PW_PROD=1 ist das Netz bewusst offen.');
 

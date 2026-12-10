@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 14;
+var STATE_VERSION = 17;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -63,7 +63,7 @@ function defaultState() {
            highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
-           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult' },
+           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: null },
            trainingConfig: { rechenart: 'mult', reihen: [], alleReihen: false },
            turnierConfig: { rechenart: 'mult' },
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
@@ -80,7 +80,16 @@ function defaultState() {
            knobel: { tagesXp: { datum: null, xp: 0 }, stufe: { mauer: 1, kaefige: 1 } },
            jnr: { v: 1, levels: {}, lastLevel: null, funkenTotal: 0, xpAwarded: {},
                   options: { steuerung: 'standard', mathe: 'ziel', farbhilfe: true, musik: true },
-                  tutorialGesehen: false } };
+                  tutorialGesehen: false },
+           // v16: Klassenstufen-Profil (#37, profil-logic.js) und Stand der Plus/Minus-Trainer
+           profil: defaultProfil(), pm: defaultPM() };
+}
+
+function defaultProfil() {
+  return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
+}
+function defaultPM() {
+  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 } };
 }
 
 var STATE_MIGRATIONS = [
@@ -226,6 +235,27 @@ var STATE_MIGRATIONS = [
       alt.sort((a, b) => b.score - a.score);
       s.highScores.marathonListe = alt.slice(0, 5);
     }
+    return s;
+  },
+  // v14 → v15: Blitz-Option „Aufgabe verdecken“ (#47), standardmäßig aus.
+  (s) => {
+    if (s.blitzConfig && s.blitzConfig.verdecken === undefined) s.blitzConfig.verdecken = 0;
+    return s;
+  },
+  // v15 → v16: Klassenstufen-Profil (klasse null löst die Klassenfrage aus) und Plus/Minus-Stand.
+  // Wer das große 1×1 schon eingeschaltet hatte, behält es als freigeschalteten Zusatz.
+  (s) => {
+    if (!s.profil) {
+      s.profil = defaultProfil();
+      if (s.settings && s.settings.grosses1x1) s.profil.zusatz = ['grosses1x1'];
+    }
+    if (!s.pm) s.pm = defaultPM();
+    return s;
+  },
+  // v16 → v17: Blitz verdeckt die Aufgabe jetzt standardmäßig (Marco, 08.12.2026). Das alte „Aus“
+  // war nur die Vorgabe aus v15 (2.14 kam nie in den Betrieb), also gilt nun der Standard der Klasse.
+  (s) => {
+    if (s.blitzConfig && (s.blitzConfig.verdecken === 0 || s.blitzConfig.verdecken === undefined)) s.blitzConfig.verdecken = null;
     return s;
   },
 ];
@@ -819,6 +849,22 @@ function resetActiveChallengeState(state) {
   });
 }
 
+// #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
+// Ohne eigene Wahl (null) gilt der Standard: 1 s, in Klasse 1 2 s (Marco, 08.12.2026).
+var VERDECK_STUFEN = [0, 500, 1000, 2000];
+function standardVerdeckZeit(klasse) { return klasse === 1 ? 2000 : 1000; }
+function verdeckZeit(cfg, klasse) {
+  const ms = cfg ? cfg.verdecken : null;
+  return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse);
+}
+
+// #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
+// Eine Blitz-Runde ohne Antwort ist nicht „geübt“ und zählt nicht für Serie und Spielzähler.
+function rundeHatAntworten(game) {
+  if (!game) return false;
+  return (game.correct || 0) + (game.wrong || 0) > 0;
+}
+
 // Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
 // Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
 // wo eine 0-Punkte-Challenge an den Gegner ginge.
@@ -889,6 +935,8 @@ function blitzZeitStufe(sekunden) {
 
 // Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
 function loesungsText(q) {
+  // Lückenaufgabe (Plus/Minus P2): das Kästchen ist die gesuchte Zahl.
+  if (String(q.display).includes('□')) return String(q.display).replace('□', String(q.ans));
   const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
   return `${ohneFrage} ${q.ans}`;
 }
@@ -899,12 +947,22 @@ function loesungsText(q) {
 var MARATHON_SICHERUNG_VERSION = 1;
 var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarned', 'qCount'];
 
-function marathonSicherung(game) {
+// Eigener Speicherplatz je Bereich (Marco, 10.12.2026): je ein Einmaleins-, Plus- und
+// Minus-Marathon kann offen sein. Das Einmaleins behält den alten Schlüssel.
+var MARATHON_BEREICHE = ['einmaleins', 'plus', 'minus'];
+function marathonSchluessel(bereich) {
+  return bereich === 'plus' || bereich === 'minus' ? 'henry_marathon_' + bereich : 'henry_marathon';
+}
+
+function marathonSicherung(game, jetzt) {
   if (!game || game.mode !== 'turnier' || !game.active) return null;
   // 0 Leben nur nach der letzten (gewerteten) Antwort: Das Ergebnis steht noch aus und
   // wird beim nächsten Start nachgeholt, damit die XP der Runde nicht verloren gehen.
   if (!(game.lives > 0) && !(game.lives === 0 && game.answered)) return null;
-  const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart };
+  const bereich = MARATHON_BEREICHE.indexOf(game.bereich) >= 0 ? game.bereich : 'einmaleins';
+  const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart,
+              bereich, pakete: bereich === 'einmaleins' ? null : (game.pakete || []).slice(),
+              gesichertUm: Number.isFinite(jetzt) ? jetzt : Date.now() };
   MARATHON_ZAHLEN.forEach(k => { s[k] = game[k]; });
   s.lives = game.lives;
   s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
@@ -919,7 +977,15 @@ function marathonWiederherstellen(s) {
   if (!Number.isInteger(s.lives) || s.lives < 0 || s.lives > 3) return null;
   if (s.lives === 0 && s.q != null) return null;
   if (s.inputType !== 'tap' && s.inputType !== 'type') return null;
-  if (['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0) return null;
+  const bereich = s.bereich == null ? 'einmaleins' : s.bereich;
+  if (MARATHON_BEREICHE.indexOf(bereich) < 0) return null;
+  if (bereich === 'einmaleins' ? ['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0 : s.rechenart !== bereich) return null;
+  let pakete = null;
+  if (bereich !== 'einmaleins') {
+    if (!Array.isArray(s.pakete) || !s.pakete.length || !s.pakete.every(p => typeof p === 'string')) return null;
+    pakete = s.pakete.slice();
+  }
+  if (s.gesichertUm != null && !Number.isFinite(s.gesichertUm)) return null;
   const fehler = s.ersterFehlerNach;
   if (fehler != null && !(Number.isInteger(fehler) && fehler >= 0)) return null;
   let q = null;
@@ -930,7 +996,7 @@ function marathonWiederherstellen(s) {
     if (!ok) return null;
     q = f;
   }
-  const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {},
+  const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {}, bereich, pakete,
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
                  rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
                  // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
@@ -938,6 +1004,18 @@ function marathonWiederherstellen(s) {
                  ersterFehlerNach: fehler != null ? fehler : (s.wrong > 0 ? 0 : null) };
   MARATHON_ZAHLEN.forEach(k => { game[k] = s[k]; });
   return game;
+}
+
+// Von mehreren Speicherplätzen den zuletzt gesicherten gültigen (optional gefiltert, bekommt die
+// wiederhergestellte Runde). Alte Sicherungen ohne Zeitpunkt zählen als älteste.
+function neuesteMarathonSicherung(liste, filter) {
+  let beste = null;
+  (liste || []).forEach(function (s) {
+    const g = marathonWiederherstellen(s);
+    if (!g || (filter && !filter(g))) return;
+    if (!beste || (s.gesichertUm || 0) > (beste.gesichertUm || 0)) beste = s;
+  });
+  return beste;
 }
 
 // Beim App-Start den Marathon sofort (pausiert) öffnen? Nicht nach „Später“; dann wartet er
@@ -1025,7 +1103,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { defaultProfil, defaultPM, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
@@ -1046,7 +1124,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

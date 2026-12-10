@@ -30,6 +30,7 @@ npm run test:e2e       # Playwright, localhost only (own http.server on port 808
 - The default E2E run reaches only localhost: `playwright.config.js` sends every other host to a closed proxy port, and `tests/e2e/netz-sperre.spec.js` checks that. `multiplayer.mocked.spec.js` uses `page.route` mocks.
 - `tests/e2e/multiplayer.spec.js` writes to the real multiplayer backend and is skipped by default. Run it only on purpose and always with the file filter: `PW_PROD=1 npx playwright test multiplayer.spec` (without the filter the whole suite runs without the host lock).
 - New features and bug fixes are developed test-first (red test, then the fix).
+- E2E specs import `test` and `expect` from `./fixtures`, not from `@playwright/test`. The fixture makes the trainer's "Auto" background show the day theme in every run, because the kids mostly play by day and the nightly run on the Mini would otherwise test only the night theme. `PW_THEMA=nacht` or `PW_THEMA=dino` runs the suite in another theme; specs that test the real clock switch set `test.use({ autoThema: null })`.
 
 ## Browser compatibility
 

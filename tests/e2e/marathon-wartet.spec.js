@@ -2,7 +2,8 @@
  * Wartender Marathon nach „Später“: Hinweis im Marathon-Startdialog und kein Durcheinander
  * durch die alte Rückmelde-Verzögerung (Review-Befunde, 29.11.).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -16,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
 });
@@ -23,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 const LOS = '#turnier-modal button:has-text("Los geht")';
 
 async function marathonMitAntwortUndSpaeter(page) {
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click(LOS);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
   const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
@@ -32,13 +34,14 @@ async function marathonMitAntwortUndSpaeter(page) {
   const display = await page.evaluate(() => game.q.display);
   await page.click('#pause-btn');
   await page.click('#spaeter-btn');
-  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  // „Später“ führt eine Ebene hoch, zur Einmaleins-Seite (Marco, 09.12.2026).
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   return display;
 }
 
 test('Marathon-Dialog: wartet ein Lauf, steht ein Hinweis mit Fragenzahl und „Weiterspielen“ da', async ({ page }) => {
   await marathonMitAntwortUndSpaeter(page);
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   const hinweis = page.locator('#turnier-wartet');
   await expect(hinweis).toBeVisible();
   await expect(hinweis).toContainText('Dein Marathon wartet');
@@ -47,7 +50,7 @@ test('Marathon-Dialog: wartet ein Lauf, steht ein Hinweis mit Fragenzahl und „
 
 test('Marathon-Dialog: „Weiterspielen“ setzt den wartenden Lauf fort', async ({ page }) => {
   const display = await marathonMitAntwortUndSpaeter(page);
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click('#turnier-weiter-btn');
   await expect(page.locator('#turnier-modal')).not.toHaveClass(/active/);
   await expect(page.locator('#screen-game')).not.toHaveClass(/pausiert/);
@@ -57,21 +60,21 @@ test('Marathon-Dialog: „Weiterspielen“ setzt den wartenden Lauf fort', async
 
 test('Marathon-Dialog: „Los geht\'s“ beginnt bewusst neu', async ({ page }) => {
   await marathonMitAntwortUndSpaeter(page);
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click(LOS);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
   expect(await page.evaluate(() => ({ correct: game.correct, qCount: game.qCount }))).toEqual({ correct: 0, qCount: 0 });
 });
 
 test('Marathon-Dialog ohne wartenden Lauf: kein Hinweis', async ({ page }) => {
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await expect(page.locator(LOS)).toBeVisible();
   await expect(page.locator('#turnier-wartet')).toBeHidden();
 });
 
 for (const weg of ['spaeter', 'beenden']) {
   test(`Neues Spiel direkt nach ${weg === 'spaeter' ? '„Später“' : '„Runde beenden“'} in der Rückmeldephase: die erste Aufgabe bleibt stehen`, async ({ page }) => {
-    await page.click('.mode-card.turnier');
+    await zuModus(page, 'turnier');
     await page.click(LOS);
     await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
     const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
@@ -91,7 +94,7 @@ for (const weg of ['spaeter', 'beenden']) {
 }
 
 test('„Später“ in der Rückmeldephase und sofort „Weiterspielen“: keine Aufgabe wird übersprungen', async ({ page }) => {
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click(LOS);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
   await page.evaluate(() => {
@@ -107,7 +110,7 @@ test('„Später“ in der Rückmeldephase und sofort „Weiterspielen“: keine
 
 test('Neuer Marathon ersetzt den wartenden auch im Speicher', async ({ page }) => {
   await marathonMitAntwortUndSpaeter(page);
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click(LOS);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_marathon')));
@@ -117,7 +120,7 @@ test('Neuer Marathon ersetzt den wartenden auch im Speicher', async ({ page }) =
 test('Training dazwischen: der Marathon wartet weiter', async ({ page }) => {
   await marathonMitAntwortUndSpaeter(page);
   await page.evaluate(() => { state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; saveState(); });
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await page.click('#start-training-btn');
   await page.click('#runde-beenden-btn');
   await expect(page.locator('#marathon-wartet')).toBeVisible();

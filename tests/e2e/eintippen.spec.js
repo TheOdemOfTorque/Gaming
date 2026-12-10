@@ -12,7 +12,8 @@
  * - `game` ist eine let-Variable des klassischen Skripts und in page.evaluate erreichbar.
  * - Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const FELD = 'type-answer-input';
 const HALTER = 'tastatur-halter';
@@ -39,6 +40,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
 });
 
@@ -58,7 +60,7 @@ async function einstellen(page, inputMode) {
 
 // Öffnet den Start-Dialog des Modus, der Start-Knopf ist danach sichtbar.
 async function oeffneStartDialog(page, modus) {
-  await page.click(modus.karte);
+  await zuKarte(page, modus.karte);
   await expect(page.locator(modus.start)).toBeVisible();
 }
 
@@ -386,7 +388,7 @@ test.describe('F5 Fokus endet mit der Runde', () => {
     // von selbst auf den Knopf, auf dem iPhone geschieht das nicht.
     const fokus = await klickUndFokus(page.locator('#runde-beenden-btn'));
     expect(fokus).not.toBe(FELD);
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     expect(await blurProtokoll(page)).toEqual([true]);
   });
 
@@ -653,7 +655,7 @@ test.describe('F6c Eigenschaften des Hilfsfelds', () => {
   test('F6c: Bekommt das Hilfsfeld erneut den Fokus, ist sein Wert leer, auch wenn in der Wartezeit getippt wurde', async ({ page }) => {
     await tippeInWartezeit(page);
     await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     // Zweiter Blitz-Start: Das Hilfsfeld bekommt im Klick wieder den Fokus. Die Abfrage wird
     // jetzt sofort beantwortet, die Prüfung liegt aber noch im selben Seitenaufruf wie der Klick.
     await oeffneStartDialog(page, BLITZ);

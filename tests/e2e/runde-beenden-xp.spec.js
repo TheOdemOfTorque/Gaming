@@ -2,7 +2,8 @@
  * „Runde beenden“ im Marathon gibt die Hälfte der verdienten XP (Marcos Entscheidung, 29.11.).
  * Blitz und Training bleiben wie bisher (keine XP beim Beenden).
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -16,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate(() => {
     state.settings.inputMode = 'tap';
@@ -28,7 +30,7 @@ const KARTE = { marathon: '.mode-card.turnier', blitz: '.mode-card.blitz', train
 const START = { marathon: '#turnier-modal button:has-text("Los geht")', blitz: '#blitz-start-btn', training: '#start-training-btn' };
 
 async function starte(page, modus) {
-  await page.click(KARTE[modus]);
+  await zuKarte(page, KARTE[modus]);
   await page.click(START[modus]);
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
 }
@@ -47,7 +49,7 @@ test('Marathon: „Runde beenden“ gibt die Hälfte der verdienten XP und sagt 
   const { vorher, runde } = await page.evaluate(() => ({ vorher: state.xp, runde: game.xpEarned }));
   expect(runde).toBeGreaterThan(1);
   await page.click('#runde-beenden-btn');
-  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   const nachher = await page.evaluate(() => state.xp);
   expect(nachher).toBe(vorher + Math.floor(runde / 2));
   // Gezielt der Hinweis (Toast), nicht die schwebenden „+N XP“ der einzelnen Antworten.

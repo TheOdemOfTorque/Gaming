@@ -2,7 +2,8 @@
  * Befunde der UI-Prüfung (01.12.2026), freigegeben von Marco: Punkte 1 bis 5, Trophäe
  * „Alle Reihen trainiert“ und „Punkte“ oben links im Spiel entfernen.
  */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 
 const HOST = 'https://1x1-api.marco-moebus.workers.dev';
 const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
@@ -20,6 +21,7 @@ test.beforeEach(async ({ page }) => {
   if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
+    await klasseWaehlen(page);
   }
   await page.evaluate(() => {
     state.settings.inputMode = 'tap';
@@ -105,7 +107,7 @@ const MODI = [
 for (const m of MODI) {
   test(`4: ${m.name}: „Abbrechen“ im Antwortart-Dialog führt zurück zum Modus-Dialog, ohne Spiel`, async ({ page }) => {
     await page.evaluate(() => { state.settings.inputMode = 'both'; saveState(); });
-    await page.click(m.karte);
+    await zuKarte(page, m.karte);
     await page.click(m.start);
     await expect(page.locator('#input-type-modal')).toHaveClass(/active/);
     await page.click('#input-type-modal button:has-text("Abbrechen")');
@@ -117,7 +119,7 @@ for (const m of MODI) {
 
 test('4: Tippen außerhalb schließt den Antwortart-Dialog wie die anderen Dialoge', async ({ page }) => {
   await page.evaluate(() => { state.settings.inputMode = 'both'; saveState(); });
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await page.click('#start-training-btn');
   await expect(page.locator('#input-type-modal')).toHaveClass(/active/);
   await page.locator('#input-type-modal').click({ position: { x: 10, y: 10 } });
@@ -167,7 +169,7 @@ async function marathonVerlieren(page) {
 
 test('5: Die ersten 10 Marathon-Aufgaben ohne Fehler bringen „Perfekter Marathon“', async ({ page }) => {
   test.setTimeout(60_000); // 11 Antworten mit Rückmeldephasen
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
   await marathonRichtig(page, 10);
   await marathonVerlieren(page);
@@ -179,7 +181,7 @@ test('5: Die ersten 10 Marathon-Aufgaben ohne Fehler bringen „Perfekter Marath
 
 test('5: Ein Fehler vor der zehnten Aufgabe bringt die Trophäe nicht', async ({ page }) => {
   test.setTimeout(60_000); // 13 Antworten mit Rückmeldephasen
-  await page.click('.mode-card.turnier');
+  await zuModus(page, 'turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
   await marathonRichtig(page, 3);
   const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
@@ -194,7 +196,7 @@ test('5: Ein Fehler vor der zehnten Aufgabe bringt die Trophäe nicht', async ({
 
 async function kurzesTrainingAlle(page) {
   await page.evaluate(() => { state.trainingConfig.reihen = []; state.trainingConfig.alleReihen = true; saveState(); });
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await page.click('#start-training-btn');
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
   await page.evaluate(() => { game.sequence.length = 1; });
@@ -222,7 +224,7 @@ test('Trophäe „Alle Reihen trainiert“: wenn jede Aufgabe aller Reihen geüb
 // ── 7. „Punkte“ oben links im Spiel ist weg ────────────────────────────────────
 
 test('7: Im Spiel steht oben links nur die XP-Anzeige, kein „Punkte“', async ({ page }) => {
-  await page.click('.mode-card.training');
+  await zuModus(page, 'training');
   await page.click('#start-training-btn');
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect(page.locator('#game-xp-live')).toBeVisible();

@@ -33,3 +33,14 @@ describe('loesungsText (#44): ganze Aufgabe mit richtigem Ergebnis', () => {
     expect(loesungsText({ display: '3 × 4 =', ans: 12 })).toBe('3 × 4 = 12');
   });
 });
+
+describe('loesungsText bei Lückenaufgaben (Plus/Minus P2)', () => {
+  const { loesungsText: lt } = require('../../1x1-trainer/logic.js');
+  test('Kästchen wird durch die Lösung ersetzt', () => {
+    expect(lt({ display: '6 + □ = 10', ans: 4 })).toBe('6 + 4 = 10');
+    expect(lt({ display: '9 − □ = 3', ans: 6 })).toBe('9 − 6 = 3');
+  });
+  test('normale Plus-Aufgabe', () => {
+    expect(lt({ display: '8 + 5 = ?', ans: 13 })).toBe('8 + 5 = 13');
+  });
+});
