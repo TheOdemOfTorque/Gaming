@@ -14,7 +14,7 @@ async function klasseWaehlen(page, klasse = 5) {
 // Leerer Spielstand, Name, Klasse. Endet auf der Startseite.
 async function frischerStart(page, { klasse = 5, name = 'Test', url = '/1x1-trainer/' } = {}) {
   await page.goto(url);
-  await page.evaluate(() => { localStorage.removeItem('henry_einmaleins'); localStorage.removeItem('henry_marathon'); });
+  await page.evaluate(() => { localStorage.removeItem('henry_einmaleins'); localStorage.removeItem('henry_marathon'); localStorage.removeItem('henry_marathon_plus'); localStorage.removeItem('henry_marathon_minus'); });
   await page.reload();
   const nameInput = page.locator('#name-input');
   if (await nameInput.isVisible({ timeout: 1500 }).catch(() => false)) {

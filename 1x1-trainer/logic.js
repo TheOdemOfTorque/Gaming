@@ -89,7 +89,7 @@ function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 function defaultPM() {
-  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0 } };
+  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 } };
 }
 
 var STATE_MIGRATIONS = [
@@ -947,12 +947,22 @@ function loesungsText(q) {
 var MARATHON_SICHERUNG_VERSION = 1;
 var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarned', 'qCount'];
 
-function marathonSicherung(game) {
+// Eigener Speicherplatz je Bereich (Marco, 10.12.2026): je ein Einmaleins-, Plus- und
+// Minus-Marathon kann offen sein. Das Einmaleins behält den alten Schlüssel.
+var MARATHON_BEREICHE = ['einmaleins', 'plus', 'minus'];
+function marathonSchluessel(bereich) {
+  return bereich === 'plus' || bereich === 'minus' ? 'henry_marathon_' + bereich : 'henry_marathon';
+}
+
+function marathonSicherung(game, jetzt) {
   if (!game || game.mode !== 'turnier' || !game.active) return null;
   // 0 Leben nur nach der letzten (gewerteten) Antwort: Das Ergebnis steht noch aus und
   // wird beim nächsten Start nachgeholt, damit die XP der Runde nicht verloren gehen.
   if (!(game.lives > 0) && !(game.lives === 0 && game.answered)) return null;
-  const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart };
+  const bereich = MARATHON_BEREICHE.indexOf(game.bereich) >= 0 ? game.bereich : 'einmaleins';
+  const s = { v: MARATHON_SICHERUNG_VERSION, mode: 'turnier', inputType: game.inputType, rechenart: game.rechenart,
+              bereich, pakete: bereich === 'einmaleins' ? null : (game.pakete || []).slice(),
+              gesichertUm: Number.isFinite(jetzt) ? jetzt : Date.now() };
   MARATHON_ZAHLEN.forEach(k => { s[k] = game[k]; });
   s.lives = game.lives;
   s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
@@ -967,7 +977,15 @@ function marathonWiederherstellen(s) {
   if (!Number.isInteger(s.lives) || s.lives < 0 || s.lives > 3) return null;
   if (s.lives === 0 && s.q != null) return null;
   if (s.inputType !== 'tap' && s.inputType !== 'type') return null;
-  if (['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0) return null;
+  const bereich = s.bereich == null ? 'einmaleins' : s.bereich;
+  if (MARATHON_BEREICHE.indexOf(bereich) < 0) return null;
+  if (bereich === 'einmaleins' ? ['mult', 'div', 'gemischt'].indexOf(s.rechenart) < 0 : s.rechenart !== bereich) return null;
+  let pakete = null;
+  if (bereich !== 'einmaleins') {
+    if (!Array.isArray(s.pakete) || !s.pakete.length || !s.pakete.every(p => typeof p === 'string')) return null;
+    pakete = s.pakete.slice();
+  }
+  if (s.gesichertUm != null && !Number.isFinite(s.gesichertUm)) return null;
   const fehler = s.ersterFehlerNach;
   if (fehler != null && !(Number.isInteger(fehler) && fehler >= 0)) return null;
   let q = null;
@@ -978,7 +996,7 @@ function marathonWiederherstellen(s) {
     if (!ok) return null;
     q = f;
   }
-  const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {},
+  const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {}, bereich, pakete,
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
                  rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
                  // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
@@ -986,6 +1004,18 @@ function marathonWiederherstellen(s) {
                  ersterFehlerNach: fehler != null ? fehler : (s.wrong > 0 ? 0 : null) };
   MARATHON_ZAHLEN.forEach(k => { game[k] = s[k]; });
   return game;
+}
+
+// Von mehreren Speicherplätzen den zuletzt gesicherten gültigen (optional gefiltert, bekommt die
+// wiederhergestellte Runde). Alte Sicherungen ohne Zeitpunkt zählen als älteste.
+function neuesteMarathonSicherung(liste, filter) {
+  let beste = null;
+  (liste || []).forEach(function (s) {
+    const g = marathonWiederherstellen(s);
+    if (!g || (filter && !filter(g))) return;
+    if (!beste || (s.gesichertUm || 0) > (beste.gesichertUm || 0)) beste = s;
+  });
+  return beste;
 }
 
 // Beim App-Start den Marathon sofort (pausiert) öffnen? Nicht nach „Später“; dann wartet er
@@ -1094,7 +1124,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

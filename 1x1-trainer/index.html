@@ -554,6 +554,7 @@
     .marathon-wartet-stand { font-size: 0.9rem; text-align: center; color: var(--text); white-space: nowrap; margin-top: -6px; }
     .marathon-wartet-btn { background: linear-gradient(135deg, #3B82F6, #1D4ED8); box-shadow: none; }
     .turnier-wartet { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(59,130,246,0.6); background: rgba(59,130,246,0.12); }
+    .pm-wartet { border-color: var(--pm-farbe); background: transparent; }
     .turnier-wartet-hinweis { font-size: 0.78rem; text-align: center; color: var(--text2); }
     .rekorde-titel { align-self: flex-start; font-size: 1.05rem; font-weight: 800; margin: 14px 0 8px; }
     /* ── Spielbildschirm bei offener Bildschirmtastatur (Gerätecheck 02.12.) ──
@@ -968,6 +969,10 @@
       <span class="mode-name">Blitz</span>
       <span class="mode-desc">60 Sekunden</span>
       <span class="modus-rekord" id="pm-rekord"></span>
+    </button>
+    <button class="mode-card pm-marathon modus-breit" onclick="zeigePMPicker('turnier')">
+      <svg class="modus-symbol" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="3.8" r="2"/><path d="M11 8.5l2.5 5.5-4.5 1.5-.5 6"/><path d="M13.5 14l2.5 4h5"/><path d="M4 9l3 2.5 4-3 4.5.5 2.5 3"/></svg>
+      <span class="modus-text"><span class="mode-name">Marathon</span><span class="mode-desc">Wie weit kommst du?</span><span class="modus-rekord" id="pm-marathon-rekord"></span></span>
     </button>
   </div>
 </div>
@@ -1432,6 +1437,12 @@
 <div class="modal-overlay" id="pm-modal">
   <div class="modal-sheet">
     <div class="modal-title" id="pm-modal-titel">Welche Aufgaben möchtest du üben?</div>
+    <div class="turnier-wartet pm-wartet" id="pm-wartet" style="display:none">
+      <div class="marathon-wartet-text">🏃 Dein Marathon wartet</div>
+      <div class="marathon-wartet-stand" id="pm-wartet-stand"></div>
+      <button class="btn btn-primary marathon-wartet-btn" id="pm-weiter-btn" onclick="schliessePMPicker(); marathonWeiterspielen(_pmBereich)">▶ Weiterspielen</button>
+      <div class="turnier-wartet-hinweis">„Marathon starten“ beginnt einen neuen Marathon.</div>
+    </div>
     <div class="paket-liste" id="pm-pakete"></div>
     <details id="pm-mehr"><summary>Mehr Aufgaben</summary><div class="paket-liste" id="pm-pakete-mehr"></div></details>
     <div id="pm-verdecken-wrap" hidden>
@@ -1522,7 +1533,7 @@
     <div class="turnier-wartet" id="turnier-wartet" style="display:none">
       <div class="marathon-wartet-text">🏃 Dein Marathon wartet</div>
       <div class="marathon-wartet-stand" id="turnier-wartet-stand"></div>
-      <button class="btn btn-primary marathon-wartet-btn" id="turnier-weiter-btn" onclick="closeTurnierModal(); marathonWeiterspielen()">▶ Weiterspielen</button>
+      <button class="btn btn-primary marathon-wartet-btn" id="turnier-weiter-btn" onclick="closeTurnierModal(); marathonWeiterspielen('einmaleins')">▶ Weiterspielen</button>
       <div class="turnier-wartet-hinweis">„Los geht's“ beginnt einen neuen Marathon.</div>
     </div>
     <div id="turnier-rechenart-wrap">
@@ -1692,9 +1703,9 @@ const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases 
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
   { version: '2.15', date: '2026-12-08', entries: [
-    '🆕 Sag uns deine Klasse, dann passen die Aufgaben',
+    '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
     '🦸 Neuer Name: Rechenheld!',
-    '🆕 Plus und Minus üben, beim Knobeln auch Plus-Pyramiden',
+    '🆕 Plus und Minus: Training, Blitz und Marathon',
     '⚡ Neue Startseite, Spiele auf eigener Seite',
     '🎨 Neue Farben und Hintergründe: Tag, Nacht, Dino',
   ]},
@@ -2941,7 +2952,7 @@ function resetAll() {
   if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.')) return;
   state = defaultState();
   trainedSet = new Set();
-  loescheMarathon();
+  MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
   saveState();
   themaAnwenden();
   showScreen('name');
@@ -3054,7 +3065,10 @@ function oeffnePM(bereich) {
   document.getElementById('pm-titel').textContent = PM_NAMEN[bereich];
   const rekord = state.pm[bereich].blitzRekord || 0;
   document.getElementById('pm-rekord').textContent = rekord > 0 ? `🏆 Rekord: ${rekord}` : '';
+  const mRekord = state.pm[bereich].marathonRekord || 0;
+  document.getElementById('pm-marathon-rekord').textContent = mRekord > 0 ? `🏆 Rekord: ${mRekord}` : '';
   showScreen('pm');
+  zeigeWartendenMarathon();
 }
 
 function pmVoreinstellung(bereich) {
@@ -3103,8 +3117,14 @@ function zeigePMPicker(modus) {
   const modal = document.getElementById('pm-modal');
   modal.style.setProperty('--pm-farbe', _pmBereich === 'plus' ? 'var(--plus)' : 'var(--minus)');
   document.getElementById('pm-modal-titel').textContent = modus === 'blitz'
-    ? `⚡ ${PM_NAMEN[_pmBereich]}-Blitz: welche Aufgaben?` : `📚 ${PM_NAMEN[_pmBereich]}: welche Aufgaben möchtest du üben?`;
-  document.getElementById('pm-start').textContent = modus === 'blitz' ? '⚡ Blitz starten' : "▶ Los geht's!";
+    ? `⚡ ${PM_NAMEN[_pmBereich]}-Blitz: welche Aufgaben?`
+    : modus === 'turnier' ? `🏃 ${PM_NAMEN[_pmBereich]}-Marathon: welche Aufgaben?`
+    : `📚 ${PM_NAMEN[_pmBereich]}: welche Aufgaben möchtest du üben?`;
+  document.getElementById('pm-start').textContent = modus === 'blitz' ? '⚡ Blitz starten'
+    : modus === 'turnier' ? '🏃 Marathon starten' : "▶ Los geht's!";
+  const wartet = modus === 'turnier' ? marathonWiederherstellen(leseMarathonSicherung(_pmBereich)) : null;
+  document.getElementById('pm-wartet').style.display = wartet && wartet.lives > 0 ? '' : 'none';
+  if (wartet && wartet.lives > 0) document.getElementById('pm-wartet-stand').textContent = marathonStandText(wartet);
   _pmOben = [];
   pmObenSetzen();
   document.getElementById('pm-mehr').open = false;
@@ -3679,7 +3699,7 @@ document.getElementById('blitz-modal').addEventListener('click', function(e) {
 // ── TURNIER-PICKER ─────────────────────────────────────────
 function showTurnierPicker() {
   const cfg = state.turnierConfig;
-  const wartet = marathonWiederherstellen(leseMarathonSicherung());
+  const wartet = marathonWiederherstellen(leseMarathonSicherung('einmaleins'));
   document.getElementById('turnier-wartet').style.display = wartet && wartet.lives > 0 ? '' : 'none';
   if (wartet && wartet.lives > 0)
     document.getElementById('turnier-wartet-stand').textContent = `Frage ${wartet.qCount + 1} · ${'❤️'.repeat(wartet.lives)}`;
@@ -3844,7 +3864,7 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   stoppeWeiterTimer();
   // Ein neuer Marathon ersetzt einen wartenden (er sichert sich gleich selbst); andere Spiele
   // lassen ihn stehen, er wartet auf der Startseite.
-  if (mode === 'turnier') loescheMarathon();
+  if (mode === 'turnier') loescheMarathon(bereich);
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   // Training-Modus: reihen muss ein Array sein. Fallback: scalar → [scalar] (BC für ggf. übersehene Callsites).
   if (!pm && mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
@@ -3901,7 +3921,7 @@ function richteSpielAnzeigeEin(mode, reihen) {
   document.getElementById('spiel-fortschritt-balken').style.width = '0%';
   if (pm) {
     document.getElementById('game-mode-label').textContent =
-      `${PM_ZEICHEN[game.bereich]} ${PM_NAMEN[game.bereich]} · ${mode === 'blitz' ? '⚡ Blitz' : '📚 Training'}`;
+      `${PM_ZEICHEN[game.bereich]} ${PM_NAMEN[game.bereich]} · ${{ blitz: '⚡ Blitz', turnier: '🏃 Marathon' }[mode] || '📚 Training'}`;
   } else {
     const rechenartSuffix = ' · ' + rechenartLabels[game.rechenart];
     const reihenLabel = mode === 'training' ? formatReihenLabel(reihen, state.settings) : '';
@@ -3956,39 +3976,60 @@ if (window.visualViewport) {
 // ── MARATHON SICHERN UND FORTSETZEN ────────────────────
 // marathonSicherung/marathonWiederherstellen in logic.js. Eigener Schlüssel, damit der
 // Spielstand (henry_einmaleins) und seine Migrationen unberührt bleiben.
-const MARATHON_SCHLUESSEL = 'henry_marathon';
+// Je Bereich ein eigener Speicherplatz (marathonSchluessel in logic.js, Marco 10.12.2026).
+// MARATHON_BEREICHE kommt aus logic.js
+function spielBereich() { return (game && game.bereich) || 'einmaleins'; }
 
 function sichereMarathon() {
+  const k = marathonSchluessel(spielBereich());
   const s = marathonSicherung(game);
   try {
-    if (s) localStorage.setItem(MARATHON_SCHLUESSEL, JSON.stringify(s));
-    else localStorage.removeItem(MARATHON_SCHLUESSEL);
+    if (s) localStorage.setItem(k, JSON.stringify(s));
+    else localStorage.removeItem(k);
   } catch {}
 }
 
-function loescheMarathon() {
-  try { localStorage.removeItem(MARATHON_SCHLUESSEL); } catch {}
+function loescheMarathon(bereich = spielBereich()) {
+  try { localStorage.removeItem(marathonSchluessel(bereich)); } catch {}
 }
 
-// Liest die Sicherung; eine ungültige wird weggeräumt. Liefert das rohe Objekt oder null.
-function leseMarathonSicherung() {
+// Liest die Sicherung eines Bereichs; eine ungültige wird weggeräumt. Liefert das rohe Objekt oder null.
+function leseMarathonSicherung(bereich = 'einmaleins') {
   let roh = null, s = null;
-  try { roh = localStorage.getItem(MARATHON_SCHLUESSEL); s = JSON.parse(roh); } catch {}
-  if (roh !== null && !marathonWiederherstellen(s)) { loescheMarathon(); return null; }
+  try { roh = localStorage.getItem(marathonSchluessel(bereich)); s = JSON.parse(roh); } catch {}
+  if (roh !== null && !marathonWiederherstellen(s)) { loescheMarathon(bereich); return null; }
   return s;
+}
+function alleMarathonSicherungen() { return MARATHON_BEREICHE.map(b => leseMarathonSicherung(b)); }
+
+// „Frage 3 · ❤️❤️“, bei Plus und Minus mit dem Bereich davor
+function marathonStandText(g) {
+  const stand = `Frage ${g.qCount + 1} · ${'❤️'.repeat(g.lives)}`;
+  return g.bereich === 'plus' || g.bereich === 'minus' ? `${PM_NAMEN[g.bereich]} · ${stand}` : stand;
 }
 
 // Karte „Dein Marathon wartet“ auf der Startseite und auf der Einmaleins-Seite, wohin „Später“ führt.
 // Es gibt die Karte nur einmal; sie wandert auf die Seite, die gerade offen ist.
+// Auf einer Bereichsseite der Marathon dieses Bereichs, auf der Startseite der zuletzt gesicherte.
 function zeigeWartendenMarathon() {
   const karte = document.getElementById('marathon-wartet');
-  const ziel = document.getElementById('screen-einmaleins').classList.contains('active')
-    ? document.querySelector('#screen-einmaleins .modus-raster')
-    : document.querySelector('#screen-home .level-card');
+  const aktiv = id => document.getElementById(id).classList.contains('active');
+  let ziel, s;
+  if (aktiv('screen-einmaleins')) {
+    ziel = document.querySelector('#screen-einmaleins .modus-raster');
+    s = leseMarathonSicherung('einmaleins');
+  } else if (aktiv('screen-pm')) {
+    ziel = document.querySelector('#screen-pm .modus-raster');
+    s = leseMarathonSicherung(_pmBereich);
+  } else {
+    ziel = document.querySelector('#screen-home .level-card');
+    s = neuesteMarathonSicherung(alleMarathonSicherungen(), g => g.lives > 0);
+  }
   if (ziel && karte.nextElementSibling !== ziel) ziel.before(karte);
-  const g = marathonWiederherstellen(leseMarathonSicherung());
+  const g = marathonWiederherstellen(s);
   if (!g || g.lives === 0) { karte.style.display = 'none'; return; }
-  document.getElementById('marathon-wartet-stand').textContent = `Frage ${g.qCount + 1} · ${'❤️'.repeat(g.lives)}`;
+  karte.dataset.bereich = g.bereich;
+  document.getElementById('marathon-wartet-stand').textContent = marathonStandText(g);
   karte.style.display = '';
 }
 
@@ -3997,9 +4038,10 @@ function zeigeWartendenMarathon() {
 function spaeterMarathon() {
   if (game.mode !== 'turnier' || !game.pausiert) return;
   sichereMarathon();
+  const k = marathonSchluessel(spielBereich());
   try {
-    const s = JSON.parse(localStorage.getItem(MARATHON_SCHLUESSEL));
-    if (s) { s.spaeter = true; localStorage.setItem(MARATHON_SCHLUESSEL, JSON.stringify(s)); }
+    const s = JSON.parse(localStorage.getItem(k));
+    if (s) { s.spaeter = true; localStorage.setItem(k, JSON.stringify(s)); }
   } catch {}
   stoppeWeiterTimer();
   game.active = false;
@@ -4010,15 +4052,16 @@ function spaeterMarathon() {
 }
 
 // „Weiterspielen“ auf der Startseite: im Klick fortsetzen, damit iOS die Tastatur öffnet.
-function marathonWeiterspielen() {
-  if (setzeMarathonFort() && game.active && game.pausiert) weiterMarathon();
+function marathonWeiterspielen(bereich) {
+  if (!bereich) bereich = document.getElementById('marathon-wartet').dataset.bereich || 'einmaleins';
+  if (setzeMarathonFort(bereich) && game.active && game.pausiert) weiterMarathon();
 }
 
 // Beim App-Start: gesicherten Marathon pausiert wieder aufnehmen. Liefert true, wenn ja.
-function setzeMarathonFort() {
+function setzeMarathonFort(bereich = 'einmaleins') {
   let g = null;
-  try { g = marathonWiederherstellen(JSON.parse(localStorage.getItem(MARATHON_SCHLUESSEL))); } catch {}
-  if (!g) { loescheMarathon(); return false; }
+  try { g = marathonWiederherstellen(JSON.parse(localStorage.getItem(marathonSchluessel(bereich)))); } catch {}
+  if (!g) { loescheMarathon(bereich); return false; }
   stoppeWeiterTimer();
   game = g;
   richteSpielAnzeigeEin('turnier', null);
@@ -4362,6 +4405,12 @@ function endGame(reason) {
     game.rekordVorher = pmStand.blitzRekord || 0;
     if (game.correct > pmStand.blitzRekord) pmStand.blitzRekord = game.correct;
   }
+  if (pmRunde && game.mode === 'turnier') {
+    // Plus/Minus-Marathon: eigener Rekord je Bereich, nicht in Rangliste und Herausforderungen (#51)
+    const pmStand = state.pm[game.bereich];
+    game.rekordVorher = pmStand.marathonRekord || 0;
+    if (game.correct > game.rekordVorher) pmStand.marathonRekord = game.correct;
+  }
   if (!pmRunde && game.mode === 'blitz') {
     const hsKey = game.rechenart === 'div' ? 'blitzDiv'
                 : game.rechenart === 'gemischt' ? 'blitzGemischt'
@@ -4380,7 +4429,7 @@ function endGame(reason) {
       state.highScores.blitzListe = addBlitzListeEntry(state.highScores.blitzListe, entry);
     }
   }
-  if (game.mode === 'turnier') {
+  if (!pmRunde && game.mode === 'turnier') {
     // Marathon-Modus: Highscore = Anzahl geschaffte Fragen (game.correct), nicht game.score
     const tsKey = game.rechenart === 'div' ? 'turnierDiv'
                 : game.rechenart === 'gemischt' ? 'turnierGemischt'
@@ -4511,7 +4560,7 @@ function checkAchievements() {
   give('combo5',     game.maxCombo >= 5);
   give('combo10',    game.maxCombo >= 10);
   give('combo20',    game.maxCombo >= 20);
-  give('perfect',    perfekterMarathon(game));
+  give('perfect',    !istPM() && perfekterMarathon(game));
   give('blitz30',    game.mode==='blitz' && !istPM() && game.correct >= 30);
   give('blitz50',    game.mode==='blitz' && !istPM() && game.correct >= 50);
   give('typemaster', game.inputType==='type' && game.correct > 0);
@@ -4573,12 +4622,12 @@ function showResults(reason, leveledUp, newAchs) {
       const tsKey = game.rechenart === 'div' ? 'turnierDiv'
                   : game.rechenart === 'gemischt' ? 'turnierGemischt'
                   : 'turnier';
-      const rekord = state.highScores[tsKey];
+      const rekord = istPM() ? game.rekordVorher || 0 : state.highScores[tsKey];
       const newRecord = game.correct >= rekord && game.correct > 0;
       emoji = newRecord ? '🏆' : game.correct>=20 ? '🏃' : '😤';
       title = newRecord ? (n?`Neuer Rekord, ${n}! 🏆`:'Neuer Rekord! 🏆')
             : game.correct>=20 ? 'Stark durchgehalten!' : 'Nächstes Mal klappt\'s!';
-      sub = `Marathon · ${game.correct} Fragen geschafft · Rekord: ${Math.max(rekord, game.correct)}`;
+      sub = `${istPM() ? PM_NAMEN[game.bereich] + '-Marathon' : 'Marathon'} · ${game.correct} Fragen geschafft · Rekord: ${Math.max(rekord, game.correct)}`;
     } else {
       emoji='😤'; title='Nächstes Mal klappt\'s!';
       sub = `Training · ${game.correct} richtig von ${game.qCount}`;
@@ -5842,7 +5891,11 @@ window.addEventListener('load', () => {
     showScreen('name');
   } else if (profilFrageOffen()) {
     // Klassenfrage (#37) oder Wechselfrage im neuen Schuljahr zuerst
-  } else if (!(marathonSofortOeffnen(leseMarathonSicherung()) && setzeMarathonFort())) {
+  } else if (!(() => {
+    // Mehrere Bereiche können einen Marathon offen haben: der zuletzt gesicherte öffnet sich.
+    const s = neuesteMarathonSicherung(alleMarathonSicherungen().filter(x => marathonSofortOeffnen(x)));
+    return s && setzeMarathonFort(marathonWiederherstellen(s).bereich);
+  })()) {
     showScreen('home');
   }
 
