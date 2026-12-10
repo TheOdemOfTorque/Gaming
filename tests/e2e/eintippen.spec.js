@@ -103,11 +103,12 @@ function falscherWert(ans) {
   return String(ans + 1).length === String(ans).length ? ans + 1 : ans - 1;
 }
 
-// Wartet, bis Frage Nr. `gewertet` + 1 offen ist (Rückmeldephase vorbei).
+// Wartet, bis Frage Nr. `gewertet` + 1 offen ist (Rückmeldephase vorbei; nach einem Fehler im
+// Training dauert sie 4 s, siehe rueckmeldeZeit in logic.js).
 async function warteAufOffeneFrage(page, gewertet) {
   await expect.poll(
     () => page.evaluate(() => (game.active && !game.answered ? game.qCount : -1)),
-    { timeout: 4000 }
+    { timeout: 7000 }
   ).toBe(gewertet);
 }
 

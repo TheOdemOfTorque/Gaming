@@ -568,7 +568,7 @@ test.describe('#46 weitere Kacheln', () => {
     await starte(page, 'training', 'tap');
     await page.evaluate(() => { game.sequence.length = 1; });
     await antworteFalsch(page);
-    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 7000 });
     const farben = await page.locator('#screen-results .result-stat')
       .evaluateAll(els => els.map(e => getComputedStyle(e).backgroundColor));
     expect(farben.length).toBeGreaterThan(0);
@@ -954,7 +954,7 @@ test.describe('Ergebnis und Rangliste: Menü-Knopf oben', () => {
     await starte(page, 'training', 'tap');
     await page.evaluate(() => { game.sequence.length = 1; });
     await antworteFalsch(page);
-    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 7000 });
     const root = page.locator('#screen-results');
     const menue = root.locator('.zurueck-oben');
     await expect(menue).toHaveCount(1);
