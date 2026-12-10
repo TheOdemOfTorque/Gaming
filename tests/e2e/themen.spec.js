@@ -8,7 +8,7 @@ const { profilFuer } = require('./helfer/start');
 test.use({ autoThema: null });
 
 const HEUTE = new Date().toDateString();
-async function stand(page, uhr, settings = {}) {
+async function stand(page, uhr, settings = {}, klasse = 3) {
   await page.clock.setFixedTime(uhr);
   await page.goto('/1x1-trainer/');
   await page.evaluate(({ settings, HEUTE }) => {
@@ -20,7 +20,7 @@ async function stand(page, uhr, settings = {}) {
   await page.evaluate((p) => {
     const s = JSON.parse(localStorage.getItem('henry_einmaleins')); s.profil = p;
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, profilFuer(3));
+  }, profilFuer(klasse));
   await page.reload();
 }
 const thema = (page) => page.evaluate(() => document.documentElement.dataset.thema);
@@ -56,7 +56,7 @@ test('Einstellungen: Hintergrund wählen, Dino bleibt nach dem Neuladen', async 
   await stand(page, new Date(2027, 2, 15, 10, 0));
   await page.evaluate(() => showScreen('settings'));
   const seg = page.locator('#hintergrund-seg .seg-btn');
-  await expect(seg).toHaveText(['Auto', 'Tag', 'Nacht', 'Dino']);
+  await expect(seg).toHaveText(['Auto', 'Sterne', 'Tag', 'Nacht', 'Dino']);
   await expect(page.locator('#hintergrund-seg .seg-btn.active')).toHaveText('Auto');
   await expect(page.locator('#hintergrund-hinweis')).toHaveText('Auto: 7 bis 19 Uhr Himmel, danach Sterne');
   await page.click('#hintergrund-seg .seg-btn[data-wahl="dino"]');
@@ -115,7 +115,7 @@ async function kontrastFehler(page, wurzel) {
   }, wurzel);
 }
 
-for (const wahl of ['tag', 'dino', 'nacht']) {
+for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
   test(`Kontrast im Thema ${wahl}: alle Seiten lesbar`, async ({ page }) => {
     await page.route('**/api/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"entries":[],"players":[],"challenges":[]}' }));
     await stand(page, new Date(2027, 2, 15, 12, 0), { hintergrund: wahl });
@@ -133,3 +133,40 @@ for (const wahl of ['tag', 'dino', 'nacht']) {
     expect(fehler).toEqual({});
   });
 }
+
+// Sterne (Marco, 10.12.2026, Feedback Henry): ab Klasse 5 Standard, darunter Auto.
+test('Klasse 5 ohne eigene Wahl: Sterne, auch mittags, dunkler Grund ohne Bild', async ({ page }) => {
+  await stand(page, new Date(2027, 2, 15, 12, 0), {}, 5);
+  expect(await thema(page)).toBe('sterne');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(13, 13, 43)');
+  await expect(page.locator('#bg-canvas')).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('#hintergrund-bild').textContent.trim() + document.querySelector('#hintergrund-bild svg')?.children.length)).toBe('0');
+  await page.evaluate(() => { showScreen('settings'); populateSettings(); });
+  await expect(page.locator('#hintergrund-seg .seg-btn.active')).toHaveText('Sterne');
+  await expect(page.locator('#hintergrund-hinweis')).toHaveText('Sterne: der dunkle Sternenhimmel');
+});
+
+test('Klasse 5: schon vor dem ersten Zeichnen Sterne (kein Aufblitzen)', async ({ page }) => {
+  await stand(page, new Date(2027, 2, 15, 12, 0), {}, 5);
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { window.__ersteThema = document.documentElement.dataset.thema; }));
+  await page.reload();
+  expect(await page.evaluate(() => window.__ersteThema)).toBe('sterne');
+});
+
+test('Klasse 5 mit eigener Wahl Auto: mittags Tag', async ({ page }) => {
+  await stand(page, new Date(2027, 2, 15, 12, 0), { hintergrund: 'auto' }, 5);
+  expect(await thema(page)).toBe('tag');
+});
+
+test('Klasse 4 ohne eigene Wahl: Auto', async ({ page }) => {
+  await stand(page, new Date(2027, 2, 15, 12, 0), {}, 4);
+  expect(await thema(page)).toBe('tag');
+});
+
+test('Wechsel nach Klasse 5 ohne eigene Wahl: die Sterne kommen sofort', async ({ page }) => {
+  await stand(page, new Date(2027, 2, 15, 12, 0), {}, 4);
+  expect(await thema(page)).toBe('tag');
+  await page.evaluate(() => { showScreen('settings'); populateSettings(); });
+  await page.locator('.klasse-seg[data-klasse="5"]').click();
+  expect(await thema(page)).toBe('sterne');
+});

@@ -9,13 +9,18 @@
   <meta name="theme-color" content="#0d0d2b">
   <script>
     // Thema schon vor dem ersten Zeichnen setzen, damit tagsüber nicht kurz die Nacht aufblitzt.
-    // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag); themaAnwenden() übernimmt danach.
+    // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
+    // themaAnwenden() übernimmt danach.
     (function () { try {
-      var w = ((JSON.parse(localStorage.getItem('henry_einmaleins') || '{}').settings) || {}).hintergrund;
+      var st = JSON.parse(localStorage.getItem('henry_einmaleins') || '{}');
+      var w = (st.settings || {}).hintergrund, k = (st.profil || {}).klasse;
+      var fest = ['sterne', 'tag', 'nacht', 'dino'];
       var h = new Date().getHours();
       var t = window.__pwThema; // nur Browser-Tests setzen das (tests/e2e/fixtures.js)
-      document.documentElement.dataset.thema = (w === 'tag' || w === 'nacht' || w === 'dino') ? w
-        : (t === 'tag' || t === 'nacht' || t === 'dino') ? t : (h >= 7 && h < 19 ? 'tag' : 'nacht');
+      var eigen = fest.indexOf(w) !== -1 || w === 'auto';
+      if (!eigen && fest.indexOf(t) !== -1) w = t;
+      else if (!eigen) w = k === 5 ? 'sterne' : 'auto';
+      document.documentElement.dataset.thema = fest.indexOf(w) !== -1 ? w : (h >= 7 && h < 19 ? 'tag' : 'nacht');
     } catch (e) {} })();
   </script>
   <link rel="manifest" href="manifest.json">
@@ -39,6 +44,11 @@
       --gold: #ffd75e; --gold-grund: #5a4a80;
       --abzeichen: #c4b5fd; --abzeichen-text: #0d0d2b; --xp: #cfc4ff;
       color-scheme: dark;
+    }
+    /* Sterne (10.12.2026, Feedback Henry): der dunkle Sternenhimmel von früher, ohne Bild */
+    html[data-thema="sterne"] {
+      --grund: #0d0d2b; --karte: #22224f; --karte2: #1b1b45; --schatten: #07071c; --dialog: #1a1a3e; --dialog-hinten: rgba(5,5,20,0.8);
+      --wahl: #3d3d8a;
     }
     html[data-thema="tag"], html[data-thema="dino"] {
       --grund: #d6edff; --text: #2b2b5e; --text2: #4f4f78; --text3: #6a6a90;
@@ -82,7 +92,7 @@
       position: fixed; top: 0; left: 0; right: 0; bottom: 0;
       pointer-events: none; z-index: 0;
     }
-    html:not([data-thema="nacht"]) #bg-canvas { display: none; } /* Sternenhimmel nur im Nacht-Thema */
+    html:not([data-thema="nacht"]):not([data-thema="sterne"]) #bg-canvas { display: none; } /* Sternenhimmel nur bei Nacht und Sterne */
     #hintergrund-bild { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
     #hintergrund-bild svg { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 560px; height: auto; }
 
@@ -1147,6 +1157,7 @@
     <div class="settings-section-title">Hintergrund</div>
     <div class="seg-control" id="hintergrund-seg">
       <button class="seg-btn" data-wahl="auto" onclick="setzeHintergrund('auto')">Auto</button>
+      <button class="seg-btn" data-wahl="sterne" onclick="setzeHintergrund('sterne')">Sterne</button>
       <button class="seg-btn" data-wahl="tag" onclick="setzeHintergrund('tag')">Tag</button>
       <button class="seg-btn" data-wahl="nacht" onclick="setzeHintergrund('nacht')">Nacht</button>
       <button class="seg-btn" data-wahl="dino" onclick="setzeHintergrund('dino')">Dino</button>
@@ -1694,7 +1705,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.16'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1702,6 +1713,9 @@ const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.16', date: '2026-12-10', entries: [
+    '🌌 Neuer Hintergrund: Sterne, ab Klasse 5 von Anfang an',
+  ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
     '🦸 Neuer Name: Rechenheld!',
@@ -2259,13 +2273,17 @@ let trainedSet = new Set(state.trainedReihen || []);
 
 // ── THEMEN (Marco, 08.12.2026): Auto, Tag, Nacht, Dino ──
 // Motive aus den Claude-Design-Entwürfen der Startseite (390 × 844).
-const MOTIVE = {"nacht": "<g transform=\"translate(0 -57)\"><circle cx=\"312\" cy=\"762\" r=\"44\" fill=\"#ffb592\"></circle><path d=\"M273 742a44 44 0 0 1 60-18c-12 14-38 22-60 18z\" fill=\"#ffcdb3\"></path><circle cx=\"325\" cy=\"784\" r=\"8\" fill=\"#f39a78\"></circle><circle cx=\"299\" cy=\"772\" r=\"5\" fill=\"#f39a78\"></circle><path d=\"M270 776c-22 12-30 20-27 24 5 8 45-5 82-25s58-40 53-48c-2-4-12-3-28 3\" fill=\"none\" stroke=\"#ffe08a\" stroke-width=\"5\" stroke-linecap=\"round\"></path></g><path transform=\"translate(62 693) rotate(-14) scale(0.9)\" fill=\"#ffe08a\" stroke=\"#ffe08a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path><path transform=\"translate(150 737) rotate(20) scale(0.6)\" fill=\"#9fe8ff\" stroke=\"#9fe8ff\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path><path transform=\"translate(225 667) rotate(5) scale(0.55)\" fill=\"#ffc2dd\" stroke=\"#ffc2dd\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path>", "tag": "<g transform=\"translate(0 -57)\"><g transform=\"translate(50 770) scale(0.9)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g><g transform=\"translate(170 735) scale(0.55)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g><g transform=\"translate(312 762)\"><path transform=\"rotate(0)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(30)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(60)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(90)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(120)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(150)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(180)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(210)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(240)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(270)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(300)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(330)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><circle r=\"42\" fill=\"#ffd454\"></circle><circle cx=\"-13\" cy=\"-5\" r=\"3.5\" fill=\"#7a5200\"></circle><circle cx=\"13\" cy=\"-5\" r=\"3.5\" fill=\"#7a5200\"></circle><path d=\"M-11 9c6 8 16 8 22 0\" fill=\"none\" stroke=\"#7a5200\" stroke-width=\"3.5\" stroke-linecap=\"round\"></path></g><g transform=\"translate(318 806) scale(0.45)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g></g>", "dino": "<path d=\"M0 727c70-16 130 6 200 2s130-18 190-4V844H0z\" fill=\"#cdeaab\"></path><g transform=\"translate(0 -53)\"><g transform=\"translate(24 712)\"><path d=\"M0 78L40 18h28l40 60z\" fill=\"#b98a6b\"></path><path d=\"M40 18h28l8 12-9 8-7-6-8 10-8-9-9 4z\" fill=\"#ff7d4d\"></path><circle cx=\"48\" cy=\"4\" r=\"8\" fill=\"#ffffff\"></circle><circle cx=\"61\" cy=\"-5\" r=\"10\" fill=\"#ffffff\"></circle></g><path transform=\"translate(150 802)\" d=\"M0 0c-4-14-14-20-22-20 8 6 10 12 14 20M0 0c0-18 4-28 10-32 0 10-2 22-4 32\" fill=\"#6fb85b\"></path><g transform=\"translate(178 786)\"><ellipse rx=\"14\" ry=\"18\" fill=\"#fff6dc\"></ellipse><circle cx=\"-4\" cy=\"-5\" r=\"3.5\" fill=\"#f7b84b\"></circle><circle cx=\"5\" cy=\"3\" r=\"3\" fill=\"#ee8fa3\"></circle><circle cx=\"-4\" cy=\"8\" r=\"2.5\" fill=\"#7fc7e8\"></circle></g><g transform=\"translate(212 690)\"><path d=\"M47 54l6-13 9 9 7-13 9 10 9-10 7 12z\" fill=\"#f7b84b\"></path><path d=\"M6 80C24 80 32 70 45 58C60 44 92 44 104 54C112 50 114 36 113 22C112 4 134-2 145 9C153 18 148 29 135 29C130 29 128 32 128 40C128 62 122 76 112 84V106a5 5 0 0 1-5 5H97a5 5 0 0 1-5-5V92H72v14a5 5 0 0 1-5 5H57a5 5 0 0 1-5-5V88C36 92 14 90 6 80z\" fill=\"#5dbb79\" stroke=\"#5dbb79\" stroke-width=\"3\" stroke-linejoin=\"round\"></path><circle cx=\"66\" cy=\"66\" r=\"5\" fill=\"#459c61\"></circle><circle cx=\"82\" cy=\"60\" r=\"4\" fill=\"#459c61\"></circle><circle cx=\"92\" cy=\"72\" r=\"5\" fill=\"#459c61\"></circle><circle cx=\"131\" cy=\"13\" r=\"3\" fill=\"#1d3a29\"></circle><path d=\"M136 22c4 1 8-1 10-4\" fill=\"none\" stroke=\"#1d3a29\" stroke-width=\"2.2\" stroke-linecap=\"round\"></path></g></g>"};
+const MOTIVE = {"sterne": "", "nacht": "<g transform=\"translate(0 -57)\"><circle cx=\"312\" cy=\"762\" r=\"44\" fill=\"#ffb592\"></circle><path d=\"M273 742a44 44 0 0 1 60-18c-12 14-38 22-60 18z\" fill=\"#ffcdb3\"></path><circle cx=\"325\" cy=\"784\" r=\"8\" fill=\"#f39a78\"></circle><circle cx=\"299\" cy=\"772\" r=\"5\" fill=\"#f39a78\"></circle><path d=\"M270 776c-22 12-30 20-27 24 5 8 45-5 82-25s58-40 53-48c-2-4-12-3-28 3\" fill=\"none\" stroke=\"#ffe08a\" stroke-width=\"5\" stroke-linecap=\"round\"></path></g><path transform=\"translate(62 693) rotate(-14) scale(0.9)\" fill=\"#ffe08a\" stroke=\"#ffe08a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path><path transform=\"translate(150 737) rotate(20) scale(0.6)\" fill=\"#9fe8ff\" stroke=\"#9fe8ff\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path><path transform=\"translate(225 667) rotate(5) scale(0.55)\" fill=\"#ffc2dd\" stroke=\"#ffc2dd\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path>", "tag": "<g transform=\"translate(0 -57)\"><g transform=\"translate(50 770) scale(0.9)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g><g transform=\"translate(170 735) scale(0.55)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g><g transform=\"translate(312 762)\"><path transform=\"rotate(0)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(30)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(60)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(90)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(120)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(150)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(180)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(210)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(240)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(270)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(300)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(330)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><circle r=\"42\" fill=\"#ffd454\"></circle><circle cx=\"-13\" cy=\"-5\" r=\"3.5\" fill=\"#7a5200\"></circle><circle cx=\"13\" cy=\"-5\" r=\"3.5\" fill=\"#7a5200\"></circle><path d=\"M-11 9c6 8 16 8 22 0\" fill=\"none\" stroke=\"#7a5200\" stroke-width=\"3.5\" stroke-linecap=\"round\"></path></g><g transform=\"translate(318 806) scale(0.45)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g></g>", "dino": "<path d=\"M0 727c70-16 130 6 200 2s130-18 190-4V844H0z\" fill=\"#cdeaab\"></path><g transform=\"translate(0 -53)\"><g transform=\"translate(24 712)\"><path d=\"M0 78L40 18h28l40 60z\" fill=\"#b98a6b\"></path><path d=\"M40 18h28l8 12-9 8-7-6-8 10-8-9-9 4z\" fill=\"#ff7d4d\"></path><circle cx=\"48\" cy=\"4\" r=\"8\" fill=\"#ffffff\"></circle><circle cx=\"61\" cy=\"-5\" r=\"10\" fill=\"#ffffff\"></circle></g><path transform=\"translate(150 802)\" d=\"M0 0c-4-14-14-20-22-20 8 6 10 12 14 20M0 0c0-18 4-28 10-32 0 10-2 22-4 32\" fill=\"#6fb85b\"></path><g transform=\"translate(178 786)\"><ellipse rx=\"14\" ry=\"18\" fill=\"#fff6dc\"></ellipse><circle cx=\"-4\" cy=\"-5\" r=\"3.5\" fill=\"#f7b84b\"></circle><circle cx=\"5\" cy=\"3\" r=\"3\" fill=\"#ee8fa3\"></circle><circle cx=\"-4\" cy=\"8\" r=\"2.5\" fill=\"#7fc7e8\"></circle></g><g transform=\"translate(212 690)\"><path d=\"M47 54l6-13 9 9 7-13 9 10 9-10 7 12z\" fill=\"#f7b84b\"></path><path d=\"M6 80C24 80 32 70 45 58C60 44 92 44 104 54C112 50 114 36 113 22C112 4 134-2 145 9C153 18 148 29 135 29C130 29 128 32 128 40C128 62 122 76 112 84V106a5 5 0 0 1-5 5H97a5 5 0 0 1-5-5V92H72v14a5 5 0 0 1-5 5H57a5 5 0 0 1-5-5V88C36 92 14 90 6 80z\" fill=\"#5dbb79\" stroke=\"#5dbb79\" stroke-width=\"3\" stroke-linejoin=\"round\"></path><circle cx=\"66\" cy=\"66\" r=\"5\" fill=\"#459c61\"></circle><circle cx=\"82\" cy=\"60\" r=\"4\" fill=\"#459c61\"></circle><circle cx=\"92\" cy=\"72\" r=\"5\" fill=\"#459c61\"></circle><circle cx=\"131\" cy=\"13\" r=\"3\" fill=\"#1d3a29\"></circle><path d=\"M136 22c4 1 8-1 10-4\" fill=\"none\" stroke=\"#1d3a29\" stroke-width=\"2.2\" stroke-linecap=\"round\"></path></g></g>"};
 let _themaTimer = null;
+function hintergrundWahl() {
+  return ThemaLogic.wahlFuer(state.settings.hintergrund, state.profil && state.profil.klasse);
+}
 function themaAnwenden() {
-  const wahl = state.settings.hintergrund || 'auto';
+  const wahl = hintergrundWahl();
   const jetzt = new Date();
-  // Browser-Tests legen fest, was „Auto“ zeigt (tests/e2e/fixtures.js); Kinder haben das nie.
-  const testThema = wahl === 'auto' && ['tag', 'nacht', 'dino'].includes(window.__pwThema) ? window.__pwThema : null;
+  // Browser-Tests legen fest, was ohne eigene Wahl gilt (tests/e2e/fixtures.js); Kinder haben das nie.
+  const eigeneWahl = ThemaLogic.WAHLEN.includes(state.settings.hintergrund);
+  const testThema = !eigeneWahl && ['tag', 'nacht', 'dino', 'sterne'].includes(window.__pwThema) ? window.__pwThema : null;
   const thema = testThema || ThemaLogic.themaFuer(wahl, jetzt);
   document.documentElement.dataset.thema = thema;
   const bild = document.getElementById('hintergrund-bild');
@@ -2279,7 +2297,7 @@ function themaAnwenden() {
   clearTimeout(_themaTimer);
   const wechsel = ThemaLogic.naechsterWechsel(wahl, jetzt);
   if (wechsel) _themaTimer = setTimeout(themaAnwenden, Math.max(1000, wechsel - jetzt + 500));
-  if (thema === 'nacht' && typeof window.sterneStarten === 'function') window.sterneStarten();
+  if ((thema === 'nacht' || thema === 'sterne') && typeof window.sterneStarten === 'function') window.sterneStarten();
 }
 function setzeHintergrund(wahl) {
   state.settings.hintergrund = wahl;
@@ -2288,9 +2306,11 @@ function setzeHintergrund(wahl) {
   renderHintergrundWahl();
 }
 function renderHintergrundWahl() {
-  const w = state.settings.hintergrund;
-  const wahl = ThemaLogic.WAHLEN.includes(w) ? w : 'auto';
+  const wahl = hintergrundWahl();
   document.querySelectorAll('#hintergrund-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wahl === wahl));
+  const hinweis = { auto: 'Auto: 7 bis 19 Uhr Himmel, danach Sterne', sterne: 'Sterne: der dunkle Sternenhimmel' }[wahl] || '';
+  const el = document.getElementById('hintergrund-hinweis');
+  el.textContent = hinweis; el.hidden = !hinweis;
 }
 themaAnwenden();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) themaAnwenden(); });
@@ -2351,7 +2371,8 @@ function initStars() {
     });
   }
   function draw() {
-    if (document.documentElement.dataset.thema !== 'nacht') { laeuft = false; return; }
+    const th = document.documentElement.dataset.thema;
+    if (th !== 'nacht' && th !== 'sterne') { laeuft = false; return; }
     if (ruhig && ruhig.matches) { laeuft = false; zeichne(); return; }
     t++; zeichne();
     requestAnimationFrame(draw);
@@ -3031,6 +3052,7 @@ function wechselNein() {
 function profilAnwenden() {
   if (!inhalte().einmaleins.grosses1x1 && state.settings.grosses1x1) state.settings.grosses1x1 = false;
   saveState();
+  themaAnwenden(); // ohne eigene Wahl hängt der Hintergrund an der Klasse
 }
 
 // ── Einmaleins nach Klasse ──

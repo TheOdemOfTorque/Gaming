@@ -41,5 +41,33 @@ describe('naechsterWechsel', () => {
 });
 
 test('WAHLEN in der Reihenfolge der Einstellungen', () => {
-  expect(T.WAHLEN).toEqual(['auto', 'tag', 'nacht', 'dino']);
+  expect(T.WAHLEN).toEqual(['auto', 'sterne', 'tag', 'nacht', 'dino']);
+});
+
+// Sterne (Marco, 10.12.2026, Feedback Henry): der dunkle Sternenhimmel von früher, ohne Bild.
+// Standard ab Klasse 5; darunter Auto. Eine eigene Wahl gilt in jeder Klasse.
+describe('Sterne und Standard je Klasse', () => {
+  test('Sterne ist eine Wahl und gilt rund um die Uhr', () => {
+    expect(T.WAHLEN).toContain('sterne');
+    expect(T.themaFuer('sterne', um(12))).toBe('sterne');
+    expect(T.themaFuer('sterne', um(22))).toBe('sterne');
+    expect(T.naechsterWechsel('sterne', um(12))).toBeNull();
+  });
+
+  test.each([[5, 'sterne'], [4, 'auto'], [3, 'auto'], [2, 'auto'], [1, 'auto'], [null, 'auto'], [undefined, 'auto']])(
+    'Klasse %p ohne eigene Wahl: %s', (klasse, erwartet) => {
+      expect(T.standardWahl(klasse)).toBe(erwartet);
+      expect(T.wahlFuer(undefined, klasse)).toBe(erwartet);
+    });
+
+  test('eine eigene Wahl gilt in jeder Klasse, auch Auto in Klasse 5', () => {
+    expect(T.wahlFuer('auto', 5)).toBe('auto');
+    expect(T.wahlFuer('dino', 5)).toBe('dino');
+    expect(T.wahlFuer('sterne', 2)).toBe('sterne');
+  });
+
+  test('unbekannte Einstellung zählt wie keine', () => {
+    expect(T.wahlFuer('lila', 5)).toBe('sterne');
+    expect(T.wahlFuer('lila', 3)).toBe('auto');
+  });
 });
