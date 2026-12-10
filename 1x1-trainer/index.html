@@ -3981,6 +3981,8 @@ if (window.visualViewport) {
 function spielBereich() { return (game && game.bereich) || 'einmaleins'; }
 
 function sichereMarathon() {
+  // Plus/Minus führen eine Aufgaben-Statistik im Spielstand: mitsichern, sonst fehlt sie nach „Später“.
+  if (istPM()) saveState();
   const k = marathonSchluessel(spielBereich());
   const s = marathonSicherung(game);
   try {
@@ -4061,6 +4063,11 @@ function marathonWeiterspielen(bereich) {
 function setzeMarathonFort(bereich = 'einmaleins') {
   let g = null;
   try { g = marathonWiederherstellen(JSON.parse(localStorage.getItem(marathonSchluessel(bereich)))); } catch {}
+  if (g && g.pakete) {
+    // Aufgabentypen, die es nicht mehr gibt, fallen weg; bleibt keiner übrig, ist die Sicherung unbrauchbar.
+    g.pakete = g.pakete.filter(p => PlusMinusLogic.PAKETE.includes(p));
+    if (!g.pakete.length) g = null;
+  }
   if (!g) { loescheMarathon(bereich); return false; }
   stoppeWeiterTimer();
   game = g;
@@ -4623,7 +4630,8 @@ function showResults(reason, leveledUp, newAchs) {
                   : game.rechenart === 'gemischt' ? 'turnierGemischt'
                   : 'turnier';
       const rekord = istPM() ? game.rekordVorher || 0 : state.highScores[tsKey];
-      const newRecord = game.correct >= rekord && game.correct > 0;
+      // Plus/Minus: rekord ist der alte Wert, Gleichstand ist kein neuer Rekord
+      const newRecord = game.correct > 0 && (istPM() ? game.correct > rekord : game.correct >= rekord);
       emoji = newRecord ? '🏆' : game.correct>=20 ? '🏃' : '😤';
       title = newRecord ? (n?`Neuer Rekord, ${n}! 🏆`:'Neuer Rekord! 🏆')
             : game.correct>=20 ? 'Stark durchgehalten!' : 'Nächstes Mal klappt\'s!';
@@ -5893,7 +5901,9 @@ window.addEventListener('load', () => {
     // Klassenfrage (#37) oder Wechselfrage im neuen Schuljahr zuerst
   } else if (!(() => {
     // Mehrere Bereiche können einen Marathon offen haben: der zuletzt gesicherte öffnet sich.
-    const s = neuesteMarathonSicherung(alleMarathonSicherungen().filter(x => marathonSofortOeffnen(x)));
+    // Ein Marathon mit verlorenem letztem Leben geht vor: sein Ergebnis (und die XP) wird nachgeholt.
+    const offen = alleMarathonSicherungen().filter(x => marathonSofortOeffnen(x));
+    const s = neuesteMarathonSicherung(offen, g => g.lives === 0) || neuesteMarathonSicherung(offen);
     return s && setzeMarathonFort(marathonWiederherstellen(s).bereich);
   })()) {
     showScreen('home');

@@ -161,3 +161,55 @@ test('Startseite: die Karte zeigt den zuletzt pausierten Marathon und setzt ihn 
   await karte.locator('#marathon-weiter-btn').click();
   expect(await page.evaluate(() => game.bereich)).toBe('minus');
 });
+
+// Review-Befunde 10.12.2026
+test('Gleichstand mit dem Rekord ist kein „Neuer Rekord“', async ({ page }) => {
+  await page.evaluate(() => { state.pm.plus.marathonRekord = 1; saveState(); });
+  await pmMarathonStarten(page, 'plus');
+  await antworte(page, true);
+  for (let i = 0; i < 3; i++) await antworte(page, false);
+  await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#results-title')).not.toContainText('Rekord');
+});
+
+test('App-Start: ein Marathon mit verlorenem letztem Leben wird nachgeholt, auch wenn ein anderer neuer ist', async ({ page }) => {
+  await page.evaluate(() => {
+    const basis = { mode: 'turnier', active: true, inputType: 'tap', score: 10, correct: 4, wrong: 3, combo: 0,
+      maxCombo: 2, xpEarned: 40, qCount: 7 };
+    const plus = marathonSicherung(Object.assign({}, basis, { bereich: 'plus', rechenart: 'plus', pakete: ['P1'],
+      lives: 0, answered: true, q: null }), 1000);
+    const em = marathonSicherung(Object.assign({}, basis, { bereich: 'einmaleins', rechenart: 'mult', lives: 2, answered: false,
+      q: { a: 3, b: 4, ans: 12, display: '3 × 4 = ?', choices: [12, 7, 14, 16] } }), 2000);
+    localStorage.setItem(marathonSchluessel('plus'), JSON.stringify(plus));
+    localStorage.setItem(marathonSchluessel('einmaleins'), JSON.stringify(em));
+  });
+  await page.reload();
+  await expect(page.locator('#screen-results')).toBeVisible();
+  await expect(page.locator('#results-subtitle')).toContainText('Plus-Marathon');
+  expect(await lies(page, 'henry_marathon_plus')).toBeNull();
+  expect(await lies(page, 'henry_marathon')).not.toBeNull();
+});
+
+test('„Später“: die Aufgaben-Statistik des Marathons bleibt gespeichert', async ({ page }) => {
+  await pmMarathonStarten(page, 'plus');
+  await antworte(page, false);
+  await warteAufFrage(page);
+  await pauseUndSpaeter(page);
+  const s = await lies(page, 'henry_einmaleins');
+  const eintraege = Object.values(s.pm.plus.stats);
+  expect(eintraege.some((e) => e.wrong === 1)).toBe(true);
+});
+
+test('Gesicherter Marathon mit unbekanntem Aufgabentyp läuft mit den bekannten weiter', async ({ page }) => {
+  await page.evaluate(() => {
+    const s = marathonSicherung({ mode: 'turnier', active: true, inputType: 'tap', score: 0, correct: 1, wrong: 0, combo: 1,
+      maxCombo: 1, xpEarned: 5, qCount: 1, lives: 3, answered: true, q: null,
+      bereich: 'plus', rechenart: 'plus', pakete: ['P1', 'P99'] }, 1000);
+    s.spaeter = true;
+    localStorage.setItem(marathonSchluessel('plus'), JSON.stringify(s));
+  });
+  await page.reload();
+  await page.locator('#screen-home #marathon-weiter-btn').click();
+  await warteAufFrage(page);
+  expect(await page.evaluate(() => ({ pakete: game.pakete, paket: game.q.paket }))).toEqual({ pakete: ['P1'], paket: 'P1' });
+});
