@@ -1025,6 +1025,21 @@ function marathonSofortOeffnen(s) {
   return !s.spaeter || s.lives === 0;
 }
 
+// Wie lange die Rückmeldung nach einer Antwort stehen bleibt (ms). Falsch im Training 4 s, damit
+// das Kind die Lösung lesen kann (Marco, 10.12.2026); Blitz und Marathon bleiben flott.
+function rueckmeldeZeit(ok, mode) {
+  if (ok) return 600;
+  if (mode === 'training') return 4000;
+  return mode === 'blitz' ? 1500 : 2000;
+}
+
+// Bildschirm wach halten (Screen Wake Lock), solange die App sichtbar ist und das Kind innerhalb der
+// Frist zuletzt getippt hat; danach sperrt das iPhone wie eingestellt (Marco, 10.12.2026).
+var WACH_FRIST_MS = 2 * 60 * 1000;
+function wachHaltenSoll(sichtbar, letzteAktivitaet, jetzt) {
+  return !!sichtbar && (jetzt - letzteAktivitaet) < WACH_FRIST_MS;
+}
+
 // „Runde beenden“ im Marathon: XP gibt es auch beim vorzeitigen Ende, aber weniger als beim
 // Durchspielen bis zum letzten Leben (Marcos Entscheidung, 29.11.2026): die Hälfte, abgerundet.
 function xpBeimBeenden(xpVerdient) {
@@ -1124,7 +1139,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
+                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildChallengePayload, mpStateAfterLogout };
 }

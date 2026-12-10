@@ -1,0 +1,140 @@
+const { test, expect } = require('./fixtures');
+
+// Vorlesen mit sichtbarer Rückmeldung und Hinweis, wenn nichts zu hören ist; Bildschirm wach halten;
+// längere Lösung bei Fehlern im Training (Marco, 10.12.2026).
+
+async function zurKlassenfrage(page) {
+  await page.goto('/1x1-trainer/');
+  await page.evaluate(() => { localStorage.clear(); });
+  await page.reload();
+  await page.fill('#name-input', 'Test');
+  await page.click('button:has-text("Los geht")');
+  await expect(page.locator('#screen-klasse')).toBeVisible();
+}
+
+// Attrappe der Sprachausgabe: modus 'ok' (startet und endet), 'stumm' (passiert nichts), 'fehler'
+function sprachAttrappe(modus) {
+  return (modus) => {
+    window.__sprache = { gesprochen: [], cancel: 0 };
+    class U { constructor(t) { this.text = t; } }
+    window.SpeechSynthesisUtterance = U;
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+      speaking: false, pending: false,
+      getVoices: () => [{ name: 'Anna', lang: 'de-DE' }],
+      cancel() { window.__sprache.cancel++; },
+      speak(u) {
+        window.__sprache.gesprochen.push({ text: u.text, lang: u.lang });
+        if (modus === 'ok') { setTimeout(() => u.onstart && u.onstart(), 50); setTimeout(() => u.onend && u.onend(), 400); }
+        if (modus === 'fehler') setTimeout(() => u.onerror && u.onerror({ error: 'not-allowed' }), 50);
+      },
+    } });
+  };
+}
+
+test.describe('Vorlesen', () => {
+  test('Tippen zeigt sofort eine Reaktion, liest deutsch vor, danach wieder normal', async ({ page }) => {
+    await page.addInitScript(sprachAttrappe(), 'ok');
+    await zurKlassenfrage(page);
+    const knopf = page.locator('#screen-klasse .vorlesen-btn');
+    await knopf.click();
+    await expect(knopf).toHaveClass(/spricht/);
+    expect(await page.evaluate(() => window.__sprache.gesprochen)).toEqual([{ text: 'In welche Klasse gehst du?', lang: 'de-DE' }]);
+    await expect(knopf).not.toHaveClass(/spricht/);
+    await expect(page.locator('#screen-klasse .vorlese-hinweis')).toBeHidden();
+  });
+
+  test('ohne laufende Ansage kein cancel() vor speak() (Safari verliert sonst die Ansage)', async ({ page }) => {
+    await page.addInitScript(sprachAttrappe(), 'ok');
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    expect(await page.evaluate(() => window.__sprache.cancel)).toBe(0);
+  });
+
+  test('startet nichts: Hinweis auf den Lautlos-Schalter', async ({ page }) => {
+    await page.addInitScript(sprachAttrappe(), 'stumm');
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    const hinweis = page.locator('#screen-klasse .vorlese-hinweis');
+    await expect(hinweis).toBeVisible({ timeout: 4000 });
+    await expect(hinweis).toHaveText('Nichts zu hören? Schalte den Lautlos-Schalter aus und dreh lauter.');
+    await expect(page.locator('#screen-klasse .vorlesen-btn')).not.toHaveClass(/spricht/);
+  });
+
+  test('Fehler der Sprachausgabe: derselbe Hinweis', async ({ page }) => {
+    await page.addInitScript(sprachAttrappe(), 'fehler');
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    await expect(page.locator('#screen-klasse .vorlese-hinweis')).toBeVisible();
+  });
+
+  test('Gerät ohne Sprachausgabe: Hinweis statt nichts', async ({ page }) => {
+    await page.addInitScript(() => { delete window.speechSynthesis; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: undefined }); });
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    await expect(page.locator('#screen-klasse .vorlese-hinweis')).toHaveText('Vorlesen geht auf diesem Gerät leider nicht.');
+  });
+});
+
+test.describe('Bildschirm wach halten', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__wach = { anfragen: 0, frei: 0, aktiv: false };
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: {
+        request: async (typ) => {
+          if (typ !== 'screen') throw new Error('typ');
+          window.__wach.anfragen++; window.__wach.aktiv = true;
+          const h = { listener: null, addEventListener(e, f) { this.listener = f; },
+            release: async () => { if (!window.__wach.aktiv) return; window.__wach.aktiv = false; window.__wach.frei++; h.listener && h.listener(); } };
+          return h;
+        },
+      } });
+    });
+  });
+
+  test('nach dem Antippen bleibt der Bildschirm an, nach 2 Minuten ohne Tippen nicht mehr', async ({ page }) => {
+    await page.clock.install();
+    await zurKlassenfrage(page);
+    await page.locator('#klasse-titel').click();
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(true);
+    await page.clock.fastForward(119 * 1000);
+    expect(await page.evaluate(() => window.__wach.aktiv)).toBe(true);
+    await page.clock.fastForward(20 * 1000);
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(false);
+    await page.locator('#klasse-titel').click();
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(true);
+    expect(await page.evaluate(() => window.__wach.anfragen)).toBe(2);
+  });
+
+  test('App im Hintergrund: loslassen; zurück und Antippen: wieder an', async ({ page }) => {
+    await zurKlassenfrage(page);
+    await page.locator('#klasse-titel').click();
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(true);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(false);
+  });
+});
+
+test('Training: bei einem Fehler bleibt die Lösung 4 Sekunden stehen', async ({ page }) => {
+  const { frischerStart, zuModus } = require('./helfer/start');
+  await frischerStart(page, { klasse: 5 });
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+  await page.clock.install();
+  await zuModus(page, 'training');
+  await page.click('#training-alle-btn');
+  await page.click('#start-training-btn');
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  const vorher = await page.evaluate(() => game.qCount);
+  const idx = await page.evaluate(() => game.q.choices.findIndex((c) => c !== game.q.ans));
+  await page.click('#choice-' + idx);
+  await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+  await page.clock.runFor(3500);
+  await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+  expect(await page.evaluate(() => game.qCount)).toBe(vorher + 1);
+  expect(await page.evaluate(() => game.answered)).toBe(true);
+  await page.clock.runFor(700);
+  await expect.poll(() => page.evaluate(() => game.answered)).toBe(false);
+});

@@ -735,6 +735,9 @@
     .klasse-btn[data-klasse="5"] { grid-column: 1 / -1; min-height: 76px; font-size: 1.8rem; }
     .vorlesen-btn { border-radius: 24px; border: 1px solid var(--linie); background: var(--karte); color: var(--text); font-family: inherit; font-size: 0.95rem; font-weight: 800; padding: 10px 18px; cursor: pointer; }
     .vorlesen-btn[hidden] { display: none; }
+    .vorlesen-btn.spricht { border-color: var(--haupt); box-shadow: 0 0 0 3px var(--haupt); }
+    .vorlese-hinweis { font-size: 0.85rem; color: var(--text2); text-align: center; max-width: 320px; }
+    .vorlese-hinweis[hidden] { display: none; }
     .klasse-ferien-hinweis { font-size: 0.85rem; color: var(--text); margin: -4px 0 8px; }
     .klasse-ferien-hinweis[hidden] { display: none; }
     .settings-hinweis { font-size: 0.85rem; color: var(--text2); margin-top: 8px; }
@@ -858,7 +861,7 @@
   <div class="frage-wrap">
     <div class="klasse-hallo" id="klasse-hallo">Schön, dass du da bist!</div>
     <h1 id="klasse-titel">In welche Klasse gehst du?</h1>
-    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('klasse-titel').textContent)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
+    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('klasse-titel').textContent, this)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
     <div class="klasse-grid">
       <button class="klasse-btn" data-klasse="1" onclick="waehleKlasse(1)">1</button>
       <button class="klasse-btn" data-klasse="2" onclick="waehleKlasse(2)">2</button>
@@ -876,7 +879,7 @@
     <h1>Neues Schuljahr! 🎒</h1>
     <div class="schuljahr-zahlen"><span class="von" id="schuljahr-von">1</span><span aria-hidden="true">➜</span><span class="nach" id="schuljahr-nach">2</span></div>
     <p id="schuljahr-text"></p>
-    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('schuljahr-text').textContent)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
+    <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('schuljahr-text').textContent, this)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
     <button class="btn btn-primary" id="schuljahr-ja" onclick="wechselJa()">Ja, klar!</button>
     <button class="btn btn-secondary" id="schuljahr-nein" onclick="wechselNein()">Noch nicht</button>
     <div style="font-size:0.85rem;color:var(--text2)">Deine Sterne, XP und Rekorde bleiben.</div>
@@ -1025,7 +1028,7 @@
       <span class="game-timer zeit-gruen" id="game-timer">60</span><span class="blitz-uhr-einheit">Sek</span>
     </div>
     <div class="question-sub" id="question-progress">Frage 1</div>
-    <button class="vorlesen-btn" id="frage-vorlesen" onclick="frageVorlesen()" hidden aria-label="Aufgabe vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    <button class="vorlesen-btn" id="frage-vorlesen" onclick="frageVorlesen(this)" hidden aria-label="Aufgabe vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
     <div id="zwanzigerfeld" hidden></div>
   </div>
   <div class="choices-grid" id="choices-grid">
@@ -1715,6 +1718,9 @@ const APP_VERSION = '2.16'; // Anzeigeversion in Einstellungen — bei Releases 
 const CHANGELOG = [
   { version: '2.16', date: '2026-12-10', entries: [
     '🌌 Neuer Hintergrund: Sterne, ab Klasse 5 von Anfang an',
+    '⏱️ Bei einem Fehler im Training bleibt die Lösung länger stehen',
+    '🔆 Der Bildschirm bleibt an, solange du rechnest',
+    '🔊 Vorlesen zeigt, ob gerade vorgelesen wird',
   ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
@@ -2993,21 +2999,79 @@ function istPM() { return game && (game.bereich === 'plus' || game.bereich === '
 function inhalte() { return ProfilLogic.inhalteFuer(state.profil, heuteDatum()); }
 function klassenText(k) { return k === 5 ? 'Klasse 5+' : 'Klasse ' + k; }
 
-function vorlesen(text) {
-  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+// Vorlesen mit sichtbarer Rückmeldung (Marco, 10.12.2026): Der Knopf leuchtet sofort, solange
+// vorgelesen wird. Startet nach 2,5 s nichts (iPhone auf lautlos, Fehler), steht ein Hinweis da.
+// Kein cancel() vor speak(), wenn nichts läuft: Safari verliert die Ansage sonst (WebKit-Bug 191745).
+const VORLESE_HINWEIS_STUMM = 'Nichts zu hören? Schalte den Lautlos-Schalter aus und dreh lauter.';
+function vorleseHinweis(knopf, text) {
+  if (!knopf) return;
+  let h = knopf.nextElementSibling;
+  if (!h || !h.classList.contains('vorlese-hinweis')) {
+    h = document.createElement('div');
+    h.className = 'vorlese-hinweis';
+    h.setAttribute('role', 'status');
+    knopf.after(h);
+  }
+  h.textContent = text || '';
+  h.hidden = !text;
+}
+function vorlesen(text, knopf) {
+  vorleseHinweis(knopf, '');
+  const ss = window.speechSynthesis;
+  if (!ss || typeof SpeechSynthesisUtterance === 'undefined') {
+    vorleseHinweis(knopf, 'Vorlesen geht auf diesem Gerät leider nicht.');
+    return;
+  }
+  if (knopf) knopf.classList.add('spricht');
+  let gestartet = false;
+  const fertig = (hinweis) => {
+    clearTimeout(warte);
+    if (knopf) knopf.classList.remove('spricht');
+    if (hinweis) vorleseHinweis(knopf, hinweis);
+  };
+  const warte = setTimeout(() => { if (!gestartet) fertig(VORLESE_HINWEIS_STUMM); }, 2500);
   try {
-    window.speechSynthesis.cancel();
+    if (ss.speaking || ss.pending) ss.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'de-DE';
-    window.speechSynthesis.speak(u);
-  } catch (e) { /* Vorlesen ist eine Hilfe, kein Muss */ }
+    const stimme = (ss.getVoices ? ss.getVoices() : []).find(v => /^de(-|_|$)/i.test(v.lang));
+    if (stimme) u.voice = stimme;
+    u.onstart = () => { gestartet = true; clearTimeout(warte); };
+    u.onend = () => fertig('');
+    u.onerror = () => fertig(VORLESE_HINWEIS_STUMM);
+    ss.speak(u);
+  } catch (e) { fertig(VORLESE_HINWEIS_STUMM); }
 }
-function frageVorlesen() {
+function frageVorlesen(knopf) {
   if (!game.q) return;
   const t = String(game.q.display).replace(/\+/g, ' plus ').replace(/−/g, ' minus ')
     .replace(/□/g, ' wie viel ').replace(/= \?/, '').replace(/=/g, ' gleich ');
-  vorlesen(t);
+  vorlesen(t, knopf);
 }
+
+// ── BILDSCHIRM WACH HALTEN (Screen Wake Lock, ab iOS 18.4 auch in der Home-Bildschirm-App) ──
+// Hält den Bildschirm an, solange die App sichtbar ist und in den letzten 2 Minuten getippt wurde
+// (wachHaltenSoll in logic.js). Ohne die Schnittstelle passiert nichts. Helligkeit kann eine Web-App nicht steuern.
+let _wachSperre = null, _wachAnfrage = false, _letzteAktivitaet = Date.now();
+async function wachHalten() {
+  if (!navigator.wakeLock) return;
+  const soll = wachHaltenSoll(document.visibilityState === 'visible', _letzteAktivitaet, Date.now());
+  if (soll && !_wachSperre && !_wachAnfrage) {
+    _wachAnfrage = true;
+    try {
+      const sperre = await navigator.wakeLock.request('screen');
+      _wachSperre = sperre;
+      sperre.addEventListener('release', () => { if (_wachSperre === sperre) _wachSperre = null; });
+    } catch (e) { /* z. B. Energiesparmodus: dann eben nicht */ }
+    _wachAnfrage = false;
+  } else if (!soll && _wachSperre) {
+    const sperre = _wachSperre; _wachSperre = null;
+    try { await sperre.release(); } catch (e) {}
+  }
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { _letzteAktivitaet = Date.now(); wachHalten(); }, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', wachHalten);
+setInterval(wachHalten, 15000);
 
 // Welcher Bildschirm nach dem Start (oder nach dem Namen) kommt.
 function profilFrageOffen() {
@@ -4325,7 +4389,7 @@ function processAnswer(ok, xpX, xpY) {
     game.weiterTimer = setTimeout(()=>endGame('no-lives'), 2000); return; // gemerkt: stoppeWeiterTimer
   }
   // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
-  game.weiterTimer = setTimeout(nextQuestion, ok ? 600 : (game.mode === 'blitz' ? 1500 : 2000));
+  game.weiterTimer = setTimeout(nextQuestion, rueckmeldeZeit(ok, game.mode));
 }
 
 // Bindet einen verspäteten Schritt nach dem Rundenende (Rangliste, Duell-Ergebnis) an die
