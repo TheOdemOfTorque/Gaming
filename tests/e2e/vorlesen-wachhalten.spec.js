@@ -56,7 +56,7 @@ test.describe('Vorlesen', () => {
     await page.locator('#screen-klasse .vorlesen-btn').click();
     const hinweis = page.locator('#screen-klasse .vorlese-hinweis');
     await expect(hinweis).toBeVisible({ timeout: 4000 });
-    await expect(hinweis).toHaveText('Nichts zu hören? Schalte den Lautlos-Schalter aus und dreh lauter.');
+    await expect(hinweis).toHaveText('Nichts zu hören? Dreh lauter oder schalte den Lautlos-Schalter aus.');
     await expect(page.locator('#screen-klasse .vorlesen-btn')).not.toHaveClass(/spricht/);
   });
 
@@ -137,4 +137,42 @@ test('Training: bei einem Fehler bleibt die Lösung 4 Sekunden stehen', async ({
   expect(await page.evaluate(() => game.answered)).toBe(true);
   await page.clock.runFor(700);
   await expect.poll(() => page.evaluate(() => game.answered)).toBe(false);
+});
+
+// Lautlos-Schalter (Marco, 10.12.2026): Während des Vorlesens audioSession.type = 'playback', damit das
+// iPhone auch im Lautlos-Modus vorliest; danach zurück, damit die Klick-Töne lautlos bleiben.
+test.describe('Vorlesen trotz Lautlos-Schalter', () => {
+  test('beim Sprechen playback, danach wieder der alte Wert', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'auto' } });
+    });
+    await page.addInitScript(sprachAttrappe(), 'ok');
+    await page.addInitScript(() => {
+      const alt = window.speechSynthesis.speak;
+      window.speechSynthesis.speak = (u) => { window.__typBeimSprechen = navigator.audioSession.type; alt(u); };
+    });
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    expect(await page.evaluate(() => window.__typBeimSprechen)).toBe('playback');
+    await expect(page.locator('#screen-klasse .vorlesen-btn')).not.toHaveClass(/spricht/);
+    expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
+  });
+
+  test('auch nach einem Fehler zurück auf den alten Wert', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'ambient' } });
+    });
+    await page.addInitScript(sprachAttrappe(), 'fehler');
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    await expect(page.locator('#screen-klasse .vorlese-hinweis')).toBeVisible();
+    expect(await page.evaluate(() => navigator.audioSession.type)).toBe('ambient');
+  });
+
+  test('Browser ohne audioSession: Vorlesen geht trotzdem', async ({ page }) => {
+    await page.addInitScript(sprachAttrappe(), 'ok');
+    await zurKlassenfrage(page);
+    await page.locator('#screen-klasse .vorlesen-btn').click();
+    expect(await page.evaluate(() => window.__sprache.gesprochen.length)).toBe(1);
+  });
 });

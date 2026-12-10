@@ -3002,7 +3002,7 @@ function klassenText(k) { return k === 5 ? 'Klasse 5+' : 'Klasse ' + k; }
 // Vorlesen mit sichtbarer Rückmeldung (Marco, 10.12.2026): Der Knopf leuchtet sofort, solange
 // vorgelesen wird. Startet nach 2,5 s nichts (iPhone auf lautlos, Fehler), steht ein Hinweis da.
 // Kein cancel() vor speak(), wenn nichts läuft: Safari verliert die Ansage sonst (WebKit-Bug 191745).
-const VORLESE_HINWEIS_STUMM = 'Nichts zu hören? Schalte den Lautlos-Schalter aus und dreh lauter.';
+const VORLESE_HINWEIS_STUMM = 'Nichts zu hören? Dreh lauter oder schalte den Lautlos-Schalter aus.';
 function vorleseHinweis(knopf, text) {
   if (!knopf) return;
   let h = knopf.nextElementSibling;
@@ -3023,9 +3023,15 @@ function vorlesen(text, knopf) {
     return;
   }
   if (knopf) knopf.classList.add('spricht');
+  // Safari: 'playback' spielt auch bei Lautlos-Schalter (Standard ist stumm). Nur während des Vorlesens,
+  // danach zurück, damit die Klick-Töne lautlos bleiben (Marco, 10.12.2026).
+  const sitzung = navigator.audioSession;
+  const typVorher = sitzung ? sitzung.type : null;
+  try { if (sitzung) sitzung.type = 'playback'; } catch (e) {}
   let gestartet = false;
   const fertig = (hinweis) => {
     clearTimeout(warte);
+    try { if (sitzung && sitzung.type !== typVorher) sitzung.type = typVorher; } catch (e) {}
     if (knopf) knopf.classList.remove('spricht');
     if (hinweis) vorleseHinweis(knopf, hinweis);
   };
