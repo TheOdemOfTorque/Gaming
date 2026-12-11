@@ -32,6 +32,7 @@
       --plus: #5ee8b0; --plus-grund: #1f5f86; --plus-text: #5ee8b0;
       --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
+      --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #ffd75e; --spiele-grund: #5a4a80;
@@ -49,6 +50,7 @@
       --plus: #1fae78; --plus-grund: #d5f5e6; --plus-text: #0b7350;
       --minus: #ee7a92; --minus-grund: #ffdfe7; --minus-text: #b92a4b;
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
+      --komma: #3b82f6; --komma-grund: #dbeafe; --komma-text: #1d4ed8;
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #855300; --spiele-grund: #fff4d6;
@@ -669,6 +671,7 @@
     .k-einmaleins { --farbe: var(--einmaleins); --farbe-grund: var(--einmaleins-grund); --farbe-text: var(--einmaleins-text); }
     /* Klasse 5 und 6: Bereichsfarben für Kachel, Bereichsseite und Spielbildschirm */
     .k-quadrat, #screen-pm[data-bereich="quadrat"], #screen-game[data-bereich="quadrat"], #erklaer-modal[data-bereich="quadrat"] { --farbe: var(--quadrat); --farbe-grund: var(--quadrat-grund); --farbe-text: var(--quadrat-text); }
+    .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
     .hub-unterstufe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
@@ -921,6 +924,7 @@
   <div class="hub-titel" id="unterstufe-titel">Klasse 5 und 6</div>
   <div class="hub-unterstufe" id="hub-unterstufe">
     <button class="rechen-kachel klein k-quadrat" id="kachel-quadrat" onclick="oeffnePM('quadrat')"><span class="rechen-zeichen" aria-hidden="true">x²</span><span class="rechen-wort">Quadratzahlen</span></button>
+    <button class="rechen-kachel klein k-komma" id="kachel-komma" onclick="oeffnePM('komma')"><span class="rechen-zeichen" aria-hidden="true">0,5</span><span class="rechen-wort">Dezimalzahlen</span></button>
   </div>
   <div class="hub-zwei">
     <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
@@ -3008,7 +3012,18 @@ const PAKET_BEREICHE = {
   plus:    { name: 'Plus',          zeichen: '+',  logik: PlusMinusLogic },
   minus:   { name: 'Minus',         zeichen: '−',  logik: PlusMinusLogic },
   quadrat: { name: 'Quadratzahlen', zeichen: 'x²', logik: UnterstufeLogic },
+  komma:   { name: 'Dezimalzahlen', zeichen: '0,5', logik: UnterstufeLogic, kommaEingabe: true },
 };
+// Antworten mit Komma (Klasse 5 und 6): Anzeige, Eingabefeld mit Komma-Taste, Vergleich mit Toleranz.
+function antwortText(v) { return game && istPM() && logikFuer(game.bereich).formatZahl ? logikFuer(game.bereich).formatZahl(v) : String(v); }
+function kommaEingabe() { return !!(game && istPM() && PAKET_BEREICHE[game.bereich].kommaEingabe); }
+function richteEingabefeldEin() {
+  const inp = document.getElementById('type-answer-input');
+  const komma = kommaEingabe();
+  // iOS zeigt die Komma-Taste nur bei inputmode="decimal"; ein Zahlenfeld nähme „0,5“ nicht überall an.
+  if (inp.type !== (komma ? 'text' : 'number')) inp.type = komma ? 'text' : 'number';
+  inp.setAttribute('inputmode', komma ? 'decimal' : 'numeric');
+}
 function istPaketBereich(bereich) { return Object.prototype.hasOwnProperty.call(PAKET_BEREICHE, bereich); }
 function logikFuer(bereich) { return PAKET_BEREICHE[bereich].logik; }
 // Alle Paketnamen eines Bereichs (Plus und Minus teilen sich P1 bis P10).
@@ -3032,6 +3047,7 @@ function vorlesen(text) {
 }
 function frageVorlesen() {
   if (!game.q) return;
+  if (istPM() && logikFuer(game.bereich).vorlesText) return vorlesen(logikFuer(game.bereich).vorlesText(game.q.display));
   const t = String(game.q.display).replace(/\+/g, ' plus ').replace(/−/g, ' minus ')
     .replace(/□/g, ' wie viel ').replace(/= \?/, '').replace(/=/g, ' gleich ');
   vorlesen(t);
@@ -3137,7 +3153,7 @@ function zeigeErklaerung(bereich) {
   document.getElementById('erklaer-los').hidden = true;
   const box = document.getElementById('erklaer-antworten');
   box.innerHTML = '';
-  e.beispiel.choices.forEach(v => {
+  shuffle(e.beispiel.choices.slice()).forEach(v => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'choice-btn'; b.textContent = UnterstufeLogic.formatZahl(v);
     b.onclick = () => {
@@ -4012,6 +4028,7 @@ function richteSpielAnzeigeEin(mode, reihen) {
   const modeLabels = { blitz:'⚡ Blitz-Modus', turnier:'🏃 Marathon', training:'📚 Training' };
   const pm = istPM();
   document.getElementById('screen-game').dataset.bereich = game.bereich || 'einmaleins';
+  richteEingabefeldEin();
   document.getElementById('frage-vorlesen').hidden = !pm || !('speechSynthesis' in window);
   zeigeZwanzigerfeld(null);
   document.getElementById('spiel-kopf').textContent = spielKopfText(mode, reihen);
@@ -4267,7 +4284,7 @@ function zeigeFrage(q) {
   } else {
     q.choices.forEach((v,i) => {
       const b = document.getElementById('choice-'+i);
-      b.textContent = v; b.className = 'choice-btn'; b.disabled = false;
+      b.textContent = antwortText(v); b.className = 'choice-btn'; b.disabled = false;
     });
   }
   renderCombo();
@@ -4310,7 +4327,8 @@ function selectAnswer(idx) {
 function submitTypedAnswer() {
   if (game.answered || !game.active || game.pausiert) return;
   const inp = document.getElementById('type-answer-input');
-  const entered = parseInt(inp.value, 10);
+  const komma = kommaEingabe();
+  const entered = komma ? UnterstufeLogic.parseZahl(inp.value) : parseInt(inp.value, 10);
   // Der Fokus bleibt immer auf dem Feld (auch nach einem Klick auf „Bestätigen“), sonst schließt iOS die Tastatur.
   inp.focus();
   if (isNaN(entered) || inp.value.trim() === '') return;
@@ -4318,7 +4336,7 @@ function submitTypedAnswer() {
   // Das Feld wird nicht disabled (das nähme ihm den Fokus). Eingaben in der
   // Rückmeldephase setzt der input-Listener auf diesen Wert zurück.
   game.typedValue = inp.value;
-  const ok = entered === game.q.ans;
+  const ok = komma ? UnterstufeLogic.zahlGleich(entered, game.q.ans) : entered === game.q.ans;
   inp.classList.add(ok ? 'correct' : 'wrong');
   const rect = inp.getBoundingClientRect();
   processAnswer(ok, rect.left + rect.width/2 - 20, rect.top - 10);
@@ -4330,7 +4348,8 @@ function onTypedInput() {
   if (!game.active || game.inputType !== 'type') return;
   const inp = document.getElementById('type-answer-input');
   if (game.answered) { inp.value = game.typedValue; return; }
-  if (sollAutoAbsenden(inp.value, game.q.ans)) submitTypedAnswer();
+  const fertig = kommaEingabe() ? UnterstufeLogic.sollAutoAbsendenKomma(inp.value, game.q.ans) : sollAutoAbsenden(inp.value, game.q.ans);
+  if (fertig) submitTypedAnswer();
 }
 
 // Bei fester Eingabeart „Eintippen“: Hilfsfeld fokussieren, solange der Aufrufer noch in

@@ -121,6 +121,7 @@
   // Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, 4.5): ab 5+, in Klasse 3 und 4 per Schalter.
   var UNTERSTUFE = {
     quadrat: { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] },
+    komma:   { voreingestellt: ['D1', 'D2'], sichtbar: ['D1', 'D2', 'D3', 'D4', 'D5'] },
   };
   function unterstufeFuer(bereich, k, zusatz) {
     var offen = k === 5 || ((k === 3 || k === 4) && zusatz.indexOf('unterstufe') !== -1);

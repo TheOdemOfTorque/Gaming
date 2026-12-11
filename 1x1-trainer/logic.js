@@ -89,7 +89,7 @@ function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 // Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
-var PM_BEREICHE = ['plus', 'minus', 'quadrat'];
+var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma'];
 function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
 function defaultPM() {
   const pm = {};
@@ -280,6 +280,9 @@ function migrateState(s) {
   // achievements gab es schon vor STATE_MIGRATIONS[0] — ein kaputter/unvollständiger
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
+  // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
+  if (!s.pm || typeof s.pm !== 'object') s.pm = {};
+  PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
   return s;
 }
 
@@ -947,9 +950,12 @@ function blitzZeitStufe(sekunden) {
 // Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
 function loesungsText(q) {
   // Lückenaufgabe (Plus/Minus P2): das Kästchen ist die gesuchte Zahl.
-  if (String(q.display).includes('□')) return String(q.display).replace('□', String(q.ans));
+  // Kommazahlen (Klasse 5 und 6) mit Komma und höchstens drei Nachkommastellen.
+  const ans = Number.isInteger(q.ans) || typeof q.ans !== 'number' ? String(q.ans)
+    : String(Math.round(q.ans * 1000) / 1000).replace('.', ',');
+  if (String(q.display).includes('□')) return String(q.display).replace('□', ans);
   const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
-  return `${ohneFrage} ${q.ans}`;
+  return `${ohneFrage} ${ans}`;
 }
 
 // ── MARATHON FORTSETZEN ────────────────────────────────
@@ -1002,8 +1008,11 @@ function marathonWiederherstellen(s) {
   let q = null;
   if (s.q != null) {
     const f = s.q;
-    const ok = f && typeof f.display === 'string' && Number.isInteger(f.ans) && Number.isInteger(f.a) &&
-      Number.isInteger(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
+    // Einmaleins, Plus und Minus haben ganze Zahlen; die Bereiche für Klasse 5 und 6 auch Kommazahlen.
+    const zahlOk = bereich === 'einmaleins' || bereich === 'plus' || bereich === 'minus'
+      ? (x) => Number.isInteger(x) : (x) => Number.isFinite(x) && x >= 0;
+    const ok = f && typeof f.display === 'string' && zahlOk(f.ans) && zahlOk(f.a) &&
+      zahlOk(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
     if (!ok) return null;
     q = f;
   }

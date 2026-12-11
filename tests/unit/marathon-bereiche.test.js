@@ -99,3 +99,17 @@ describe('Marathon für Quadratzahlen', () => {
     expect(marathonWiederherstellen(s)).toMatchObject({ bereich: 'quadrat', pakete: ['Q1', 'Q2'], q: Q });
   });
 });
+
+describe('Marathon mit Kommazahl-Aufgabe', () => {
+  const K = { bereich: 'komma', paket: 'D1', a: 0.3, b: 0.5, ans: 0.8, luecke: false, key: 'k:0.3+0.5',
+    display: '0,3 + 0,5 = ?', choices: [0.8, 0.7, 8, 0.9] };
+  test('Kommazahlen als Antwort sind gültig', () => {
+    const s = JSON.parse(JSON.stringify(marathonSicherung(pmMarathon({ bereich: 'komma', rechenart: 'komma', pakete: ['D1'], q: K }), 7)));
+    expect(marathonWiederherstellen(s)).toMatchObject({ bereich: 'komma', q: K });
+  });
+  test('negative oder kaputte Antwort ist ungültig', () => {
+    const s = marathonSicherung(pmMarathon({ bereich: 'komma', rechenart: 'komma', pakete: ['D1'], q: K }), 7);
+    expect(marathonWiederherstellen(Object.assign({}, s, { q: Object.assign({}, K, { ans: 'x' }) }))).toBeNull();
+    expect(marathonWiederherstellen(Object.assign({}, s, { q: Object.assign({}, K, { ans: -0.8, choices: [-0.8, 1, 2, 3] }) }))).toBeNull();
+  });
+});

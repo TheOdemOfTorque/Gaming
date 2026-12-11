@@ -394,3 +394,14 @@ describe('Migration v17 → v18', () => {
     expect(STATE_MIGRATIONS[17]({}).pm.quadrat).toEqual(leer);
   });
 });
+
+// Review-Befund: Ein Stand, der schon auf v18 steht, bekommt später hinzugekommene Bereiche trotzdem.
+test('migrateState füllt fehlende Bereiche unabhängig von der Version auf', () => {
+  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
+  const plus = { ...leer, blitzRekord: 5 };
+  const s = migrateState({ _version: STATE_VERSION, pm: { plus, minus: { ...leer } } });
+  expect(s.pm.plus).toBe(plus);
+  expect(s.pm.quadrat).toEqual(leer);
+  expect(s.pm.komma).toEqual(leer);
+  expect(migrateState({ _version: STATE_VERSION }).pm.quadrat).toEqual(leer);
+});

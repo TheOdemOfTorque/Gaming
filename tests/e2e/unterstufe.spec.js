@@ -153,3 +153,99 @@ test.describe('Quadratzahlen', () => {
     await expect(page.locator('#marathon-wartet-stand')).toContainText('Quadratzahlen');
   });
 });
+
+test.describe('Dezimalzahlen', () => {
+  test.beforeEach(async ({ page }) => {
+    await frischerStart(page, { klasse: 5 });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+  });
+
+  test('Kachel und Erklärung mit Komma-Taste', async ({ page }) => {
+    await expect(page.locator('#kachel-komma .rechen-zeichen')).toHaveText('0,5');
+    await expect(page.locator('#kachel-komma .rechen-wort')).toHaveText('Dezimalzahlen');
+    await page.locator('#kachel-komma').click();
+    await expect(page.locator('#erklaer-satz')).toContainText('Komma-Taste');
+    await expect(page.locator('#erklaer-antworten button')).toHaveText(['0,28', '0,55', '0,325', '5,5']);
+  });
+
+  test('Antippen: Antworten mit Komma, Training bis zum Ergebnis', async ({ page }) => {
+    await oeffneBereich(page, 'komma');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    const gewaehlt = await page.locator('#pm-modal .paket-btn.selected').evaluateAll((b) => b.map((x) => x.dataset.paket));
+    expect(gewaehlt).toEqual(['D1', 'D2']);
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    await expect(page.locator('#spiel-kopf')).toHaveText('0,5 Dezimalzahlen · Training');
+    await expect(page.locator('#question-text')).not.toContainText('.');
+    for (let i = 0; i < 10; i++) {
+      await warteAufFrage(page);
+      const { texte, richtig } = await page.evaluate(() => ({
+        texte: [0, 1, 2, 3].map((i) => document.getElementById('choice-' + i).textContent),
+        richtig: UnterstufeLogic.formatZahl(game.q.ans),
+      }));
+      texte.forEach((t) => expect(t).toMatch(/^\d+(,\d{1,3})?$/));
+      expect(texte).toContain(richtig);
+      await antworte(page, true);
+    }
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+    expect(Object.keys((await lies(page, 'henry_einmaleins')).pm.komma.stats).length).toBeGreaterThan(0);
+  });
+
+  test('Eintippen: Komma-Tastatur, Komma und Punkt zählen, Lösung mit Komma', async ({ page }) => {
+    await page.evaluate(() => { state.settings.inputMode = 'type'; saveState(); });
+    await oeffneBereich(page, 'komma');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    const feld = page.locator('#type-answer-input');
+    await expect(feld).toHaveAttribute('inputmode', 'decimal');
+    await expect(feld).toHaveAttribute('type', 'text');
+    // Richtig mit Komma: schickt sich selbst ab
+    let text = await page.evaluate(() => UnterstufeLogic.formatZahl(game.q.ans));
+    await feld.pressSequentially(text);
+    await expect.poll(() => page.evaluate(() => game.correct)).toBe(1);
+    // Richtig mit Punkt
+    await warteAufFrage(page);
+    text = await page.evaluate(() => UnterstufeLogic.formatZahl(game.q.ans).replace(',', '.'));
+    await feld.pressSequentially(text);
+    if (!(await page.evaluate(() => game.answered))) await page.locator('#type-input-wrap .btn-submit').click();
+    await expect.poll(() => page.evaluate(() => game.correct)).toBe(2);
+    // Falsch: Lösung mit Komma in der Aufgabenkarte
+    await warteAufFrage(page);
+    const falsch = await page.evaluate(() => UnterstufeLogic.formatZahl(game.q.ans + 0.1));
+    await feld.pressSequentially(falsch);
+    if (!(await page.evaluate(() => game.answered))) await page.locator('#type-input-wrap .btn-submit').click();
+    await expect.poll(() => page.evaluate(() => game.wrong)).toBe(1);
+    const loesung = await page.evaluate(() => UnterstufeLogic.formatZahl(game.q.ans));
+    await expect(page.locator('#question-text')).toContainText('= ' + loesung);
+    await expect(page.locator('#question-text')).not.toContainText('.');
+  });
+
+  test('danach hat Plus wieder die Ziffern-Tastatur', async ({ page }) => {
+    await page.evaluate(() => { state.settings.inputMode = 'type'; saveState(); });
+    await oeffneBereich(page, 'komma');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    await page.locator('#runde-beenden-btn').click();
+    await page.evaluate(() => showScreen('home'));
+    await page.locator('#kachel-plus').click();
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    await expect(page.locator('#type-answer-input')).toHaveAttribute('inputmode', 'numeric');
+    await expect(page.locator('#type-answer-input')).toHaveAttribute('type', 'number');
+  });
+
+  test('Marathon mit Kommazahl übersteht das Neuladen', async ({ page }) => {
+    await oeffneBereich(page, 'komma');
+    await page.locator('#screen-pm .mode-card.pm-marathon').click();
+    await page.locator('#pm-start').click();
+    await antworte(page, true);
+    await warteAufFrage(page);
+    const display = await page.evaluate(() => game.q.display);
+    await page.reload();
+    await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
+    expect(await page.evaluate(() => ({ bereich: game.bereich, display: game.q.display }))).toEqual({ bereich: 'komma', display });
+  });
+});
