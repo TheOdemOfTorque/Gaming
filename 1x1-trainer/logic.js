@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 17;
+var STATE_VERSION = 18;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -88,8 +88,13 @@ function defaultState() {
 function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
+// Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
+var PM_BEREICHE = ['plus', 'minus', 'quadrat'];
+function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
 function defaultPM() {
-  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 } };
+  const pm = {};
+  PM_BEREICHE.forEach(b => { pm[b] = defaultPMBereich(); });
+  return pm;
 }
 
 var STATE_MIGRATIONS = [
@@ -256,6 +261,12 @@ var STATE_MIGRATIONS = [
   // war nur die Vorgabe aus v15 (2.14 kam nie in den Betrieb), also gilt nun der Standard der Klasse.
   (s) => {
     if (s.blitzConfig && (s.blitzConfig.verdecken === 0 || s.blitzConfig.verdecken === undefined)) s.blitzConfig.verdecken = null;
+    return s;
+  },
+  // v17 → v18: Bereiche für Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, 6.2). Vorhandenes bleibt.
+  (s) => {
+    if (!s.pm) s.pm = {};
+    PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
     return s;
   },
 ];
@@ -949,9 +960,9 @@ var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarn
 
 // Eigener Speicherplatz je Bereich (Marco, 10.12.2026): je ein Einmaleins-, Plus- und
 // Minus-Marathon kann offen sein. Das Einmaleins behält den alten Schlüssel.
-var MARATHON_BEREICHE = ['einmaleins', 'plus', 'minus'];
+var MARATHON_BEREICHE = ['einmaleins'].concat(PM_BEREICHE);
 function marathonSchluessel(bereich) {
-  return bereich === 'plus' || bereich === 'minus' ? 'henry_marathon_' + bereich : 'henry_marathon';
+  return PM_BEREICHE.indexOf(bereich) >= 0 ? 'henry_marathon_' + bereich : 'henry_marathon';
 }
 
 function marathonSicherung(game, jetzt) {
@@ -1103,7 +1114,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { defaultProfil, defaultPM, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,

@@ -28,6 +28,9 @@ describe('marathonSchluessel: eigener Speicherplatz je Bereich', () => {
     expect(marathonSchluessel('plus')).toBe('henry_marathon_plus');
     expect(marathonSchluessel('minus')).toBe('henry_marathon_minus');
   });
+  test('Klasse 5 und 6: je Bereich ein eigener', () => {
+    expect(marathonSchluessel('quadrat')).toBe('henry_marathon_quadrat');
+  });
 });
 
 describe('Sichern und Wiederherstellen mit Plus und Minus', () => {
@@ -85,5 +88,14 @@ describe('neuesteMarathonSicherung: welcher Marathon beim Öffnen und auf der St
   test('ein Filter grenzt ein, z. B. nur Marathons mit Leben', () => {
     const liste = [s('plus', 50, { lives: 0, q: null }), s('minus', 5)];
     expect(neuesteMarathonSicherung(liste, x => x.lives > 0).bereich).toBe('minus');
+  });
+});
+
+describe('Marathon für Quadratzahlen', () => {
+  const Q = { bereich: 'quadrat', paket: 'Q2', a: 14, b: 2, ans: 196, luecke: false, key: 'q:14',
+    display: '14² = ?', choices: [196, 28, 169, 225] };
+  test('übersteht Sichern und Wiederherstellen', () => {
+    const s = JSON.parse(JSON.stringify(marathonSicherung(pmMarathon({ bereich: 'quadrat', rechenart: 'quadrat', pakete: ['Q1', 'Q2'], q: Q }), 7)));
+    expect(marathonWiederherstellen(s)).toMatchObject({ bereich: 'quadrat', pakete: ['Q1', 'Q2'], q: Q });
   });
 });

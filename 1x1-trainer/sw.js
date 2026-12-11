@@ -12,6 +12,7 @@ const ASSETS = [
   './profil-logic.js',
   './thema-logic.js',
   './plusminus-logic.js',
+  './unterstufe-logic.js',
   './fonts/nunito.woff2',
   // Von der Trainer-Seite selbst per <script> geladen (XP-Rechnung der Spiele):
   '../knobel/knobel-logic.js',

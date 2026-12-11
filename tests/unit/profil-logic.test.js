@@ -196,8 +196,8 @@ describe('inhalteFuer', () => {
   test('schalterFuer: nur die Schalter, die für die Klasse noch zu sind', () => {
     expect(P.schalterFuer(1)).toEqual(['einmaleins', 'kaefige', 'malPyramiden']);
     expect(P.schalterFuer(2)).toEqual(['kaefige', 'malPyramiden']);
-    expect(P.schalterFuer(3)).toEqual(['malPyramiden', 'grosses1x1']);
-    expect(P.schalterFuer(4)).toEqual(['malPyramiden']);
+    expect(P.schalterFuer(3)).toEqual(['malPyramiden', 'grosses1x1', 'unterstufe']);
+    expect(P.schalterFuer(4)).toEqual(['malPyramiden', 'unterstufe']);
     expect(P.schalterFuer(5)).toEqual([]);
   });
 });
@@ -235,5 +235,28 @@ describe('Klassenwahl im Juli zählt fürs neue Schuljahr', () => {
     const p = P.klasseSetzen(P.neuesProfil(), 1, d('2027-06-30'));
     expect(p.schuljahr).toBe(2026);
     expect(P.wechselFrage(p, d('2027-08-02'))).toEqual({ von: 1, nach: 2 });
+  });
+});
+
+// Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, Abschnitt 4.5).
+describe('inhalteFuer: Bereiche für Klasse 5 und 6', () => {
+  const mit = (klasse, zusatz = []) => ({ ...P.klasseSetzen(P.neuesProfil(), klasse, d('2026-09-01')), zusatz });
+  const H1 = d('2026-10-01');
+  const QUADRAT = { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] };
+  test.each([1, 2, 3, 4])('Klasse %i ohne Schalter: Quadratzahlen versteckt', (k) => {
+    expect(P.inhalteFuer(mit(k), H1).quadrat).toEqual({ voreingestellt: [], sichtbar: [] });
+  });
+  test.each([3, 4])('Klasse %i mit Schalter „Klasse 5 und 6“: wie 5+', (k) => {
+    expect(P.inhalteFuer(mit(k, ['unterstufe']), H1).quadrat).toEqual(QUADRAT);
+  });
+  test('Klasse 5+: Q1 und Q2 voreingestellt, alle sichtbar', () => {
+    expect(P.inhalteFuer(mit(5), H1).quadrat).toEqual(QUADRAT);
+  });
+  test('ohne Klasse: sichtbar', () => {
+    expect(P.inhalteFuer(P.neuesProfil(), H1).quadrat).toEqual(QUADRAT);
+    expect(P.inhalteFuer(null, H1).quadrat).toEqual(QUADRAT);
+  });
+  test('Schalter in Klasse 1 und 2 wirkt nicht (gibt es dort nicht)', () => {
+    expect(P.inhalteFuer(mit(2, ['unterstufe']), H1).quadrat.sichtbar).toEqual([]);
   });
 });
