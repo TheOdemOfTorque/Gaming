@@ -375,3 +375,81 @@ describe('vorlesText mit Brüchen', () => {
   ])('%s → %s', (d, t) => expect(U.vorlesText(d)).toBe(t));
 });
 
+
+// ── Dezimalbrüche (Spec 4.4) ──
+const WICHTIG = ['1/2', '1/4', '3/4', '1/5', '2/5', '3/5', '4/5', '1/8', '3/8', '5/8', '7/8', '1/20', '1/25', '1/50'];
+const wert = (b) => { const [z, n] = b.split('/').map(Number); return z / n; };
+describe('Dezimalbrüche', () => {
+  test('Bereich dezimalbrueche hat U1 bis U4', () => {
+    expect(U.PAKETE_JE_BEREICH.dezimalbrueche).toEqual(['U1', 'U2', 'U3', 'U4']);
+  });
+  test('U1: Zehntel und Hundertstel als Kommazahl', () => {
+    const nenner = new Set();
+    viele('dezimalbrueche', 'U1').forEach((q) => {
+      const m = /^(\d+)\/(10|100) = \?$/.exec(q.display);
+      expect(m).not.toBeNull();
+      nenner.add(m[2]);
+      expect(+m[1] % 10).not.toBe(0);
+      expect(+m[1]).toBeLessThan(+m[2]);
+      expect(U.formatZahl(q.ans)).toBe(U.formatZahl(+m[1] / +m[2]));
+    });
+    expect([...nenner].sort()).toEqual(['10', '100']);
+  });
+  test('U2: alle wichtigen Brüche kommen vor, Lösung exakt', () => {
+    const gesehen = new Set();
+    viele('dezimalbrueche', 'U2').forEach((q) => {
+      const m = /^(\d+\/\d+) = \?$/.exec(q.display);
+      expect(WICHTIG).toContain(m[1]); gesehen.add(m[1]);
+      expect(q.ans).toBe(Math.round(wert(m[1]) * 1000) / 1000);
+    });
+    expect(gesehen.size).toBe(WICHTIG.length);
+  });
+  test('U2-Ablenker enthält den typischen Fehler 1/4 = 0,4', () => {
+    const q = U.ausSchluessel('dezimalbrueche', 'u:k:1/4', ['U2']);
+    expect(q.display).toBe('1/4 = ?'); expect(q.ans).toBe(0.25);
+    expect(U.ablenker(q, rngVon(1))).toContain(0.4);
+  });
+  test('U3: Kommazahl als Bruch, Zähler oder Nenner gesucht', () => {
+    const arten = new Set();
+    viele('dezimalbrueche', 'U3').forEach((q) => {
+      let m = /^(\d+,\d+) = _\/(\d+)$/.exec(q.display);
+      if (m) { arten.add('z'); expect(q.ans / +m[2]).toBeCloseTo(U.parseZahl(m[1]), 9); return; }
+      m = /^(\d+,\d+) = 1\/_$/.exec(q.display);
+      expect(m).not.toBeNull(); arten.add('n');
+      expect(1 / q.ans).toBeCloseTo(U.parseZahl(m[1]), 9);
+    });
+    expect([...arten].sort()).toEqual(['n', 'z']);
+  });
+  test('U4: Prozent aus Bruch oder Kommazahl, ganze Prozentzahl', () => {
+    const arten = new Set();
+    viele('dezimalbrueche', 'U4').forEach((q) => {
+      expect(q.display).toMatch(/ = _ %$/);
+      expect(Number.isInteger(q.ans)).toBe(true);
+      expect(q.ans).toBeGreaterThan(0); expect(q.ans).toBeLessThan(100);
+      const links = q.display.split(' = ')[0];
+      if (links.includes('/')) { arten.add('bruch'); expect(wert(links) * 100).toBeCloseTo(q.ans, 9); }
+      else { arten.add('komma'); expect(U.parseZahl(links) * 100).toBeCloseTo(q.ans, 9); }
+    });
+    expect([...arten].sort()).toEqual(['bruch', 'komma']);
+  });
+  test.each(['U1', 'U2', 'U3', 'U4'])('%s: drei verschiedene Ablenker, Rückbau aus dem Schlüssel', (p) => {
+    alleAblenkerOk('dezimalbrueche', p);
+    viele('dezimalbrueche', p).slice(0, 100).forEach((q) => {
+      const r = U.ausSchluessel('dezimalbrueche', q.key, [p]);
+      expect(r).not.toBeNull();
+      expect([r.display, r.ans, r.paket]).toEqual([q.display, q.ans, p]);
+    });
+  });
+  test('Rückbau lehnt fremde Pakete und unsinnige Schlüssel ab', () => {
+    expect(U.ausSchluessel('dezimalbrueche', 'u:k:1/4', ['U1'])).toBeNull();
+    expect(U.ausSchluessel('dezimalbrueche', 'u:k:1/3', ['U2'])).toBeNull();
+    expect(U.ausSchluessel('dezimalbrueche', 'u:n:3/4', ['U3'])).toBeNull();
+    expect(U.ausSchluessel('dezimalbrueche', 'u:kp:150', ['U4'])).toBeNull();
+  });
+  test('Vorlesen und gestapelte Anzeige', () => {
+    expect(U.vorlesText('3/4 = ?')).toBe('3 Viertel');
+    expect(U.vorlesText('0,75 = □/4')).toBe('0 Komma 7 5 gleich wie viel Viertel');
+    expect(U.vorlesText('1/4 = □ %')).toBe('1 Viertel gleich wie viel Prozent');
+    expect(U.bruchHtml('0,125 = 1/□')).toBe('0,125 = <span class="bruch"><span class="z">1</span><span class="n">□</span></span>');
+  });
+});

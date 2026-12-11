@@ -329,6 +329,63 @@ test.describe('Brüche', () => {
   });
 });
 
+test.describe('Dezimalbrüche', () => {
+  test.beforeEach(async ({ page }) => {
+    await frischerStart(page, { klasse: 5 });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+  });
+
+  test('Kachel und Erklärung mit Bruch und Kommazahl', async ({ page }) => {
+    await expect(page.locator('#kachel-dezimalbrueche .rechen-zeichen')).toHaveText('½ = 0,5');
+    await expect(page.locator('#kachel-dezimalbrueche .rechen-wort')).toHaveText('Dezimalbrüche');
+    // Das breite Zeichen bricht nicht um: Kachel so hoch wie ihre Nachbarin.
+    const [links, rechts] = await Promise.all(['#kachel-brueche', '#kachel-dezimalbrueche'].map((k) => page.locator(k).boundingBox()));
+    expect(Math.abs(links.height - rechts.height)).toBeLessThanOrEqual(1);
+    await page.locator('#kachel-dezimalbrueche').click();
+    await expect(page.locator('#erklaer-frage .bruch')).toHaveCount(1);
+    const texte = await page.locator('#erklaer-antworten button').allTextContents();
+    expect(texte.sort()).toEqual(['0,14', '0,25', '0,4', '0,5']);
+  });
+
+  test('Training: U1 und U2 vorausgewählt, Antworten mit Komma, bis zum Ergebnis', async ({ page }) => {
+    await oeffneBereich(page, 'dezimalbrueche');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    const gewaehlt = await page.locator('#pm-modal .paket-btn.selected').evaluateAll((b) => b.map((x) => x.dataset.paket));
+    expect(gewaehlt).toEqual(['U1', 'U2']);
+    await page.locator('#pm-start').click();
+    for (let i = 0; i < 10; i++) {
+      await warteAufFrage(page);
+      await expect(page.locator('#question-text .bruch')).toHaveCount(1);
+      const texte = await page.evaluate(() => [0, 1, 2, 3].map((i) => document.getElementById('choice-' + i).textContent));
+      texte.forEach((t) => expect(t).toMatch(/^\d+(,\d{1,3})?$/));
+      await antworte(page, true);
+    }
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('Prozent eintippen: Komma-Tastatur, ganze Zahl, Lösung mit %', async ({ page }) => {
+    await page.evaluate(() => {
+      state.settings.inputMode = 'type';
+      state.pm.dezimalbrueche.pakete = ['U4'];
+      saveState();
+    });
+    await oeffneBereich(page, 'dezimalbrueche');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    // Die gespeicherte Auswahl gilt beim Öffnen.
+    const gewaehlt = await page.locator('#pm-modal .paket-btn.selected').evaluateAll((b) => b.map((x) => x.dataset.paket));
+    expect(gewaehlt).toEqual(['U4']);
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    await expect(page.locator('#question-text')).toContainText('□ %');
+    await expect(page.locator('#type-answer-input')).toHaveAttribute('inputmode', 'decimal');
+    const ans = await page.evaluate(() => game.q.ans);
+    await page.locator('#type-answer-input').fill(String(ans + 1));
+    await page.locator('#type-input-wrap .btn-submit').click();
+    await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+    await expect(page.locator('#question-text')).toContainText(`${ans} %`);
+  });
+});
+
 // Review Feature 3: „12/18 ganz kürzen mit □“ lief auf dem Handy aus der Karte. Der längste Aufgabentext
 // jedes Pakets muss als Aufgabe und als Lösung in die Karte passen (iPhone SE: 375 px; 320 px für kleine Geräte).
 test.describe('Lange Aufgaben passen in die Karte', () => {

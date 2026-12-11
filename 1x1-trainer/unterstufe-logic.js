@@ -9,6 +9,7 @@
     quadrat: ['Q1', 'Q2', 'Q3', 'Q4'],
     komma: ['D1', 'D2', 'D3', 'D4', 'D5'],
     brueche: ['B1', 'B2', 'B3', 'B4'],
+    dezimalbrueche: ['U1', 'U2', 'U3', 'U4'],
   };
   var BEREICHE = Object.keys(PAKETE_JE_BEREICH);
   var PAKET_INFO = {
@@ -25,6 +26,10 @@
     B2: { titel: 'Kürzen',          beispiel: { brueche: '12/18 = □/3' } },
     B3: { titel: 'Nenner gesucht',  beispiel: { brueche: '3/4 = 15/□' } },
     B4: { titel: 'Ganz kürzen',     beispiel: { brueche: '12/18 ganz kürzen mit □' } },
+    U1: { titel: 'Zehntel und Hundertstel', beispiel: { dezimalbrueche: '7/10 = 0,7' } },
+    U2: { titel: 'Wichtige Brüche',         beispiel: { dezimalbrueche: '3/4 = 0,75' } },
+    U3: { titel: 'Kommazahl als Bruch',     beispiel: { dezimalbrueche: '0,75 = □/4' } },
+    U4: { titel: 'Prozent',                 beispiel: { dezimalbrueche: '1/4 = 25 %' } },
   };
 
   function zahl(rng, min, max) { return Math.floor(rng() * (max - min + 1)) + min; }
@@ -245,6 +250,70 @@
     return w && w.charAt(0).toUpperCase() + w.slice(1);
   }
 
+  // ── Dezimalbrüche ──
+  // Schlüssel u:<art>:<z>/<n> bzw. u:kp:<hundertstel>.
+  // k: z/n = ?   z: Komma = _/n   n: Komma = 1/_   p: z/n = _ %   kp: 0,35 = _ %
+  var WICHTIGE_BRUECHE = [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [1, 8], [3, 8], [5, 8], [7, 8], [1, 20], [1, 25], [1, 50]];
+  var PROZENT_BRUECHE = WICHTIGE_BRUECHE.filter(function (b) { return 100 % b[1] === 0; })
+    .concat([[1, 10], [3, 10], [7, 10], [9, 10]]);
+  function istIn(liste, z, n) { return liste.some(function (b) { return b[0] === z && b[1] === n; }); }
+  function dbAufgabe(art, z, n) {
+    var w = runde3(z / n), d;
+    if (art === 'k') d = { display: z + '/' + n + ' = ?', ans: w };
+    else if (art === 'z') d = { display: formatZahl(w) + ' = _/' + n, ans: z };
+    else if (art === 'n') d = { display: formatZahl(w) + ' = 1/_', ans: n };
+    else if (art === 'p') d = { display: z + '/' + n + ' = _ %', ans: Math.round(100 * z / n) };
+    else d = { display: formatZahl(z / 100) + ' = _ %', ans: z };
+    return { bereich: 'dezimalbrueche', art: art, z: z, n: n, a: z, b: n, ans: d.ans, luecke: art !== 'k',
+             key: art === 'kp' ? 'u:kp:' + z : 'u:' + art + ':' + z + '/' + n, display: d.display };
+  }
+  function waehle(liste, rng) { return liste[zahl(rng, 0, liste.length - 1)]; }
+  var ERZEUGER_DB = {
+    U1: function (rng) {
+      if (rng() < 0.5) return dbAufgabe('k', zahl(rng, 1, 9), 10);
+      return dbAufgabe('k', ohneNull(rng, 1, 99), 100);
+    },
+    U2: function (rng) { var b = waehle(WICHTIGE_BRUECHE, rng); return dbAufgabe('k', b[0], b[1]); },
+    U3: function (rng) {
+      if (rng() < 0.35) { var e = waehle(WICHTIGE_BRUECHE.filter(function (b) { return b[0] === 1; }), rng); return dbAufgabe('n', 1, e[1]); }
+      var b = waehle(WICHTIGE_BRUECHE, rng); return dbAufgabe('z', b[0], b[1]);
+    },
+    U4: function (rng) {
+      if (rng() < 0.5) { var b = waehle(PROZENT_BRUECHE, rng); return dbAufgabe('p', b[0], b[1]); }
+      return dbAufgabe('kp', zahl(rng, 1, 99), 100);
+    },
+  };
+  var DB_PASST = {
+    U1: function (art, z, n) { return art === 'k' && ((n === 10 && z >= 1 && z <= 9) || (n === 100 && z >= 1 && z <= 99 && z % 10 !== 0)); },
+    U2: function (art, z, n) { return art === 'k' && istIn(WICHTIGE_BRUECHE, z, n); },
+    U3: function (art, z, n) { return (art === 'z' && istIn(WICHTIGE_BRUECHE, z, n)) || (art === 'n' && z === 1 && istIn(WICHTIGE_BRUECHE, z, n)); },
+    U4: function (art, z, n) { return (art === 'p' && istIn(PROZENT_BRUECHE, z, n)) || (art === 'kp' && n === 100 && z >= 1 && z <= 99); },
+  };
+  function ausSchluesselDB(key, pakete) {
+    var m = /^u:(k|z|n|p):(\d+)\/(\d+)$/.exec(key) || /^u:(kp):(\d+)()$/.exec(key);
+    if (!m) return null;
+    var art = m[1], z = +m[2], n = art === 'kp' ? 100 : +m[3];
+    for (var i = 0; i < pakete.length; i++) {
+      var p = pakete[i];
+      if (DB_PASST[p] && DB_PASST[p](art, z, n)) { var q = dbAufgabe(art, z, n); q.paket = p; return q; }
+    }
+    return null;
+  }
+  // Typische Fehler: Nenner als Nachkommastelle (1/4 = 0,4), Zähler und Nenner hintereinander (0,34),
+  // Kommazahl als ganze Zahl gelesen (0,125 = 1/125), Prozent um eine Stelle verschoben.
+  function dbFehler(q) {
+    var z = q.z, n = q.n, ans = q.ans, ziffern = function (s) { return Number('0.' + s); };
+    if (q.art === 'k') return { fest: [ziffern(n), ziffern('' + z + n), ziffern(z)],
+      kandidaten: [ans + 0.1, ans - 0.1, ans + 0.05, ans - 0.05, ans * 10, ans / 10, ans + 0.01, ans - 0.01] };
+    var ganz = function (xs) { return xs.filter(function (x) { return x > 0 && x % 1 === 0; }); };
+    if (q.art === 'z' || q.art === 'n') {
+      var stellenText = String(runde3(z / n)).split('.')[1] || '';
+      return { fest: ganz([+stellenText, n - z]), kandidaten: ganz([ans + 1, ans - 1, ans * 2, ans / 2, ans + 2, 10, 100]) };
+    }
+    if (q.art === 'p') return { fest: ganz([+('' + z + n), n]), kandidaten: ganz([ans + 5, ans - 5, ans + 10, ans - 10, ans + 1, ans - 1]) };
+    return { fest: ganz([ans % 10 === 0 ? ans / 10 : ans * 10]), kandidaten: ganz([ans + 1, ans - 1, ans + 10, ans - 10, ans + 5, ans - 5]) };
+  }
+
   function bereichVon(paket) {
     for (var i = 0; i < BEREICHE.length; i++) if (PAKETE_JE_BEREICH[BEREICHE[i]].indexOf(paket) !== -1) return BEREICHE[i];
     return null;
@@ -346,6 +415,11 @@
         return { fest: [2 * n], kandidaten: [(n - 1) * (n - 1), (n + 1) * (n + 1), ans + 10, ans - 10, ans + 1, ans - 1] };
       },
     },
+    dezimalbrueche: {
+      erzeuger: ERZEUGER_DB,
+      ausSchluessel: ausSchluesselDB,
+      fehler: dbFehler,
+    },
     brueche: {
       erzeuger: ERZEUGER_BRUCH,
       ausSchluessel: ausSchluesselBruch,
@@ -384,6 +458,10 @@
 
   // Erklärung zum Mitmachen (Spec 5.3): ein Satz und eine Beispielaufgabe.
   var ERKLAERUNG = {
+    dezimalbrueche: {
+      satz: 'Brüche mit Nenner 10 oder 100 schreibst du direkt mit Komma: 3/10 = 0,3 und 25/100 = 0,25. Andere Brüche erst erweitern: 1/4 = 25/100 = 0,25. Prozent heißt Hundertstel: 25/100 = 25 %.',
+      beispiel: { display: '1/4 = ?', ans: 0.25, choices: [0.25, 0.4, 0.14, 0.5], weg: '1/4 = 25/100 = 0,25' },
+    },
     brueche: {
       satz: 'Beim Erweitern nimmst du Zähler und Nenner mit derselben Zahl mal, beim Kürzen teilst du beide durch dieselbe Zahl. Der Bruch bleibt gleich viel wert. Ganz kürzen heißt: mit der größten Zahl kürzen, durch die beide teilbar sind.',
       beispiel: { display: '1/2 = □/4', ans: 2, choices: [2, 3, 4, 1], weg: 'Der Nenner wird mal 2 genommen (2 · 2 = 4), also auch der Zähler: 1 · 2 = 2.' },

@@ -34,6 +34,7 @@
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
       --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
       --brueche: #ff9ad0; --brueche-grund: #5a2347; --brueche-text: #ff9ad0;
+      --dezimalbrueche: #c8e86a; --dezimalbrueche-grund: #36451a; --dezimalbrueche-text: #c8e86a;
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #ffd75e; --spiele-grund: #5a4a80;
@@ -53,6 +54,7 @@
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
       --komma: #3b82f6; --komma-grund: #dbeafe; --komma-text: #1d4ed8;
       --brueche: #e64a9a; --brueche-grund: #fce7f3; --brueche-text: #a3165f;
+      --dezimalbrueche: #84cc16; --dezimalbrueche-grund: #ecfccb; --dezimalbrueche-text: #3f6212;
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #855300; --spiele-grund: #fff4d6;
@@ -673,6 +675,7 @@
     .k-einmaleins { --farbe: var(--einmaleins); --farbe-grund: var(--einmaleins-grund); --farbe-text: var(--einmaleins-text); }
     /* Klasse 5 und 6: Bereichsfarben für Kachel, Bereichsseite und Spielbildschirm */
     .k-quadrat, #screen-pm[data-bereich="quadrat"], #screen-game[data-bereich="quadrat"], #erklaer-modal[data-bereich="quadrat"] { --farbe: var(--quadrat); --farbe-grund: var(--quadrat-grund); --farbe-text: var(--quadrat-text); }
+    .k-dezimalbrueche, #screen-pm[data-bereich="dezimalbrueche"], #screen-game[data-bereich="dezimalbrueche"], #erklaer-modal[data-bereich="dezimalbrueche"] { --farbe: var(--dezimalbrueche); --farbe-grund: var(--dezimalbrueche-grund); --farbe-text: var(--dezimalbrueche-text); }
     .k-brueche, #screen-pm[data-bereich="brueche"], #screen-game[data-bereich="brueche"], #erklaer-modal[data-bereich="brueche"] { --farbe: var(--brueche); --farbe-grund: var(--brueche-grund); --farbe-text: var(--brueche-text); }
     /* Brüche gestapelt (Spec 5.4): passt in die feste Zeilenhöhe der Aufgabenkarte. */
     .bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.46em; line-height: 1; margin: 0 0.1em; }
@@ -685,6 +688,8 @@
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
     .rechen-kachel.klein .rechen-zeichen { font-size: 52px; line-height: 1.1; }
+    /* „½ = 0,5“ ist breiter als die anderen Zeichen: kleiner, gleiche Zeilenhöhe, kein Umbruch. */
+    .rechen-kachel.klein.k-dezimalbrueche .rechen-zeichen { font-size: 36px; line-height: 1.6; white-space: nowrap; }
     .pm-hilfe { margin-left: auto; width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--karte); color: var(--farbe-text); font-family: inherit; font-size: 1.4rem; font-weight: 900; cursor: pointer; flex: none; box-shadow: 0 3px 0 var(--schatten); }
     .pm-hilfe[hidden] { display: none; }
     #erklaer-modal .modal-sheet { border-top: 4px solid var(--farbe); }
@@ -934,6 +939,7 @@
     <button class="rechen-kachel klein k-quadrat" id="kachel-quadrat" onclick="oeffnePM('quadrat')"><span class="rechen-zeichen" aria-hidden="true">x²</span><span class="rechen-wort">Quadratzahlen</span></button>
     <button class="rechen-kachel klein k-komma" id="kachel-komma" onclick="oeffnePM('komma')"><span class="rechen-zeichen" aria-hidden="true">0,5</span><span class="rechen-wort">Dezimalzahlen</span></button>
     <button class="rechen-kachel klein k-brueche" id="kachel-brueche" onclick="oeffnePM('brueche')"><span class="rechen-zeichen" aria-hidden="true">¾</span><span class="rechen-wort">Brüche</span></button>
+    <button class="rechen-kachel klein k-dezimalbrueche" id="kachel-dezimalbrueche" onclick="oeffnePM('dezimalbrueche')"><span class="rechen-zeichen" aria-hidden="true">½ = 0,5</span><span class="rechen-wort">Dezimalbrüche</span></button>
   </div>
   <div class="hub-zwei">
     <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
@@ -1742,7 +1748,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.16'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1750,6 +1756,11 @@ const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.16', date: '2026-12-11', entries: [
+    '🆕 Klasse 5 und 6: Quadratzahlen, Dezimalzahlen, Brüche und Dezimalbrüche',
+    '🆕 Kommazahlen eintippen mit Komma-Taste',
+    '❓ Neuer „?“-Knopf erklärt jedes neue Thema mit einer Mitmach-Aufgabe',
+  ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
     '🦸 Neuer Name: Rechenheld!',
@@ -3023,6 +3034,7 @@ const PAKET_BEREICHE = {
   quadrat: { name: 'Quadratzahlen', zeichen: 'x²', logik: UnterstufeLogic },
   komma:   { name: 'Dezimalzahlen', zeichen: '0,5', logik: UnterstufeLogic, kommaEingabe: true },
   brueche: { name: 'Brüche', zeichen: '¾', logik: UnterstufeLogic },
+  dezimalbrueche: { name: 'Dezimalbrüche', zeichen: '½ = 0,5', logik: UnterstufeLogic, kommaEingabe: true },
 };
 // Antworten mit Komma (Klasse 5 und 6): Anzeige, Eingabefeld mit Komma-Taste, Vergleich mit Toleranz.
 function antwortText(v) { return game && istPM() && logikFuer(game.bereich).formatZahl ? logikFuer(game.bereich).formatZahl(v) : String(v); }

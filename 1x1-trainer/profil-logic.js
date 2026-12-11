@@ -123,6 +123,7 @@
     quadrat: { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] },
     komma:   { voreingestellt: ['D1', 'D2'], sichtbar: ['D1', 'D2', 'D3', 'D4', 'D5'] },
     brueche: { voreingestellt: ['B1', 'B2'], sichtbar: ['B1', 'B2', 'B3', 'B4'] },
+    dezimalbrueche: { voreingestellt: ['U1', 'U2'], sichtbar: ['U1', 'U2', 'U3', 'U4'] },
   };
   function unterstufeFuer(bereich, k, zusatz) {
     var offen = k === 5 || ((k === 3 || k === 4) && zusatz.indexOf('unterstufe') !== -1);
