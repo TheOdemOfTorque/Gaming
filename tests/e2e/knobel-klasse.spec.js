@@ -108,3 +108,28 @@ test.describe('Knobelwerkstatt nach Klasse', () => {
     await expect(page.locator('#resume')).toBeHidden();
   });
 });
+
+// Marco, 11.12.2026: Bei nur einem leeren Stein (Plus-Pyramide Stufe 1, Klasse 1)
+// musste man ihn erst antippen. Ein einziger leerer Stein ist beim Start schon gewählt.
+test.describe('Ein einziger leerer Stein', () => {
+  test('ist beim Start gewählt, Ziffern gehen direkt hinein', async ({ page }) => {
+    await page.goto('/knobel/index.html?debug=1&modus=plus&stufe=1&seed=4');
+    await expect(page.locator('#board.plus')).toBeVisible();
+    await expect(page.locator('#board .sel')).toHaveCount(1);
+    await expect(page.locator('#streifen-wort')).not.toHaveText('Tippe einen leeren Stein an.');
+    const wert = await page.evaluate(() => {
+      const { puzzle, modus } = window.__knobel.cur; const L = window.__knobel.L;
+      for (let r = 0; r < puzzle.n; r++) for (let c = 0; c < puzzle.n - r; c++)
+        if (!L.istFest(modus, puzzle, r, c)) return puzzle.loesung[r][c];
+    });
+    for (const ch of String(wert)) await page.locator(`#pad .key[data-k="${ch}"]`).click();
+    await expect(page.locator('#solved')).toBeVisible();
+  });
+
+  test('bei mehreren leeren Steinen ist keiner vorgewählt', async ({ page }) => {
+    await page.goto('/knobel/index.html?debug=1&modus=plus&stufe=2&seed=4');
+    await expect(page.locator('#board.plus')).toBeVisible();
+    await expect(page.locator('#board .sel')).toHaveCount(0);
+    await expect(page.locator('#streifen-wort')).toHaveText('Tippe einen leeren Stein an.');
+  });
+});
