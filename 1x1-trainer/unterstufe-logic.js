@@ -8,6 +8,7 @@
   var PAKETE_JE_BEREICH = {
     quadrat: ['Q1', 'Q2', 'Q3', 'Q4'],
     komma: ['D1', 'D2', 'D3', 'D4', 'D5'],
+    brueche: ['B1', 'B2', 'B3', 'B4'],
   };
   var BEREICHE = Object.keys(PAKETE_JE_BEREICH);
   var PAKET_INFO = {
@@ -20,6 +21,10 @@
     D3: { titel: 'Zehntel und Hundertstel',     beispiel: { komma: '0,3 + 0,25' } },
     D4: { titel: 'Ergänzen bis 1',              beispiel: { komma: '0,35 + □ = 1' } },
     D5: { titel: 'Komma mal Zahl',              beispiel: { komma: '0,4 · 3' } },
+    B1: { titel: 'Erweitern',       beispiel: { brueche: '2/3 = □/12' } },
+    B2: { titel: 'Kürzen',          beispiel: { brueche: '12/18 = □/3' } },
+    B3: { titel: 'Nenner gesucht',  beispiel: { brueche: '3/4 = 15/□' } },
+    B4: { titel: 'Ganz kürzen',     beispiel: { brueche: '12/18 ganz kürzen mit □' } },
   };
 
   function zahl(rng, min, max) { return Math.floor(rng() * (max - min + 1)) + min; }
@@ -37,7 +42,8 @@
   // Eingabe des Kindes: Komma oder Punkt, nur Ziffern; sonst NaN.
   function parseZahl(text) {
     var t = String(text == null ? '' : text).trim();
-    if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
+    // Auch „,5“ (= 0,5) und „7,“ (= 7) zählen; ein Kind lässt die Null oder die Nachkommastellen gern weg.
+    if (!/^(\d+[.,]?\d*|[.,]\d+)$/.test(t)) return NaN;
     return Number(t.replace(',', '.'));
   }
   function zahlGleich(a, b) { return Math.abs(a - b) < 1e-9; }
@@ -167,6 +173,78 @@
     return ((10 - z) * 10 + (10 - e)) / 100;
   }
 
+  // ── Brüche ──
+  // Eine Aufgabe ist (art, z/n, f): z/n ist der gekürzte Grundbruch, f der Faktor.
+  // e: z/n = _/(n·f)   k: (z·f)/(n·f) = _/n   ne: z/n = (z·f)/_   nk: (z·f)/(n·f) = z/_   g: (z·f)/(n·f) ganz kürzen mit _
+  function ggT(a, b) { return b ? ggT(b, a % b) : a; }
+  var BRUCH_ARTEN = {
+    e:  function (z, n, f) { return { display: z + '/' + n + ' = _/' + (n * f), ans: z * f }; },
+    k:  function (z, n, f) { return { display: (z * f) + '/' + (n * f) + ' = _/' + n, ans: z }; },
+    ne: function (z, n, f) { return { display: z + '/' + n + ' = ' + (z * f) + '/_', ans: n * f }; },
+    nk: function (z, n, f) { return { display: (z * f) + '/' + (n * f) + ' = ' + z + '/_', ans: n }; },
+    g:  function (z, n, f) { return { display: (z * f) + '/' + (n * f) + ' ganz kürzen mit _', ans: f }; },
+  };
+  var BRUCH_PAKET = { e: 'B1', k: 'B2', ne: 'B3', nk: 'B3', g: 'B4' };
+  function bruchPasst(art, z, n, f) {
+    if (!BRUCH_ARTEN[art] || n < 2 || n > 12 || z < 1 || z >= n || ggT(z, n) !== 1) return false;
+    return f >= 2 && f <= (art === 'g' ? 9 : 6) && n * f <= 100;
+  }
+  function bruchAufgabe(art, z, n, f) {
+    var a = BRUCH_ARTEN[art](z, n, f);
+    return { bereich: 'brueche', art: art, z: z, n: n, f: f, a: z, b: n, ans: a.ans, luecke: true,
+             key: 'b:' + art + ':' + z + '/' + n + ':' + f, display: a.display };
+  }
+  function zufallsBruch(art, rng) {
+    var z, n, f;
+    do { n = zahl(rng, 2, 12); z = zahl(rng, 1, n - 1); f = zahl(rng, 2, art === 'g' ? 9 : 6); }
+    while (!bruchPasst(art, z, n, f));
+    return bruchAufgabe(art, z, n, f);
+  }
+  var ERZEUGER_BRUCH = {
+    B1: function (rng) { return zufallsBruch('e', rng); },
+    B2: function (rng) { return zufallsBruch('k', rng); },
+    B3: function (rng) { return zufallsBruch(rng() < 0.5 ? 'ne' : 'nk', rng); },
+    B4: function (rng) { return zufallsBruch('g', rng); },
+  };
+  function ausSchluesselBruch(key, pakete) {
+    var m = /^b:(e|k|ne|nk|g):(\d+)\/(\d+):(\d+)$/.exec(key);
+    if (!m) return null;
+    var art = m[1], z = +m[2], n = +m[3], f = +m[4];
+    if (!bruchPasst(art, z, n, f) || pakete.indexOf(BRUCH_PAKET[art]) === -1) return null;
+    var q = bruchAufgabe(art, z, n, f); q.paket = BRUCH_PAKET[art]; return q;
+  }
+  // Typische Fehler (Padberg/Wartha): addieren statt malnehmen, ± 1, doppelt und halb; bei B4 kleinere Teiler.
+  function bruchFehler(q) {
+    var z = q.z, n = q.n, f = q.f, ans = q.ans, fest = [];
+    if (q.art === 'e') fest = [z + n * f - n];
+    else if (q.art === 'k') fest = [z * f - (n * f - n)];
+    else if (q.art === 'ne') fest = [n + z * f - z];
+    else if (q.art === 'nk') fest = [n * f - (z * f - z)];
+    else for (var t = 2; t < f; t++) if (f % t === 0) fest.push(t);
+    var kandidaten = [ans + 1, ans - 1, ans * 2, ans / 2, ans + 2, ans - 2].filter(function (x) { return x > 0 && x % 1 === 0; });
+    return { fest: fest.filter(function (x) { return x > 0; }), kandidaten: kandidaten };
+  }
+
+  // Brüche gestapelt anzeigen (Spec 5.4). Alles andere wird maskiert; gespeichert wird nur der Text.
+  function maskiere(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function bruchHtml(text) {
+    return maskiere(String(text)).replace(/(\d+|□)\/(\d+|□)/g, function (_, z, n) {
+      return '<span class="bruch"><span class="z">' + z + '</span><span class="n">' + n + '</span></span>';
+    });
+  }
+  // Nenner als Wort: 3 → Drittel, 18 → Achtzehntel, 36 → Sechsunddreißigstel; sonst null („durch“).
+  var EINER = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'];
+  var ZEHNER = { 2: 'zwanzig', 3: 'dreißig', 4: 'vierzig', 5: 'fünfzig', 6: 'sechzig', 7: 'siebzig', 8: 'achtzig', 9: 'neunzig' };
+  var NENNER_FEST = { 2: 'Halbe', 3: 'Drittel', 4: 'Viertel', 5: 'Fünftel', 6: 'Sechstel', 7: 'Siebtel', 8: 'Achtel',
+    9: 'Neuntel', 10: 'Zehntel', 11: 'Elftel', 12: 'Zwölftel', 16: 'Sechzehntel', 17: 'Siebzehntel', 100: 'Hundertstel', 1000: 'Tausendstel' };
+  function nennerWort(n) {
+    if (NENNER_FEST[n]) return NENNER_FEST[n];
+    var w = null;
+    if (n >= 13 && n <= 19) w = EINER[n - 10] + 'zehntel';
+    else if (n >= 20 && n <= 99) w = (n % 10 ? EINER[n % 10] + 'und' : '') + ZEHNER[Math.floor(n / 10)] + 'stel';
+    return w && w.charAt(0).toUpperCase() + w.slice(1);
+  }
+
   function bereichVon(paket) {
     for (var i = 0; i < BEREICHE.length; i++) if (PAKETE_JE_BEREICH[BEREICHE[i]].indexOf(paket) !== -1) return BEREICHE[i];
     return null;
@@ -268,6 +346,11 @@
         return { fest: [2 * n], kandidaten: [(n - 1) * (n - 1), (n + 1) * (n + 1), ans + 10, ans - 10, ans + 1, ans - 1] };
       },
     },
+    brueche: {
+      erzeuger: ERZEUGER_BRUCH,
+      ausSchluessel: ausSchluesselBruch,
+      fehler: bruchFehler,
+    },
     komma: {
       erzeuger: ERZEUGER_KOMMA,
       ausSchluessel: ausSchluesselKomma,
@@ -285,6 +368,12 @@
   // Vorlesen (Spec 5.6): „7 hoch 2“, „0 Komma 7 5“ (Ziffern nach dem Komma einzeln), „mal“, „geteilt durch“.
   function vorlesText(display) {
     return String(display)
+      .replace(/(\d+|□|_)\/(\d+|□|_)/g, function (_, z, n) {
+        var zt = /\d/.test(z) ? z : 'wie viel';
+        if (z === '1' && n === '2') return 'ein Halb';
+        if (/\d/.test(n) && nennerWort(+n)) return zt + ' ' + nennerWort(+n);
+        return zt + ' durch ' + (/\d/.test(n) ? n : 'wie viel');
+      })
       .replace(/(\d+),(\d+)/g, function (_, g, n) { return g + ' Komma ' + n.split('').join(' '); })
       .replace(/²/g, ' hoch 2')
       .replace(/·/g, ' mal ').replace(/ : /g, ' geteilt durch ')
@@ -295,6 +384,10 @@
 
   // Erklärung zum Mitmachen (Spec 5.3): ein Satz und eine Beispielaufgabe.
   var ERKLAERUNG = {
+    brueche: {
+      satz: 'Beim Erweitern nimmst du Zähler und Nenner mit derselben Zahl mal, beim Kürzen teilst du beide durch dieselbe Zahl. Der Bruch bleibt gleich viel wert. Ganz kürzen heißt: mit der größten Zahl kürzen, durch die beide teilbar sind.',
+      beispiel: { display: '1/2 = □/4', ans: 2, choices: [2, 3, 4, 1], weg: 'Der Nenner wird mal 2 genommen (2 · 2 = 4), also auch der Zähler: 1 · 2 = 2.' },
+    },
     quadrat: {
       satz: 'Eine Quadratzahl ist eine Zahl mal sich selbst: 7² = 7 · 7 = 49.',
       beispiel: { display: '6² = ?', ans: 36, choices: [12, 36, 30, 49], weg: '6² = 6 · 6 = 36' },
@@ -309,7 +402,7 @@
     BEREICHE: BEREICHE, PAKETE_JE_BEREICH: PAKETE_JE_BEREICH, PAKET_INFO: PAKET_INFO, ERKLAERUNG: ERKLAERUNG,
     erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker, gewicht: gewicht, ausSchluessel: ausSchluessel,
     erzeugeSequenz: erzeugeSequenz, formatZahl: formatZahl, parseZahl: parseZahl, zahlGleich: zahlGleich,
-    sollAutoAbsendenKomma: sollAutoAbsendenKomma, vorlesText: vorlesText,
+    sollAutoAbsendenKomma: sollAutoAbsendenKomma, vorlesText: vorlesText, bruchHtml: bruchHtml,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.UnterstufeLogic = api;

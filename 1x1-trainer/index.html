@@ -33,6 +33,7 @@
       --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
       --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
+      --brueche: #ff9ad0; --brueche-grund: #5a2347; --brueche-text: #ff9ad0;
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #ffd75e; --spiele-grund: #5a4a80;
@@ -51,6 +52,7 @@
       --minus: #ee7a92; --minus-grund: #ffdfe7; --minus-text: #b92a4b;
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
       --komma: #3b82f6; --komma-grund: #dbeafe; --komma-text: #1d4ed8;
+      --brueche: #e64a9a; --brueche-grund: #fce7f3; --brueche-text: #a3165f;
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #855300; --spiele-grund: #fff4d6;
@@ -671,6 +673,12 @@
     .k-einmaleins { --farbe: var(--einmaleins); --farbe-grund: var(--einmaleins-grund); --farbe-text: var(--einmaleins-text); }
     /* Klasse 5 und 6: Bereichsfarben für Kachel, Bereichsseite und Spielbildschirm */
     .k-quadrat, #screen-pm[data-bereich="quadrat"], #screen-game[data-bereich="quadrat"], #erklaer-modal[data-bereich="quadrat"] { --farbe: var(--quadrat); --farbe-grund: var(--quadrat-grund); --farbe-text: var(--quadrat-text); }
+    .k-brueche, #screen-pm[data-bereich="brueche"], #screen-game[data-bereich="brueche"], #erklaer-modal[data-bereich="brueche"] { --farbe: var(--brueche); --farbe-grund: var(--brueche-grund); --farbe-text: var(--brueche-text); }
+    /* Brüche gestapelt (Spec 5.4): passt in die feste Zeilenhöhe der Aufgabenkarte. */
+    .bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.46em; line-height: 1; margin: 0 0.1em; }
+    .bruch .z { border-bottom: 0.12em solid currentColor; padding: 0 0.15em 0.03em; }
+    .bruch .n { padding: 0.03em 0.15em 0; }
+    .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
     .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
     .hub-unterstufe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
@@ -925,6 +933,7 @@
   <div class="hub-unterstufe" id="hub-unterstufe">
     <button class="rechen-kachel klein k-quadrat" id="kachel-quadrat" onclick="oeffnePM('quadrat')"><span class="rechen-zeichen" aria-hidden="true">x²</span><span class="rechen-wort">Quadratzahlen</span></button>
     <button class="rechen-kachel klein k-komma" id="kachel-komma" onclick="oeffnePM('komma')"><span class="rechen-zeichen" aria-hidden="true">0,5</span><span class="rechen-wort">Dezimalzahlen</span></button>
+    <button class="rechen-kachel klein k-brueche" id="kachel-brueche" onclick="oeffnePM('brueche')"><span class="rechen-zeichen" aria-hidden="true">¾</span><span class="rechen-wort">Brüche</span></button>
   </div>
   <div class="hub-zwei">
     <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
@@ -3013,6 +3022,7 @@ const PAKET_BEREICHE = {
   minus:   { name: 'Minus',         zeichen: '−',  logik: PlusMinusLogic },
   quadrat: { name: 'Quadratzahlen', zeichen: 'x²', logik: UnterstufeLogic },
   komma:   { name: 'Dezimalzahlen', zeichen: '0,5', logik: UnterstufeLogic, kommaEingabe: true },
+  brueche: { name: 'Brüche', zeichen: '¾', logik: UnterstufeLogic },
 };
 // Antworten mit Komma (Klasse 5 und 6): Anzeige, Eingabefeld mit Komma-Taste, Vergleich mit Toleranz.
 function antwortText(v) { return game && istPM() && logikFuer(game.bereich).formatZahl ? logikFuer(game.bereich).formatZahl(v) : String(v); }
@@ -3148,7 +3158,7 @@ function zeigeErklaerung(bereich) {
   const modal = document.getElementById('erklaer-modal');
   modal.dataset.bereich = bereich;
   document.getElementById('erklaer-satz').textContent = e.satz;
-  document.getElementById('erklaer-frage').textContent = e.beispiel.display;
+  document.getElementById('erklaer-frage').innerHTML = UnterstufeLogic.bruchHtml(e.beispiel.display);
   document.getElementById('erklaer-weg').textContent = '';
   document.getElementById('erklaer-los').hidden = true;
   const box = document.getElementById('erklaer-antworten');
@@ -3186,7 +3196,7 @@ function paketKnopf(p, bereich) {
   b.className = 'paket-btn' + (_pmAuswahl.includes(p) ? ' selected' : '');
   b.dataset.paket = p;
   b.setAttribute('aria-pressed', _pmAuswahl.includes(p) ? 'true' : 'false');
-  b.innerHTML = `<span>${info.titel}</span><span class="paket-bsp">${info.beispiel[bereich]}</span>`;
+  b.innerHTML = `<span>${info.titel}</span><span class="paket-bsp">${UnterstufeLogic.bruchHtml(info.beispiel[bereich])}</span>`;
   b.onclick = () => {
     _pmAuswahl = _pmAuswahl.includes(p) ? _pmAuswahl.filter(x => x !== p) : _pmAuswahl.concat(p);
     const reihenfolge = inhalte()[bereich].sichtbar;
@@ -4255,10 +4265,19 @@ function nextQuestion() {
   if (game.mode === 'turnier') sichereMarathon();
 }
 
+// Lange Aufgaben („12/18 ganz kürzen mit □“) passen sonst nicht in die einzeilige Karte:
+// Schrift schrittweise verkleinern, bis der Text hineinpasst.
+function passeAufgabeEin(el) {
+  el.style.fontSize = '';
+  if (!el.clientWidth || el.scrollWidth <= el.clientWidth) return;
+  let px = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollWidth > el.clientWidth && px > 12) { px -= 1; el.style.fontSize = px + 'px'; }
+}
+
 // Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
 function zeigeFrage(q) {
   const qt = document.getElementById('question-text');
-  qt.textContent = q.display; qt.classList.remove('loesung', 'verdeckt');
+  qt.innerHTML = UnterstufeLogic.bruchHtml(q.display); qt.classList.remove('loesung', 'verdeckt'); passeAufgabeEin(qt);
   document.getElementById('feedback-text').textContent = '';
   zeigeZwanzigerfeld(null);
   planeVerdecken(q);
@@ -4300,7 +4319,7 @@ function planeVerdecken(q) {
     game.verdeckTimer = null;
     if (!game.active || game.answered || game.q !== q) return;
     const qt = document.getElementById('question-text');
-    qt.textContent = '🙈'; qt.classList.add('verdeckt');
+    qt.textContent = '🙈'; qt.style.fontSize = ''; qt.classList.add('verdeckt');
   }), ms);
 }
 
@@ -4331,7 +4350,10 @@ function submitTypedAnswer() {
   const entered = komma ? UnterstufeLogic.parseZahl(inp.value) : parseInt(inp.value, 10);
   // Der Fokus bleibt immer auf dem Feld (auch nach einem Klick auf „Bestätigen“), sonst schließt iOS die Tastatur.
   inp.focus();
-  if (isNaN(entered) || inp.value.trim() === '') return;
+  if (isNaN(entered) || inp.value.trim() === '') {
+    if (komma && inp.value.trim() !== '') document.getElementById('feedback-text').textContent = 'Schreib eine Zahl, zum Beispiel 0,5';
+    return;
+  }
   game.answered = true;
   // Das Feld wird nicht disabled (das nähme ihm den Fokus). Eingaben in der
   // Rückmeldephase setzt der input-Listener auf diesen Wert zurück.
@@ -4392,7 +4414,7 @@ function processAnswer(ok, xpX, xpY) {
     // #44: die gelöste Aufgabe grün in der Aufgabenkarte. Dort schaut das Kind hin, und sie
     // bleibt bei offener Bildschirmtastatur sichtbar (die Zeile unter dem Feld wäre verdeckt).
     const qt = document.getElementById('question-text');
-    qt.textContent = loesungsText(game.q); qt.classList.remove('verdeckt'); qt.classList.add('loesung');
+    qt.innerHTML = UnterstufeLogic.bruchHtml(loesungsText(game.q)); qt.classList.remove('verdeckt'); qt.classList.add('loesung'); passeAufgabeEin(qt);
     showFeedback('', '#10B981');
     zeigeZwanzigerfeld(game.q);
   }

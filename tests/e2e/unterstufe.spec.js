@@ -165,7 +165,9 @@ test.describe('Dezimalzahlen', () => {
     await expect(page.locator('#kachel-komma .rechen-wort')).toHaveText('Dezimalzahlen');
     await page.locator('#kachel-komma').click();
     await expect(page.locator('#erklaer-satz')).toContainText('Komma-Taste');
-    await expect(page.locator('#erklaer-antworten button')).toHaveText(['0,28', '0,55', '0,325', '5,5']);
+    // Die Antworten sind gemischt: Reihenfolge egal.
+    const texte = await page.locator('#erklaer-antworten button').allTextContents();
+    expect(texte.sort()).toEqual(['0,28', '0,325', '0,55', '5,5']);
   });
 
   test('Antippen: Antworten mit Komma, Training bis zum Ergebnis', async ({ page }) => {
@@ -221,6 +223,19 @@ test.describe('Dezimalzahlen', () => {
     await expect(page.locator('#question-text')).not.toContainText('.');
   });
 
+  test('Eintippen: „,5“ zählt als 0,5, Buchstaben bekommen einen Hinweis', async ({ page }) => {
+    await page.evaluate(() => { state.settings.inputMode = 'type'; saveState(); });
+    await oeffneBereich(page, 'komma');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    const feld = page.locator('#type-answer-input');
+    await feld.fill('x');
+    await page.locator('#type-input-wrap .btn-submit').click();
+    await expect(page.locator('#feedback-text')).toHaveText('Schreib eine Zahl, zum Beispiel 0,5');
+    expect(await page.evaluate(() => game.answered)).toBe(false);
+  });
+
   test('danach hat Plus wieder die Ziffern-Tastatur', async ({ page }) => {
     await page.evaluate(() => { state.settings.inputMode = 'type'; saveState(); });
     await oeffneBereich(page, 'komma');
@@ -248,4 +263,103 @@ test.describe('Dezimalzahlen', () => {
     await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
     expect(await page.evaluate(() => ({ bereich: game.bereich, display: game.q.display }))).toEqual({ bereich: 'komma', display });
   });
+});
+
+test.describe('Brüche', () => {
+  test.beforeEach(async ({ page }) => {
+    await frischerStart(page, { klasse: 5 });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+  });
+
+  test('Kachel, Erklärung mit gestapeltem Bruch und Paket-Beispiele', async ({ page }) => {
+    await expect(page.locator('#kachel-brueche .rechen-zeichen')).toHaveText('¾');
+    await expect(page.locator('#kachel-brueche .rechen-wort')).toHaveText('Brüche');
+    await page.locator('#kachel-brueche').click();
+    await expect(page.locator('#erklaer-satz')).toContainText('Zähler und Nenner');
+    await expect(page.locator('#erklaer-frage .bruch')).toHaveCount(2);
+    await page.locator('#erklaer-ueberspringen').click();
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await expect(page.locator('#pm-modal .paket-btn[data-paket="B1"] .bruch')).toHaveCount(2);
+    const gewaehlt = await page.locator('#pm-modal .paket-btn.selected').evaluateAll((b) => b.map((x) => x.dataset.paket));
+    expect(gewaehlt).toEqual(['B1', 'B2']);
+  });
+
+  test('Training: Aufgabe gestapelt mit Kästchen, falsche Antwort zeigt die Lösung als Bruch', async ({ page }) => {
+    await oeffneBereich(page, 'brueche');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    const qt = page.locator('#question-text');
+    await expect(qt.locator('.bruch')).toHaveCount(2);
+    await expect(qt.locator('.bruch .z, .bruch .n').filter({ hasText: '□' })).toHaveCount(1);
+    // Der gestapelte Bruch passt in die Aufgabenkarte (feste Zeilenhöhe).
+    const [karte, bruch] = await Promise.all([qt.boundingBox(), qt.locator('.bruch').first().boundingBox()]);
+    expect(bruch.height).toBeLessThanOrEqual(karte.height + 2);
+    const ans = await page.evaluate(() => String(game.q.ans));
+    await antworte(page, false);
+    await expect(qt).toHaveClass(/loesung/);
+    await expect(qt.locator('.bruch')).toHaveCount(2);
+    await expect(qt.locator('.bruch .z, .bruch .n').filter({ hasText: new RegExp(`^${ans}$`) })).not.toHaveCount(0);
+    for (let i = 0; i < 9; i++) await antworte(page, true);
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+    expect(Object.keys((await lies(page, 'henry_einmaleins')).pm.brueche.stats).length).toBeGreaterThan(0);
+  });
+
+  test('Vorlesen spricht Brüche als Wörter', async ({ page }) => {
+    await page.evaluate(() => { window.__gesprochen = []; window.vorlesen = (t) => window.__gesprochen.push(t); });
+    await oeffneBereich(page, 'brueche');
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    await page.evaluate(() => { game.q = Object.assign({}, game.q, { display: '2/3 = □/12' }); frageVorlesen(); });
+    expect(await page.evaluate(() => window.__gesprochen)).toEqual(['2 Drittel gleich wie viel Zwölftel']);
+  });
+
+  test('Marathon mit Bruch übersteht das Neuladen', async ({ page }) => {
+    await oeffneBereich(page, 'brueche');
+    await page.locator('#screen-pm .mode-card.pm-marathon').click();
+    await page.locator('#pm-start').click();
+    await antworte(page, true);
+    await warteAufFrage(page);
+    const display = await page.evaluate(() => game.q.display);
+    await page.reload();
+    await expect(page.locator('#screen-game')).toHaveClass(/pausiert/);
+    expect(await page.evaluate(() => ({ bereich: game.bereich, display: game.q.display }))).toEqual({ bereich: 'brueche', display });
+    await expect(page.locator('#question-text .bruch')).not.toHaveCount(0);
+  });
+});
+
+// Review Feature 3: „12/18 ganz kürzen mit □“ lief auf dem Handy aus der Karte. Der längste Aufgabentext
+// jedes Pakets muss als Aufgabe und als Lösung in die Karte passen (iPhone SE: 375 px; 320 px für kleine Geräte).
+test.describe('Lange Aufgaben passen in die Karte', () => {
+  for (const breite of [320, 375]) {
+    test(`alle Pakete bei ${breite} px`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: 700 });
+      await frischerStart(page, { klasse: 5 });
+      await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+      await oeffneBereich(page, 'quadrat');
+      await page.locator('#screen-pm .mode-card.pm-marathon').click();
+      await page.locator('#pm-start').click();
+      await warteAufFrage(page);
+      const zuBreit = await page.evaluate(() => {
+        const qt = document.getElementById('question-text');
+        const fehler = [];
+        UnterstufeLogic.BEREICHE.forEach((b) => UnterstufeLogic.PAKETE_JE_BEREICH[b].forEach((p) => {
+          let laengste = null;
+          for (let i = 0; i < 300; i++) {
+            const q = UnterstufeLogic.erzeugeAufgabe(b, p);
+            if (!laengste || q.display.length > laengste.display.length) laengste = q;
+          }
+          const q = Object.assign({}, laengste, { display: laengste.luecke ? laengste.display.replace('_', '□') : laengste.display });
+          zeigeFrage(Object.assign({}, q, { choices: [q.ans, 1, 2, 3] }));
+          if (qt.scrollWidth > qt.clientWidth + 1) fehler.push('Aufgabe ' + q.display);
+          qt.innerHTML = UnterstufeLogic.bruchHtml(loesungsText(q)); qt.classList.add('loesung'); passeAufgabeEin(qt);
+          if (qt.scrollWidth > qt.clientWidth + 1) fehler.push('Lösung ' + loesungsText(q));
+        }));
+        return fehler;
+      });
+      expect(zuBreit).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
 });

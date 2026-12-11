@@ -218,10 +218,10 @@ describe('Dezimalzahlen', () => {
 });
 
 describe('Kommazahlen eintippen', () => {
-  test.each([['0,75', 0.75], ['0.75', 0.75], [' 0,75 ', 0.75], ['12', 12], ['3,0', 3]])('parseZahl(%j) = %p', (t, x) => {
+  test.each([['0,75', 0.75], ['0.75', 0.75], [' 0,75 ', 0.75], ['12', 12], ['3,0', 3], [',5', 0.5], ['.25', 0.25], ['0,', 0], ['7.', 7]])('parseZahl(%j) = %p', (t, x) => {
     expect(U.parseZahl(t)).toBe(x);
   });
-  test.each(['', ',', ',5', '0,', 'a', '1,2,3', '-1', '1e2'])('parseZahl(%j) ist keine Zahl', (t) => {
+  test.each(['', ',', 'a', '1,2,3', '-1', '1e2', ',,5'])('parseZahl(%j) ist keine Zahl', (t) => {
     expect(U.parseZahl(t)).toBeNaN();
   });
   test('zahlGleich vergleicht mit Toleranz', () => {
@@ -256,3 +256,122 @@ describe('erzeugeSequenz mit nur einer möglichen Aufgabe', () => {
     seq.forEach(q => expect(q && q.key).toBeTruthy());
   });
 });
+
+// ── Brüche (Spec 4.3, 5.4, 5.6) ──
+const ggT = (a, b) => (b ? ggT(b, a % b) : a);
+// "2/3 = _/12" → [[2,3],[null,12]] (null = Lücke)
+function brueche(display) {
+  return [...display.matchAll(/(\d+|_)\/(\d+|_)/g)].map((m) => [m[1], m[2]].map((x) => (x === '_' ? null : +x)));
+}
+describe('Brüche', () => {
+  test('Bereich brueche hat B1 bis B4', () => {
+    expect(U.PAKETE_JE_BEREICH.brueche).toEqual(['B1', 'B2', 'B3', 'B4']);
+  });
+  test('B1 Erweitern: z/n = _/N, Grundbruch gekürzt, Nenner 2 bis 12, Faktor 2 bis 6', () => {
+    const faktoren = new Set();
+    viele('brueche', 'B1').forEach((q) => {
+      expect(q.display).toMatch(/^\d+\/\d+ = _\/\d+$/);
+      const [[z, n], [, N]] = brueche(q.display);
+      expect(ggT(z, n)).toBe(1); expect(z).toBeLessThan(n);
+      expect(n).toBeGreaterThanOrEqual(2); expect(n).toBeLessThanOrEqual(12);
+      const f = N / n; faktoren.add(f);
+      expect(Number.isInteger(f)).toBe(true); expect(N).toBeLessThanOrEqual(100);
+      expect(q.ans).toBe(z * f);
+      expect(q.luecke).toBe(true);
+    });
+    expect([...faktoren].sort()).toEqual([2, 3, 4, 5, 6]);
+  });
+  test('B2 Kürzen: Z/N = _/n, Lösung der gekürzte Zähler', () => {
+    viele('brueche', 'B2').forEach((q) => {
+      expect(q.display).toMatch(/^\d+\/\d+ = _\/\d+$/);
+      const [[Z, N], [, n]] = brueche(q.display);
+      const f = N / n;
+      expect([2, 3, 4, 5, 6]).toContain(f);
+      expect(Z % f).toBe(0); expect(q.ans).toBe(Z / f); expect(ggT(q.ans, n)).toBe(1);
+    });
+  });
+  test('B3 Nenner gesucht: erweitern und kürzen, Lösung ist der Nenner', () => {
+    const arten = new Set();
+    viele('brueche', 'B3').forEach((q) => {
+      expect(q.display).toMatch(/^\d+\/\d+ = \d+\/_$/);
+      const [[a, b], [c]] = brueche(q.display);
+      arten.add(c > a ? 'erweitern' : 'kuerzen');
+      expect(a * q.ans).toBe(b * c); // gleich viel wert
+      expect(Math.max(b, q.ans)).toBeLessThanOrEqual(100);
+    });
+    expect(arten.size).toBe(2);
+  });
+  test('B4 Ganz kürzen: Lösung ist der ggT, Faktor bis 9', () => {
+    let max = 0;
+    viele('brueche', 'B4').forEach((q) => {
+      expect(q.display).toMatch(/^\d+\/\d+ ganz kürzen mit _$/);
+      const [[Z, N]] = brueche(q.display);
+      expect(q.ans).toBe(ggT(Z, N)); expect(q.ans).toBeGreaterThanOrEqual(2);
+      expect(N).toBeLessThanOrEqual(100);
+      max = Math.max(max, q.ans);
+    });
+    expect(max).toBe(9);
+  });
+  test.each(['B1', 'B2', 'B3', 'B4'])('%s: drei verschiedene positive Ablenker', (p) => {
+    const rng = rngVon(3);
+    viele('brueche', p).forEach((q) => {
+      const w = U.ablenker(q, rng);
+      expect(new Set([q.ans, ...w]).size).toBe(4);
+      w.forEach((x) => { expect(Number.isInteger(x)).toBe(true); expect(x).toBeGreaterThan(0); });
+    });
+  });
+  test('Ablenker enthält den Additionsfehler: 2/3 = _/12 → 11', () => {
+    const q = U.ausSchluessel('brueche', 'b:e:2/3:4', ['B1']);
+    expect(q.display).toBe('2/3 = _/12');
+    expect(U.ablenker(q, rngVon(1))).toContain(11);
+  });
+  test('B4-Ablenker enthält einen kleineren Teiler des ggT: 12/18 → 2 oder 3', () => {
+    const q = U.ausSchluessel('brueche', 'b:g:2/3:6', ['B4']);
+    expect(q.display).toBe('12/18 ganz kürzen mit _'); expect(q.ans).toBe(6);
+    const w = U.ablenker(q, rngVon(1));
+    expect(w.some((x) => x === 2 || x === 3)).toBe(true);
+  });
+  test.each(['B1', 'B2', 'B3', 'B4'])('%s: Rückbau aus dem Schlüssel ergibt dieselbe Aufgabe', (p) => {
+    viele('brueche', p).slice(0, 100).forEach((q) => {
+      const r = U.ausSchluessel('brueche', q.key, [p]);
+      expect(r).not.toBeNull();
+      expect([r.display, r.ans, r.paket]).toEqual([q.display, q.ans, p]);
+    });
+  });
+  test('Rückbau lehnt fremde Pakete und unsinnige Schlüssel ab', () => {
+    expect(U.ausSchluessel('brueche', 'b:e:2/3:4', ['B2'])).toBeNull();
+    expect(U.ausSchluessel('brueche', 'b:e:2/4:4', ['B1'])).toBeNull(); // nicht gekürzt
+    expect(U.ausSchluessel('brueche', 'b:e:2/3:40', ['B1'])).toBeNull();
+    expect(U.ausSchluessel('brueche', 'q:7', ['B1'])).toBeNull();
+  });
+});
+
+test('Erklärung der Brüche sagt, was „ganz kürzen“ heißt', () => {
+  expect(U.ERKLAERUNG.brueche.satz).toMatch(/[Gg]anz kürzen.*größten Zahl/);
+});
+
+describe('bruchHtml', () => {
+  test('stapelt Brüche, auch mit Kästchen', () => {
+    expect(U.bruchHtml('2/3 = □/12')).toBe(
+      '<span class="bruch"><span class="z">2</span><span class="n">3</span></span> = '
+      + '<span class="bruch"><span class="z">□</span><span class="n">12</span></span>');
+  });
+  test('maskiert alles andere und lässt Text ohne Bruch unverändert', () => {
+    expect(U.bruchHtml('<b>&</b>')).toBe('&lt;b&gt;&amp;&lt;/b&gt;');
+    expect(U.bruchHtml('7 × 8 = ?')).toBe('7 × 8 = ?');
+    expect(U.bruchHtml(42)).toBe('42');
+  });
+});
+
+describe('vorlesText mit Brüchen', () => {
+  test.each([
+    ['2/3 = □/12', '2 Drittel gleich wie viel Zwölftel'],
+    ['3/4 = 15/□', '3 Viertel gleich 15 durch wie viel'],
+    ['12/18 ganz kürzen mit □', '12 Achtzehntel ganz kürzen mit wie viel'],
+    ['1/2 = 5/10', 'ein Halb gleich 5 Zehntel'],
+    ['15/36 = □/12', '15 Sechsunddreißigstel gleich wie viel Zwölftel'],
+    ['21/70 = □/10', '21 Siebzigstel gleich wie viel Zehntel'],
+    ['3/2', '3 Halbe'],
+  ])('%s → %s', (d, t) => expect(U.vorlesText(d)).toBe(t));
+});
+

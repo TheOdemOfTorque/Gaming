@@ -256,6 +256,10 @@ describe('inhalteFuer: Bereiche für Klasse 5 und 6', () => {
     expect(P.inhalteFuer(mit(5), H1).komma).toEqual({ voreingestellt: ['D1', 'D2'], sichtbar: ['D1', 'D2', 'D3', 'D4', 'D5'] });
     expect(P.inhalteFuer(mit(2), H1).komma.sichtbar).toEqual([]);
   });
+  test('Brüche: B1 und B2 voreingestellt, B1 bis B4 sichtbar; Klasse 2 versteckt', () => {
+    expect(P.inhalteFuer(mit(5), H1).brueche).toEqual({ voreingestellt: ['B1', 'B2'], sichtbar: ['B1', 'B2', 'B3', 'B4'] });
+    expect(P.inhalteFuer(mit(2), H1).brueche.sichtbar).toEqual([]);
+  });
   test('ohne Klasse: sichtbar', () => {
     expect(P.inhalteFuer(P.neuesProfil(), H1).quadrat).toEqual(QUADRAT);
     expect(P.inhalteFuer(null, H1).quadrat).toEqual(QUADRAT);
