@@ -242,6 +242,7 @@ Bei der Umsetzung kamen dazu:
 - U3 fragt den Zähler („0,75 = □/4“) oder bei Stammbrüchen den Nenner („0,125 = 1/□“). U4 fragt Prozent aus einem Bruch mit Nenner, der 100 teilt, oder aus einer Kommazahl mit Hundertsteln.
 - Fehlende Bereiche im Spielstand werden beim Laden immer ergänzt, auch ohne neue Spielstand-Version.
 - Das Kachelzeichen „½ = 0,5“ ist kleiner gesetzt, damit es nicht umbricht.
+- Grundbrüche mit Zähler 1 kommen bei B1 bis B3 seltener (höchstens jede fünfte Aufgabe), sonst wäre die Lösung bei „Kürzen“ fast immer 1. 0 ist kein Ablenker, wenn die Lösung größer als 0 ist. U1 und U2 zeigen immer einen Kommafehler und den typischen Fehler des Pakets.
 
 ## Begriffe
 

@@ -4388,6 +4388,7 @@ function onTypedInput() {
   if (!game.active || game.inputType !== 'type') return;
   const inp = document.getElementById('type-answer-input');
   if (game.answered) { inp.value = game.typedValue; return; }
+  document.getElementById('feedback-text').textContent = '';
   const fertig = kommaEingabe() ? UnterstufeLogic.sollAutoAbsendenKomma(inp.value, game.q.ans) : sollAutoAbsenden(inp.value, game.q.ans);
   if (fertig) submitTypedAnswer();
 }

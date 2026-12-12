@@ -350,6 +350,18 @@ test('Erklärung der Brüche sagt, was „ganz kürzen“ heißt', () => {
   expect(U.ERKLAERUNG.brueche.satz).toMatch(/[Gg]anz kürzen.*größten Zahl/);
 });
 
+// Gesamt-Review: bei B2 war die Lösung in 37 % der Aufgaben 1 (z = 1 ist immer teilerfremd).
+test.each(['B1', 'B2', 'B3'])('%s: der Grundbruch hat höchstens in jeder fünften Aufgabe den Zähler 1', (p) => {
+  const qs = viele('brueche', p);
+  expect(qs.filter((q) => q.z === 1).length / qs.length).toBeLessThan(0.2);
+});
+test('0 ist kein Ablenker, wenn die Lösung größer als 0 ist', () => {
+  const rng = rngVon(8);
+  U.BEREICHE.forEach((b) => U.PAKETE_JE_BEREICH[b].forEach((p) => {
+    viele(b, p).forEach((q) => expect(U.ablenker(q, rng)).not.toContain(0));
+  }));
+});
+
 describe('bruchHtml', () => {
   test('stapelt Brüche, auch mit Kästchen', () => {
     expect(U.bruchHtml('2/3 = □/12')).toBe(
@@ -372,6 +384,7 @@ describe('vorlesText mit Brüchen', () => {
     ['15/36 = □/12', '15 Sechsunddreißigstel gleich wie viel Zwölftel'],
     ['21/70 = □/10', '21 Siebzigstel gleich wie viel Zehntel'],
     ['3/2', '3 Halbe'],
+    ['1/4 = □/8', 'ein Viertel gleich wie viel Achtel'],
   ])('%s → %s', (d, t) => expect(U.vorlesText(d)).toBe(t));
 });
 
@@ -490,7 +503,7 @@ describe('Dezimalbrüche', () => {
   test('Vorlesen und gestapelte Anzeige', () => {
     expect(U.vorlesText('3/4 = ?')).toBe('3 Viertel');
     expect(U.vorlesText('0,75 = □/4')).toBe('0 Komma 7 5 gleich wie viel Viertel');
-    expect(U.vorlesText('1/4 = □ %')).toBe('1 Viertel gleich wie viel Prozent');
+    expect(U.vorlesText('1/4 = □ %')).toBe('ein Viertel gleich wie viel Prozent');
     expect(U.bruchHtml('0,125 = 1/□')).toBe('0,125 = <span class="bruch"><span class="z">1</span><span class="n">□</span></span>');
   });
 });

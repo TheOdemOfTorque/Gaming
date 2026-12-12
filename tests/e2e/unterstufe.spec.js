@@ -237,6 +237,10 @@ test.describe('Dezimalzahlen', () => {
     await page.locator('#type-input-wrap .btn-submit').click();
     await expect(page.locator('#feedback-text')).toHaveText('Schreib eine Zahl, zum Beispiel 0,5');
     expect(await page.evaluate(() => game.answered)).toBe(false);
+    // Beim Weitertippen verschwindet der Hinweis.
+    await feld.fill('');
+    await feld.pressSequentially(',');
+    await expect(page.locator('#feedback-text')).toHaveText('');
   });
 
   test('danach hat Plus wieder die Ziffern-Tastatur', async ({ page }) => {

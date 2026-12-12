@@ -201,8 +201,10 @@
   }
   function zufallsBruch(art, rng) {
     var z, n, f;
+    // Zähler 1 ist immer teilerfremd und käme sonst in über einem Drittel der Aufgaben vor
+    // (bei „Kürzen“ wäre die Lösung dann fast immer 1): nur jeden fünften solchen Bruch behalten.
     do { n = zahl(rng, 2, 12); z = zahl(rng, 1, n - 1); f = zahl(rng, 2, art === 'g' ? 9 : 6); }
-    while (!bruchPasst(art, z, n, f));
+    while (!bruchPasst(art, z, n, f) || (z === 1 && art !== 'g' && rng() < 0.8));
     return bruchAufgabe(art, z, n, f);
   }
   var ERZEUGER_BRUCH = {
@@ -343,7 +345,7 @@
     var fest = f.fest || [], kandidaten = f.kandidaten || [];
     var gesehen = [formatZahl(ans)], w = [];
     function nimm(x) {
-      if (w.length >= 3 || x == null || !Number.isFinite(x) || x < 0 || !hatHoechstensDrei(x)) return;
+      if (w.length >= 3 || x == null || !Number.isFinite(x) || x < 0 || (x === 0 && ans > 0) || !hatHoechstensDrei(x)) return;
       var t = formatZahl(x);
       if (gesehen.indexOf(t) !== -1) return;
       gesehen.push(t); w.push(runde3(x));
@@ -454,7 +456,7 @@
       .replace(/(\d+|□|_)\/(\d+|□|_)/g, function (_, z, n) {
         var zt = /\d/.test(z) ? z : 'wie viel';
         if (z === '1' && n === '2') return 'ein Halb';
-        if (/\d/.test(n) && nennerWort(+n)) return zt + ' ' + nennerWort(+n);
+        if (/\d/.test(n) && nennerWort(+n)) return (z === '1' ? 'ein' : zt) + ' ' + nennerWort(+n);
         return zt + ' durch ' + (/\d/.test(n) ? n : 'wie viel');
       })
       .replace(/(\d+),(\d+)/g, function (_, g, n) { return g + ' Komma ' + n.split('').join(' '); })
