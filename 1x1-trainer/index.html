@@ -1759,7 +1759,7 @@ const CHANGELOG = [
   { version: '2.16', date: '2026-12-11', entries: [
     '🆕 Klasse 5 und 6: Quadratzahlen, Dezimalzahlen, Brüche und Dezimalbrüche',
     '🆕 Kommazahlen eintippen mit Komma-Taste',
-    '❓ Neuer „?“-Knopf erklärt jedes neue Thema mit einer Mitmach-Aufgabe',
+    '🆕 Der „?“-Knopf erklärt jedes neue Thema mit einer Mitmach-Aufgabe',
   ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
@@ -4099,12 +4099,18 @@ function passeAnTastaturAn() {
   const layoutHoehe = document.documentElement.clientHeight || window.innerHeight;
   const offen = !!(vv && sg.classList.contains('active') && tippen &&
                    (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
+  const vorher = sg.classList.contains('tastatur-offen');
   sg.classList.toggle('tastatur-offen', offen);
+  if (vorher !== offen) passeAufgabeEin(document.getElementById('question-text'));
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
   }
 }
+// Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
+window.addEventListener('resize', () => {
+  if (document.getElementById('screen-game').classList.contains('active')) passeAufgabeEin(document.getElementById('question-text'));
+});
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', passeAnTastaturAn);
   window.visualViewport.addEventListener('scroll', passeAnTastaturAn);

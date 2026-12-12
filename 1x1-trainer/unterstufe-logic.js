@@ -276,7 +276,8 @@
     U2: function (rng) { var b = waehle(WICHTIGE_BRUECHE, rng); return dbAufgabe('k', b[0], b[1]); },
     U3: function (rng) {
       if (rng() < 0.35) { var e = waehle(WICHTIGE_BRUECHE.filter(function (b) { return b[0] === 1; }), rng); return dbAufgabe('n', 1, e[1]); }
-      var b = waehle(WICHTIGE_BRUECHE, rng); return dbAufgabe('z', b[0], b[1]);
+      // Zähler gesucht nur bei Brüchen mit Zähler über 1, sonst wäre die Lösung zu oft 1.
+      var b = waehle(WICHTIGE_BRUECHE.filter(function (x) { return x[0] > 1; }), rng); return dbAufgabe('z', b[0], b[1]);
     },
     U4: function (rng) {
       if (rng() < 0.5) { var b = waehle(PROZENT_BRUECHE, rng); return dbAufgabe('p', b[0], b[1]); }
@@ -286,7 +287,7 @@
   var DB_PASST = {
     U1: function (art, z, n) { return art === 'k' && ((n === 10 && z >= 1 && z <= 9) || (n === 100 && z >= 1 && z <= 99 && z % 10 !== 0)); },
     U2: function (art, z, n) { return art === 'k' && istIn(WICHTIGE_BRUECHE, z, n); },
-    U3: function (art, z, n) { return (art === 'z' && istIn(WICHTIGE_BRUECHE, z, n)) || (art === 'n' && z === 1 && istIn(WICHTIGE_BRUECHE, z, n)); },
+    U3: function (art, z, n) { return (art === 'z' && z > 1 && istIn(WICHTIGE_BRUECHE, z, n)) || (art === 'n' && z === 1 && istIn(WICHTIGE_BRUECHE, z, n)); },
     U4: function (art, z, n) { return (art === 'p' && istIn(PROZENT_BRUECHE, z, n)) || (art === 'kp' && n === 100 && z >= 1 && z <= 99); },
   };
   function ausSchluesselDB(key, pakete) {
@@ -303,9 +304,17 @@
   // Kommazahl als ganze Zahl gelesen (0,125 = 1/125), Prozent um eine Stelle verschoben.
   function dbFehler(q) {
     var z = q.z, n = q.n, ans = q.ans, ziffern = function (s) { return Number('0.' + s); };
-    if (q.art === 'k') return { fest: [ziffern(n), ziffern('' + z + n), ziffern(z)],
-      kandidaten: [ans + 0.1, ans - 0.1, ans + 0.05, ans - 0.05, ans * 10, ans / 10, ans + 0.01, ans - 0.01] };
-    var ganz = function (xs) { return xs.filter(function (x) { return x > 0 && x % 1 === 0; }); };
+    if (q.art === 'k') {
+      // Immer ein Kommafehler (mal oder geteilt durch 10), dazu der typische Fehler des Pakets:
+      // U1 fehlende oder zusätzliche Null (7/100 → 0,7; 7/10 → 0,07), U2 Nenner als Nachkommastelle (1/4 → 0,4).
+      var kommaFehler = hatHoechstensDrei(ans / 10) ? ans / 10 : ans * 10, typisch = null;
+      if (n === 10) typisch = z / 100;
+      else if (n === 100) typisch = z < 10 ? z / 10 : null;
+      else typisch = ziffern(n);
+      return { fest: [typisch, kommaFehler],
+        kandidaten: [ans + 0.1, ans - 0.1, ans + 0.05, ans - 0.05, ans + 0.01, ans - 0.01, ans * 10, ans / 10] };
+    }
+    var ganz = function (xs) { return xs.filter(function (x) { return x > 0 && x % 1 === 0 && (q.art.charAt(0) !== 'p' && q.art !== 'kp' || x < 100); }); };
     if (q.art === 'z' || q.art === 'n') {
       var stellenText = String(runde3(z / n)).split('.')[1] || '';
       return { fest: ganz([+stellenText, n - z]), kandidaten: ganz([ans + 1, ans - 1, ans * 2, ans / 2, ans + 2, 10, 100]) };
@@ -459,7 +468,7 @@
   // Erklärung zum Mitmachen (Spec 5.3): ein Satz und eine Beispielaufgabe.
   var ERKLAERUNG = {
     dezimalbrueche: {
-      satz: 'Brüche mit Nenner 10 oder 100 schreibst du direkt mit Komma: 3/10 = 0,3 und 25/100 = 0,25. Andere Brüche erst erweitern: 1/4 = 25/100 = 0,25. Prozent heißt Hundertstel: 25/100 = 25 %.',
+      satz: 'Brüche mit Nenner 10, 100 oder 1000 schreibst du direkt mit Komma: 3/10 = 0,3 und 25/100 = 0,25. Andere Brüche erst erweitern: 1/4 = 25/100 = 0,25 und 1/8 = 125/1000 = 0,125. Rückwärts genauso: 0,75 = 75/100 = 3/4. Prozent heißt Hundertstel: 25/100 = 25 %. Die wichtigen Brüche lohnt es sich auswendig zu lernen. Zum Eintippen gibt es eine Komma-Taste.',
       beispiel: { display: '1/4 = ?', ans: 0.25, choices: [0.25, 0.4, 0.14, 0.5], weg: '1/4 = 25/100 = 0,25' },
     },
     brueche: {

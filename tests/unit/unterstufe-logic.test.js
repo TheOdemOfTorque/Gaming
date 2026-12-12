@@ -440,6 +440,47 @@ describe('Dezimalbrüche', () => {
       expect([r.display, r.ans, r.paket]).toEqual([q.display, q.ans, p]);
     });
   });
+  // Review Feature 4: Ablenker sollen typische Fehler zeigen und nicht immer dieselben sein.
+  const haeufigsterAblenker = (p) => {
+    const rng = rngVon(5), zaehl = {};
+    const qs = viele('dezimalbrueche', p);
+    qs.forEach((q) => U.ablenker(q, rng).forEach((x) => { zaehl[x] = (zaehl[x] || 0) + 1; }));
+    return Math.max(...Object.values(zaehl)) / qs.length;
+  };
+  test('U1: kein falscher Wert erscheint in mehr als 25 % der Aufgaben', () => {
+    expect(haeufigsterAblenker('U1')).toBeLessThan(0.25);
+  });
+  test('U1: fehlende Null als typischer Fehler (7/100 → 0,7)', () => {
+    expect(U.ablenker(U.ausSchluessel('dezimalbrueche', 'u:k:7/100', ['U1']), rngVon(1))).toContain(0.7);
+  });
+  test('U1 und U2: immer mindestens ein Kommafehler (mal oder geteilt durch 10)', () => {
+    ['U1', 'U2'].forEach((p) => viele('dezimalbrueche', p).forEach((q) => {
+      const w = U.ablenker(q, rngVon(2)).map(U.formatZahl);
+      expect(w.some((t) => t === U.formatZahl(q.ans * 10) || t === U.formatZahl(q.ans / 10))).toBe(true);
+    }));
+  });
+  test('U2: dieselbe Aufgabe bekommt nicht immer dieselben drei Ablenker; 0,1 selten', () => {
+    WICHTIG.forEach((b) => {
+      const q = U.ausSchluessel('dezimalbrueche', 'u:k:' + b, ['U2']);
+      const saetze = new Set(Array.from({ length: 20 }, (_, i) => U.ablenker(q, rngVon(i + 1)).sort().join('|')));
+      expect(saetze.size).toBeGreaterThan(1);
+    });
+    const rng = rngVon(6), qs = viele('dezimalbrueche', 'U2');
+    const mitNullEins = qs.filter((q) => U.ablenker(q, rng).includes(0.1)).length;
+    expect(mitNullEins / qs.length).toBeLessThan(0.15);
+  });
+  test('U3: höchstens jede zehnte Lösung ist 1', () => {
+    const qs = viele('dezimalbrueche', 'U3');
+    expect(qs.filter((q) => q.ans === 1).length / qs.length).toBeLessThan(0.1);
+  });
+  test('U4: Ablenker sind Prozentzahlen unter 100', () => {
+    const rng = rngVon(4);
+    viele('dezimalbrueche', 'U4').forEach((q) => U.ablenker(q, rng).forEach((x) => expect(x).toBeLessThan(100)));
+  });
+  test('Erklärung: Achtel, Rückweg, Auswendiglernen und Komma-Taste', () => {
+    const s = U.ERKLAERUNG.dezimalbrueche.satz;
+    ['1/8', '0,125', '0,75 = 75/100 = 3/4', 'auswendig', 'Komma-Taste'].forEach((t) => expect(s).toContain(t));
+  });
   test('Rückbau lehnt fremde Pakete und unsinnige Schlüssel ab', () => {
     expect(U.ausSchluessel('dezimalbrueche', 'u:k:1/4', ['U1'])).toBeNull();
     expect(U.ausSchluessel('dezimalbrueche', 'u:k:1/3', ['U2'])).toBeNull();

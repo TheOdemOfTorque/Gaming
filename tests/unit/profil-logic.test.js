@@ -260,6 +260,10 @@ describe('inhalteFuer: Bereiche für Klasse 5 und 6', () => {
     expect(P.inhalteFuer(mit(5), H1).brueche).toEqual({ voreingestellt: ['B1', 'B2'], sichtbar: ['B1', 'B2', 'B3', 'B4'] });
     expect(P.inhalteFuer(mit(2), H1).brueche.sichtbar).toEqual([]);
   });
+  test('Dezimalbrüche: U1 und U2 voreingestellt, U1 bis U4 sichtbar; Klasse 2 versteckt', () => {
+    expect(P.inhalteFuer(mit(5), H1).dezimalbrueche).toEqual({ voreingestellt: ['U1', 'U2'], sichtbar: ['U1', 'U2', 'U3', 'U4'] });
+    expect(P.inhalteFuer(mit(2), H1).dezimalbrueche.sichtbar).toEqual([]);
+  });
   test('ohne Klasse: sichtbar', () => {
     expect(P.inhalteFuer(P.neuesProfil(), H1).quadrat).toEqual(QUADRAT);
     expect(P.inhalteFuer(null, H1).quadrat).toEqual(QUADRAT);

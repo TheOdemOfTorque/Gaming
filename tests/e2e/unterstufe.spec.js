@@ -214,7 +214,10 @@ test.describe('Dezimalzahlen', () => {
     await expect.poll(() => page.evaluate(() => game.correct)).toBe(2);
     // Falsch: Lösung mit Komma in der Aufgabenkarte
     await warteAufFrage(page);
-    const falsch = await page.evaluate(() => UnterstufeLogic.formatZahl(game.q.ans + 0.1));
+    // Kein Anfang der falschen Eingabe darf schon die Lösung sein: bei Lösung 2 schickte sich „2,1“ beim „2“ ab.
+    const falsch = await page.evaluate(() => [0.1, 1.1, 2.3, 7.7].map((d) => UnterstufeLogic.formatZahl(game.q.ans + d))
+      .find((t) => ![...t].some((_, i) => UnterstufeLogic.sollAutoAbsendenKomma(t.slice(0, i + 1), game.q.ans)
+        && UnterstufeLogic.zahlGleich(UnterstufeLogic.parseZahl(t.slice(0, i + 1)), game.q.ans))));
     await feld.pressSequentially(falsch);
     if (!(await page.evaluate(() => game.answered))) await page.locator('#type-input-wrap .btn-submit').click();
     await expect.poll(() => page.evaluate(() => game.wrong)).toBe(1);
@@ -419,4 +422,22 @@ test.describe('Lange Aufgaben passen in die Karte', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   }
+  test('nach dem Drehen passt die Schrift wieder', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await frischerStart(page, { klasse: 5 });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+    await oeffneBereich(page, 'brueche');
+    await page.locator('#screen-pm .mode-card.pm-marathon').click();
+    await page.locator('#pm-start').click();
+    await warteAufFrage(page);
+    await page.evaluate(() => zeigeFrage(Object.assign({}, game.q, { display: '72/88 ganz kürzen mit □' })));
+    const qt = page.locator('#question-text');
+    const groesse = () => qt.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const quer = await groesse();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect.poll(() => qt.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await groesse()).toBeLessThan(quer);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(groesse).toBe(quer);
+  });
 });
