@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 17;
+var STATE_VERSION = 18;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -88,8 +88,13 @@ function defaultState() {
 function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
+// Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
+var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'dezimalbrueche'];
+function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
 function defaultPM() {
-  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 } };
+  const pm = {};
+  PM_BEREICHE.forEach(b => { pm[b] = defaultPMBereich(); });
+  return pm;
 }
 
 var STATE_MIGRATIONS = [
@@ -258,6 +263,12 @@ var STATE_MIGRATIONS = [
     if (s.blitzConfig && (s.blitzConfig.verdecken === 0 || s.blitzConfig.verdecken === undefined)) s.blitzConfig.verdecken = null;
     return s;
   },
+  // v17 → v18: Bereiche für Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, 6.2). Vorhandenes bleibt.
+  (s) => {
+    if (!s.pm) s.pm = {};
+    PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
+    return s;
+  },
 ];
 
 function migrateState(s) {
@@ -269,6 +280,9 @@ function migrateState(s) {
   // achievements gab es schon vor STATE_MIGRATIONS[0] — ein kaputter/unvollständiger
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
+  // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
+  if (!s.pm || typeof s.pm !== 'object') s.pm = {};
+  PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
   return s;
 }
 
@@ -936,9 +950,12 @@ function blitzZeitStufe(sekunden) {
 // Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
 function loesungsText(q) {
   // Lückenaufgabe (Plus/Minus P2): das Kästchen ist die gesuchte Zahl.
-  if (String(q.display).includes('□')) return String(q.display).replace('□', String(q.ans));
+  // Kommazahlen (Klasse 5 und 6) mit Komma und höchstens drei Nachkommastellen.
+  const ans = Number.isInteger(q.ans) || typeof q.ans !== 'number' ? String(q.ans)
+    : String(Math.round(q.ans * 1000) / 1000).replace('.', ',');
+  if (String(q.display).includes('□')) return String(q.display).replace('□', ans);
   const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
-  return `${ohneFrage} ${q.ans}`;
+  return `${ohneFrage} ${ans}`;
 }
 
 // ── MARATHON FORTSETZEN ────────────────────────────────
@@ -949,9 +966,9 @@ var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarn
 
 // Eigener Speicherplatz je Bereich (Marco, 10.12.2026): je ein Einmaleins-, Plus- und
 // Minus-Marathon kann offen sein. Das Einmaleins behält den alten Schlüssel.
-var MARATHON_BEREICHE = ['einmaleins', 'plus', 'minus'];
+var MARATHON_BEREICHE = ['einmaleins'].concat(PM_BEREICHE);
 function marathonSchluessel(bereich) {
-  return bereich === 'plus' || bereich === 'minus' ? 'henry_marathon_' + bereich : 'henry_marathon';
+  return PM_BEREICHE.indexOf(bereich) >= 0 ? 'henry_marathon_' + bereich : 'henry_marathon';
 }
 
 function marathonSicherung(game, jetzt) {
@@ -991,8 +1008,11 @@ function marathonWiederherstellen(s) {
   let q = null;
   if (s.q != null) {
     const f = s.q;
-    const ok = f && typeof f.display === 'string' && Number.isInteger(f.ans) && Number.isInteger(f.a) &&
-      Number.isInteger(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
+    // Einmaleins, Plus und Minus haben ganze Zahlen; die Bereiche für Klasse 5 und 6 auch Kommazahlen.
+    const zahlOk = bereich === 'einmaleins' || bereich === 'plus' || bereich === 'minus'
+      ? (x) => Number.isInteger(x) : (x) => Number.isFinite(x) && x >= 0;
+    const ok = f && typeof f.display === 'string' && zahlOk(f.ans) && zahlOk(f.a) &&
+      zahlOk(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
     if (!ok) return null;
     q = f;
   }
@@ -1103,7 +1123,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { defaultProfil, defaultPM, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,

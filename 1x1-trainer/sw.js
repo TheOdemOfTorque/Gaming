@@ -1,4 +1,4 @@
-const CACHE = '1x1-trainer-v48'; // bei jedem Release hochzählen — löst Update auf bestehenden PWAs aus (APP_VERSION in index.html mitpflegen)
+const CACHE = '1x1-trainer-v49'; // bei jedem Release hochzählen — löst Update auf bestehenden PWAs aus (APP_VERSION in index.html mitpflegen)
 // Alle SWs des Origins teilen sich den CacheStorage: nur eigene alte Versionen löschen.
 const PRAEFIX = CACHE.replace(/v\d+$/, '');
 const ASSETS = [
@@ -12,6 +12,7 @@ const ASSETS = [
   './profil-logic.js',
   './thema-logic.js',
   './plusminus-logic.js',
+  './unterstufe-logic.js',
   './fonts/nunito.woff2',
   // Von der Trainer-Seite selbst per <script> geladen (XP-Rechnung der Spiele):
   '../knobel/knobel-logic.js',

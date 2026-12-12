@@ -113,10 +113,23 @@
   var SCHALTER = {
     1: ['einmaleins', 'kaefige', 'malPyramiden'],
     2: ['kaefige', 'malPyramiden'],
-    3: ['malPyramiden', 'grosses1x1'],
-    4: ['malPyramiden'],
+    3: ['malPyramiden', 'grosses1x1', 'unterstufe'],
+    4: ['malPyramiden', 'unterstufe'],
     5: [],
   };
+
+  // Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, 4.5): ab 5+, in Klasse 3 und 4 per Schalter.
+  var UNTERSTUFE = {
+    quadrat: { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] },
+    komma:   { voreingestellt: ['D1', 'D2'], sichtbar: ['D1', 'D2', 'D3', 'D4', 'D5'] },
+    brueche: { voreingestellt: ['B1', 'B2'], sichtbar: ['B1', 'B2', 'B3', 'B4'] },
+    dezimalbrueche: { voreingestellt: ['U1', 'U2'], sichtbar: ['U1', 'U2', 'U3', 'U4'] },
+  };
+  function unterstufeFuer(bereich, k, zusatz) {
+    var offen = k === 5 || ((k === 3 || k === 4) && zusatz.indexOf('unterstufe') !== -1);
+    if (!offen) return { voreingestellt: [], sichtbar: [] };
+    return { voreingestellt: UNTERSTUFE[bereich].voreingestellt.slice(), sichtbar: UNTERSTUFE[bereich].sichtbar.slice() };
+  }
 
   function schalterFuer(klasse) { return (SCHALTER[klasse] || []).slice(); }
 
@@ -139,13 +152,15 @@
     var knobel = { plusStufen: kn.plusStufen.slice(), mal: kn.mal || zusatz.indexOf('malPyramiden') !== -1, kaefige: kn.kaefige.slice() };
     if (knobel.kaefige.length === 0 && zusatz.indexOf('kaefige') !== -1) knobel.kaefige = [1, 2, 3];
     var pm = { voreingestellt: PM[k].voreingestellt.slice(), sichtbar: PM[k].sichtbar.slice() };
-    return {
+    var ergebnis = {
       klasse: echt ? k : null,
       einmaleins: einmaleinsFuer(k, zusatz, datum || new Date()),
       plus: pm,
       minus: { voreingestellt: pm.voreingestellt.slice(), sichtbar: pm.sichtbar.slice() },
       knobel: knobel,
     };
+    Object.keys(UNTERSTUFE).forEach(function (b) { ergebnis[b] = unterstufeFuer(b, k, zusatz); });
+    return ergebnis;
   }
 
   var api = {

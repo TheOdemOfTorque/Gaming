@@ -1,0 +1,498 @@
+// Klasse 5 und 6 (Gymnasium): Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche.
+// Gleiche Schnittstelle wie PlusMinusLogic, damit der Trainer je Bereich umschaltet.
+// Spec: Vault dev/gaming/specs/Klasse 5 und 6 Quadratzahlen, Dezimalzahlen und Brüche Design.md
+// Tests: tests/unit/unterstufe-logic.test.js. Im Browser als UnterstufeLogic, in Jest per require.
+(function (root) {
+  'use strict';
+
+  var PAKETE_JE_BEREICH = {
+    quadrat: ['Q1', 'Q2', 'Q3', 'Q4'],
+    komma: ['D1', 'D2', 'D3', 'D4', 'D5'],
+    brueche: ['B1', 'B2', 'B3', 'B4'],
+    dezimalbrueche: ['U1', 'U2', 'U3', 'U4'],
+  };
+  var BEREICHE = Object.keys(PAKETE_JE_BEREICH);
+  var PAKET_INFO = {
+    Q1: { titel: 'Bis 10²',           beispiel: { quadrat: '7² = 49' } },
+    Q2: { titel: '11² bis 20²',       beispiel: { quadrat: '14² = 196' } },
+    Q3: { titel: 'Rückwärts',         beispiel: { quadrat: '□² = 144' } },
+    Q4: { titel: 'Zehner und Fünfer', beispiel: { quadrat: '30² = 900' } },
+    D1: { titel: 'Zehntel plus und minus',      beispiel: { komma: '0,3 + 0,5' } },
+    D2: { titel: 'Mal und geteilt durch 10, 100, 1000', beispiel: { komma: '3,7 · 10' } },
+    D3: { titel: 'Zehntel und Hundertstel',     beispiel: { komma: '0,3 + 0,25' } },
+    D4: { titel: 'Ergänzen bis 1',              beispiel: { komma: '0,35 + □ = 1' } },
+    D5: { titel: 'Komma mal Zahl',              beispiel: { komma: '0,4 · 3' } },
+    B1: { titel: 'Erweitern',       beispiel: { brueche: '2/3 = □/12' } },
+    B2: { titel: 'Kürzen',          beispiel: { brueche: '12/18 = □/3' } },
+    B3: { titel: 'Nenner gesucht',  beispiel: { brueche: '3/4 = 15/□' } },
+    B4: { titel: 'Ganz kürzen',     beispiel: { brueche: '12/18 ganz kürzen mit □' } },
+    U1: { titel: 'Zehntel und Hundertstel', beispiel: { dezimalbrueche: '7/10 = 0,7' } },
+    U2: { titel: 'Wichtige Brüche',         beispiel: { dezimalbrueche: '3/4 = 0,75' } },
+    U3: { titel: 'Kommazahl als Bruch',     beispiel: { dezimalbrueche: '0,75 = □/4' } },
+    U4: { titel: 'Prozent',                 beispiel: { dezimalbrueche: '1/4 = 25 %' } },
+  };
+
+  function zahl(rng, min, max) { return Math.floor(rng() * (max - min + 1)) + min; }
+  function mischen(liste, rng) {
+    for (var i = liste.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = liste[i]; liste[i] = liste[j]; liste[j] = t; }
+    return liste;
+  }
+
+  // Kommazahl mit höchstens drei Nachkommastellen, deutsch mit Komma, ohne Nullen am Ende.
+  function runde3(x) { return Math.round(x * 1000) / 1000; }
+  function formatZahl(x) {
+    var t = String(runde3(x));
+    return t.replace('.', ',');
+  }
+  // Eingabe des Kindes: Komma oder Punkt, nur Ziffern; sonst NaN.
+  function parseZahl(text) {
+    var t = String(text == null ? '' : text).trim();
+    // Auch „,5“ (= 0,5) und „7,“ (= 7) zählen; ein Kind lässt die Null oder die Nachkommastellen gern weg.
+    if (!/^(\d+[.,]?\d*|[.,]\d+)$/.test(t)) return NaN;
+    return Number(t.replace(',', '.'));
+  }
+  function zahlGleich(a, b) { return Math.abs(a - b) < 1e-9; }
+  // Auto-Absenden mit Kommazahlen (Spec 5.5): vollständige Zahl mit mindestens so vielen Zeichen
+  // wie die Lösung mit Komma. Eine Eingabe, die auf ein Komma endet, geht nie ab.
+  function sollAutoAbsendenKomma(eingabe, ergebnis) {
+    if (typeof eingabe !== 'string' || !/^\d+([.,]\d+)?$/.test(eingabe)) return false;
+    if (!Number.isFinite(ergebnis) || ergebnis < 0) return false;
+    return eingabe.length >= formatZahl(ergebnis).length;
+  }
+  // Nachkommastellen einer Zahl mit höchstens drei Stellen.
+  function stellen(x) {
+    var t = Math.round(x * 1000);
+    return t % 1000 === 0 ? 0 : t % 100 === 0 ? 1 : t % 10 === 0 ? 2 : 3;
+  }
+  function hatHoechstensDrei(x) { return Math.abs(runde3(x) - x) < 1e-9; }
+
+  // ── Quadratzahlen ──
+  function quadrat(n) {
+    return { bereich: 'quadrat', a: n, b: 2, ans: n * n, luecke: false, key: 'q:' + n, display: n + '² = ?' };
+  }
+  function wurzel(n) {
+    return { bereich: 'quadrat', a: n, b: 2, ans: n, luecke: true, key: 'w:' + n, display: '_² = ' + (n * n) };
+  }
+  var Q4_ZAHLEN = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
+  var ERZEUGER = {
+    Q1: function (rng) { return quadrat(zahl(rng, 1, 10)); },
+    Q2: function (rng) { return quadrat(zahl(rng, 11, 20)); },
+    Q3: function (rng) { return wurzel(zahl(rng, 2, 20)); },
+    Q4: function (rng) { return quadrat(Q4_ZAHLEN[zahl(rng, 0, Q4_ZAHLEN.length - 1)]); },
+  };
+  // Passt die Zahl n zum Paket? Gleiche Grenzen wie ERZEUGER.
+  var PASST = {
+    Q1: function (n, w) { return !w && n >= 1 && n <= 10; },
+    Q2: function (n, w) { return !w && n >= 11 && n <= 20; },
+    Q3: function (n, w) { return w && n >= 2 && n <= 20; },
+    Q4: function (n, w) { return !w && Q4_ZAHLEN.indexOf(n) !== -1; },
+  };
+
+  // ── Dezimalzahlen ──
+  // Rechnen über ganze Tausendstel, damit 0,1 + 0,2 genau 0,3 ergibt.
+  var OP_ZEICHEN = { '+': '+', '-': '−', '*': '·', '/': ':' };
+  function kommaAufgabe(op, x, y) {
+    var X = Math.round(x * 1000), Y = Math.round(y * 1000), e;
+    if (op === '+') e = (X + Y) / 1000;
+    else if (op === '-') e = (X - Y) / 1000;
+    else if (op === '*') e = X * y / 1000;
+    else e = X / y / 1000;
+    return { bereich: 'komma', op: op, a: runde3(x), b: runde3(y), ans: runde3(e), luecke: false,
+             key: 'k:' + runde3(x) + op + runde3(y), display: formatZahl(x) + ' ' + OP_ZEICHEN[op] + ' ' + formatZahl(y) + ' = ?' };
+  }
+  function ergaenzeAufgabe(x) {
+    return { bereich: 'komma', op: '+', a: runde3(x), b: 1, ans: runde3((100 - Math.round(x * 100)) / 100), luecke: true,
+             key: 'k:' + runde3(x) + '+_=1', display: formatZahl(x) + ' + _ = 1' };
+  }
+  function ohneNull(rng, min, max) { var m; do { m = zahl(rng, min, max); } while (m % 10 === 0); return m; }
+  var ERZEUGER_KOMMA = {
+    D1: function (rng) {
+      if (rng() < 0.5) return kommaAufgabe('+', zahl(rng, 1, 50) / 10, zahl(rng, 1, 50) / 10);
+      var a = zahl(rng, 2, 100);
+      return kommaAufgabe('-', a / 10, zahl(rng, 1, a - 1) / 10);
+    },
+    D2: function (rng) {
+      if (rng() < 0.5) {
+        var d = zahl(rng, 1, 3), zehnerpotenz = Math.pow(10, d);
+        return kommaAufgabe('*', ohneNull(rng, 1, 999 * Math.pow(10, d - 1)) / zehnerpotenz, Math.pow(10, zahl(rng, 1, 3)));
+      }
+      if (rng() < 0.5) return kommaAufgabe('/', zahl(rng, 1, 999), Math.pow(10, zahl(rng, 1, 3)));
+      return kommaAufgabe('/', ohneNull(rng, 11, 9999) / 10, Math.pow(10, zahl(rng, 1, 2)));
+    },
+    D3: function (rng) {
+      var t = ohneNull(rng, 1, 99) / 10, h = ohneNull(rng, 1, 999) / 100;
+      var x = rng() < 0.5 ? t : h, y = x === t ? h : t;
+      if (rng() < 0.5) return kommaAufgabe('+', x, y);
+      return kommaAufgabe('-', Math.max(t, h), Math.min(t, h));
+    },
+    D4: function (rng) { return ergaenzeAufgabe(zahl(rng, 1, 99) / 100); },
+    D5: function (rng) { return kommaAufgabe('*', ohneNull(rng, 1, 30) / 10, zahl(rng, 2, 9)); },
+  };
+  var ZEHNERPOTENZEN = [10, 100, 1000];
+  var PASST_KOMMA = {
+    D1: function (op, x, y) {
+      if (stellen(x) > 1 || stellen(y) > 1) return false;
+      if (op === '+') return x >= 0.1 && x <= 5 && y >= 0.1 && y <= 5;
+      return op === '-' && x >= 0.2 && x <= 10 && y >= 0.1 && y < x;
+    },
+    D2: function (op, x, y) {
+      if (ZEHNERPOTENZEN.indexOf(y) === -1) return false;
+      if (op === '*') return stellen(x) >= 1 && x > 0 && x <= 99.9;
+      if (op !== '/') return false;
+      return (stellen(x) === 0 && x >= 1 && x <= 999) || (stellen(x) === 1 && y <= 100 && x >= 1.1 && x <= 999.9);
+    },
+    D3: function (op, x, y) {
+      var s = [stellen(x), stellen(y)].sort().join();
+      if (s !== '1,2' || x <= 0 || y <= 0 || x >= 10 || y >= 10) return false;
+      return op === '+' || (op === '-' && x > y);
+    },
+    D5: function (op, x, y) { return op === '*' && stellen(x) === 1 && x >= 0.1 && x <= 3 && y >= 2 && y <= 9 && y % 1 === 0; },
+  };
+  function ausSchluesselKomma(key, pakete) {
+    var l = /^k:(\d+(?:\.\d+)?)\+_=1$/.exec(key);
+    if (l) {
+      var x = +l[1];
+      if (pakete.indexOf('D4') === -1 || stellen(x) > 2 || x < 0.01 || x > 0.99) return null;
+      var q4 = ergaenzeAufgabe(x); q4.paket = 'D4'; return q4;
+    }
+    var m = /^k:(\d+(?:\.\d+)?)([-+*\/])(\d+(?:\.\d+)?)$/.exec(key);
+    if (!m) return null;
+    for (var i = 0; i < pakete.length; i++) {
+      var p = pakete[i];
+      if (PASST_KOMMA[p] && PASST_KOMMA[p](m[2], +m[1], +m[3])) { var q = kommaAufgabe(m[2], +m[1], +m[3]); q.paket = p; return q; }
+    }
+    return null;
+  }
+  // „Komma trennt zwei Zahlen“: 0,3 + 0,25 → 0,28 (Stellen hinter dem Komma als eigene Zahl gerechnet).
+  function kommaTrennt(q) {
+    var teile = function (x) { var t = String(x).split('.'); return { g: +t[0], n: t[1] ? +t[1] : 0, l: t[1] ? t[1].length : 0 }; };
+    var a = teile(q.a), b = teile(q.b), l = Math.max(a.l, b.l);
+    var n = q.op === '+' ? a.n + b.n : a.n - b.n, g = q.op === '+' ? a.g + b.g : a.g - b.g;
+    if (n < 0 || g < 0 || String(n).length > l) return null;
+    return runde3(g + n / Math.pow(10, l));
+  }
+  // Ergänzen ziffernweise zu 10: 0,35 → 0,75 statt 0,65.
+  function ziffernweiseZehn(x) {
+    var h = Math.round(x * 100), z = Math.floor(h / 10), e = h % 10;
+    if (z === 0 || e === 0) return null;
+    return ((10 - z) * 10 + (10 - e)) / 100;
+  }
+
+  // ── Brüche ──
+  // Eine Aufgabe ist (art, z/n, f): z/n ist der gekürzte Grundbruch, f der Faktor.
+  // e: z/n = _/(n·f)   k: (z·f)/(n·f) = _/n   ne: z/n = (z·f)/_   nk: (z·f)/(n·f) = z/_   g: (z·f)/(n·f) ganz kürzen mit _
+  function ggT(a, b) { return b ? ggT(b, a % b) : a; }
+  var BRUCH_ARTEN = {
+    e:  function (z, n, f) { return { display: z + '/' + n + ' = _/' + (n * f), ans: z * f }; },
+    k:  function (z, n, f) { return { display: (z * f) + '/' + (n * f) + ' = _/' + n, ans: z }; },
+    ne: function (z, n, f) { return { display: z + '/' + n + ' = ' + (z * f) + '/_', ans: n * f }; },
+    nk: function (z, n, f) { return { display: (z * f) + '/' + (n * f) + ' = ' + z + '/_', ans: n }; },
+    g:  function (z, n, f) { return { display: (z * f) + '/' + (n * f) + ' ganz kürzen mit _', ans: f }; },
+  };
+  var BRUCH_PAKET = { e: 'B1', k: 'B2', ne: 'B3', nk: 'B3', g: 'B4' };
+  function bruchPasst(art, z, n, f) {
+    if (!BRUCH_ARTEN[art] || n < 2 || n > 12 || z < 1 || z >= n || ggT(z, n) !== 1) return false;
+    return f >= 2 && f <= (art === 'g' ? 9 : 6) && n * f <= 100;
+  }
+  function bruchAufgabe(art, z, n, f) {
+    var a = BRUCH_ARTEN[art](z, n, f);
+    return { bereich: 'brueche', art: art, z: z, n: n, f: f, a: z, b: n, ans: a.ans, luecke: true,
+             key: 'b:' + art + ':' + z + '/' + n + ':' + f, display: a.display };
+  }
+  function zufallsBruch(art, rng) {
+    var z, n, f;
+    // Zähler 1 ist immer teilerfremd und käme sonst in über einem Drittel der Aufgaben vor
+    // (bei „Kürzen“ wäre die Lösung dann fast immer 1): nur jeden fünften solchen Bruch behalten.
+    do { n = zahl(rng, 2, 12); z = zahl(rng, 1, n - 1); f = zahl(rng, 2, art === 'g' ? 9 : 6); }
+    while (!bruchPasst(art, z, n, f) || (z === 1 && art !== 'g' && rng() < 0.8));
+    return bruchAufgabe(art, z, n, f);
+  }
+  var ERZEUGER_BRUCH = {
+    B1: function (rng) { return zufallsBruch('e', rng); },
+    B2: function (rng) { return zufallsBruch('k', rng); },
+    B3: function (rng) { return zufallsBruch(rng() < 0.5 ? 'ne' : 'nk', rng); },
+    B4: function (rng) { return zufallsBruch('g', rng); },
+  };
+  function ausSchluesselBruch(key, pakete) {
+    var m = /^b:(e|k|ne|nk|g):(\d+)\/(\d+):(\d+)$/.exec(key);
+    if (!m) return null;
+    var art = m[1], z = +m[2], n = +m[3], f = +m[4];
+    if (!bruchPasst(art, z, n, f) || pakete.indexOf(BRUCH_PAKET[art]) === -1) return null;
+    var q = bruchAufgabe(art, z, n, f); q.paket = BRUCH_PAKET[art]; return q;
+  }
+  // Typische Fehler (Padberg/Wartha): addieren statt malnehmen, ± 1, doppelt und halb; bei B4 kleinere Teiler.
+  function bruchFehler(q) {
+    var z = q.z, n = q.n, f = q.f, ans = q.ans, fest = [];
+    if (q.art === 'e') fest = [z + n * f - n];
+    else if (q.art === 'k') fest = [z * f - (n * f - n)];
+    else if (q.art === 'ne') fest = [n + z * f - z];
+    else if (q.art === 'nk') fest = [n * f - (z * f - z)];
+    else for (var t = 2; t < f; t++) if (f % t === 0) fest.push(t);
+    var kandidaten = [ans + 1, ans - 1, ans * 2, ans / 2, ans + 2, ans - 2].filter(function (x) { return x > 0 && x % 1 === 0; });
+    return { fest: fest.filter(function (x) { return x > 0; }), kandidaten: kandidaten };
+  }
+
+  // Brüche gestapelt anzeigen (Spec 5.4). Alles andere wird maskiert; gespeichert wird nur der Text.
+  function maskiere(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function bruchHtml(text) {
+    return maskiere(String(text)).replace(/(\d+|□)\/(\d+|□)/g, function (_, z, n) {
+      return '<span class="bruch"><span class="z">' + z + '</span><span class="n">' + n + '</span></span>';
+    });
+  }
+  // Nenner als Wort: 3 → Drittel, 18 → Achtzehntel, 36 → Sechsunddreißigstel; sonst null („durch“).
+  var EINER = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'];
+  var ZEHNER = { 2: 'zwanzig', 3: 'dreißig', 4: 'vierzig', 5: 'fünfzig', 6: 'sechzig', 7: 'siebzig', 8: 'achtzig', 9: 'neunzig' };
+  var NENNER_FEST = { 2: 'Halbe', 3: 'Drittel', 4: 'Viertel', 5: 'Fünftel', 6: 'Sechstel', 7: 'Siebtel', 8: 'Achtel',
+    9: 'Neuntel', 10: 'Zehntel', 11: 'Elftel', 12: 'Zwölftel', 16: 'Sechzehntel', 17: 'Siebzehntel', 100: 'Hundertstel', 1000: 'Tausendstel' };
+  function nennerWort(n) {
+    if (NENNER_FEST[n]) return NENNER_FEST[n];
+    var w = null;
+    if (n >= 13 && n <= 19) w = EINER[n - 10] + 'zehntel';
+    else if (n >= 20 && n <= 99) w = (n % 10 ? EINER[n % 10] + 'und' : '') + ZEHNER[Math.floor(n / 10)] + 'stel';
+    return w && w.charAt(0).toUpperCase() + w.slice(1);
+  }
+
+  // ── Dezimalbrüche ──
+  // Schlüssel u:<art>:<z>/<n> bzw. u:kp:<hundertstel>.
+  // k: z/n = ?   z: Komma = _/n   n: Komma = 1/_   p: z/n = _ %   kp: 0,35 = _ %
+  var WICHTIGE_BRUECHE = [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [1, 8], [3, 8], [5, 8], [7, 8], [1, 20], [1, 25], [1, 50]];
+  var PROZENT_BRUECHE = WICHTIGE_BRUECHE.filter(function (b) { return 100 % b[1] === 0; })
+    .concat([[1, 10], [3, 10], [7, 10], [9, 10]]);
+  function istIn(liste, z, n) { return liste.some(function (b) { return b[0] === z && b[1] === n; }); }
+  function dbAufgabe(art, z, n) {
+    var w = runde3(z / n), d;
+    if (art === 'k') d = { display: z + '/' + n + ' = ?', ans: w };
+    else if (art === 'z') d = { display: formatZahl(w) + ' = _/' + n, ans: z };
+    else if (art === 'n') d = { display: formatZahl(w) + ' = 1/_', ans: n };
+    else if (art === 'p') d = { display: z + '/' + n + ' = _ %', ans: Math.round(100 * z / n) };
+    else d = { display: formatZahl(z / 100) + ' = _ %', ans: z };
+    return { bereich: 'dezimalbrueche', art: art, z: z, n: n, a: z, b: n, ans: d.ans, luecke: art !== 'k',
+             key: art === 'kp' ? 'u:kp:' + z : 'u:' + art + ':' + z + '/' + n, display: d.display };
+  }
+  function waehle(liste, rng) { return liste[zahl(rng, 0, liste.length - 1)]; }
+  var ERZEUGER_DB = {
+    U1: function (rng) {
+      if (rng() < 0.5) return dbAufgabe('k', zahl(rng, 1, 9), 10);
+      return dbAufgabe('k', ohneNull(rng, 1, 99), 100);
+    },
+    U2: function (rng) { var b = waehle(WICHTIGE_BRUECHE, rng); return dbAufgabe('k', b[0], b[1]); },
+    U3: function (rng) {
+      if (rng() < 0.35) { var e = waehle(WICHTIGE_BRUECHE.filter(function (b) { return b[0] === 1; }), rng); return dbAufgabe('n', 1, e[1]); }
+      // Zähler gesucht nur bei Brüchen mit Zähler über 1, sonst wäre die Lösung zu oft 1.
+      var b = waehle(WICHTIGE_BRUECHE.filter(function (x) { return x[0] > 1; }), rng); return dbAufgabe('z', b[0], b[1]);
+    },
+    U4: function (rng) {
+      if (rng() < 0.5) { var b = waehle(PROZENT_BRUECHE, rng); return dbAufgabe('p', b[0], b[1]); }
+      return dbAufgabe('kp', zahl(rng, 1, 99), 100);
+    },
+  };
+  var DB_PASST = {
+    U1: function (art, z, n) { return art === 'k' && ((n === 10 && z >= 1 && z <= 9) || (n === 100 && z >= 1 && z <= 99 && z % 10 !== 0)); },
+    U2: function (art, z, n) { return art === 'k' && istIn(WICHTIGE_BRUECHE, z, n); },
+    U3: function (art, z, n) { return (art === 'z' && z > 1 && istIn(WICHTIGE_BRUECHE, z, n)) || (art === 'n' && z === 1 && istIn(WICHTIGE_BRUECHE, z, n)); },
+    U4: function (art, z, n) { return (art === 'p' && istIn(PROZENT_BRUECHE, z, n)) || (art === 'kp' && n === 100 && z >= 1 && z <= 99); },
+  };
+  function ausSchluesselDB(key, pakete) {
+    var m = /^u:(k|z|n|p):(\d+)\/(\d+)$/.exec(key) || /^u:(kp):(\d+)()$/.exec(key);
+    if (!m) return null;
+    var art = m[1], z = +m[2], n = art === 'kp' ? 100 : +m[3];
+    for (var i = 0; i < pakete.length; i++) {
+      var p = pakete[i];
+      if (DB_PASST[p] && DB_PASST[p](art, z, n)) { var q = dbAufgabe(art, z, n); q.paket = p; return q; }
+    }
+    return null;
+  }
+  // Typische Fehler: Nenner als Nachkommastelle (1/4 = 0,4), Zähler und Nenner hintereinander (0,34),
+  // Kommazahl als ganze Zahl gelesen (0,125 = 1/125), Prozent um eine Stelle verschoben.
+  function dbFehler(q) {
+    var z = q.z, n = q.n, ans = q.ans, ziffern = function (s) { return Number('0.' + s); };
+    if (q.art === 'k') {
+      // Immer ein Kommafehler (mal oder geteilt durch 10), dazu der typische Fehler des Pakets:
+      // U1 fehlende oder zusätzliche Null (7/100 → 0,7; 7/10 → 0,07), U2 Nenner als Nachkommastelle (1/4 → 0,4).
+      var kommaFehler = hatHoechstensDrei(ans / 10) ? ans / 10 : ans * 10, typisch = null;
+      if (n === 10) typisch = z / 100;
+      else if (n === 100) typisch = z < 10 ? z / 10 : null;
+      else typisch = ziffern(n);
+      return { fest: [typisch, kommaFehler],
+        kandidaten: [ans + 0.1, ans - 0.1, ans + 0.05, ans - 0.05, ans + 0.01, ans - 0.01, ans * 10, ans / 10] };
+    }
+    var ganz = function (xs) { return xs.filter(function (x) { return x > 0 && x % 1 === 0 && (q.art.charAt(0) !== 'p' && q.art !== 'kp' || x < 100); }); };
+    if (q.art === 'z' || q.art === 'n') {
+      var stellenText = String(runde3(z / n)).split('.')[1] || '';
+      return { fest: ganz([+stellenText, n - z]), kandidaten: ganz([ans + 1, ans - 1, ans * 2, ans / 2, ans + 2, 10, 100]) };
+    }
+    if (q.art === 'p') return { fest: ganz([+('' + z + n), n]), kandidaten: ganz([ans + 5, ans - 5, ans + 10, ans - 10, ans + 1, ans - 1]) };
+    return { fest: ganz([ans % 10 === 0 ? ans / 10 : ans * 10]), kandidaten: ganz([ans + 1, ans - 1, ans + 10, ans - 10, ans + 5, ans - 5]) };
+  }
+
+  function bereichVon(paket) {
+    for (var i = 0; i < BEREICHE.length; i++) if (PAKETE_JE_BEREICH[BEREICHE[i]].indexOf(paket) !== -1) return BEREICHE[i];
+    return null;
+  }
+
+  function erzeugeAufgabe(bereich, paket, rng) {
+    if (!PAKETE_JE_BEREICH[bereich]) throw new Error('Unbekannter Bereich: ' + bereich);
+    if (bereichVon(paket) !== bereich) throw new Error('Unbekanntes Paket: ' + paket);
+    var q = BEREICH_LOGIK[bereich].erzeuger[paket](rng || Math.random);
+    q.paket = paket;
+    return q;
+  }
+
+  // Drei falsche Antworten: typische Fehler zuerst, dann Nachbarn. Nie negativ, nie gleich aussehend.
+  function ablenker(q, rng) {
+    rng = rng || Math.random;
+    var ans = q.ans, f = BEREICH_LOGIK[q.bereich].fehler(q);
+    var fest = f.fest || [], kandidaten = f.kandidaten || [];
+    var gesehen = [formatZahl(ans)], w = [];
+    function nimm(x) {
+      if (w.length >= 3 || x == null || !Number.isFinite(x) || x < 0 || (x === 0 && ans > 0) || !hatHoechstensDrei(x)) return;
+      var t = formatZahl(x);
+      if (gesehen.indexOf(t) !== -1) return;
+      gesehen.push(t); w.push(runde3(x));
+    }
+    fest.forEach(nimm);
+    mischen(kandidaten.slice(), rng).forEach(nimm);
+    for (var k = 2; w.length < 3; k++) nimm(ans + k);
+    return w;
+  }
+
+  // Gewicht wie beim 1×1 und bei Plus/Minus: Fehler zählen mehr, sichere Aufgaben seltener.
+  function gewicht(stats, key) {
+    var s = stats && stats[key];
+    if (!s) return 1;
+    return Math.max(0.2, 1 + 2 * (s.wrong || 0) - 0.3 * (s.consecutiveCorrect || 0));
+  }
+
+  // Aufgabe aus einem Statistik-Schlüssel zurückbauen, nur wenn sie zu einem gewählten Paket passt.
+  function ausSchluessel(bereich, key, pakete) {
+    var l = BEREICH_LOGIK[bereich];
+    return l ? l.ausSchluessel(String(key), pakete) : null;
+  }
+  function ausSchluesselQuadrat(key, pakete) {
+    var m = /^([qw]):(\d+)$/.exec(key);
+    if (!m) return null;
+    var n = +m[2], w = m[1] === 'w';
+    for (var i = 0; i < pakete.length; i++) {
+      var p = pakete[i];
+      if (PASST[p] && PASST[p](n, w)) { var q = w ? wurzel(n) : quadrat(n); q.paket = p; return q; }
+    }
+    return null;
+  }
+
+  function erzeugeSequenz(bereich, pakete, stats, anzahl, rng) {
+    rng = rng || Math.random;
+    var eigene = PAKETE_JE_BEREICH[bereich] || [];
+    var liste = (pakete || []).filter(function (p) { return eigene.indexOf(p) !== -1; });
+    if (!liste.length) liste = eigene.slice(0, 1);
+    var seq = [];
+    for (var i = 0; i < anzahl; i++) {
+      var vorige = seq.length ? seq[seq.length - 1].key : null;
+      var kandidaten = [];
+      for (var k = 0; k < 6; k++) {
+        var q = erzeugeAufgabe(bereich, liste[Math.floor(rng() * liste.length)], rng);
+        if (q.key !== vorige) kandidaten.push(q);
+      }
+      Object.keys(stats || {}).forEach(function (key) {
+        if ((stats[key].wrong || 0) > 0 && key !== vorige) {
+          var aus = ausSchluessel(bereich, key, liste);
+          if (aus) kandidaten.push(aus);
+        }
+      });
+      if (!kandidaten.length) {
+        for (var v = 0; v < 50 && !kandidaten.length; v++) {
+          var r = erzeugeAufgabe(bereich, liste[Math.floor(rng() * liste.length)], rng);
+          if (r.key !== vorige) kandidaten.push(r);
+        }
+        // Paket mit nur einer möglichen Aufgabe: dann eben dieselbe noch einmal
+        if (!kandidaten.length) kandidaten.push(erzeugeAufgabe(bereich, liste[0], rng));
+      }
+      var summe = 0;
+      kandidaten.forEach(function (c) { summe += gewicht(stats, c.key); });
+      var z = rng() * summe, gewaehlt = kandidaten[kandidaten.length - 1];
+      for (var m = 0; m < kandidaten.length; m++) { z -= gewicht(stats, kandidaten[m].key); if (z <= 0) { gewaehlt = kandidaten[m]; break; } }
+      seq.push(gewaehlt);
+    }
+    return seq;
+  }
+
+  // Je Bereich: Erzeuger, typische Fehler für die Ablenker, Rückbau aus dem Statistik-Schlüssel.
+  var BEREICH_LOGIK = {
+    quadrat: {
+      erzeuger: ERZEUGER,
+      ausSchluessel: ausSchluesselQuadrat,
+      fehler: function (q) {
+        var n = q.a, ans = q.ans;
+        if (q.luecke) return { kandidaten: [n - 1, n + 1, n - 2, n + 2, 2 * n] };
+        return { fest: [2 * n], kandidaten: [(n - 1) * (n - 1), (n + 1) * (n + 1), ans + 10, ans - 10, ans + 1, ans - 1] };
+      },
+    },
+    dezimalbrueche: {
+      erzeuger: ERZEUGER_DB,
+      ausSchluessel: ausSchluesselDB,
+      fehler: dbFehler,
+    },
+    brueche: {
+      erzeuger: ERZEUGER_BRUCH,
+      ausSchluessel: ausSchluesselBruch,
+      fehler: bruchFehler,
+    },
+    komma: {
+      erzeuger: ERZEUGER_KOMMA,
+      ausSchluessel: ausSchluesselKomma,
+      fehler: function (q) {
+        var ans = q.ans, fest = [];
+        if (q.luecke) fest = [ziffernweiseZehn(q.a)];
+        else if (q.paket === 'D3' || q.paket === 'D1') fest = [kommaTrennt(q)];
+        else if (q.op === '*' && ZEHNERPOTENZEN.indexOf(q.b) !== -1) fest = [q.a / q.b, ans * 10];
+        else if (q.op === '/') fest = [q.a * q.b, ans * 10];
+        return { fest: fest, kandidaten: [ans * 10, ans / 10, ans + 0.1, ans - 0.1, ans + 0.01, ans - 0.01, ans + 1, ans - 1] };
+      },
+    },
+  };
+
+  // Vorlesen (Spec 5.6): „7 hoch 2“, „0 Komma 7 5“ (Ziffern nach dem Komma einzeln), „mal“, „geteilt durch“.
+  function vorlesText(display) {
+    return String(display)
+      .replace(/(\d+|□|_)\/(\d+|□|_)/g, function (_, z, n) {
+        var zt = /\d/.test(z) ? z : 'wie viel';
+        if (z === '1' && n === '2') return 'ein Halb';
+        if (/\d/.test(n) && nennerWort(+n)) return (z === '1' ? 'ein' : zt) + ' ' + nennerWort(+n);
+        return zt + ' durch ' + (/\d/.test(n) ? n : 'wie viel');
+      })
+      .replace(/(\d+),(\d+)/g, function (_, g, n) { return g + ' Komma ' + n.split('').join(' '); })
+      .replace(/²/g, ' hoch 2')
+      .replace(/·/g, ' mal ').replace(/ : /g, ' geteilt durch ')
+      .replace(/\+/g, ' plus ').replace(/−/g, ' minus ')
+      .replace(/[□_]/g, ' wie viel ').replace(/= \?/, '').replace(/=/g, ' gleich ')
+      .replace(/%/g, ' Prozent').replace(/\s+/g, ' ').trim();
+  }
+
+  // Erklärung zum Mitmachen (Spec 5.3): ein Satz und eine Beispielaufgabe.
+  var ERKLAERUNG = {
+    dezimalbrueche: {
+      satz: 'Brüche mit Nenner 10, 100 oder 1000 schreibst du direkt mit Komma: 3/10 = 0,3 und 25/100 = 0,25. Andere Brüche erst erweitern: 1/4 = 25/100 = 0,25 und 1/8 = 125/1000 = 0,125. Rückwärts genauso: 0,75 = 75/100 = 3/4. Prozent heißt Hundertstel: 25/100 = 25 %. Die wichtigen Brüche lohnt es sich auswendig zu lernen. Zum Eintippen gibt es eine Komma-Taste.',
+      beispiel: { display: '1/4 = ?', ans: 0.25, choices: [0.25, 0.4, 0.14, 0.5], weg: '1/4 = 25/100 = 0,25' },
+    },
+    brueche: {
+      satz: 'Beim Erweitern nimmst du Zähler und Nenner mit derselben Zahl mal, beim Kürzen teilst du beide durch dieselbe Zahl. Der Bruch bleibt gleich viel wert. Ganz kürzen heißt: mit der größten Zahl kürzen, durch die beide teilbar sind.',
+      beispiel: { display: '1/2 = □/4', ans: 2, choices: [2, 3, 4, 1], weg: 'Der Nenner wird mal 2 genommen (2 · 2 = 4), also auch der Zähler: 1 · 2 = 2.' },
+    },
+    quadrat: {
+      satz: 'Eine Quadratzahl ist eine Zahl mal sich selbst: 7² = 7 · 7 = 49.',
+      beispiel: { display: '6² = ?', ans: 36, choices: [12, 36, 30, 49], weg: '6² = 6 · 6 = 36' },
+    },
+    komma: {
+      satz: 'Beim Rechnen mit Kommazahlen stehen Zehntel unter Zehnteln und Hundertstel unter Hundertsteln: 0,3 ist dasselbe wie 0,30. Zum Eintippen gibt es eine Komma-Taste.',
+      beispiel: { display: '0,3 + 0,25 = ?', ans: 0.55, choices: [0.28, 0.55, 0.325, 5.5], weg: '0,30 + 0,25 = 0,55' },
+    },
+  };
+
+  var api = {
+    BEREICHE: BEREICHE, PAKETE_JE_BEREICH: PAKETE_JE_BEREICH, PAKET_INFO: PAKET_INFO, ERKLAERUNG: ERKLAERUNG,
+    erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker, gewicht: gewicht, ausSchluessel: ausSchluessel,
+    erzeugeSequenz: erzeugeSequenz, formatZahl: formatZahl, parseZahl: parseZahl, zahlGleich: zahlGleich,
+    sollAutoAbsendenKomma: sollAutoAbsendenKomma, vorlesText: vorlesText, bruchHtml: bruchHtml,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.UnterstufeLogic = api;
+})(typeof self !== 'undefined' ? self : this);

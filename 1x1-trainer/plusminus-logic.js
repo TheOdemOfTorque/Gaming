@@ -194,7 +194,8 @@
       inh.voreingestellt.forEach(function (p) { if (auswahl.indexOf(p) === -1) auswahl.push(p); });
     }
     if (!auswahl.length) return inh.voreingestellt.slice();
-    return auswahl.sort(function (x, y) { return PAKETE.indexOf(x) - PAKETE.indexOf(y); });
+    // Reihenfolge wie im Dialog (gilt auch für die Bereiche aus Klasse 5 und 6 mit eigenen Paketnamen).
+    return auswahl.sort(function (x, y) { return inh.sichtbar.indexOf(x) - inh.sichtbar.indexOf(y); });
   }
 
   var api = { PAKETE: PAKETE, PAKET_INFO: PAKET_INFO, erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker,

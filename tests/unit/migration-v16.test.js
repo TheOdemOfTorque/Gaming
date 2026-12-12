@@ -16,10 +16,11 @@ describe('Migration v15 → v16', () => {
     const s = defaultState();
     expect(s._version).toBe(STATE_VERSION);
     expect(s.profil).toEqual({ klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] });
-    expect(s.pm).toEqual({
-      plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 },
-      minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 },
-    });
+    // Seit v18 kommen die Bereiche für Klasse 5 und 6 dazu, alle mit demselben leeren Stand.
+    const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
+    expect(s.pm.plus).toEqual(leer);
+    expect(s.pm.minus).toEqual(leer);
+    Object.values(s.pm).forEach(b => expect(b).toEqual(leer));
   });
   test('alter Stand bekommt Profil ohne Klasse (löst die Klassenfrage aus)', () => {
     const s = migrateState(v15Stand({ xp: 1234, name: 'Henry' }));

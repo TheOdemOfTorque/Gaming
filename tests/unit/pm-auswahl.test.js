@@ -34,3 +34,14 @@ describe('auswahlBeimOeffnen', () => {
     expect(PM.auswahlBeimOeffnen(['P9'], 3, 3, KL[1])).toEqual(['P1', 'P2', 'P3', 'P4']);
   });
 });
+
+// Klasse 5 und 6: dieselbe Funktion für Bereiche mit eigenen Paketnamen; Reihenfolge wie im Dialog.
+describe('auswahlBeimOeffnen mit anderen Paketnamen', () => {
+  const inh = { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] };
+  test('sortiert nach der Reihenfolge in „sichtbar“', () => {
+    expect(PM.auswahlBeimOeffnen(['Q4', 'Q1', 'Q3'], 5, 5, inh)).toEqual(['Q1', 'Q3', 'Q4']);
+  });
+  test('ohne Speicherstand: Voreinstellung', () => {
+    expect(PM.auswahlBeimOeffnen(null, null, 5, inh)).toEqual(['Q1', 'Q2']);
+  });
+});

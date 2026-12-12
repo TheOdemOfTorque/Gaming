@@ -44,3 +44,13 @@ describe('loesungsText bei Lückenaufgaben (Plus/Minus P2)', () => {
     expect(lt({ display: '8 + 5 = ?', ans: 13 })).toBe('8 + 5 = 13');
   });
 });
+
+// Klasse 5 und 6: Kommazahlen in der Lösung mit Komma.
+describe('loesungsText mit Kommazahlen', () => {
+  test('Ergebnis mit Komma', () => {
+    expect(loesungsText({ display: '0,3 + 0,5 = ?', ans: 0.8 })).toBe('0,3 + 0,5 = 0,8');
+  });
+  test('Lücke mit Komma', () => {
+    expect(loesungsText({ display: '0,35 + □ = 1', ans: 0.65 })).toBe('0,35 + 0,65 = 1');
+  });
+});

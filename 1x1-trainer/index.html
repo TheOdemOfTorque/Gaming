@@ -31,6 +31,10 @@
       --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #6C63FF; --haupt-schatten: #17174f; --haupt-text: #ffffff;
       --plus: #5ee8b0; --plus-grund: #1f5f86; --plus-text: #5ee8b0;
       --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
+      --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
+      --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
+      --brueche: #ff9ad0; --brueche-grund: #5a2347; --brueche-text: #ff9ad0;
+      --dezimalbrueche: #c8e86a; --dezimalbrueche-grund: #36451a; --dezimalbrueche-text: #c8e86a;
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #ffd75e; --spiele-grund: #5a4a80;
@@ -47,6 +51,10 @@
       --wahl: #ece8ff; --wahl-rand: #5443cc; --haupt: #6C63FF; --haupt-schatten: #4536b8; --haupt-text: #ffffff;
       --plus: #1fae78; --plus-grund: #d5f5e6; --plus-text: #0b7350;
       --minus: #ee7a92; --minus-grund: #ffdfe7; --minus-text: #b92a4b;
+      --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
+      --komma: #3b82f6; --komma-grund: #dbeafe; --komma-text: #1d4ed8;
+      --brueche: #e64a9a; --brueche-grund: #fce7f3; --brueche-text: #a3165f;
+      --dezimalbrueche: #84cc16; --dezimalbrueche-grund: #ecfccb; --dezimalbrueche-text: #3f6212;
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #855300; --spiele-grund: #fff4d6;
@@ -665,6 +673,30 @@
     .k-plus { --farbe: var(--plus); --farbe-grund: var(--plus-grund); --farbe-text: var(--plus-text); }
     .k-minus { --farbe: var(--minus); --farbe-grund: var(--minus-grund); --farbe-text: var(--minus-text); }
     .k-einmaleins { --farbe: var(--einmaleins); --farbe-grund: var(--einmaleins-grund); --farbe-text: var(--einmaleins-text); }
+    /* Klasse 5 und 6: Bereichsfarben für Kachel, Bereichsseite und Spielbildschirm */
+    .k-quadrat, #screen-pm[data-bereich="quadrat"], #screen-game[data-bereich="quadrat"], #erklaer-modal[data-bereich="quadrat"] { --farbe: var(--quadrat); --farbe-grund: var(--quadrat-grund); --farbe-text: var(--quadrat-text); }
+    .k-dezimalbrueche, #screen-pm[data-bereich="dezimalbrueche"], #screen-game[data-bereich="dezimalbrueche"], #erklaer-modal[data-bereich="dezimalbrueche"] { --farbe: var(--dezimalbrueche); --farbe-grund: var(--dezimalbrueche-grund); --farbe-text: var(--dezimalbrueche-text); }
+    .k-brueche, #screen-pm[data-bereich="brueche"], #screen-game[data-bereich="brueche"], #erklaer-modal[data-bereich="brueche"] { --farbe: var(--brueche); --farbe-grund: var(--brueche-grund); --farbe-text: var(--brueche-text); }
+    /* Brüche gestapelt (Spec 5.4): passt in die feste Zeilenhöhe der Aufgabenkarte. */
+    .bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.46em; line-height: 1; margin: 0 0.1em; }
+    .bruch .z { border-bottom: 0.12em solid currentColor; padding: 0 0.15em 0.03em; }
+    .bruch .n { padding: 0.03em 0.15em 0; }
+    .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
+    .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
+    .hub-titel[hidden] { display: none; }
+    .hub-unterstufe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+    .hub-unterstufe[hidden] { display: none; }
+    .rechen-kachel.klein { min-height: 118px; }
+    .rechen-kachel.klein .rechen-zeichen { font-size: 52px; line-height: 1.1; }
+    /* „½ = 0,5“ ist breiter als die anderen Zeichen: kleiner, gleiche Zeilenhöhe, kein Umbruch. */
+    .rechen-kachel.klein.k-dezimalbrueche .rechen-zeichen { font-size: 36px; line-height: 1.6; white-space: nowrap; }
+    .pm-hilfe { margin-left: auto; width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--karte); color: var(--farbe-text); font-family: inherit; font-size: 1.4rem; font-weight: 900; cursor: pointer; flex: none; box-shadow: 0 3px 0 var(--schatten); }
+    .pm-hilfe[hidden] { display: none; }
+    #erklaer-modal .modal-sheet { border-top: 4px solid var(--farbe); }
+    .erklaer-satz { font-size: 1.05rem; font-weight: 700; line-height: 1.4; margin-bottom: 12px; }
+    .erklaer-frage { font-size: 2rem; font-weight: 900; text-align: center; color: var(--farbe-text); background: var(--farbe-grund); border: 3px solid var(--farbe); border-radius: 20px; padding: 14px 8px; margin-bottom: 12px; }
+    .erklaer-antworten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .erklaer-weg { min-height: 1.4em; margin-top: 10px; text-align: center; font-weight: 800; color: var(--text2); }
     .hub-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 12px; }
         .home-kopf { display: flex; align-items: center; gap: 14px; width: 100%; margin: 8px 0 14px; }
     .home-kopf .home-avatar { width: 56px; height: 56px; border-radius: 28px; background: var(--karte); font-size: 30px; display: flex; align-items: center; justify-content: center; margin: 0; flex: none; }
@@ -902,6 +934,13 @@
     <button class="rechen-kachel k-minus" id="kachel-minus" onclick="oeffnePM('minus')"><span class="rechen-zeichen" aria-hidden="true">−</span><span class="rechen-wort">Minus</span></button>
     <button class="rechen-kachel k-einmaleins" id="kachel-einmaleins" onclick="showScreen('einmaleins')"><span class="rechen-zeichen" aria-hidden="true">×÷</span><span class="rechen-wort">Einmaleins</span></button>
   </div>
+  <div class="hub-titel" id="unterstufe-titel">Klasse 5 und 6</div>
+  <div class="hub-unterstufe" id="hub-unterstufe">
+    <button class="rechen-kachel klein k-quadrat" id="kachel-quadrat" onclick="oeffnePM('quadrat')"><span class="rechen-zeichen" aria-hidden="true">x²</span><span class="rechen-wort">Quadratzahlen</span></button>
+    <button class="rechen-kachel klein k-komma" id="kachel-komma" onclick="oeffnePM('komma')"><span class="rechen-zeichen" aria-hidden="true">0,5</span><span class="rechen-wort">Dezimalzahlen</span></button>
+    <button class="rechen-kachel klein k-brueche" id="kachel-brueche" onclick="oeffnePM('brueche')"><span class="rechen-zeichen" aria-hidden="true">¾</span><span class="rechen-wort">Brüche</span></button>
+    <button class="rechen-kachel klein k-dezimalbrueche" id="kachel-dezimalbrueche" onclick="oeffnePM('dezimalbrueche')"><span class="rechen-zeichen" aria-hidden="true">½ = 0,5</span><span class="rechen-wort">Dezimalbrüche</span></button>
+  </div>
   <div class="hub-zwei">
     <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
     <button type="button" class="hub-kachel" id="kachel-spiele" onclick="showScreen('spiele')"><span class="hub-symbol" id="kachel-spiele-symbol"></span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
@@ -957,6 +996,7 @@
   <div class="seiten-kopf">
     <button class="btn btn-secondary zurueck-oben zurueck-btn" onclick="showScreen('home')">← Zurück</button>
     <h1 class="bereich-titel" id="pm-titel">Plus</h1>
+    <button type="button" class="pm-hilfe" id="pm-hilfe" onclick="zeigeErklaerung(_pmBereich)" aria-label="So geht's" hidden>?</button>
   </div>
   <div class="modus-raster">
     <button class="mode-card pm-training" onclick="zeigePMPicker('training')">
@@ -1460,6 +1500,19 @@
   </div>
 </div>
 
+<!-- Klasse 5 und 6: Erklärung zum Mitmachen (Spec 5.3) -->
+<div class="modal-overlay" id="erklaer-modal" data-bereich="quadrat">
+  <div class="modal-sheet">
+    <div class="modal-title">So geht's</div>
+    <div class="erklaer-satz" id="erklaer-satz"></div>
+    <div class="erklaer-frage" id="erklaer-frage"></div>
+    <div class="erklaer-antworten" id="erklaer-antworten"></div>
+    <div class="erklaer-weg" id="erklaer-weg"></div>
+    <button class="btn btn-primary mt-12" id="erklaer-los" onclick="schliesseErklaerung()" hidden>▶ Los geht's!</button>
+    <button class="btn btn-secondary mt-8" id="erklaer-ueberspringen" onclick="schliesseErklaerung()">Überspringen</button>
+  </div>
+</div>
+
 <div class="modal-overlay" id="training-modal">
   <div class="modal-sheet">
     <div class="modal-title">📚 Welche Reihen möchtest du üben?</div>
@@ -1642,6 +1695,7 @@
 <script src="profil-logic.js"></script>
 <script src="thema-logic.js"></script>
 <script src="plusminus-logic.js"></script>
+<script src="unterstufe-logic.js"></script>
 <script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
 <script>
@@ -1694,7 +1748,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.16'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1702,6 +1756,11 @@ const APP_VERSION = '2.15'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.16', date: '2026-12-11', entries: [
+    '🆕 Klasse 5 und 6: Quadratzahlen, Dezimalzahlen, Brüche und Dezimalbrüche',
+    '🆕 Kommazahlen eintippen mit Komma-Taste',
+    '🆕 Der „?“-Knopf erklärt jedes neue Thema mit einer Mitmach-Aufgabe',
+  ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
     '🦸 Neuer Name: Rechenheld!',
@@ -2968,7 +3027,34 @@ function heuteDatum() {
   if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) return new Date(p + 'T12:00:00');
   return new Date();
 }
-function istPM() { return game && (game.bereich === 'plus' || game.bereich === 'minus'); }
+// Bereiche mit Aufgabenpaketen (Plus, Minus, Klasse 5 und 6): Name, Zeichen und Logik-Modul.
+const PAKET_BEREICHE = {
+  plus:    { name: 'Plus',          zeichen: '+',  logik: PlusMinusLogic },
+  minus:   { name: 'Minus',         zeichen: '−',  logik: PlusMinusLogic },
+  quadrat: { name: 'Quadratzahlen', zeichen: 'x²', logik: UnterstufeLogic },
+  komma:   { name: 'Dezimalzahlen', zeichen: '0,5', logik: UnterstufeLogic, kommaEingabe: true },
+  brueche: { name: 'Brüche', zeichen: '¾', logik: UnterstufeLogic },
+  dezimalbrueche: { name: 'Dezimalbrüche', zeichen: '½ = 0,5', logik: UnterstufeLogic, kommaEingabe: true },
+};
+// Antworten mit Komma (Klasse 5 und 6): Anzeige, Eingabefeld mit Komma-Taste, Vergleich mit Toleranz.
+function antwortText(v) { return game && istPM() && logikFuer(game.bereich).formatZahl ? logikFuer(game.bereich).formatZahl(v) : String(v); }
+function kommaEingabe() { return !!(game && istPM() && PAKET_BEREICHE[game.bereich].kommaEingabe); }
+function richteEingabefeldEin() {
+  const inp = document.getElementById('type-answer-input');
+  const komma = kommaEingabe();
+  // iOS zeigt die Komma-Taste nur bei inputmode="decimal"; ein Zahlenfeld nähme „0,5“ nicht überall an.
+  if (inp.type !== (komma ? 'text' : 'number')) inp.type = komma ? 'text' : 'number';
+  inp.setAttribute('inputmode', komma ? 'decimal' : 'numeric');
+}
+function istPaketBereich(bereich) { return Object.prototype.hasOwnProperty.call(PAKET_BEREICHE, bereich); }
+function logikFuer(bereich) { return PAKET_BEREICHE[bereich].logik; }
+// Alle Paketnamen eines Bereichs (Plus und Minus teilen sich P1 bis P10).
+function paketeVon(bereich) {
+  if (!istPaketBereich(bereich)) return [];
+  const l = logikFuer(bereich);
+  return (l.PAKETE_JE_BEREICH ? l.PAKETE_JE_BEREICH[bereich] : l.PAKETE).slice();
+}
+function istPM() { return !!game && istPaketBereich(game.bereich); }
 function inhalte() { return ProfilLogic.inhalteFuer(state.profil, heuteDatum()); }
 function klassenText(k) { return k === 5 ? 'Klasse 5+' : 'Klasse ' + k; }
 
@@ -2983,6 +3069,7 @@ function vorlesen(text) {
 }
 function frageVorlesen() {
   if (!game.q) return;
+  if (istPM() && logikFuer(game.bereich).vorlesText) return vorlesen(logikFuer(game.bereich).vorlesText(game.q.display));
   const t = String(game.q.display).replace(/\+/g, ' plus ').replace(/−/g, ' minus ')
     .replace(/□/g, ' wie viel ').replace(/= \?/, '').replace(/=/g, ' gleich ');
   vorlesen(t);
@@ -3054,8 +3141,8 @@ function blitzCfgFuerKlasse(cfg) {
 }
 
 // ── Plus und Minus ──
-const PM_NAMEN = { plus: 'Plus', minus: 'Minus' };
-const PM_ZEICHEN = { plus: '+', minus: '−' };
+const PM_NAMEN = {}, PM_ZEICHEN = {};
+Object.keys(PAKET_BEREICHE).forEach(b => { PM_NAMEN[b] = PAKET_BEREICHE[b].name; PM_ZEICHEN[b] = PAKET_BEREICHE[b].zeichen; });
 let _pmBereich = 'plus', _pmModus = 'training', _pmAuswahl = [];
 
 function oeffnePM(bereich) {
@@ -3067,8 +3154,46 @@ function oeffnePM(bereich) {
   document.getElementById('pm-rekord').textContent = rekord > 0 ? `🏆 Rekord: ${rekord}` : '';
   const mRekord = state.pm[bereich].marathonRekord || 0;
   document.getElementById('pm-marathon-rekord').textContent = mRekord > 0 ? `🏆 Rekord: ${mRekord}` : '';
+  document.getElementById('pm-hilfe').hidden = !erklaerungFuer(bereich);
   showScreen('pm');
   zeigeWartendenMarathon();
+  if (erklaerungFuer(bereich) && !state.pm[bereich].erklaert) zeigeErklaerung(bereich);
+}
+
+// ── Erklärung zum Mitmachen (Klasse 5 und 6, Spec 5.3) ──
+let _erklaerBereich = null;
+function erklaerungFuer(bereich) { return (window.UnterstufeLogic && UnterstufeLogic.ERKLAERUNG[bereich]) || null; }
+function zeigeErklaerung(bereich) {
+  const e = erklaerungFuer(bereich);
+  if (!e) return;
+  _erklaerBereich = bereich;
+  const modal = document.getElementById('erklaer-modal');
+  modal.dataset.bereich = bereich;
+  document.getElementById('erklaer-satz').textContent = e.satz;
+  document.getElementById('erklaer-frage').innerHTML = UnterstufeLogic.bruchHtml(e.beispiel.display);
+  document.getElementById('erklaer-weg').textContent = '';
+  document.getElementById('erklaer-los').hidden = true;
+  const box = document.getElementById('erklaer-antworten');
+  box.innerHTML = '';
+  shuffle(e.beispiel.choices.slice()).forEach(v => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'choice-btn'; b.textContent = UnterstufeLogic.formatZahl(v);
+    b.onclick = () => {
+      const ok = v === e.beispiel.ans;
+      b.classList.add(ok ? 'correct' : 'wrong');
+      document.getElementById('erklaer-weg').textContent = e.beispiel.weg;
+      if (ok) {
+        box.querySelectorAll('button').forEach(x => { x.disabled = true; });
+        document.getElementById('erklaer-los').hidden = false;
+      }
+    };
+    box.appendChild(b);
+  });
+  modal.classList.add('active');
+}
+function schliesseErklaerung() {
+  document.getElementById('erklaer-modal').classList.remove('active');
+  if (_erklaerBereich && state.pm[_erklaerBereich]) { state.pm[_erklaerBereich].erklaert = true; saveState(); }
 }
 
 function pmVoreinstellung(bereich) {
@@ -3077,16 +3202,17 @@ function pmVoreinstellung(bereich) {
 }
 
 function paketKnopf(p, bereich) {
-  const info = PlusMinusLogic.PAKET_INFO[p];
+  const info = logikFuer(bereich).PAKET_INFO[p];
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'paket-btn' + (_pmAuswahl.includes(p) ? ' selected' : '');
   b.dataset.paket = p;
   b.setAttribute('aria-pressed', _pmAuswahl.includes(p) ? 'true' : 'false');
-  b.innerHTML = `<span>${info.titel}</span><span class="paket-bsp">${info.beispiel[bereich]}</span>`;
+  b.innerHTML = `<span>${info.titel}</span><span class="paket-bsp">${UnterstufeLogic.bruchHtml(info.beispiel[bereich])}</span>`;
   b.onclick = () => {
     _pmAuswahl = _pmAuswahl.includes(p) ? _pmAuswahl.filter(x => x !== p) : _pmAuswahl.concat(p);
-    _pmAuswahl.sort((x, y) => PlusMinusLogic.PAKETE.indexOf(x) - PlusMinusLogic.PAKETE.indexOf(y));
+    const reihenfolge = inhalte()[bereich].sichtbar;
+    _pmAuswahl.sort((x, y) => reihenfolge.indexOf(x) - reihenfolge.indexOf(y));
     renderPMPakete();
   };
   return b;
@@ -3115,7 +3241,7 @@ function zeigePMPicker(modus) {
   _pmModus = modus;
   _pmAuswahl = pmVoreinstellung(_pmBereich);
   const modal = document.getElementById('pm-modal');
-  modal.style.setProperty('--pm-farbe', _pmBereich === 'plus' ? 'var(--plus)' : 'var(--minus)');
+  modal.style.setProperty('--pm-farbe', `var(--${_pmBereich})`);
   document.getElementById('pm-modal-titel').textContent = modus === 'blitz'
     ? `⚡ ${PM_NAMEN[_pmBereich]}-Blitz: welche Aufgaben?`
     : modus === 'turnier' ? `🏃 ${PM_NAMEN[_pmBereich]}-Marathon: welche Aufgaben?`
@@ -3160,11 +3286,11 @@ function pmFrage() {
   } else {
     q = zieheOhneWiederholung(() => {
       const p = game.pakete[Math.floor(_rng() * game.pakete.length)];
-      return PlusMinusLogic.erzeugeAufgabe(bereich, p, _rng);
+      return logikFuer(bereich).erzeugeAufgabe(bereich, p, _rng);
     }, game.q);
   }
   const display = q.luecke ? q.display.replace('_', '□') : q.display;
-  return Object.assign({}, q, { display, choices: shuffle([q.ans, ...PlusMinusLogic.ablenker(q, _rng)]) });
+  return Object.assign({}, q, { display, choices: shuffle([q.ans, ...logikFuer(bereich).ablenker(q, _rng)]) });
 }
 
 function pmStatistik(q, ok) {
@@ -3175,7 +3301,7 @@ function pmStatistik(q, ok) {
 
 function zeigeZwanzigerfeld(q) {
   const el = document.getElementById('zwanzigerfeld');
-  const zf = q && istPM() ? PlusMinusLogic.zwanzigerfeld(q) : null;
+  const zf = q && istPM() && logikFuer(game.bereich).zwanzigerfeld ? logikFuer(game.bereich).zwanzigerfeld(q) : null;
   if (!zf) { el.hidden = true; el.innerHTML = ''; return; }
   const punkte = [];
   for (let i = 0; i < 20; i++) {
@@ -3216,6 +3342,16 @@ function renderHubKacheln() {
   badge.textContent = k ? klassenText(k) : '';
   badge.style.display = k ? '' : 'none';
   document.getElementById('kachel-einmaleins').hidden = !inh.einmaleins.sichtbar;
+  // Klasse 5 und 6: Kacheln je nach Klasse und Schalter, Überschrift nur mit mindestens einer Kachel
+  let unterstufe = 0;
+  UnterstufeLogic.BEREICHE.forEach(b => {
+    const kachel = document.getElementById('kachel-' + b);
+    if (!kachel) return;
+    kachel.hidden = !(inh[b] && inh[b].sichtbar.length);
+    if (!kachel.hidden) unterstufe++;
+  });
+  document.getElementById('unterstufe-titel').hidden = unterstufe === 0;
+  document.getElementById('hub-unterstufe').hidden = unterstufe === 0;
   const knobel = getGameAccess(state, 'knobel');
   const kk = document.getElementById('kachel-knobeln');
   kk.disabled = !knobel.spielbar;
@@ -3258,7 +3394,7 @@ function renderSpieleSeite() {
 }
 
 // ── Einstellungen „Meine Klasse“ ──
-const ZUSATZ_NAMEN = { einmaleins: 'Einmaleins', kaefige: 'Rechenkäfige', malPyramiden: 'Mal-Pyramiden', grosses1x1: 'Großes 1×1' };
+const ZUSATZ_NAMEN = { einmaleins: 'Einmaleins', kaefige: 'Rechenkäfige', malPyramiden: 'Mal-Pyramiden', grosses1x1: 'Großes 1×1', unterstufe: 'Klasse 5 und 6' };
 function renderMeineKlasse() {
   const k = state.profil.klasse;
   document.querySelectorAll('#klasse-seg .klasse-seg').forEach(b => {
@@ -3674,7 +3810,7 @@ function closeBlitzModal() {
 // Nach einer Runde eine Ebene hoch (Marco, 09.12.2026): zur Seite des Bereichs, von der die Runde
 // kam; Herausforderungen kommen aus der Gruppe. Von dort führt „Zurück“ zur Startseite.
 function zurueckNachRunde() {
-  if (game.bereich === 'plus' || game.bereich === 'minus') return oeffnePM(game.bereich);
+  if (istPaketBereich(game.bereich)) return oeffnePM(game.bereich);
   showScreen(game.ausGruppe ? 'mp-join' : 'einmaleins');
 }
 
@@ -3870,7 +4006,7 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   if (!pm && mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
   const pakete = pm ? (state.pm[bereich].pakete || inhalte()[bereich].voreingestellt).slice() : null;
   const sequence = mode !== 'training' ? null
-    : pm ? PlusMinusLogic.erzeugeSequenz(bereich, pakete, state.pm[bereich].stats, 10, _rng)
+    : pm ? logikFuer(bereich).erzeugeSequenz(bereich, pakete, state.pm[bereich].stats, 10, _rng)
     : generateTrainingSequence(state.questionStats, state.settings, reihen);
   // perReihe: tracking per-row correct/wrong während des Runs — Voraussetzung für saubere
   // reiheStats-Updates am Ende, weil game.correct/wrong nur Scalars sind.
@@ -3914,6 +4050,7 @@ function richteSpielAnzeigeEin(mode, reihen) {
   const modeLabels = { blitz:'⚡ Blitz-Modus', turnier:'🏃 Marathon', training:'📚 Training' };
   const pm = istPM();
   document.getElementById('screen-game').dataset.bereich = game.bereich || 'einmaleins';
+  richteEingabefeldEin();
   document.getElementById('frage-vorlesen').hidden = !pm || !('speechSynthesis' in window);
   zeigeZwanzigerfeld(null);
   document.getElementById('spiel-kopf').textContent = spielKopfText(mode, reihen);
@@ -3962,12 +4099,18 @@ function passeAnTastaturAn() {
   const layoutHoehe = document.documentElement.clientHeight || window.innerHeight;
   const offen = !!(vv && sg.classList.contains('active') && tippen &&
                    (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
+  const vorher = sg.classList.contains('tastatur-offen');
   sg.classList.toggle('tastatur-offen', offen);
+  if (vorher !== offen) passeAufgabeEin(document.getElementById('question-text'));
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
   }
 }
+// Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
+window.addEventListener('resize', () => {
+  if (document.getElementById('screen-game').classList.contains('active')) passeAufgabeEin(document.getElementById('question-text'));
+});
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', passeAnTastaturAn);
   window.visualViewport.addEventListener('scroll', passeAnTastaturAn);
@@ -4007,7 +4150,7 @@ function alleMarathonSicherungen() { return MARATHON_BEREICHE.map(b => leseMarat
 // „Frage 3 · ❤️❤️“, bei Plus und Minus mit dem Bereich davor
 function marathonStandText(g) {
   const stand = `Frage ${g.qCount + 1} · ${'❤️'.repeat(g.lives)}`;
-  return g.bereich === 'plus' || g.bereich === 'minus' ? `${PM_NAMEN[g.bereich]} · ${stand}` : stand;
+  return istPaketBereich(g.bereich) ? `${PM_NAMEN[g.bereich]} · ${stand}` : stand;
 }
 
 // Karte „Dein Marathon wartet“ auf der Startseite und auf der Einmaleins-Seite, wohin „Später“ führt.
@@ -4065,7 +4208,7 @@ function setzeMarathonFort(bereich = 'einmaleins') {
   try { g = marathonWiederherstellen(JSON.parse(localStorage.getItem(marathonSchluessel(bereich)))); } catch {}
   if (g && g.pakete) {
     // Aufgabentypen, die es nicht mehr gibt, fallen weg; bleibt keiner übrig, ist die Sicherung unbrauchbar.
-    g.pakete = g.pakete.filter(p => PlusMinusLogic.PAKETE.includes(p));
+    g.pakete = g.pakete.filter(p => paketeVon(g.bereich).includes(p));
     if (!g.pakete.length) g = null;
   }
   if (!g) { loescheMarathon(bereich); return false; }
@@ -4140,10 +4283,19 @@ function nextQuestion() {
   if (game.mode === 'turnier') sichereMarathon();
 }
 
+// Lange Aufgaben („12/18 ganz kürzen mit □“) passen sonst nicht in die einzeilige Karte:
+// Schrift schrittweise verkleinern, bis der Text hineinpasst.
+function passeAufgabeEin(el) {
+  el.style.fontSize = '';
+  if (!el.clientWidth || el.scrollWidth <= el.clientWidth) return;
+  let px = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollWidth > el.clientWidth && px > 12) { px -= 1; el.style.fontSize = px + 'px'; }
+}
+
 // Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
 function zeigeFrage(q) {
   const qt = document.getElementById('question-text');
-  qt.textContent = q.display; qt.classList.remove('loesung', 'verdeckt');
+  qt.innerHTML = UnterstufeLogic.bruchHtml(q.display); qt.classList.remove('loesung', 'verdeckt'); passeAufgabeEin(qt);
   document.getElementById('feedback-text').textContent = '';
   zeigeZwanzigerfeld(null);
   planeVerdecken(q);
@@ -4169,7 +4321,7 @@ function zeigeFrage(q) {
   } else {
     q.choices.forEach((v,i) => {
       const b = document.getElementById('choice-'+i);
-      b.textContent = v; b.className = 'choice-btn'; b.disabled = false;
+      b.textContent = antwortText(v); b.className = 'choice-btn'; b.disabled = false;
     });
   }
   renderCombo();
@@ -4185,7 +4337,7 @@ function planeVerdecken(q) {
     game.verdeckTimer = null;
     if (!game.active || game.answered || game.q !== q) return;
     const qt = document.getElementById('question-text');
-    qt.textContent = '🙈'; qt.classList.add('verdeckt');
+    qt.textContent = '🙈'; qt.style.fontSize = ''; qt.classList.add('verdeckt');
   }), ms);
 }
 
@@ -4212,15 +4364,19 @@ function selectAnswer(idx) {
 function submitTypedAnswer() {
   if (game.answered || !game.active || game.pausiert) return;
   const inp = document.getElementById('type-answer-input');
-  const entered = parseInt(inp.value, 10);
+  const komma = kommaEingabe();
+  const entered = komma ? UnterstufeLogic.parseZahl(inp.value) : parseInt(inp.value, 10);
   // Der Fokus bleibt immer auf dem Feld (auch nach einem Klick auf „Bestätigen“), sonst schließt iOS die Tastatur.
   inp.focus();
-  if (isNaN(entered) || inp.value.trim() === '') return;
+  if (isNaN(entered) || inp.value.trim() === '') {
+    if (komma && inp.value.trim() !== '') document.getElementById('feedback-text').textContent = 'Schreib eine Zahl, zum Beispiel 0,5';
+    return;
+  }
   game.answered = true;
   // Das Feld wird nicht disabled (das nähme ihm den Fokus). Eingaben in der
   // Rückmeldephase setzt der input-Listener auf diesen Wert zurück.
   game.typedValue = inp.value;
-  const ok = entered === game.q.ans;
+  const ok = komma ? UnterstufeLogic.zahlGleich(entered, game.q.ans) : entered === game.q.ans;
   inp.classList.add(ok ? 'correct' : 'wrong');
   const rect = inp.getBoundingClientRect();
   processAnswer(ok, rect.left + rect.width/2 - 20, rect.top - 10);
@@ -4232,7 +4388,9 @@ function onTypedInput() {
   if (!game.active || game.inputType !== 'type') return;
   const inp = document.getElementById('type-answer-input');
   if (game.answered) { inp.value = game.typedValue; return; }
-  if (sollAutoAbsenden(inp.value, game.q.ans)) submitTypedAnswer();
+  document.getElementById('feedback-text').textContent = '';
+  const fertig = kommaEingabe() ? UnterstufeLogic.sollAutoAbsendenKomma(inp.value, game.q.ans) : sollAutoAbsenden(inp.value, game.q.ans);
+  if (fertig) submitTypedAnswer();
 }
 
 // Bei fester Eingabeart „Eintippen“: Hilfsfeld fokussieren, solange der Aufrufer noch in
@@ -4275,7 +4433,7 @@ function processAnswer(ok, xpX, xpY) {
     // #44: die gelöste Aufgabe grün in der Aufgabenkarte. Dort schaut das Kind hin, und sie
     // bleibt bei offener Bildschirmtastatur sichtbar (die Zeile unter dem Feld wäre verdeckt).
     const qt = document.getElementById('question-text');
-    qt.textContent = loesungsText(game.q); qt.classList.remove('verdeckt'); qt.classList.add('loesung');
+    qt.innerHTML = UnterstufeLogic.bruchHtml(loesungsText(game.q)); qt.classList.remove('verdeckt'); qt.classList.add('loesung'); passeAufgabeEin(qt);
     showFeedback('', '#10B981');
     zeigeZwanzigerfeld(game.q);
   }

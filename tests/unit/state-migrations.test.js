@@ -377,3 +377,31 @@ describe('v13 → v14: Marathon-Rekordliste (Rekorde-Seite, 01.12.2026)', () => 
     expect(require('../../1x1-trainer/logic.js').defaultState().highScores.marathonListe).toEqual([]);
   });
 });
+
+// v17 → v18: Bereiche für Klasse 5 und 6 im Plus/Minus-Stand (Spec „Klasse 5 und 6 … Design“, 6.2).
+describe('Migration v17 → v18', () => {
+  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
+  test('ergänzt Quadratzahlen und lässt Plus und Minus unverändert', () => {
+    const plus = { stats: { '3+4': { correct: 2, wrong: 1, consecutiveCorrect: 1 } }, pakete: ['P1'], klasse: 1, blitzRekord: 9, marathonRekord: 3 };
+    const s = migrateState({ _version: 17, pm: { plus: JSON.parse(JSON.stringify(plus)), minus: { ...leer } } });
+    expect(s._version).toBe(STATE_VERSION);
+    expect(s.pm.plus).toEqual(plus);
+    expect(s.pm.quadrat).toEqual(leer);
+  });
+  test('vorhandener Eintrag bleibt, fehlendes pm wird angelegt', () => {
+    const q = { ...leer, blitzRekord: 12 };
+    expect(STATE_MIGRATIONS[17]({ pm: { plus: { ...leer }, minus: { ...leer }, quadrat: q } }).pm.quadrat).toBe(q);
+    expect(STATE_MIGRATIONS[17]({}).pm.quadrat).toEqual(leer);
+  });
+});
+
+// Review-Befund: Ein Stand, der schon auf v18 steht, bekommt später hinzugekommene Bereiche trotzdem.
+test('migrateState füllt fehlende Bereiche unabhängig von der Version auf', () => {
+  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
+  const plus = { ...leer, blitzRekord: 5 };
+  const s = migrateState({ _version: STATE_VERSION, pm: { plus, minus: { ...leer } } });
+  expect(s.pm.plus).toBe(plus);
+  expect(s.pm.quadrat).toEqual(leer);
+  expect(s.pm.komma).toEqual(leer);
+  expect(migrateState({ _version: STATE_VERSION }).pm.quadrat).toEqual(leer);
+});
