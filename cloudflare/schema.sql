@@ -66,3 +66,17 @@ CREATE TABLE IF NOT EXISTS direct_challenges (
   created_at          INTEGER NOT NULL,
   responded_at        INTEGER
 );
+
+-- Blitz-Runden je Bereich (14.12.2026): jede Runde zählt, die Wochen-Rangliste nimmt je Kind die beste.
+CREATE TABLE IF NOT EXISTS blitz_runden (
+  id             TEXT PRIMARY KEY,
+  player_id      TEXT NOT NULL REFERENCES players(id),
+  group_id       TEXT NOT NULL REFERENCES groups(id),
+  bereich        TEXT NOT NULL,
+  datum          TEXT NOT NULL,
+  score          INTEGER NOT NULL,
+  correct_count  INTEGER NOT NULL,
+  submitted_at   INTEGER NOT NULL,
+  offline_played INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_blitz_runden_gruppe ON blitz_runden(group_id, bereich, datum);

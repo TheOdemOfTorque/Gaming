@@ -799,6 +799,17 @@ function buildScorePayload(state, game, todayStr) {
   };
 }
 
+// Meldung einer Blitz-Runde an POST /api/blitz-runden (14.12.2026): jede Runde in jedem
+// Bereich zählt; die Wochen-Rangliste nimmt je Kind die beste.
+function buildBlitzRundePayload(game, datum, offline) {
+  return { bereich: game.bereich || 'einmaleins', datum, score: game.score,
+           correctCount: game.correct, offlinePlayed: !!offline };
+}
+
+// Seed für eine neue Blitz-Runde: jede Runde neue Aufgaben (keine Tagesfolge mehr).
+// Eine Herausforderung gibt den Seed weiter, damit beide dieselben Aufgaben rechnen.
+function zufallsSeed(zufall = Math.random) { return Math.floor(zufall() * 2147483646) + 1; }
+
 // Baut das Direct-Challenge-Payload für POST /api/challenges. Friert die
 // aktuelle Blitz-Config (alleReihen, reihen, rechenart) ins Challenge-Record
 // ein — damit der Challengee mit identischer Konfiguration spielt.
@@ -1161,5 +1172,5 @@ if (typeof module !== 'undefined') {
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

@@ -1,54 +1,151 @@
-// Blitz-Rangliste gilt eine Woche (Marco, 14.12.2026, Variante A): die App fragt die
-// Wochen-Rangliste ab (beste Runde je Kind, Montag bis Sonntag) und sagt das im Titel.
+// Blitz-Rangliste je Bereich für eine Woche (Marco, 14.12.2026):
+// - jede Blitz-Runde wird gemeldet, in jedem Bereich (Einmaleins, Plus, Minus, Klasse 5/6);
+// - jede Runde hat zufällige Aufgaben, die App holt keine Tagesfolge mehr;
+// - die Rangliste zeigt je Bereich die beste Runde der Woche, sortiert nach richtigen Aufgaben.
 // Kein echter Netzverkehr: der Server ist gemockt.
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
 
-const HOST = 'https://1x1-api.marco-moebus.workers.dev';
-const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
-  headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
-
-async function eingeloggt(page, eintraege) {
-  const anfragen = [];
-  await page.route(`${HOST}/api/leaderboard/**`, (route) => {
-    anfragen.push(route.request().url());
-    return json({ von: '2026-12-14', bis: '2026-12-20', groupCode: 'MOCK-GROUP', entries: eintraege })(route);
+let api, unmocked;
+test.beforeEach(async ({ page }) => {
+  api = { calls: [], posts: [], eintraege: [] };
+  unmocked = [];
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    api.calls.push(`${req.method()} ${u.pathname}${u.search}`);
+    const json = (obj, status = 200) => route.fulfill({ status, contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(obj) });
+    if (u.pathname === '/api/blitz-runden') { api.posts.push(JSON.parse(req.postData())); return json({ ok: true }); }
+    if (u.pathname.startsWith('/api/leaderboard/')) {
+      return json({ von: '2026-12-14', bis: '2026-12-20', bereich: u.searchParams.get('bereich'), entries: api.eintraege });
+    }
+    if (u.pathname === '/api/challenges/pending' || u.pathname === '/api/challenges/outgoing') return json({ challenges: [] });
+    if (u.pathname === '/api/sessions' || u.pathname === '/api/progress') return json({ ok: true });
+    unmocked.push(`${req.method()} ${u.pathname}`);
+    return json({ error: 'nicht gemockt' }, 501);
   });
-  await frischerStart(page);
+});
+test.afterEach(() => { expect(unmocked, 'API-Aufrufe ohne Mock').toEqual([]); });
+
+async function eingeloggt(page, klasse = 5) {
+  await frischerStart(page, { klasse });
   await page.evaluate(() => {
     state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
+    state.settings.inputMode = 'tap';
+    state.blitzConfig.verdecken = 0;
     saveState();
   });
-  return anfragen;
 }
 
-test('die Rangliste fragt die Woche ab und heißt „Rangliste dieser Woche“', async ({ page }) => {
-  const anfragen = await eingeloggt(page, [
-    { nickname: 'Lina', score: 130, correct_count: 13 },
-    { nickname: 'Test', score: 120, correct_count: 12 },
-  ]);
-  await page.evaluate(() => mpShowLeaderboard(null));
+// Blitz bis zum Ende: eine richtige Antwort, dann läuft die Zeit ab.
+async function blitzZuEnde(page) {
+  await expect(page.locator('#screen-game')).toHaveClass(/active/);
+  await page.evaluate(() => { game.timeLeft = 1; });
+  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
+}
+const rangliste = () => api.calls.filter(c => c.startsWith('GET /api/leaderboard/'));
+const param = (call, name) => new URL('https://x' + call.split(' ')[1]).searchParams.get(name);
+
+test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmaleins', async ({ page }) => {
+  await eingeloggt(page);
+  await page.evaluate(() => startBlitz());
+  await blitzZuEnde(page);
+  expect(api.calls.some(c => c.includes('/api/challenge/today'))).toBe(false);
+  expect(api.calls.some(c => c.startsWith('POST /api/scores'))).toBe(false);
+  expect(api.posts).toHaveLength(1);
+  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: new Date().toISOString().slice(0, 10), offlinePlayed: false });
+  expect(Number.isInteger(api.posts[0].correctCount)).toBe(true);
+  const r = rangliste().at(-1);
+  expect(param(r, 'zeitraum')).toBe('woche');
+  expect(param(r, 'bereich')).toBe('einmaleins');
   await expect(page.locator('#mp-leaderboard-title')).toHaveText('⚡ Rangliste dieser Woche');
-  await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(2);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
+});
+
+test('zweite Runde am selben Tag wird auch gemeldet, mit neuen Aufgaben', async ({ page }) => {
+  await eingeloggt(page);
+  await page.evaluate(() => startBlitz());
+  const seed1 = await page.evaluate(() => state.mp.lastSeed);
+  await blitzZuEnde(page);
+  await page.evaluate(() => startBlitz());
+  const seed2 = await page.evaluate(() => state.mp.lastSeed);
+  await blitzZuEnde(page);
+  expect(api.posts).toHaveLength(2);
+  expect(seed1).not.toBe(seed2);
+});
+
+test('Plus-Blitz: Runde wird mit Bereich Plus gemeldet, Rangliste Plus, „Nochmal“ startet Plus', async ({ page }) => {
+  await eingeloggt(page);
+  await page.evaluate(() => { oeffnePM('plus'); zeigePMPicker('blitz'); startePM(); });
+  await blitzZuEnde(page);
+  expect(api.posts.map(p => p.bereich)).toEqual(['plus']);
+  expect(param(rangliste().at(-1), 'bereich')).toBe('plus');
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
+  await page.click('#screen-mp-leaderboard button:has-text("Nochmal")');
+  await expect(page.locator('#pm-modal')).toHaveClass(/active/);
+  await expect(page.locator('#pm-modal-titel')).toContainText('Plus-Blitz');
+});
+
+test('Reiter je Bereich: Klasse 5 sieht alle sieben, ein Tipp lädt die Liste des Bereichs', async ({ page }) => {
+  await eingeloggt(page, 5);
+  await page.evaluate(() => mpShowLeaderboard(null));
+  await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(
+    ['Einmaleins', 'Plus', 'Minus', 'Quadratzahlen', 'Dezimalzahlen', 'Brüche', 'Dezimalbrüche']);
+  await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
+  expect(param(rangliste().at(-1), 'bereich')).toBe('minus');
+});
+
+test('Reiter je Bereich: Klasse 1 sieht keine Klasse-5-Themen', async ({ page }) => {
+  await eingeloggt(page, 1);
+  await page.evaluate(() => mpShowLeaderboard(null));
+  const namen = await page.locator('#mp-rangliste-bereiche button').allTextContents();
+  expect(namen).toEqual(expect.arrayContaining(['Plus', 'Minus']));
+  expect(namen).not.toContain('Quadratzahlen');
+});
+
+test('Spalten: richtige Aufgaben zuerst, dann Punkte', async ({ page }) => {
+  await eingeloggt(page);
+  api.eintraege = [
+    { nickname: 'Lina', score: 130, correct_count: 14 },
+    { nickname: 'Test', score: 150, correct_count: 12 },
+  ];
+  await page.evaluate(() => mpShowLeaderboard(null));
+  await expect(page.locator('#screen-mp-leaderboard thead th')).toHaveText(['#', 'Name', 'Aufgaben', 'Punkte']);
+  await expect(page.locator('#mp-leaderboard-body tr').first().locator('td')).toHaveText(['🥇', 'Lina', '14', '130']);
   await expect(page.locator('#mp-own-rank')).toHaveText('Du bist auf Platz #2');
-  expect(anfragen).toHaveLength(1);
-  expect(new URL(anfragen[0]).searchParams.get('zeitraum')).toBe('woche');
 });
 
-test('nach einer Runde unter dem Wochenbestwert: Platz und beide Werte', async ({ page }) => {
-  await eingeloggt(page, [{ nickname: 'Test', score: 120, correct_count: 12 }]);
-  await page.evaluate(() => mpShowLeaderboard(90));
-  await expect(page.locator('#mp-own-rank')).toHaveText('Platz #1 von 1 · diese Runde 90 Punkte, deine beste 120');
+test('nach einer Runde unter dem Wochenbestwert: Platz und beide Aufgabenzahlen', async ({ page }) => {
+  await eingeloggt(page);
+  api.eintraege = [{ nickname: 'Test', score: 120, correct_count: 12 }];
+  await page.evaluate(() => mpShowLeaderboard(9, 'einmaleins'));
+  await expect(page.locator('#mp-own-rank')).toHaveText('Platz #1 von 1 · diese Runde 9 Aufgaben, deine beste 12');
 });
 
-test('neuer Wochenbestwert: Platz und Punkte wie bisher', async ({ page }) => {
-  await eingeloggt(page, [{ nickname: 'Test', score: 120, correct_count: 12 }]);
-  await page.evaluate(() => mpShowLeaderboard(120));
-  await expect(page.locator('#mp-own-rank')).toHaveText('Platz #1 von 1 · 120 Punkte 🎯');
+test('neuer Wochenbestwert: Platz und Aufgaben', async ({ page }) => {
+  await eingeloggt(page);
+  api.eintraege = [{ nickname: 'Test', score: 120, correct_count: 12 }];
+  await page.evaluate(() => mpShowLeaderboard(12, 'einmaleins'));
+  await expect(page.locator('#mp-own-rank')).toHaveText('Platz #1 von 1 · 12 Aufgaben 🎯');
 });
 
 test('leere Woche: „Noch keine Einträge diese Woche“', async ({ page }) => {
-  await eingeloggt(page, []);
+  await eingeloggt(page);
   await page.evaluate(() => mpShowLeaderboard(null));
   await expect(page.locator('#mp-leaderboard-body')).toContainText('Noch keine Einträge diese Woche');
+});
+
+test('offline gespielt: Runde wartet und wird später an /api/blitz-runden geschickt', async ({ page, context }) => {
+  await eingeloggt(page);
+  await context.setOffline(true);
+  await page.evaluate(() => { oeffnePM('minus'); zeigePMPicker('blitz'); startePM(); });
+  await expect(page.locator('#screen-game')).toHaveClass(/active/);
+  await page.evaluate(() => { game.timeLeft = 1; });
+  await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.length), { timeout: 10000 }).toBe(1);
+  expect(await page.evaluate(() => state.mp.pendingUploads[0])).toMatchObject({ type: 'blitz-runden', payload: { bereich: 'minus', offlinePlayed: true } });
+  await context.setOffline(false);
+  await page.evaluate(() => mpSyncPending());
+  expect(api.posts.map(p => p.bereich)).toEqual(['minus']);
 });

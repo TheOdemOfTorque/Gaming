@@ -27,7 +27,7 @@ let api; // pro Test: steuerbare Antworten
 
 function neuesApi() {
   return {
-    scoresGate: null,   // Promise: hält /api/scores zurück, bis sie aufgelöst ist
+    scoresGate: null,   // Promise: hält /api/blitz-runden zurück, bis sie aufgelöst ist
     respondGate: null,  // Promise: hält /api/challenges/:id/respond zurück
     respondBody: null,
     respondGates: {},   // je Duell-Id: Promise, die nur /api/challenges/<id>/respond zurückhält
@@ -51,7 +51,7 @@ test.beforeEach(async ({ page }) => {
     if (p === '/api/challenge/today') {
       return json({ seed: 1234567, date: new Date().toISOString().split('T')[0], challengeId: 'mock-challenge' });
     }
-    if (p === '/api/scores') {
+    if (p === '/api/blitz-runden') {
       if (api.scoresGate) await api.scoresGate;
       return json({ ok: true });
     }
@@ -488,7 +488,7 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
     await ladeMehrspieler(page);
     await spieleMpBlitzZuEnde(page);
     await nochmal(page);
-    expect(api.calls.filter(c => c === 'POST /api/scores').length, 'Upload wurde gesendet').toBe(1);
+    expect(api.calls.filter(c => c === 'POST /api/blitz-runden').length, 'Upload wurde gesendet').toBe(1);
     freigeben();
     const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
     erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
@@ -541,7 +541,7 @@ test.describe('T5b Rangliste nach aufgegebener neuer Runde', () => {
     await ladeMehrspieler(page);
     await spieleMpBlitzZuEnde(page);
     await nochmal(page);
-    expect(api.calls.filter(c => c === 'POST /api/scores').length, 'Upload wurde gesendet').toBe(1);
+    expect(api.calls.filter(c => c === 'POST /api/blitz-runden').length, 'Upload wurde gesendet').toBe(1);
     await page.evaluate(() => window.__t.gibAuf());
     await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
     freigeben();

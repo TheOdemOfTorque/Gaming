@@ -836,6 +836,10 @@
     .screen .seg-btn.active, .modal-overlay .seg-btn.active { border: 3px solid var(--wahl-rand); background-color: var(--wahl); color: var(--text); }
     .klasse-btn { box-shadow: 0 4px 0 var(--schatten); }
     .klasse-btn.selected, .klasse-btn.aktiv, .klasse-btn[aria-pressed="true"] { border: 3px solid var(--wahl-rand); background: var(--wahl); }
+    /* Rangliste: ein Reiter je Bereich, waagrecht scrollbar */
+    .rangliste-reiter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; touch-action: pan-x; }
+    .rangliste-reiter-btn { flex: none; padding: 8px 14px; border-radius: 999px; border: 3px solid transparent; background: var(--karte); color: var(--text); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+    .rangliste-reiter-btn[aria-pressed="true"] { border-color: var(--wahl-rand); background: var(--wahl); }
     .screen .settings-row { border-radius: 18px; padding: 14px 16px; }
     /* Ergebnis: große Zahl, Name, XP; Kennzahlen als drei Karten */
     .results-subtitle { align-self: flex-start; font-size: 0.95rem; font-weight: 800; color: var(--einmaleins-text); margin: 0; }
@@ -1376,6 +1380,7 @@
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste dieser Woche</h1>
   </div>
+  <div id="mp-rangliste-bereiche" class="rangliste-reiter" role="group" aria-label="Bereich"></div>
   <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:var(--wahl);border-radius:12px;margin-bottom:16px"></div>
   <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
@@ -1383,8 +1388,8 @@
         <tr style="color:var(--text2);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em">
           <th style="text-align:left;padding:6px 8px">#</th>
           <th style="text-align:left;padding:6px 8px">Name</th>
+          <th style="text-align:right;padding:6px 8px">Aufgaben</th>
           <th style="text-align:right;padding:6px 8px">Punkte</th>
-          <th style="text-align:right;padding:6px 8px">Richtig</th>
         </tr>
       </thead>
       <tbody id="mp-leaderboard-body"></tbody>
@@ -1392,7 +1397,7 @@
   </div>
   <div id="mp-leaderboard-offline" style="color:var(--text2);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
-  <button class="btn btn-primary mt-8" onclick="startBlitz()">Nochmal ⚡</button>
+  <button class="btn btn-primary mt-8" onclick="ranglisteNochmal()">Nochmal ⚡</button>
   <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
 </div>
 
@@ -1775,7 +1780,7 @@ const CHANGELOG = [
     '🆕 Kommazahlen eintippen mit Komma-Taste',
     '🌌 Neuer Hintergrund: Sterne, ab Klasse 5 von Anfang an',
     '⏱️ Bei einem Fehler im Training bleibt die Lösung länger stehen',
-    '🏆 Die Blitz-Rangliste gilt jetzt eine ganze Woche',
+    '🏆 Rangliste für jeden Bereich, jede Blitz-Runde zählt',
   ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
@@ -1852,6 +1857,29 @@ async function mpFetchChallenge() {
     saveState();
   } catch (e) { /* offline oder Zeitlimit — use lastSeed */ }
   finally { clearTimeout(limit); }
+}
+
+function heuteUTC() { return new Date().toISOString().split('T')[0]; }
+
+// Jede Blitz-Runde an /api/blitz-runden; ohne Netz wartet sie in pendingUploads.
+async function mpUploadBlitzRunde(payload) {
+  if (!navigator.onLine || !state.mp.token) {
+    state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
+    saveState();
+    return;
+  }
+  try {
+    const res = await fetch(`${MP_API}/api/blitz-runden`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
+      body: JSON.stringify(payload),
+    });
+    if (res.status >= 400 && res.status < 500) return; // ungültig: nicht endlos nachsenden
+    if (!res.ok) throw new Error(await res.text());
+  } catch (e) {
+    state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
+    saveState();
+  }
 }
 
 async function mpUploadScore(payload) {
@@ -2050,9 +2078,36 @@ function mpUpdateStatusPanel() {
   }
 }
 
-async function mpShowLeaderboard(myScore) {
+// Wochen-Rangliste je Bereich (14.12.2026): beste Runde je Kind, nach richtigen Aufgaben.
+let _ranglisteBereich = 'einmaleins';
+function ranglisteBereiche() {
+  const inh = inhalte();
+  const liste = [];
+  if (inh.einmaleins && inh.einmaleins.sichtbar) liste.push('einmaleins');
+  Object.keys(PAKET_BEREICHE).forEach(b => { if (inh[b] && inh[b].sichtbar.length) liste.push(b); });
+  return liste;
+}
+function ranglisteName(b) { return b === 'einmaleins' ? 'Einmaleins' : PAKET_BEREICHE[b].name; }
+function zeigeRanglisteReiter() {
+  const box = document.getElementById('mp-rangliste-bereiche');
+  const bereiche = ranglisteBereiche();
+  if (!bereiche.includes(_ranglisteBereich)) bereiche.unshift(_ranglisteBereich);
+  box.hidden = false;
+  box.innerHTML = bereiche.map(b =>
+    `<button type="button" class="rangliste-reiter-btn" data-bereich="${b}" aria-pressed="${b === _ranglisteBereich}">${ranglisteName(b)}</button>`).join('');
+  box.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => mpShowLeaderboard(null, btn.dataset.bereich)));
+}
+function ranglisteNochmal() {
+  if (_ranglisteBereich === 'einmaleins') return startBlitz();
+  oeffnePM(_ranglisteBereich);
+  zeigePMPicker('blitz');
+}
+
+async function mpShowLeaderboard(myCorrect, bereich) {
   showScreen('mp-leaderboard');
+  if (bereich) _ranglisteBereich = bereich;
   document.getElementById('mp-leaderboard-title').textContent = '⚡ Rangliste dieser Woche';
+  zeigeRanglisteReiter();
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
   const rankEl    = document.getElementById('mp-own-rank');
@@ -2063,17 +2118,18 @@ async function mpShowLeaderboard(myScore) {
   if (!navigator.onLine) {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">📴 Offline: keine Rangliste</td></tr>';
     // Ohne gespielte Runde (Knopf „Rangliste anzeigen“) gibt es kein Ergebnis zu melden.
-    if (myScore != null) {
+    if (myCorrect != null) {
       offlineEl.textContent = 'Dein Ergebnis kommt später in die Rangliste.';
-      rankEl.textContent = `Deine Punkte: ${myScore}`;
+      rankEl.textContent = `Diese Runde: ${myCorrect} Aufgaben`;
     }
     return;
   }
 
+  const angefragt = _ranglisteBereich;
   try {
-    // Blitz-Rangliste gilt eine Woche (Mo bis So): je Kind die beste Runde (Marco, 14.12.2026).
-    const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche`);
+    const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${angefragt}`);
     const data = await res.json();
+    if (angefragt !== _ranglisteBereich) return; // inzwischen anderer Reiter gewählt
     const entries = data.entries || [];
 
     tbody.innerHTML = entries.map((e, i) => {
@@ -2085,19 +2141,19 @@ async function mpShowLeaderboard(myScore) {
       return `<tr style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
         <td style="padding:8px">${e.nickname}${offBadge}</td>
-        <td style="text-align:right;padding:8px">${e.score}</td>
         <td style="text-align:right;padding:8px">${e.correct_count}</td>
+        <td style="text-align:right;padding:8px">${e.score}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Noch keine Einträge diese Woche</td></tr>';
 
     const myRank = entries.findIndex(e => e.nickname === state.mp.nickname) + 1;
-    if (myScore != null) {
-      const beste = myRank > 0 ? entries[myRank - 1].score : null;
+    if (myCorrect != null) {
+      const beste = myRank > 0 ? entries[myRank - 1].correct_count : null;
       rankEl.textContent = myRank === 0
-        ? `Deine Punkte: ${myScore}`
-        : beste > myScore
-          ? `Platz #${myRank} von ${entries.length} · diese Runde ${myScore} Punkte, deine beste ${beste}`
-          : `Platz #${myRank} von ${entries.length} · ${myScore} Punkte 🎯`;
+        ? `Diese Runde: ${myCorrect} Aufgaben`
+        : beste > myCorrect
+          ? `Platz #${myRank} von ${entries.length} · diese Runde ${myCorrect} Aufgaben, deine beste ${beste}`
+          : `Platz #${myRank} von ${entries.length} · ${myCorrect} Aufgaben 🎯`;
     } else {
       rankEl.textContent = myRank > 0 ? `Du bist auf Platz #${myRank}` : '';
     }
@@ -2215,8 +2271,6 @@ async function mpShowChallengeSend() {
 async function mpPickAndChallenge(nickname) {
   tastaturVorhalten();
   _outgoingChallengeTarget = nickname;
-  // Seed holen falls nicht vorhanden
-  if (!state.mp.lastSeed) await mpFetchChallenge();
   showScreen('home');
   setTimeout(() => startBlitz('__challenge__'), 100);
 }
@@ -2269,9 +2323,7 @@ async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihen
   tastaturVorhalten();
   state.mp._activeChallengeId = challengeId;
   state.mp._activeChallengeTheirScore = theirScore;
-  // Tages-Challenge holen, damit lastChallengeId für Ranglisten-Upload korrekt gesetzt ist.
-  // Danach seed/seedDate des Duells wiederherstellen — das Spiel läuft mit dem Challenge-Seed.
-  await mpFetchChallenge();
+  // Das Spiel läuft mit dem Seed des Duells.
   state.mp.lastSeed = seed;
   state.mp.lastSeedDate = seedDate;
   // Challenger's config nur für diese Runde verwenden — state.blitzConfig bleibt unberührt
@@ -2289,6 +2341,7 @@ async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihen
 function mpShowChallengeResult(result) {
   showScreen('mp-leaderboard');
   document.getElementById('mp-leaderboard-title').textContent = '⚔️ Ergebnis der Herausforderung';
+  document.getElementById('mp-rangliste-bereiche').hidden = true;
   const rankEl    = document.getElementById('mp-own-rank');
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
@@ -2301,10 +2354,10 @@ function mpShowChallengeResult(result) {
   const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
     <tr style="font-weight:700;background:var(--wahl)">
-      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myScore}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td>
+      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td><td style="text-align:right;padding:8px">${result.myScore}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirScore}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td>
+      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td><td style="text-align:right;padding:8px">${result.theirScore}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
@@ -3913,8 +3966,13 @@ async function startBlitz(challengeId = null) {
   closeBlitzModal();
   tastaturVorhalten();
   if (state.mp.enabled && state.mp.groupCode) {
-    if (!challengeId) await mpFetchChallenge();
-    if (state.mp.lastSeed) initSeededRNG(state.mp.lastSeed);
+    // Jede Runde neue Aufgaben (14.12.2026). Eine angenommene Herausforderung spielt mit ihrem
+    // Seed; eine ausgehende gibt den Seed dieser Runde weiter.
+    if (!challengeId || challengeId === '__challenge__') {
+      state.mp.lastSeed = zufallsSeed();
+      state.mp.lastSeedDate = heuteUTC();
+    }
+    initSeededRNG(state.mp.lastSeed);
   }
   state.mp._activeChallengeId = challengeId || null;
   startGame('blitz');
@@ -4743,20 +4801,21 @@ function endGame(reason) {
   const newAchs = checkAchievements();
   saveState();
 
-  // Multiplayer: upload score + session (nur Einmaleins, #37)
-  if (!pmRunde && state.mp.enabled && state.mp.token) {
-    const today = new Date().toISOString().split('T')[0];
+  // Multiplayer: jede Blitz-Runde in jedem Bereich zählt für die Wochen-Rangliste (14.12.2026);
+  // Herausforderungen, Sitzungen und Lernstand nur im Einmaleins (#37).
+  if (state.mp.enabled && state.mp.token) {
     if (game.mode === 'blitz') {
-      const payload = buildScorePayload(state, game, today);
+      const payload = buildBlitzRundePayload(game, heuteUTC(), !navigator.onLine);
       // Wichtig: mpShowLeaderboard ERST nach erfolgreichem Score-Upload aufrufen,
       // sonst zeigt die Rangliste den Pre-Upload-Stand (siehe Issue #20).
       // `.finally` deckt auch Offline/Fehler-Fall ab — Upload landet dann in
       // pendingUploads, und der Renderer öffnet trotzdem die Rangliste.
-      const uploadP = mpUploadScore(payload);
-      const zeigeRangliste = fuerRunde(() => mpShowLeaderboard(game.score));
+      const uploadP = mpUploadBlitzRunde(payload);
+      const rundeBereich = game.bereich || 'einmaleins';
+      const zeigeRangliste = fuerRunde(() => mpShowLeaderboard(game.correct, rundeBereich));
       const showLeaderboardAfterUpload = () => uploadP.finally(() =>
         setTimeout(zeigeRangliste, 1500));
-      const activeChallengeId = state.mp._activeChallengeId || null;
+      const activeChallengeId = pmRunde ? null : (state.mp._activeChallengeId || null);
       if (activeChallengeId) {
         if (activeChallengeId === '__challenge__') {
           // Ausgehende Challenge — nur senden wenn echtes Spielergebnis vorliegt
@@ -4791,9 +4850,11 @@ function endGame(reason) {
         showLeaderboardAfterUpload();
       }
     }
-    const durationS = game.mode === 'blitz' ? 60 : Math.round((game.qCount || 0) * 4);
-    mpUploadSession(game.mode, durationS);
-    if (game.mode === 'training') mpUploadProgress();
+    if (!pmRunde) {
+      const durationS = game.mode === 'blitz' ? 60 : Math.round((game.qCount || 0) * 4);
+      mpUploadSession(game.mode, durationS);
+      if (game.mode === 'training') mpUploadProgress();
+    }
   }
 
   const leveledUp = newLevel > oldLevel;

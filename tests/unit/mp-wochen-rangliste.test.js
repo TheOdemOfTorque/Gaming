@@ -1,5 +1,8 @@
-// Blitz-Rangliste für eine Woche (Marco, 14.12.2026, Variante A):
-// je Kind zählt die beste Tagesrunde von Montag bis Sonntag (UTC, wie die Tages-Challenges).
+// Blitz-Rangliste je Bereich für eine Woche (Marco, 14.12.2026):
+// - jede Blitz-Runde zählt, nicht nur die erste des Tages;
+// - je Kind steht seine beste Runde der Woche (Montag bis Sonntag, UTC) in der Liste;
+// - „beste“ heißt: die meisten richtigen Aufgaben, bei Gleichstand die meisten Punkte;
+// - eine Liste je Bereich (Einmaleins, Plus, Minus, Klasse-5/6-Themen).
 // Der Worker läuft hier gegen eine echte SQLite-Datenbank (node:sqlite) mit dem
 // Schema aus cloudflare/schema.sql; der echte Server wird nicht berührt.
 const fs = require('fs');
@@ -9,6 +12,7 @@ const { DatabaseSync } = require('node:sqlite');
 const ROOT = path.join(__dirname, '../../cloudflare');
 
 function ladeWorker() {
+  // Die Datei liegt im Repo; nur `export default` wird für CommonJS umgeschrieben.
   const src = fs.readFileSync(path.join(ROOT, 'worker.js'), 'utf8').replace('export default {', 'module.exports = {');
   const mod = { exports: {} };
   new Function('module', 'exports', src)(mod, mod.exports);
@@ -31,93 +35,152 @@ function d1(db) {
   };
 }
 
-let db, env, worker;
-beforeEach(() => {
+let db, env, worker, token;
+async function anfrage(methode, pfad, body, tok) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (tok) headers['X-Player-Token'] = tok;
+  const res = await worker.fetch(new Request(`https://api.test${pfad}`, {
+    method: methode, headers, body: body ? JSON.stringify(body) : undefined,
+  }), env);
+  return { status: res.status, body: await res.json() };
+}
+
+beforeEach(async () => {
   db = new DatabaseSync(':memory:');
   db.exec(fs.readFileSync(path.join(ROOT, 'schema.sql'), 'utf8'));
   env = { DB: d1(db), TOKEN_SECRET: 'nur-test' };
   worker = ladeWorker();
   db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
   db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','x',0)").run();
-  for (const [id, g, name] of [['anna', 'g1', 'Anna'], ['ben', 'g1', 'Ben'], ['cem', 'g1', 'Cem'], ['dora', 'g2', 'Dora']]) {
-    db.prepare('INSERT INTO players (id, group_id, nickname, pin_hash, created_at) VALUES (?,?,?,?,0)').run(id, g, name, 'x');
+  token = {};
+  for (const [name, code] of [['Anna', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Cem', 'TEST-0001'], ['Dora', 'ANDR-0002']]) {
+    const r = await anfrage('POST', '/api/players/join', { groupCode: code, nickname: name, pinHash: 'x' });
+    token[name] = r.body.token;
   }
 });
 
-let n = 0;
-function runde(spieler, gruppe, datum, score, richtig, zeit) {
-  const cid = `${gruppe}-${datum}`;
-  db.prepare("INSERT OR IGNORE INTO challenges (id, group_id, date, seed, reihen_config) VALUES (?,?,?,1,'{}')").run(cid, gruppe, datum);
-  db.prepare('INSERT INTO scores (id, player_id, challenge_id, score, correct_count, submitted_at, offline_played) VALUES (?,?,?,?,?,?,0)')
-    .run(`s${++n}`, spieler, cid, score, richtig, zeit || n);
-}
+const runde = (name, bereich, datum, richtig, punkte = richtig * 10) =>
+  anfrage('POST', '/api/blitz-runden', { bereich, datum, correctCount: richtig, score: punkte, offlinePlayed: false }, token[name]);
+const liste = (q) => anfrage('GET', `/api/leaderboard/TEST-0001?zeitraum=woche${q}`);
 
-async function hole(q) {
-  const res = await worker.fetch(new Request(`https://api.test/api/leaderboard/TEST-0001${q}`), env);
-  return { status: res.status, body: await res.json() };
-}
+describe('POST /api/blitz-runden', () => {
+  test('jede Runde wird gespeichert, auch mehrere am selben Tag', async () => {
+    expect((await runde('Anna', 'einmaleins', '2026-12-08', 8)).status).toBe(200);
+    expect((await runde('Anna', 'einmaleins', '2026-12-08', 12)).status).toBe(200);
+    expect((await runde('Anna', 'einmaleins', '2026-12-08', 9)).status).toBe(200);
+    const r = await liste('&bereich=einmaleins&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 12]]);
+  });
 
-describe('Wochen-Rangliste (zeitraum=woche)', () => {
-  test('beste Runde je Kind von Montag bis Sonntag, absteigend sortiert', async () => {
+  test('ohne Anmeldung: 401', async () => {
+    const r = await anfrage('POST', '/api/blitz-runden', { bereich: 'plus', datum: '2026-12-08', correctCount: 5, score: 50 });
+    expect(r.status).toBe(401);
+  });
+
+  test.each([
+    ['unbekannter Bereich', { bereich: 'turnier', datum: '2026-12-08', correctCount: 5, score: 50 }],
+    ['Datum falsch geschrieben', { bereich: 'plus', datum: '8.12.2026', correctCount: 5, score: 50 }],
+    ['zu viele Aufgaben', { bereich: 'plus', datum: '2026-12-08', correctCount: 500, score: 50 }],
+    ['negative Punkte', { bereich: 'plus', datum: '2026-12-08', correctCount: 5, score: -1 }],
+    ['Aufgaben fehlen', { bereich: 'plus', datum: '2026-12-08', score: 50 }],
+  ])('%s: 400', async (_, body) => {
+    const r = await anfrage('POST', '/api/blitz-runden', body, token.Anna);
+    expect(r.status).toBe(400);
+  });
+});
+
+describe('Wochen-Rangliste je Bereich', () => {
+  test('beste Runde je Kind von Montag bis Sonntag, nach richtigen Aufgaben sortiert', async () => {
     // Woche Mo 07.12. bis So 13.12.2026
-    runde('anna', 'g1', '2026-12-07', 80, 8);
-    runde('anna', 'g1', '2026-12-09', 120, 12);
-    runde('anna', 'g1', '2026-12-13', 100, 10);
-    runde('ben', 'g1', '2026-12-10', 110, 11);
-    const r = await hole('?zeitraum=woche&date=2026-12-10');
+    await runde('Anna', 'einmaleins', '2026-12-07', 8);
+    await runde('Anna', 'einmaleins', '2026-12-09', 12);
+    await runde('Anna', 'einmaleins', '2026-12-13', 10);
+    await runde('Ben', 'einmaleins', '2026-12-10', 14, 90);
+    const r = await liste('&bereich=einmaleins&date=2026-12-10');
     expect(r.status).toBe(200);
     expect(r.body.von).toBe('2026-12-07');
     expect(r.body.bis).toBe('2026-12-13');
-    expect(r.body.entries.map(e => [e.nickname, e.score, e.correct_count])).toEqual([['Anna', 120, 12], ['Ben', 110, 11]]);
+    expect(r.body.bereich).toBe('einmaleins');
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Ben', 14], ['Anna', 12]]);
+  });
+
+  test('gleich viele richtige Aufgaben: die Punkte entscheiden, je Kind die bessere Runde', async () => {
+    await runde('Anna', 'plus', '2026-12-08', 10, 100);
+    await runde('Anna', 'plus', '2026-12-09', 10, 140);
+    await runde('Ben', 'plus', '2026-12-08', 10, 120);
+    const r = await liste('&bereich=plus&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.score])).toEqual([['Anna', 140], ['Ben', 120]]);
+  });
+
+  test('jeder Bereich hat seine eigene Liste', async () => {
+    await runde('Anna', 'plus', '2026-12-08', 20);
+    await runde('Ben', 'minus', '2026-12-08', 15);
+    await runde('Cem', 'quadrat', '2026-12-08', 9);
+    expect((await liste('&bereich=plus&date=2026-12-08')).body.entries.map(e => e.nickname)).toEqual(['Anna']);
+    expect((await liste('&bereich=minus&date=2026-12-08')).body.entries.map(e => e.nickname)).toEqual(['Ben']);
+    expect((await liste('&bereich=quadrat&date=2026-12-08')).body.entries.map(e => e.nickname)).toEqual(['Cem']);
+    expect((await liste('&bereich=einmaleins&date=2026-12-08')).body.entries).toEqual([]);
+  });
+
+  test('ohne bereich: Einmaleins', async () => {
+    await runde('Anna', 'einmaleins', '2026-12-08', 7);
+    await runde('Ben', 'plus', '2026-12-08', 30);
+    const r = await liste('&date=2026-12-08');
+    expect(r.body.bereich).toBe('einmaleins');
+    expect(r.body.entries.map(e => e.nickname)).toEqual(['Anna']);
   });
 
   test('Runden aus der Vorwoche und der nächsten Woche zählen nicht', async () => {
-    runde('anna', 'g1', '2026-12-06', 200, 20); // Sonntag davor
-    runde('anna', 'g1', '2026-12-14', 210, 21); // Montag danach
-    runde('anna', 'g1', '2026-12-08', 50, 5);
-    const r = await hole('?zeitraum=woche&date=2026-12-13');
-    expect(r.body.entries.map(e => e.score)).toEqual([50]);
+    await runde('Anna', 'einmaleins', '2026-12-06', 20); // Sonntag davor
+    await runde('Anna', 'einmaleins', '2026-12-14', 21); // Montag danach
+    await runde('Anna', 'einmaleins', '2026-12-08', 5);
+    const r = await liste('&date=2026-12-13');
+    expect(r.body.entries.map(e => e.correct_count)).toEqual([5]);
   });
 
   test('Sonntag und Montag als Stichtag liegen in der richtigen Woche', async () => {
-    runde('anna', 'g1', '2026-12-14', 70, 7);
-    expect((await hole('?zeitraum=woche&date=2026-12-14')).body.von).toBe('2026-12-14');
-    expect((await hole('?zeitraum=woche&date=2026-12-20')).body.von).toBe('2026-12-14');
-    expect((await hole('?zeitraum=woche&date=2026-12-20')).body.bis).toBe('2026-12-20');
-  });
-
-  test('jedes Kind steht nur einmal in der Liste, auch bei gleichen Bestwerten', async () => {
-    runde('anna', 'g1', '2026-12-08', 90, 9, 100);
-    runde('anna', 'g1', '2026-12-09', 90, 9, 200);
-    const r = await hole('?zeitraum=woche&date=2026-12-09');
-    expect(r.body.entries).toHaveLength(1);
+    expect((await liste('&date=2026-12-14')).body.von).toBe('2026-12-14');
+    expect((await liste('&date=2026-12-20')).body.von).toBe('2026-12-14');
+    expect((await liste('&date=2026-12-20')).body.bis).toBe('2026-12-20');
   });
 
   test('andere Gruppen tauchen nicht auf', async () => {
-    runde('dora', 'g2', '2026-12-08', 300, 30);
-    runde('cem', 'g1', '2026-12-08', 60, 6);
-    const r = await hole('?zeitraum=woche&date=2026-12-08');
+    await runde('Dora', 'einmaleins', '2026-12-08', 30);
+    await runde('Cem', 'einmaleins', '2026-12-08', 6);
+    const r = await liste('&date=2026-12-08');
     expect(r.body.entries.map(e => e.nickname)).toEqual(['Cem']);
+  });
+
+  test('Einmaleins: Runden älterer App-Versionen (Tages-Challenge) zählen mit', async () => {
+    const annaId = db.prepare("SELECT id FROM players WHERE nickname = 'Anna'").get().id;
+    db.prepare("INSERT INTO challenges (id, group_id, date, seed, reihen_config) VALUES ('c1','g1','2026-12-08',1,'{}')").run();
+    db.prepare("INSERT INTO scores (id, player_id, challenge_id, score, correct_count, submitted_at, offline_played) VALUES ('s1',?,'c1',150,15,1,0)").run(annaId);
+    await runde('Anna', 'einmaleins', '2026-12-09', 11);
+    await runde('Ben', 'einmaleins', '2026-12-09', 13);
+    const r = await liste('&date=2026-12-09');
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 15], ['Ben', 13]]);
   });
 
   test('ohne date gilt die aktuelle Woche', async () => {
     const heute = new Date().toISOString().slice(0, 10);
-    runde('ben', 'g1', heute, 40, 4);
-    const r = await hole('?zeitraum=woche');
+    await runde('Ben', 'einmaleins', heute, 4);
+    const r = await liste('');
     expect(r.body.entries.map(e => e.nickname)).toEqual(['Ben']);
     expect(r.body.von <= heute && heute <= r.body.bis).toBe(true);
   });
 
-  test('ungültiges Datum: Fehler 400', async () => {
-    expect((await hole('?zeitraum=woche&date=13.12.2026')).status).toBe(400);
+  test('ungültiges Datum oder unbekannter Bereich: 400', async () => {
+    expect((await liste('&date=13.12.2026')).status).toBe(400);
+    expect((await liste('&bereich=turnier')).status).toBe(400);
   });
 });
 
 describe('Tages-Rangliste bleibt für ältere App-Versionen unverändert', () => {
-  test('ohne zeitraum: nur der angefragte Tag, alle Runden des Tages', async () => {
-    runde('anna', 'g1', '2026-12-08', 80, 8);
-    runde('ben', 'g1', '2026-12-09', 110, 11);
-    const r = await hole('?date=2026-12-08');
+  test('ohne zeitraum: nur der angefragte Tag aus der Tages-Challenge', async () => {
+    const annaId = db.prepare("SELECT id FROM players WHERE nickname = 'Anna'").get().id;
+    db.prepare("INSERT INTO challenges (id, group_id, date, seed, reihen_config) VALUES ('c1','g1','2026-12-08',1,'{}')").run();
+    db.prepare("INSERT INTO scores (id, player_id, challenge_id, score, correct_count, submitted_at, offline_played) VALUES ('s1',?,'c1',80,8,1,0)").run(annaId);
+    const r = await anfrage('GET', '/api/leaderboard/TEST-0001?date=2026-12-08');
     expect(r.body.date).toBe('2026-12-08');
     expect(r.body.entries.map(e => e.nickname)).toEqual(['Anna']);
   });

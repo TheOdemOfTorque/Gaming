@@ -221,6 +221,28 @@ async function handlePostScore(request, env) {
   return json({ id, score, correctCount });
 }
 
+// Bereiche mit eigenem Blitz und eigener Rangliste (Trainer: Einmaleins, PAKET_BEREICHE).
+const BLITZ_BEREICHE = ['einmaleins', 'plus', 'minus', 'quadrat', 'komma', 'brueche', 'dezimalbrueche'];
+
+async function handlePostBlitzRunde(request, env) {
+  const { id: playerId, group_id: groupId } = await requirePlayer(request, env);
+  const { bereich, datum, score, correctCount, offlinePlayed } = await getBody(request);
+  if (!BLITZ_BEREICHE.includes(bereich)) return json({ error: 'unknown bereich' }, 400);
+  if (typeof datum !== 'string' || !wocheVon(datum)) return json({ error: 'datum must be YYYY-MM-DD' }, 400);
+  if (!Number.isInteger(correctCount) || !Number.isInteger(score)) {
+    return json({ error: 'score, correctCount required' }, 400);
+  }
+  if (correctCount < 0 || score < 0 || correctCount > 120 || score > 30000) {
+    return json({ error: 'Score implausible' }, 400);
+  }
+  const id = uuid();
+  await env.DB.prepare(
+    `INSERT INTO blitz_runden (id, player_id, group_id, bereich, datum, score, correct_count, submitted_at, offline_played)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(id, playerId, groupId, bereich, datum, score, correctCount, now(), offlinePlayed ? 1 : 0).run();
+  return json({ id, bereich, score, correctCount });
+}
+
 async function handleLeaderboard(url, path, env) {
   const groupCode = path.split('/api/leaderboard/')[1]?.toUpperCase();
   if (!groupCode) return json({ error: 'groupCode required' }, 400);
@@ -231,21 +253,31 @@ async function handleLeaderboard(url, path, env) {
   const date = url.searchParams.get('date') || todayUTC();
 
   if (url.searchParams.get('zeitraum') === 'woche') {
-    // Blitz-Rangliste einer Woche (Montag bis Sonntag, UTC): je Kind die beste Tagesrunde.
+    // Blitz-Rangliste einer Woche (Montag bis Sonntag, UTC) je Bereich: jede Runde zählt,
+    // je Kind steht die beste (meiste richtige Aufgaben, dann Punkte).
     const woche = wocheVon(date);
     if (!woche) return json({ error: 'date must be YYYY-MM-DD' }, 400);
+    const bereich = url.searchParams.get('bereich') || 'einmaleins';
+    if (!BLITZ_BEREICHE.includes(bereich)) return json({ error: 'unknown bereich' }, 400);
+    // Einmaleins: auch Runden älterer App-Versionen aus der Tages-Challenge (Tabelle scores).
+    const alt = bereich === 'einmaleins' ? `
+        UNION ALL
+        SELECT s.player_id, s.score, s.correct_count, s.offline_played, s.submitted_at
+        FROM scores s JOIN challenges c ON c.id = s.challenge_id
+        WHERE c.group_id = ?2 AND c.date BETWEEN ?3 AND ?4` : '';
     const best = await env.DB.prepare(`
       SELECT nickname, score, correct_count, offline_played, submitted_at FROM (
-        SELECT p.nickname, s.score, s.correct_count, s.offline_played, s.submitted_at,
-               ROW_NUMBER() OVER (PARTITION BY s.player_id ORDER BY s.score DESC, s.submitted_at ASC) AS nr
-        FROM scores s
-        JOIN players p ON p.id = s.player_id
-        JOIN challenges c ON c.id = s.challenge_id
-        WHERE c.group_id = ? AND c.date BETWEEN ? AND ?
+        SELECT p.nickname, r.score, r.correct_count, r.offline_played, r.submitted_at,
+               ROW_NUMBER() OVER (PARTITION BY r.player_id
+                 ORDER BY r.correct_count DESC, r.score DESC, r.submitted_at ASC) AS nr
+        FROM (
+          SELECT player_id, score, correct_count, offline_played, submitted_at
+          FROM blitz_runden WHERE bereich = ?1 AND group_id = ?2 AND datum BETWEEN ?3 AND ?4${alt}
+        ) r JOIN players p ON p.id = r.player_id
       ) WHERE nr = 1
-      ORDER BY score DESC, submitted_at ASC
-    `).bind(group.id, woche.von, woche.bis).all();
-    return json({ von: woche.von, bis: woche.bis, groupCode, entries: best.results });
+      ORDER BY correct_count DESC, score DESC, submitted_at ASC
+    `).bind(bereich, group.id, woche.von, woche.bis).all();
+    return json({ von: woche.von, bis: woche.bis, bereich, groupCode, entries: best.results });
   }
 
   const rows = await env.DB.prepare(`
@@ -488,6 +520,7 @@ async function route(request, url, method, path, env) {
   if (method === 'POST' && path === '/api/players/auth')         return handlePlayerAuth(request, env);
   if (method === 'GET'  && path === '/api/challenge/today')      return handleGetChallenge(url, env);
   if (method === 'POST' && path === '/api/scores')               return handlePostScore(request, env);
+  if (method === 'POST' && path === '/api/blitz-runden') return handlePostBlitzRunde(request, env);
   if (method === 'GET'  && path.startsWith('/api/leaderboard/')) return handleLeaderboard(url, path, env);
   if (method === 'POST' && path === '/api/progress')                          return handlePostProgress(request, env);
   if (method === 'POST' && path === '/api/sessions')                          return handlePostSession(request, env);
