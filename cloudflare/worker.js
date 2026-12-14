@@ -383,7 +383,12 @@ async function handleAdmin(request, url, path, method, env) {
     const playerId = path.split('/api/admin/players/')[1];
     const code = url.searchParams.get('group');
     if (!code) return json({ error: 'group query param required for auth' }, 400);
-    await requireAdmin(request, env, code);
+    const group = await requireAdmin(request, env, code);
+    // Nur Spieler der eigenen Gruppe (Admin-PIN gilt je Gruppe).
+    const spieler = await env.DB.prepare('SELECT id FROM players WHERE id = ? AND group_id = ?')
+      .bind(playerId, group.id).first();
+    if (!spieler) return json({ error: 'Player not found' }, 404);
+    await env.DB.prepare('DELETE FROM blitz_runden WHERE player_id = ?').bind(playerId).run();
     await env.DB.prepare('DELETE FROM session_events WHERE player_id = ?').bind(playerId).run();
     await env.DB.prepare('DELETE FROM progress_snapshots WHERE player_id = ?').bind(playerId).run();
     await env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(playerId).run();
@@ -395,14 +400,20 @@ async function handleAdmin(request, url, path, method, env) {
     const code = path.split('/api/admin/scores/')[1];
     const group = await requireAdmin(request, env, code);
     const date = url.searchParams.get('date') || todayUTC();
+    const runden = await env.DB.prepare(
+      'DELETE FROM blitz_runden WHERE group_id = ? AND datum = ?'
+    ).bind(group.id, date).run();
+    let geloescht = runden.meta?.changes ?? 0;
     const challenge = await env.DB.prepare(
       'SELECT id FROM challenges WHERE group_id = ? AND date = ?'
     ).bind(group.id, date).first();
-    if (!challenge) return json({ deleted: 0 });
-    const result = await env.DB.prepare(
-      'DELETE FROM scores WHERE challenge_id = ?'
-    ).bind(challenge.id).run();
-    return json({ deleted: result.meta.changes, date });
+    if (challenge) {
+      const result = await env.DB.prepare(
+        'DELETE FROM scores WHERE challenge_id = ?'
+      ).bind(challenge.id).run();
+      geloescht += result.meta?.changes ?? 0;
+    }
+    return json({ deleted: geloescht, date });
   }
 
   return json({ error: 'Not Found' }, 404);

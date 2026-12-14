@@ -337,7 +337,8 @@ function zurueckVorTitel(k, h) {
 test.describe('#45 Zurück-Knopf oben', () => {
   for (const screen of ['trophies', 'blitz-highscores', 'stats']) {
     test(`${screen}: „Zurück“ steht über der Überschrift und ist ohne Scrollen erreichbar`, async ({ page }) => {
-      await page.evaluate((s) => showScreen(s), screen);
+      // Rekorde und Trophäen merken sich, woher man kam (14.12.2026); hier: von der Einmaleins-Seite.
+      await page.evaluate((s) => s === 'stats' ? showScreen(s) : zeigeFortschritt(s, 'einmaleins'), screen);
       const root = page.locator('#screen-' + screen);
       const zurueck = root.locator('.zurueck-oben');
       await expect(zurueck).toHaveCount(1);

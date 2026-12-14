@@ -47,7 +47,7 @@ test('1: Challenge-Ergebnis hat so viele Spalten wie Überschriften, Punkte steh
   const zelle = (zeile, name) => zeilen.nth(zeile).locator('td').nth(spalte(name)).textContent();
   expect((await zelle(0, 'Name')).trim()).toContain('Henry');
   expect((await zelle(0, 'Punkte')).trim()).toBe('120');
-  expect((await zelle(0, 'Richtig')).trim()).toBe('12');
+  expect((await zelle(0, 'Aufgaben')).trim()).toBe('12');
   expect((await zelle(1, 'Punkte')).trim()).toBe('90');
 });
 

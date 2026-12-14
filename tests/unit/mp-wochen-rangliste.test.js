@@ -28,7 +28,7 @@ function d1(db) {
         bind(...a) { args = a; return st; },
         async first() { return db.prepare(sql).get(...args) ?? null; },
         async all() { return { results: db.prepare(sql).all(...args) }; },
-        async run() { db.prepare(sql).run(...args); return { success: true }; },
+        async run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
       };
       return st;
     },
@@ -183,5 +183,37 @@ describe('Tages-Rangliste bleibt für ältere App-Versionen unverändert', () =>
     const r = await anfrage('GET', '/api/leaderboard/TEST-0001?date=2026-12-08');
     expect(r.body.date).toBe('2026-12-08');
     expect(r.body.entries.map(e => e.nickname)).toEqual(['Anna']);
+  });
+});
+
+describe('Admin-Löschen nimmt die Blitz-Runden mit', () => {
+  const admin = (methode, pfad) => worker.fetch(new Request(`https://api.test${pfad}`, {
+    method: methode, headers: { 'X-Admin-Pin': 'x' } }), env);
+  const id = (name) => db.prepare('SELECT id FROM players WHERE nickname = ?').get(name).id;
+  const anzahl = (name) => db.prepare('SELECT COUNT(*) n FROM blitz_runden WHERE player_id = ?').get(id(name)).n;
+
+  test('Spieler löschen entfernt auch seine Blitz-Runden', async () => {
+    await runde('Anna', 'plus', '2026-12-08', 5);
+    const annaId = id('Anna');
+    const res = await admin('DELETE', `/api/admin/players/${annaId}?group=TEST-0001`);
+    expect(res.status).toBe(200);
+    expect(db.prepare('SELECT COUNT(*) n FROM blitz_runden WHERE player_id = ?').get(annaId).n).toBe(0);
+  });
+
+  test('Spieler einer anderen Gruppe lässt sich nicht löschen', async () => {
+    await runde('Dora', 'plus', '2026-12-08', 5);
+    const res = await admin('DELETE', `/api/admin/players/${id('Dora')}?group=TEST-0001`);
+    expect(res.status).toBe(404);
+    expect(anzahl('Dora')).toBe(1);
+  });
+
+  test('Ergebnisse eines Tages löschen entfernt auch die Blitz-Runden dieses Tages der Gruppe', async () => {
+    await runde('Anna', 'plus', '2026-12-08', 5);
+    await runde('Anna', 'plus', '2026-12-09', 6);
+    await runde('Dora', 'plus', '2026-12-08', 7);
+    const res = await admin('DELETE', '/api/admin/scores/TEST-0001?date=2026-12-08');
+    expect(res.status).toBe(200);
+    expect(anzahl('Anna')).toBe(1);
+    expect(anzahl('Dora')).toBe(1);
   });
 });

@@ -149,3 +149,11 @@ test('offline gespielt: Runde wartet und wird später an /api/blitz-runden gesch
   await page.evaluate(() => mpSyncPending());
   expect(api.posts.map(p => p.bereich)).toEqual(['minus']);
 });
+
+test('„Jemanden herausfordern“ nur im Reiter Einmaleins', async ({ page }) => {
+  await eingeloggt(page);
+  await page.evaluate(() => mpShowLeaderboard(null, 'plus'));
+  await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
+  await page.click('#mp-rangliste-bereiche button:has-text("Einmaleins")');
+  await expect(page.locator('#mp-rangliste-herausfordern')).toBeVisible();
+});

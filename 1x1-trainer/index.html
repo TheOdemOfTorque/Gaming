@@ -821,6 +821,7 @@
     .modus-rekord:empty { display: none; }
     .screen .mode-card.modus-breit { grid-column: 1 / -1; min-height: 84px; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0 20px; }
     .modus-text { display: flex; flex-direction: column; align-items: flex-start; }
+    .hub-fortschritt { width: 100%; display: flex; flex-direction: column; margin-top: 4px; }
     .fortschritt-titel { align-self: flex-start; font-size: 0.95rem; font-weight: 800; color: var(--text2); margin: 14px 0 8px; }
     .screen .mode-card.fortschritt-zeile { width: 100%; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 14px 16px;
       border-radius: 20px; background-color: var(--karte2); box-shadow: 0 4px 0 var(--schatten); margin-bottom: 10px; text-align: left; }
@@ -962,6 +963,11 @@
     <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
     <button type="button" class="hub-kachel" id="kachel-spiele" onclick="showScreen('spiele')"><span class="hub-symbol" id="kachel-spiele-symbol"></span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
   </div>
+  <!-- Rekorde und Trophäen auf der Startseite (Marco, 14.12.2026) -->
+  <div class="hub-fortschritt">
+    <button class="mode-card fortschritt-zeile" id="home-rekorde" onclick="zeigeFortschritt('blitz-highscores', 'home')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde</span><span class="mode-desc" id="home-rekorde-desc">Noch keine Runden gespielt</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
+    <button class="mode-card trophies fortschritt-zeile" id="home-trophaeen" onclick="zeigeFortschritt('trophies', 'home')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8 3l2 7M16 3l-2 7"/></svg><span class="zeile-text"><span class="zeile-name">Trophäen</span><span class="mode-desc" id="home-trophaeen-desc">0 / 12</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
+  </div>
   <!-- MULTIPLAYER GRUPPE BUTTON -->
   <div class="mode-card" id="mp-home-card" onclick="showScreen('mp-join')" style="grid-column:1/-1;border-color:rgba(139,92,246,0.35);flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 20px;text-align:left;margin-top:8px">
     <span style="font-size:2rem">👥</span>
@@ -1004,8 +1010,8 @@
   </div>
   <div class="fortschritt-titel">Dein Fortschritt</div>
   <button class="mode-card fortschritt-zeile" onclick="showScreen('stats')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span class="zeile-text"><span class="zeile-name">Reihen-Power</span><span class="mode-desc" id="stats-home-desc">0 von 12 Reihen gemeistert</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
-  <button class="mode-card fortschritt-zeile" onclick="showScreen('blitz-highscores')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde</span><span class="mode-desc" id="blitz-highscores-nav-desc">Noch keine Runden gespielt</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
-  <button class="mode-card trophies fortschritt-zeile" onclick="showScreen('trophies')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8 3l2 7M16 3l-2 7"/></svg><span class="zeile-text"><span class="zeile-name">Trophäen</span><span class="mode-desc" id="trophy-progress">0 / 12</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
+  <button class="mode-card fortschritt-zeile" onclick="zeigeFortschritt('blitz-highscores', 'einmaleins')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde</span><span class="mode-desc" id="blitz-highscores-nav-desc">Noch keine Runden gespielt</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
+  <button class="mode-card trophies fortschritt-zeile" onclick="zeigeFortschritt('trophies', 'einmaleins')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8 3l2 7M16 3l-2 7"/></svg><span class="zeile-text"><span class="zeile-name">Trophäen</span><span class="mode-desc" id="trophy-progress">0 / 12</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
 </div>
 
 <!-- PLUS- UND MINUS-SEITE (#37) -->
@@ -1136,7 +1142,7 @@
 <!-- TROPHIES -->
 <div id="screen-trophies" class="screen">
   <div class="seiten-kopf">
-    <button class="btn btn-secondary zurueck-oben" onclick="showScreen('einmaleins')">← Zurück</button>
+    <button class="btn btn-secondary zurueck-oben" onclick="showScreen(_fortschrittZurueck)">← Zurück</button>
     <h1 class="bereich-titel">Trophäen</h1>
   </div>
   <div class="seiten-unterzeile" id="trophies-subtitle">0 von 12 freigeschaltet
@@ -1147,15 +1153,17 @@
 <!-- BLITZ HIGHSCORES -->
 <div id="screen-blitz-highscores" class="screen">
   <div class="seiten-kopf">
-    <button class="btn btn-secondary zurueck-oben" onclick="showScreen('einmaleins')">← Zurück</button>
+    <button class="btn btn-secondary zurueck-oben" onclick="showScreen(_fortschrittZurueck)">← Zurück</button>
     <h1 class="bereich-titel">Rekorde</h1>
   </div>
   <div class="seiten-unterzeile">Deine besten 5 Runden je Spiel
   </div>
-  <h2 class="rekorde-titel">⚡ Blitz</h2>
+  <h2 class="rekorde-titel">⚡ Einmaleins-Blitz</h2>
   <div id="blitz-highscores-list" style="width:100%"></div>
-  <h2 class="rekorde-titel">🏃 Marathon</h2>
+  <h2 class="rekorde-titel">🏃 Einmaleins-Marathon</h2>
   <div id="marathon-highscores-list" style="width:100%"></div>
+  <h2 class="rekorde-titel" id="bereich-rekorde-titel">Weitere Bereiche</h2>
+  <div id="bereich-rekorde-list" style="width:100%"></div>
 </div>
 
 <!-- STATS SCREEN -->
@@ -1398,7 +1406,7 @@
   <div id="mp-leaderboard-offline" style="color:var(--text2);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
   <button class="btn btn-primary mt-8" onclick="ranglisteNochmal()">Nochmal ⚡</button>
-  <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
+  <button class="btn mt-8" id="mp-rangliste-herausfordern" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
 </div>
 
 <!-- CHALLENGE SENDEN -->
@@ -2108,6 +2116,8 @@ async function mpShowLeaderboard(myCorrect, bereich) {
   if (bereich) _ranglisteBereich = bereich;
   document.getElementById('mp-leaderboard-title').textContent = '⚡ Rangliste dieser Woche';
   zeigeRanglisteReiter();
+  // Herausforderungen gibt es nur im Einmaleins-Blitz.
+  document.getElementById('mp-rangliste-herausfordern').style.display = _ranglisteBereich === 'einmaleins' ? '' : 'none';
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
   const rankEl    = document.getElementById('mp-own-rank');
@@ -3083,6 +3093,7 @@ function resetHighscores() {
   state.highScores = { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                        blitzDiv: 0, blitzGemischt: 0,
                        turnierDiv: 0, turnierGemischt: 0 };
+  Object.keys(state.pm || {}).forEach(b => { state.pm[b].blitzRekord = 0; state.pm[b].marathonRekord = 0; });
   saveState();
   updateHomeUI();
 }
@@ -3882,6 +3893,7 @@ function updateBlitzRekordLabel() {
 // Rekorde-Seite: Blitz- und Marathon-Liste untereinander, je die besten 5 Runden.
 function renderBlitzHighscores() {
   renderMarathonHighscores();
+  renderBereichRekorde();
   const list = state.highScores.blitzListe || [];
   const container = document.getElementById('blitz-highscores-list');
   if (!container) return;
@@ -3936,16 +3948,53 @@ function renderMarathonHighscores() {
   }).join('');
 }
 
-// Kachel „Rekorde“ auf der Startseite: die Bestwerte beider Spiele.
-function updateBlitzHighscoresNavDesc() {
+// Rekorde und Trophäen erreicht man von der Startseite und von der Einmaleins-Seite;
+// „Zurück“ führt dorthin, woher man kam (Marco, 14.12.2026).
+let _fortschrittZurueck = 'home';
+function zeigeFortschritt(seite, von) {
+  _fortschrittZurueck = von;
+  showScreen(seite);
+}
+
+// Kurzfassung der Rekorde für die Zeilen auf Startseite und Einmaleins-Seite: höchstens zwei Bestwerte.
+function rekordeKurz() {
   const blitz = state.highScores.blitzListe || [];
   const marathon = state.highScores.marathonListe || [];
-  const el = document.getElementById('blitz-highscores-nav-desc');
-  if (!el) return;
   const teile = [];
   if (blitz.length) teile.push(`Blitz: ${blitz[0].score}`);
   if (marathon.length) teile.push(`Marathon: ${marathon[0].score}`);
-  el.textContent = teile.length ? teile.join(' · ') : 'Noch keine Runden gespielt';
+  Object.keys(PAKET_BEREICHE).forEach(b => {
+    const st = state.pm && state.pm[b];
+    if (!st) return;
+    if (st.blitzRekord) teile.push(`${PAKET_BEREICHE[b].name}-Blitz: ${st.blitzRekord}`);
+    if (st.marathonRekord) teile.push(`${PAKET_BEREICHE[b].name}-Marathon: ${st.marathonRekord}`);
+  });
+  return teile.length ? teile.slice(0, 2).join(' · ') : 'Noch keine Runden gespielt';
+}
+function updateBlitzHighscoresNavDesc() {
+  const text = rekordeKurz();
+  ['blitz-highscores-nav-desc', 'home-rekorde-desc'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  });
+  const tr = document.getElementById('home-trophaeen-desc');
+  if (tr) tr.textContent = `${state.achievements.length} / ${ACHIEVEMENTS.length}`;
+}
+
+// Rekorde aus Plus, Minus und den Themen ab Klasse 5 (Bestwert richtiger Aufgaben je Spiel).
+function renderBereichRekorde() {
+  const box = document.getElementById('bereich-rekorde-list');
+  const zeilen = Object.keys(PAKET_BEREICHE).map(b => {
+    const st = state.pm && state.pm[b];
+    if (!st || !(st.blitzRekord || st.marathonRekord)) return '';
+    const werte = [];
+    if (st.blitzRekord) werte.push(`⚡ Blitz ${st.blitzRekord}`);
+    if (st.marathonRekord) werte.push(`🏃 Marathon ${st.marathonRekord}`);
+    return `<div class="bereich-rekord" data-bereich="${b}" style="border:1px solid var(--linie);background:var(--karte);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:12px">
+      <span style="font-weight:800">${PAKET_BEREICHE[b].name}</span><span>${werte.join(' · ')}</span></div>`;
+  }).join('');
+  box.innerHTML = zeilen;
+  document.getElementById('bereich-rekorde-titel').hidden = !zeilen;
 }
 
 function closeBlitzModal() {
