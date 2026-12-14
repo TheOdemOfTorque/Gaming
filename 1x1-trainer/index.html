@@ -1228,6 +1228,14 @@
       <button class="seg-btn" data-ms="1000" onclick="selectBlitzVerdecken(1000)">1 s</button>
       <button class="seg-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
     </div>
+    <div class="settings-section-title">Blitz: Aufgabe überspringen</div>
+    <div class="seg-control" id="ueberspringen-seg">
+      <button class="seg-btn" data-ms="0" onclick="selectBlitzUeberspringen(0)">Aus</button>
+      <button class="seg-btn" data-ms="3000" onclick="selectBlitzUeberspringen(3000)">3 s</button>
+      <button class="seg-btn" data-ms="5000" onclick="selectBlitzUeberspringen(5000)">5 s</button>
+      <button class="seg-btn" data-ms="8000" onclick="selectBlitzUeberspringen(8000)">8 s</button>
+      <button class="seg-btn" data-ms="10000" onclick="selectBlitzUeberspringen(10000)">10 s</button>
+    </div>
     <div class="settings-hinweis" id="verdecken-hinweis">Im Blitz siehst du die Aufgabe nur kurz. Ohne eigene Wahl: 1 s, in Klasse 1: 2 s.</div>
   </div>
 
@@ -1787,7 +1795,7 @@ const CHANGELOG = [
     '🆕 Klasse 5 und 6: Quadratzahlen, Dezimalzahlen, Brüche und Dezimalbrüche',
     '🆕 Kommazahlen eintippen mit Komma-Taste',
     '🌌 Neuer Hintergrund: Sterne, ab Klasse 5 von Anfang an',
-    '⏱️ Bei einem Fehler im Training bleibt die Lösung länger stehen',
+    '⏱️ Blitz: ohne Antwort kommt nach 5 Sekunden die nächste Aufgabe',
     '🏆 Rangliste für jeden Bereich, jede Blitz-Runde zählt',
   ]},
   { version: '2.15', date: '2026-12-10', entries: [
@@ -1848,24 +1856,6 @@ async function sha256hex(text) {
 // ───────────────────────────────────────────────────────────────────────────
 
 // ── Multiplayer helpers ───────────────────────────────────────────────────
-
-async function mpFetchChallenge() {
-  if (!state.mp.enabled || !state.mp.groupCode) return;
-  // Zeitlimit: Der Blitz-Start wartet auf diese Abfrage. Bei hängendem Netz geht es
-  // nach 3 s mit dem zuletzt bekannten Stand weiter.
-  const abbruch = new AbortController();
-  const limit = setTimeout(() => abbruch.abort(), 3000);
-  try {
-    const res = await fetch(`${MP_API}/api/challenge/today?group=${state.mp.groupCode}`, { signal: abbruch.signal });
-    if (!res.ok) return;
-    const data = await res.json();
-    state.mp.lastSeed = data.seed;
-    state.mp.lastSeedDate = data.date;
-    state.mp.lastChallengeId = data.challengeId;
-    saveState();
-  } catch (e) { /* offline oder Zeitlimit — use lastSeed */ }
-  finally { clearTimeout(limit); }
-}
 
 function heuteUTC() { return new Date().toISOString().split('T')[0]; }
 
@@ -2956,7 +2946,7 @@ function saveName() {
 function populateSettings() {
   renderMeineKlasse();
   renderHintergrundWahl();
-  zeigeBlitzVerdecken();
+  zeigeBlitzVerdecken(); zeigeBlitzUeberspringen();
   document.getElementById('settings-name-input').value = state.name || '';
   const cb = document.getElementById('toggle-grosses1x1');
   cb.checked = state.settings.grosses1x1;
@@ -3412,7 +3402,7 @@ function zeigePMPicker(modus) {
   document.getElementById('pm-mehr').open = false;
   renderPMPakete();
   document.getElementById('pm-verdecken-wrap').hidden = modus !== 'blitz';
-  zeigeBlitzVerdecken();
+  zeigeBlitzVerdecken(); zeigeBlitzUeberspringen();
   modal.classList.add('active');
 }
 function schliessePMPicker() { document.getElementById('pm-modal').classList.remove('active'); }
@@ -3818,7 +3808,7 @@ function showBlitzPicker() {
     btn.onclick = () => toggleBlitzReihe(i);
     grid.appendChild(btn);
   }
-  zeigeBlitzVerdecken();
+  zeigeBlitzVerdecken(); zeigeBlitzUeberspringen();
   updateBlitzStartBtn();
   document.getElementById('blitz-modal').classList.add('active');
 }
@@ -3834,10 +3824,22 @@ function zeigeBlitzVerdecken() {
   document.querySelectorAll('#verdecken-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
 }
 
+// Blitz: Aufgabe nach x s ohne Antwort überspringen (Henry, 14.12.2026).
+function blitzUeberspringZeit() { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse); }
+function zeigeBlitzUeberspringen() {
+  const ms = blitzUeberspringZeit();
+  document.querySelectorAll('#ueberspringen-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
+}
+function selectBlitzUeberspringen(ms) {
+  if (UEBERSPRING_STUFEN.includes(ms)) state.blitzConfig.ueberspringen = ms;
+  saveState();
+  zeigeBlitzUeberspringen();
+}
+
 function selectBlitzVerdecken(ms) {
   if (VERDECK_STUFEN.includes(ms)) state.blitzConfig.verdecken = ms;
   saveState();
-  zeigeBlitzVerdecken();
+  zeigeBlitzVerdecken(); zeigeBlitzUeberspringen();
 }
 
 function selectBlitzRechenart(r) {
@@ -4498,6 +4500,7 @@ function zeigeFrage(q) {
   document.getElementById('feedback-text').textContent = '';
   zeigeZwanzigerfeld(null);
   planeVerdecken(q);
+  planeUeberspringen(q);
 
   if (game.mode === 'blitz') {
     document.getElementById('question-progress').textContent = `${game.correct} richtig`;
@@ -4537,6 +4540,29 @@ function planeVerdecken(q) {
     if (!game.active || game.answered || game.q !== q) return;
     const qt = document.getElementById('question-text');
     qt.textContent = '🙈'; qt.style.fontSize = ''; qt.classList.add('verdeckt');
+  }), ms);
+}
+
+// Blitz: ohne Antwort nach der eingestellten Zeit weiter. Zählt wie falsch (Lösung kurz, Serie bricht).
+function planeUeberspringen(q) {
+  if (game.ueberspringTimer) { clearTimeout(game.ueberspringTimer); game.ueberspringTimer = null; }
+  const ms = game.mode === 'blitz' ? blitzUeberspringZeit() : 0;
+  if (!ms) return;
+  game.ueberspringTimer = setTimeout(fuerRunde(() => {
+    game.ueberspringTimer = null;
+    if (!game.active || game.answered || game.pausiert || game.q !== q) return;
+    game.answered = true;
+    if (game.inputType === 'type') {
+      const inp = document.getElementById('type-answer-input');
+      game.typedValue = inp.value;
+      inp.classList.add('wrong');
+    } else {
+      for (let i = 0; i < 4; i++) document.getElementById('choice-' + i).disabled = true;
+      const ci = q.choices.indexOf(q.ans);
+      if (ci >= 0) document.getElementById('choice-' + ci).classList.add('correct');
+    }
+    processAnswer(false, 0, 0);
+    showFeedback('⏱️ Zu langsam', 'var(--text2)');
   }), ms);
 }
 

@@ -63,7 +63,7 @@ function defaultState() {
            highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
-           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: null },
+           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: null, ueberspringen: null },
            trainingConfig: { rechenart: 'mult', reihen: [], alleReihen: false },
            turnierConfig: { rechenart: 'mult' },
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
@@ -883,6 +883,16 @@ function verdeckZeit(cfg, klasse) {
   return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse);
 }
 
+// Blitz: Aufgabe nach dieser Zeit ohne Antwort überspringen (Henry, Marco 14.12.2026); 0 = aus,
+// dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s.
+// Richtwerte: Schulmaterial nennt 4 bis 5 s als Ziel für Klasse 3, Einstiegsübungen bis 10 s.
+var UEBERSPRING_STUFEN = [0, 3000, 5000, 8000, 10000];
+function standardUeberspringZeit(klasse) { return klasse === 1 || klasse === 2 ? 8000 : 5000; }
+function ueberspringZeit(cfg, klasse) {
+  const ms = cfg ? cfg.ueberspringen : null;
+  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse);
+}
+
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
 // Eine Blitz-Runde ohne Antwort ist nicht „geübt“ und zählt nicht für Serie und Spielzähler.
 function rundeHatAntworten(game) {
@@ -1170,7 +1180,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
+                     marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildBlitzRundePayload, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

@@ -161,23 +161,6 @@ function gruppeEinrichten(page, lastSeed = null) {
   }, lastSeed);
 }
 
-// Hält die Abfrage der Tagesaufgabe an, bis der Test sie freigibt. Liefert { freigeben, abgefragt }.
-async function halteTagesaufgabeAn(page) {
-  let freigeben;
-  const tor = new Promise(r => { freigeben = r; });
-  const abfragen = [];
-  await page.route(/\/api\/challenge\/today/, async route => {
-    abfragen.push(route.request().url());
-    await tor;
-    await route.fulfill({
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ seed: 1234567, date: '2026-01-01', challengeId: 'mock-challenge' }),
-    }).catch(() => {});
-  });
-  return { freigeben, abgefragt: () => abfragen.length };
-}
-
 // ── F1 Sofortfokus beim Start ────────────────────────────────────────────────
 
 test.describe('F1 Sofortfokus beim Start', () => {
@@ -432,27 +415,28 @@ test.describe('F5 Fokus endet mit der Runde', () => {
   });
 });
 
-// ── F6 Blitz mit Wartezeit (Mehrspieler-Gruppe) ──────────────────────────────
+// ── F6 Blitz in einer Gruppe ────────────────────────────────────────────────
+// Seit 14.12.2026 holt der Blitz keine Tagesaufgabe mehr (jede Runde zufällige Aufgaben):
+// Er startet in der Gruppe ohne Netzabfrage, also ohne Wartezeit.
 
-test.describe('F6 Blitz mit Wartezeit', () => {
-  // Mehrspieler-Gruppe einrichten und die Abfrage der Tagesaufgabe anhalten, bis der Test sie
-  // freigibt. Liefert { freigeben, abgefragt }.
-  async function blitzMitGruppe(page, inputMode) {
-    const netz = await halteTagesaufgabeAn(page);
-    await einstellen(page, inputMode);
+// Zählt Abfragen der früheren Tagesaufgabe; es darf keine geben.
+async function zaehleTagesaufgabe(page) {
+  const abfragen = [];
+  await page.route(/\/api\/challenge\/today/, route => { abfragen.push(1); return route.fulfill({
+    contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify({ seed: 1, date: '2026-01-01', challengeId: 'x' }) }); });
+  return () => abfragen.length;
+}
+
+test.describe('F6 Blitz in einer Gruppe', () => {
+  test('F6: Eintippen: der Blitz startet sofort ohne Netzabfrage, Fokus auf dem Antwortfeld', async ({ page }) => {
+    const abfragen = await zaehleTagesaufgabe(page);
+    await einstellen(page, 'type');
     await gruppeEinrichten(page);
     await oeffneStartDialog(page, BLITZ);
-    return netz;
-  }
-
-  test('F6: Eingabeart „Eintippen“ fokussiert im Klick-Handler das Hilfsfeld, vor der Netzabfrage', async ({ page }) => {
-    const netz = await blitzMitGruppe(page, 'type');
-    try {
-      expect(await klickUndFokus(page.locator(BLITZ.start))).toBe(HALTER);
-      // Die Abfrage ist unterwegs und hängt: Die Runde hat noch nicht begonnen.
-      await expect.poll(() => netz.abgefragt()).toBe(1);
-      await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
-    } finally { netz.freigeben(); }
+    expect(await klickUndFokus(page.locator(BLITZ.start))).toBe(FELD);
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    expect(abfragen()).toBe(0);
   });
 
   test('F6: Das Hilfsfeld fordert dieselbe Tastaturart an wie das Antwortfeld', async ({ page }) => {
@@ -465,25 +449,12 @@ test.describe('F6 Blitz mit Wartezeit', () => {
     expect(erg.halter).toBe(erg.feld);
   });
 
-  test('F6: Mit der ersten Frage wandert der Fokus vom Hilfsfeld auf das Antwortfeld', async ({ page }) => {
-    const netz = await blitzMitGruppe(page, 'type');
-    try {
-      expect(await klickUndFokus(page.locator(BLITZ.start))).toBe(HALTER);
-      await expect.poll(() => netz.abgefragt()).toBe(1);
-    } finally { netz.freigeben(); }
-    await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    await expect(feld(page)).toBeFocused();
-  });
-
   for (const [inputMode, name] of [['tap', 'Antippen'], ['both', 'Beides']]) {
     test(`F6: Bei Eingabeart „${name}“ wird das Hilfsfeld nicht fokussiert`, async ({ page }) => {
-      const netz = await blitzMitGruppe(page, inputMode);
-      try {
-        expect(await klickUndFokus(page.locator(BLITZ.start))).not.toBe(HALTER);
-        await expect.poll(() => netz.abgefragt()).toBe(1);
-        expect(await fokusId(page)).not.toBe(HALTER);
-      } finally { netz.freigeben(); }
-      // Nach der Abfrage: Runde (Antippen) oder Auswahldialog (Beides), weiter ohne Hilfsfeld.
+      await einstellen(page, inputMode);
+      await gruppeEinrichten(page);
+      await oeffneStartDialog(page, BLITZ);
+      expect(await klickUndFokus(page.locator(BLITZ.start))).not.toBe(HALTER);
       const ziel = inputMode === 'tap' ? '#screen-game' : '#input-type-modal';
       await expect(page.locator(ziel)).toHaveClass(/active/);
       expect(await fokusId(page)).not.toBe(HALTER);
@@ -495,8 +466,7 @@ test.describe('F6 Blitz mit Wartezeit', () => {
 
 test.describe('F6a Duell-Starts', () => {
   // Ruft die Duell-Funktion so auf, wie es der onclick des Knopfs tut, und liest im selben
-  // Seitenaufruf das fokussierte Element: Dazwischen lief kein Timer und keine Netzantwort.
-  // Das Promise der async-Funktion wird bewusst nicht zurückgegeben (evaluate würde warten).
+  // Seitenaufruf das fokussierte Element. Die Runde beginnt erst nach einem kurzen Timer.
   function rufeUndFokus(page, weg) {
     return page.evaluate((w) => {
       if (w === 'herausfordern') mpPickAndChallenge('Gegner');
@@ -511,35 +481,33 @@ test.describe('F6a Duell-Starts', () => {
 
   for (const [weg, name] of WEGE) {
     test(`F6a: ${name} fokussiert bei „Eintippen“ das Hilfsfeld synchron, die Runde beginnt mit Fokus auf dem Antwortfeld`, async ({ page }) => {
-      const netz = await halteTagesaufgabeAn(page);
+      const abfragen = await zaehleTagesaufgabe(page);
       await einstellen(page, 'type');
-      await gruppeEinrichten(page, null); // ohne bekannten Seed: beide Wege warten auf das Netz
-      try {
-        expect(await rufeUndFokus(page, weg)).toBe(HALTER);
-        await expect.poll(() => netz.abgefragt()).toBe(1);
-        // Die Abfrage hängt: keine Runde, das Hilfsfeld hält den Fokus.
-        await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
-        expect(await fokusId(page)).toBe(HALTER);
-      } finally { netz.freigeben(); }
+      await gruppeEinrichten(page, null);
+      expect(await rufeUndFokus(page, weg)).toBe(HALTER);
       await expect(page.locator('#screen-game')).toHaveClass(/active/);
       await expect(feld(page)).toBeFocused();
       expect(await page.evaluate(() => ({ mode: game.mode, inputType: game.inputType })))
         .toEqual({ mode: 'blitz', inputType: 'type' });
+      expect(abfragen()).toBe(0);
     });
 
     test(`F6a: ${name} fokussiert bei „Antippen“ das Hilfsfeld nicht`, async ({ page }) => {
-      const netz = await halteTagesaufgabeAn(page);
       await einstellen(page, 'tap');
       await gruppeEinrichten(page, null);
-      try {
-        expect(await rufeUndFokus(page, weg)).not.toBe(HALTER);
-        await expect.poll(() => netz.abgefragt()).toBe(1);
-        expect(await fokusId(page)).not.toBe(HALTER);
-      } finally { netz.freigeben(); }
+      expect(await rufeUndFokus(page, weg)).not.toBe(HALTER);
       await expect(page.locator('#screen-game')).toHaveClass(/active/);
       expect(await fokusId(page)).not.toBe(HALTER);
     });
   }
+
+  test('F6a: angenommenes Duell spielt mit dem Seed des Duells', async ({ page }) => {
+    await einstellen(page, 'tap');
+    await gruppeEinrichten(page, null);
+    await rufeUndFokus(page, 'annehmen');
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    expect(await page.evaluate(() => state.mp.lastSeed)).toBe(7654321);
+  });
 
   test('F6a: mpPickAndChallenge fokussiert das Hilfsfeld auch synchron, wenn der Seed schon bekannt ist (kein Netz, nur Timer)', async ({ page }) => {
     await einstellen(page, 'type');
@@ -548,64 +516,6 @@ test.describe('F6a Duell-Starts', () => {
     await expect(page.locator('#screen-game')).toHaveClass(/active/);
     await expect(feld(page)).toBeFocused();
   });
-});
-
-// ── F6b Zeitlimit der Netzabfrage ────────────────────────────────────────────
-
-test.describe('F6b Zeitlimit der Netzabfrage', () => {
-  test('F6b: Hängt die Abfrage der Tagesaufgabe dauerhaft, startet die Blitzrunde nach etwa 3 Sekunden trotzdem', async ({ page }) => {
-    const netz = await halteTagesaufgabeAn(page); // wird in diesem Test nie freigegeben
-    await einstellen(page, 'type');
-    await gruppeEinrichten(page);
-    await oeffneStartDialog(page, BLITZ);
-    try {
-      // Zeit in der Seite messen: vom Klick bis #screen-game aktiv wird.
-      const fokus = await page.locator(BLITZ.start).evaluate(el => {
-        const spiel = document.getElementById('screen-game');
-        window.__startNachMs = null;
-        const t0 = performance.now();
-        new MutationObserver(() => {
-          if (window.__startNachMs === null && spiel.classList.contains('active')) {
-            window.__startNachMs = performance.now() - t0;
-          }
-        }).observe(spiel, { attributes: true, attributeFilter: ['class'] });
-        el.click();
-        return document.activeElement ? document.activeElement.id : null;
-      });
-      expect(fokus).toBe(HALTER);
-      await expect.poll(() => netz.abgefragt()).toBe(1);
-      await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 6000 });
-      await expect(feld(page)).toBeFocused();
-      const nachMs = await page.evaluate(() => window.__startNachMs);
-      // Solange die Abfrage hängt, wird gewartet (kein Start nach wenigen 100 ms), aber
-      // spätestens nach 3 Sekunden (mit Luft für Timer-Ungenauigkeit) läuft die Runde.
-      expect(nachMs).toBeGreaterThan(1000);
-      expect(nachMs).toBeLessThan(4500);
-      expect(await page.evaluate(() => ({ mode: game.mode, active: game.active })))
-        .toEqual({ mode: 'blitz', active: true });
-    } finally { netz.freigeben(); }
-  });
-
-  for (const [name, antwort] of [
-    ['Status 501', route => route.fulfill({
-      status: 501, contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' }, body: '{"error":"mock"}' })],
-    ['Verbindungsfehler (offline)', route => route.abort('internetdisconnected')],
-  ]) {
-    test(`F6b: Endet die Abfrage mit einem Fehler (${name}), startet die Blitzrunde mit Fokus auf dem Antwortfeld`, async ({ page }) => {
-      let abfragen = 0;
-      await page.route(/\/api\/challenge\/today/, route => { abfragen++; return antwort(route); });
-      await einstellen(page, 'type');
-      await gruppeEinrichten(page);
-      await oeffneStartDialog(page, BLITZ);
-      expect(await klickUndFokus(page.locator(BLITZ.start))).toBe(HALTER);
-      await expect(page.locator('#screen-game')).toHaveClass(/active/);
-      await expect(feld(page)).toBeFocused();
-      expect(abfragen).toBe(1);
-      expect(await page.evaluate(() => ({ mode: game.mode, active: game.active })))
-        .toEqual({ mode: 'blitz', active: true });
-    });
-  }
 });
 
 // ── F6c Eigenschaften des Hilfsfelds ─────────────────────────────────────────
@@ -627,45 +537,6 @@ test.describe('F6c Eigenschaften des Hilfsfelds', () => {
       tag: 'INPUT', type: 'number', inputmodeWieAntwortfeld: true, tabindex: '-1',
       ariaLabel: 'Antwort', ariaHidden: null, vorfahrVersteckt: false,
     });
-  });
-
-  // Gemeinsamer Anfang: Blitz mit Gruppe, die Abfrage hängt, das Kind tippt „12“ ins Hilfsfeld.
-  async function tippeInWartezeit(page) {
-    const netz = await halteTagesaufgabeAn(page);
-    await einstellen(page, 'type');
-    await gruppeEinrichten(page);
-    await oeffneStartDialog(page, BLITZ);
-    try {
-      expect(await klickUndFokus(page.locator(BLITZ.start))).toBe(HALTER);
-      await expect.poll(() => netz.abgefragt()).toBe(1);
-      await page.keyboard.type('12');
-    } finally { netz.freigeben(); }
-    await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    await expect(feld(page)).toBeFocused();
-  }
-
-  test('F6c: In der Wartezeit getippte Ziffern haben keine Wirkung auf die Runde', async ({ page }) => {
-    await tippeInWartezeit(page);
-    const erg = await page.evaluate((id) => ({
-      wert: document.getElementById(id).value,
-      answered: game.answered, qCount: game.qCount, gewertet: game.correct + game.wrong,
-    }), FELD);
-    expect(erg).toEqual({ wert: '', answered: false, qCount: 0, gewertet: 0 });
-  });
-
-  test('F6c: Bekommt das Hilfsfeld erneut den Fokus, ist sein Wert leer, auch wenn in der Wartezeit getippt wurde', async ({ page }) => {
-    await tippeInWartezeit(page);
-    await page.click('#runde-beenden-btn');
-    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
-    // Zweiter Blitz-Start: Das Hilfsfeld bekommt im Klick wieder den Fokus. Die Abfrage wird
-    // jetzt sofort beantwortet, die Prüfung liegt aber noch im selben Seitenaufruf wie der Klick.
-    await oeffneStartDialog(page, BLITZ);
-    const erg = await page.locator(BLITZ.start).evaluate((el, halter) => {
-      el.click();
-      return { fokus: document.activeElement ? document.activeElement.id : null,
-               wert: document.getElementById(halter).value };
-    }, HALTER);
-    expect(erg).toEqual({ fokus: HALTER, wert: '' });
   });
 });
 
