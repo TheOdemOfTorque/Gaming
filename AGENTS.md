@@ -4,7 +4,7 @@ This file provides guidance to Codex and other coding agents when working with c
 
 ## What this is
 
-A mono-repo of HTML5 browser games built for a child named Henry (and a handful of other kids aged 8 to 11). All UI copy is in German. Games run directly in the browser from static files. There is no build step and no bundler; `npm install` is only needed for the test suite.
+A mono-repo of HTML5 browser games built for a child named Henry (and a handful of other kids from first grade up to about 11). All UI copy is in German. Games run directly in the browser from static files. There is no build step and no bundler; `npm install` is only needed for the test suite.
 
 ## Running games
 
@@ -60,8 +60,8 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 
 | Directory | What it is |
 |---|---|
-| `1x1-trainer/` | Multiplication and division trainer (PWA, installable on iOS). Hosts the games bar with Space Invader, Lumo and Knobelwerkstatt. |
-| `knobel/` | Knobelwerkstatt: number walls and calculation cages, 5 difficulty levels, own PWA and service worker. |
+| `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Knobelwerkstatt. |
+| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls and calculation cages, 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
@@ -72,10 +72,15 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 ## Architecture
 
 - `prime-empire/`, `space-invader-revibed/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
-- `1x1-trainer/` keeps the UI in `index.html` and the testable game logic in `logic.js` (Leitner scheduling, XP, state migrations, streak protection, multiplayer payloads). Pure functions go into `logic.js` so Jest can cover them.
+- `1x1-trainer/` keeps the UI in `index.html` and the testable logic in plain-script modules that Jest also requires:
+  - `logic.js`: Leitner scheduling, XP, state migrations, streak protection, marathon save slots, multiplayer payloads.
+  - `profil-logic.js` (`ProfilLogic`): grade profile, school year (starts 1 August; a choice in July counts for the coming year), the question about changing grade, content per grade.
+  - `plusminus-logic.js` (`PlusMinusLogic`): addition and subtraction task packs P1 to P10, distractors, weighting.
+  - `thema-logic.js`: background themes Auto, Tag, Nacht, Dino (Auto shows day from 7 to 19 o'clock).
+  - Pure functions go into these modules so Jest can cover them. A new module must also be listed in `ASSETS` of `1x1-trainer/sw.js`.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
 - `jumpnrun/` splits its logic into modules under `core/` (physics, collision, level generation, solver, rewards, tutorial, ...) that are loaded as plain scripts and also required by Jest.
-- The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted.
+- The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted. `knobel:init` also passes the modes and levels allowed for the child's grade (`inhalte`).
 - `1x1-trainer/`, `knobel/` and `jumpnrun/` each have their own `sw.js`; `1x1-trainer/` and `knobel/` also ship a `manifest.json`.
 
 ## Releases and cache bumps
@@ -90,11 +95,13 @@ Each service worker precaches its files under a versioned cache name (`const CAC
 
 ## 1x1-trainer internals
 
-- **State** is persisted to `localStorage` under the key `henry_einmaleins`. `STATE_VERSION` and `STATE_MIGRATIONS` in `logic.js` upgrade older saves at startup.
+- **Name**: the app is called Rechenheld since 2.15 (title, home-screen name, manifest; `tests/unit/app-name.test.js` checks it). Folder, storage key and cache name keep the old `1x1`/`einmaleins` names on purpose, so existing saves and installed PWAs keep working.
+- **State** is persisted to `localStorage` under the key `henry_einmaleins`. `STATE_VERSION` and `STATE_MIGRATIONS` in `logic.js` upgrade older saves at startup. Since v16 the state holds the grade profile (`profil`) and the addition and subtraction progress (`pm.plus`, `pm.minus`).
+- **Grades and areas**: on first start the app asks for the child's grade (1 to 4, 5 means "5 and older"); the grade decides which areas, task packs and Knobel modes appear. The start page is an overview of the areas Einmaleins, Plus and Minus; each area offers training, Blitz and Marathon with its own records and its own marathon save slot. Games have their own page.
 - **Leitner system** drives question scheduling: questions move between boxes based on correct/wrong answers.
 - **Audio** uses the Web Audio API (`AudioContext`) synthesized entirely in JS. There are no audio files.
-- **Background** uses a `<canvas>` for twinkling stars, separate from the UI layer.
-- **Games bar**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap.
+- **Background** themes Auto, Tag, Nacht and Dino (setting `hintergrund`); the night theme draws twinkling stars on a `<canvas>`, separate from the UI layer.
+- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap.
 
 ## prime-empire internals
 
