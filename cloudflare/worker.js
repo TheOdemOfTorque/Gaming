@@ -68,6 +68,17 @@ function todayUTC() {
   return new Date().toISOString().split('T')[0];
 }
 
+// Montag und Sonntag der Woche, in der `datum` (YYYY-MM-DD, UTC) liegt; null bei ungültigem Datum.
+function wocheVon(datum) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return null;
+  const d = new Date(datum + 'T00:00:00Z');
+  if (isNaN(d) || d.toISOString().slice(0, 10) !== datum) return null;
+  const abMontag = (d.getUTCDay() + 6) % 7;
+  const mo = new Date(d.getTime() - abMontag * 86400000);
+  const so = new Date(mo.getTime() + 6 * 86400000);
+  return { von: mo.toISOString().slice(0, 10), bis: so.toISOString().slice(0, 10) };
+}
+
 // ── Auth middleware ────────────────────────────────────────────────────────
 
 async function requirePlayer(request, env) {
@@ -218,6 +229,24 @@ async function handleLeaderboard(url, path, env) {
   if (!group) return json({ error: 'Group not found' }, 404);
 
   const date = url.searchParams.get('date') || todayUTC();
+
+  if (url.searchParams.get('zeitraum') === 'woche') {
+    // Blitz-Rangliste einer Woche (Montag bis Sonntag, UTC): je Kind die beste Tagesrunde.
+    const woche = wocheVon(date);
+    if (!woche) return json({ error: 'date must be YYYY-MM-DD' }, 400);
+    const best = await env.DB.prepare(`
+      SELECT nickname, score, correct_count, offline_played, submitted_at FROM (
+        SELECT p.nickname, s.score, s.correct_count, s.offline_played, s.submitted_at,
+               ROW_NUMBER() OVER (PARTITION BY s.player_id ORDER BY s.score DESC, s.submitted_at ASC) AS nr
+        FROM scores s
+        JOIN players p ON p.id = s.player_id
+        JOIN challenges c ON c.id = s.challenge_id
+        WHERE c.group_id = ? AND c.date BETWEEN ? AND ?
+      ) WHERE nr = 1
+      ORDER BY score DESC, submitted_at ASC
+    `).bind(group.id, woche.von, woche.bis).all();
+    return json({ von: woche.von, bis: woche.bis, groupCode, entries: best.results });
+  }
 
   const rows = await env.DB.prepare(`
     SELECT p.nickname, s.score, s.correct_count, s.offline_played, s.submitted_at
