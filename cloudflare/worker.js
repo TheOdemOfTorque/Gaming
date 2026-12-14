@@ -388,11 +388,15 @@ async function handleAdmin(request, url, path, method, env) {
     const spieler = await env.DB.prepare('SELECT id FROM players WHERE id = ? AND group_id = ?')
       .bind(playerId, group.id).first();
     if (!spieler) return json({ error: 'Player not found' }, 404);
-    await env.DB.prepare('DELETE FROM blitz_runden WHERE player_id = ?').bind(playerId).run();
-    await env.DB.prepare('DELETE FROM session_events WHERE player_id = ?').bind(playerId).run();
-    await env.DB.prepare('DELETE FROM progress_snapshots WHERE player_id = ?').bind(playerId).run();
-    await env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(playerId).run();
-    await env.DB.prepare('DELETE FROM players WHERE id = ?').bind(playerId).run();
+    // In einer Transaktion; D1 prüft Fremdschlüssel, also erst alles, was auf den Spieler zeigt.
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM blitz_runden WHERE player_id = ?').bind(playerId),
+      env.DB.prepare('DELETE FROM session_events WHERE player_id = ?').bind(playerId),
+      env.DB.prepare('DELETE FROM progress_snapshots WHERE player_id = ?').bind(playerId),
+      env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(playerId),
+      env.DB.prepare('DELETE FROM direct_challenges WHERE challenger_id = ? OR challenged_id = ?').bind(playerId, playerId),
+      env.DB.prepare('DELETE FROM players WHERE id = ?').bind(playerId),
+    ]);
     return json({ deleted: playerId });
   }
 
@@ -420,6 +424,26 @@ async function handleAdmin(request, url, path, method, env) {
 }
 
 // ── Direct Challenges ─────────────────────────────────────────────────────
+
+// Admin löscht die ganze Gruppe samt allen Spielern und Daten (admin.html „Gruppe löschen“).
+// Admin-PIN der Gruppe genügt. Eine Transaktion: entweder alles weg oder nichts.
+async function handleDeleteGroup(request, env, code) {
+  const group = await requireAdmin(request, env, code);
+  const g = group.id;
+  const spielerDerGruppe = 'SELECT id FROM players WHERE group_id = ?';
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM blitz_runden WHERE group_id = ?').bind(g),
+    env.DB.prepare(`DELETE FROM scores WHERE player_id IN (${spielerDerGruppe})
+                    OR challenge_id IN (SELECT id FROM challenges WHERE group_id = ?)`).bind(g, g),
+    env.DB.prepare(`DELETE FROM progress_snapshots WHERE player_id IN (${spielerDerGruppe})`).bind(g),
+    env.DB.prepare(`DELETE FROM session_events WHERE player_id IN (${spielerDerGruppe})`).bind(g),
+    env.DB.prepare('DELETE FROM direct_challenges WHERE group_id = ?').bind(g),
+    env.DB.prepare('DELETE FROM challenges WHERE group_id = ?').bind(g),
+    env.DB.prepare('DELETE FROM players WHERE group_id = ?').bind(g),
+    env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(g),
+  ]);
+  return json({ deleted: code.toUpperCase() });
+}
 
 async function handleGetGroupPlayers(request, env) {
   const player = await requirePlayer(request, env);

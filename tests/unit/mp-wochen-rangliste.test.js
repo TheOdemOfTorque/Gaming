@@ -5,35 +5,7 @@
 // - eine Liste je Bereich (Einmaleins, Plus, Minus, Klasse-5/6-Themen).
 // Der Worker läuft hier gegen eine echte SQLite-Datenbank (node:sqlite) mit dem
 // Schema aus cloudflare/schema.sql; der echte Server wird nicht berührt.
-const fs = require('fs');
-const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
-
-const ROOT = path.join(__dirname, '../../cloudflare');
-
-function ladeWorker() {
-  // Die Datei liegt im Repo; nur `export default` wird für CommonJS umgeschrieben.
-  const src = fs.readFileSync(path.join(ROOT, 'worker.js'), 'utf8').replace('export default {', 'module.exports = {');
-  const mod = { exports: {} };
-  new Function('module', 'exports', src)(mod, mod.exports);
-  return mod.exports;
-}
-
-// Minimaler D1-Ersatz: prepare().bind().first()/all()/run()
-function d1(db) {
-  return {
-    prepare(sql) {
-      let args = [];
-      const st = {
-        bind(...a) { args = a; return st; },
-        async first() { return db.prepare(sql).get(...args) ?? null; },
-        async all() { return { results: db.prepare(sql).all(...args) }; },
-        async run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
-      };
-      return st;
-    },
-  };
-}
+const { neueUmgebung } = require('./helfer/worker-d1');
 
 let db, env, worker, token;
 async function anfrage(methode, pfad, body, tok) {
@@ -46,10 +18,7 @@ async function anfrage(methode, pfad, body, tok) {
 }
 
 beforeEach(async () => {
-  db = new DatabaseSync(':memory:');
-  db.exec(fs.readFileSync(path.join(ROOT, 'schema.sql'), 'utf8'));
-  env = { DB: d1(db), TOKEN_SECRET: 'nur-test' };
-  worker = ladeWorker();
+  ({ db, env, worker } = neueUmgebung());
   db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
   db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','x',0)").run();
   token = {};
