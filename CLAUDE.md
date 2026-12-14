@@ -74,6 +74,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 - `prime-empire/`, `space-invader-revibed/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
 - `1x1-trainer/` keeps the UI in `index.html` and the testable game logic in `logic.js` (Leitner scheduling, XP, state migrations, streak protection, multiplayer payloads). Pure functions go into `logic.js` so Jest can cover them.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
+- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js` and `index.html` in step.
 - `jumpnrun/` splits its logic into modules under `core/` (physics, collision, level generation, solver, rewards, tutorial, ...) that are loaded as plain scripts and also required by Jest.
 - The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted.
 - `1x1-trainer/`, `knobel/` and `jumpnrun/` each have their own `sw.js`; `1x1-trainer/` and `knobel/` also ship a `manifest.json`.
