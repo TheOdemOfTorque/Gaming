@@ -16,6 +16,8 @@ test.each([
   ['mit Emoji', 'Lina 🦄'],
   ['mit zusammengesetztem Emoji', 'Mia 🧑\u200D🚀'],
   ['genau 20 Zeichen', 'A'.repeat(20)],
+  ['Bindestrich, Punkt, Unterstrich, Ziffer', 'Anna-Lena_2.'],
+  ['Akzent als eigenes Zeichen hinter dem Buchstaben', 'Rene\u0301'],
 ])('%s: erlaubt', async (_, name) => {
   expect((await beitreten(name)).status).toBe(200);
 });
@@ -33,6 +35,11 @@ test.each([
   ['Richtungszeichen', 'Henry\u202E'],
   ['Zeilentrenner', 'Hen\u2028ry'],
   ['Emoji-Verbinder zwischen Buchstaben', 'Hen\u200Dry'],
+  ['Hangul-Füllzeichen (sieht leer aus)', 'Henry\u3164'],
+  ['leere Braille-Zelle', 'Henry\u2800'],
+  ['geschütztes Leerzeichen', 'Hen\u00A0ry'],
+  ['Akzent ohne Buchstaben', '\u0301Henry'],
+  ['Tabulator', 'Hen\try'],
 ])('%s: 400', async (_, name) => {
   const r = await beitreten(name);
   expect(r.status).toBe(400);

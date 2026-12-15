@@ -1999,7 +1999,7 @@ async function mpJoin() {
     const data = await res.json();
     if (!res.ok) {
       err.textContent = res.status === 400 && /nickname/.test(data.error || '')
-        ? 'Dein Name darf höchstens 20 Zeichen haben und keines dieser Zeichen: < > " \' & `'
+        ? 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.'
         : res.status === 409 ? 'Den Namen gibt es in der Gruppe schon. Nimm einen anderen.'
         : (data.error || 'Fehler beim Beitreten.');
       err.style.display = 'block';

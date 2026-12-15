@@ -124,16 +124,16 @@ async function handleCreateGroup(request, env) {
 // Spielernamen (15.12.2026): höchstens 20 Zeichen, keine Zeichen für HTML oder Code
 // (< > " ' & ` und Steuerzeichen). Die Seiten setzen Namen zusätzlich geschützt ein.
 const NAME_MAX = 20;
-// Unsichtbare Zeichen (Null-Breite, Richtungswechsel, Zeilentrenner) sind verboten, damit sich
-// niemand mit einem gleich aussehenden Namen als anderes Kind ausgibt; Schreibweise einheitlich (NFC).
+// Erlaubt-Liste (Sicherheitsprüfung 15.12.2026): Buchstaben (mit Akzenten direkt dahinter), Ziffern,
+// Leerzeichen, . - _ und ganze Emoji. Unsichtbare oder leer aussehende Zeichen fallen so heraus,
+// damit sich niemand mit einem gleich aussehenden Namen als anderes Kind ausgibt. Schreibweise NFC.
+const NAME_ERLAUBT = /^(?:\p{RGI_Emoji}|\p{L}\p{M}*|\p{N}|[ ._\-])+$/v;
+const NAME_FUELLZEICHEN = /[\u115F\u1160\u3164\uFFA0]/; // Hangul-Füllzeichen zählen als Buchstaben, sind aber leer
 function pruefeName(n) {
   if (typeof n !== 'string') return null;
-  const roh = n.normalize('NFC');
-  // Der Emoji-Verbinder (U+200D) ist nur zwischen zwei Emoji erlaubt, etwa in 🧑‍🚀.
-  const ohneEmojiVerbinder = roh.replace(/(?<=\p{Extended_Pictographic}\uFE0F?)\u200D(?=\p{Extended_Pictographic})/gu, '');
-  if (/[<>"'&`]/.test(roh) || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(ohneEmojiVerbinder)) return null;
-  const t = roh.trim().replace(/ {2,}/g, ' ');
+  const t = n.normalize('NFC').trim().replace(/ {2,}/g, ' ');
   if (!t || [...t].length > NAME_MAX) return null;
+  if (!NAME_ERLAUBT.test(t) || NAME_FUELLZEICHEN.test(t)) return null;
   return t;
 }
 
@@ -144,7 +144,7 @@ async function handlePlayerJoin(request, env) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const nickname = pruefeName(body.nickname);
-  if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} characters, no < > " ' & \`` }, 400);
+  if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} letters, digits, spaces, . - _ or emoji` }, 400);
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
     .bind(groupCode.toUpperCase()).first();
   if (!group) return json({ error: 'Group not found' }, 404);
