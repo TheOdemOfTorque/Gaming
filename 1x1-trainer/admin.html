@@ -345,7 +345,7 @@ async function adminCreateGroup() {
       body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
     });
     const data = await res.json();
-    if (!res.ok) { err.textContent = data.error || `Fehler ${res.status}`; return; }
+    if (!res.ok) { err.textContent = res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
     ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
     document.getElementById('c-name').value = '';
     document.getElementById('c-code').value = '';

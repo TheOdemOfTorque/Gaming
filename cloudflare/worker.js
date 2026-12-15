@@ -104,8 +104,22 @@ async function requireAdmin(request, env, groupCode) {
 
 // ── Handlers ──────────────────────────────────────────────────────────────
 
+// Neue Gruppen nur mit der Master-PIN (15.12.2026): Die Admin-Seite schickt ihren SHA-256-Hash
+// als masterPinHash, der Server vergleicht mit dem Geheimwert MASTER_ADMIN_PIN_HASH.
+// Fehlt der Geheimwert, wird keine Gruppe angelegt.
+function gleich(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 async function handleCreateGroup(request, env) {
-  const { name, groupCode, adminPinHash } = await getBody(request);
+  const { name, groupCode, adminPinHash, masterPinHash } = await getBody(request);
+  const master = env.MASTER_ADMIN_PIN_HASH;
+  if (!master || !gleich(String(masterPinHash ?? '').toLowerCase(), String(master).toLowerCase())) {
+    return json({ error: 'Master PIN required' }, 403);
+  }
   if (!name || !groupCode || !adminPinHash) {
     return json({ error: 'name, groupCode, adminPinHash required' }, 400);
   }
