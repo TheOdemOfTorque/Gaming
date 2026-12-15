@@ -124,10 +124,16 @@ async function handleCreateGroup(request, env) {
 // Spielernamen (15.12.2026): höchstens 20 Zeichen, keine Zeichen für HTML oder Code
 // (< > " ' & ` und Steuerzeichen). Die Seiten setzen Namen zusätzlich geschützt ein.
 const NAME_MAX = 20;
+// Unsichtbare Zeichen (Null-Breite, Richtungswechsel, Zeilentrenner) sind verboten, damit sich
+// niemand mit einem gleich aussehenden Namen als anderes Kind ausgibt; Schreibweise einheitlich (NFC).
 function pruefeName(n) {
   if (typeof n !== 'string') return null;
-  const t = n.trim();
-  if (!t || [...t].length > NAME_MAX || /[<>"'&`\u0000-\u001f\u007f]/.test(t)) return null;
+  const roh = n.normalize('NFC');
+  // Der Emoji-Verbinder (U+200D) ist nur zwischen zwei Emoji erlaubt, etwa in 🧑‍🚀.
+  const ohneEmojiVerbinder = roh.replace(/(?<=\p{Extended_Pictographic}\uFE0F?)\u200D(?=\p{Extended_Pictographic})/gu, '');
+  if (/[<>"'&`]/.test(roh) || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(ohneEmojiVerbinder)) return null;
+  const t = roh.trim().replace(/ {2,}/g, ' ');
+  if (!t || [...t].length > NAME_MAX) return null;
   return t;
 }
 
@@ -163,7 +169,7 @@ async function handlePlayerAuth(request, env) {
   if (!groupCode || typeof body.nickname !== 'string' || !pinHash) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
-  const nickname = body.nickname.trim();
+  const nickname = body.nickname.normalize('NFC').trim().replace(/ {2,}/g, ' ');
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
     .bind(groupCode.toUpperCase()).first();
   if (!group) return json({ error: 'Group not found' }, 404);

@@ -14,6 +14,7 @@ test.each([
   ['normaler Name', 'Henry'],
   ['mit Leerzeichen und Umlaut', 'Jörg M.'],
   ['mit Emoji', 'Lina 🦄'],
+  ['mit zusammengesetztem Emoji', 'Mia 🧑\u200D🚀'],
   ['genau 20 Zeichen', 'A'.repeat(20)],
 ])('%s: erlaubt', async (_, name) => {
   expect((await beitreten(name)).status).toBe(200);
@@ -28,6 +29,10 @@ test.each([
   ['Backtick', 'Ben`x`'],
   ['Steuerzeichen', 'Ben\u0000'],
   ['nur Leerzeichen', '   '],
+  ['unsichtbares Leerzeichen (Null-Breite)', 'Hen\u200Bry'],
+  ['Richtungszeichen', 'Henry\u202E'],
+  ['Zeilentrenner', 'Hen\u2028ry'],
+  ['Emoji-Verbinder zwischen Buchstaben', 'Hen\u200Dry'],
 ])('%s: 400', async (_, name) => {
   const r = await beitreten(name);
   expect(r.status).toBe(400);
@@ -39,4 +44,13 @@ test('Leerzeichen am Rand werden entfernt', async () => {
   expect(r.status).toBe(200);
   expect(r.body.nickname).toBe('Mia');
   expect(db.prepare('SELECT nickname FROM players').get().nickname).toBe('Mia');
+});
+
+test('mehrere Leerzeichen innen werden zu einem', async () => {
+  expect((await beitreten('Lina   Marie')).body.nickname).toBe('Lina Marie');
+});
+
+test('gleicher Name in anderer Unicode-Schreibweise gilt als vergeben', async () => {
+  expect((await beitreten('Jörg')).status).toBe(200);
+  expect((await beitreten('Jo\u0308rg')).status).toBe(409); // o + Umlautpunkte statt ö
 });
