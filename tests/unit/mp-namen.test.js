@@ -15,6 +15,7 @@ test.each([
   ['mit Leerzeichen und Umlaut', 'Jörg M.'],
   ['mit Emoji', 'Lina 🦄'],
   ['mit zusammengesetztem Emoji', 'Mia 🧑\u200D🚀'],
+  ['Emoji mit Variantenwähler', 'Ben ❤\uFE0F'],
   ['genau 20 Zeichen', 'A'.repeat(20)],
   ['Bindestrich, Punkt, Unterstrich, Ziffer', 'Anna-Lena_2.'],
   ['Akzent als eigenes Zeichen hinter dem Buchstaben', 'Rene\u0301'],
@@ -40,6 +41,10 @@ test.each([
   ['geschütztes Leerzeichen', 'Hen\u00A0ry'],
   ['Akzent ohne Buchstaben', '\u0301Henry'],
   ['Tabulator', 'Hen\try'],
+  ['Variantenwähler hinter Buchstabe', 'Henry\uFE0F'],
+  ['Grafem-Verbinder', 'Hen\u034Fry'],
+  ['Variantenwähler aus dem Zusatzbereich', 'Henry\u{E0100}'],
+  ['mehr als zwei Akzente auf einem Buchstaben', 'He\u0301\u0302\u0303\u0304nry'],
 ])('%s: 400', async (_, name) => {
   const r = await beitreten(name);
   expect(r.status).toBe(400);

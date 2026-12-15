@@ -127,13 +127,18 @@ const NAME_MAX = 20;
 // Erlaubt-Liste (Sicherheitsprüfung 15.12.2026): Buchstaben (mit Akzenten direkt dahinter), Ziffern,
 // Leerzeichen, . - _ und ganze Emoji. Unsichtbare oder leer aussehende Zeichen fallen so heraus,
 // damit sich niemand mit einem gleich aussehenden Namen als anderes Kind ausgibt. Schreibweise NFC.
-const NAME_ERLAUBT = /^(?:\p{RGI_Emoji}|\p{L}\p{M}*|\p{N}|[ ._\-])+$/v;
+// Höchstens zwei Akzente je Buchstabe; unsichtbare Zeichen (Default_Ignorable, etwa Variantenwähler)
+// sind nur innerhalb ganzer Emoji erlaubt (Sicherheitsprüfung 15.12.2026).
+const NAME_ERLAUBT = /^(?:\p{RGI_Emoji}|\p{L}\p{M}{0,2}|\p{N}|[ ._\-])+$/v;
+const NAME_UNSICHTBAR = /\p{Default_Ignorable_Code_Point}/v;
+const EMOJI = /\p{RGI_Emoji}/gv;
 const NAME_FUELLZEICHEN = /[\u115F\u1160\u3164\uFFA0]/; // Hangul-Füllzeichen zählen als Buchstaben, sind aber leer
 function pruefeName(n) {
   if (typeof n !== 'string') return null;
   const t = n.normalize('NFC').trim().replace(/ {2,}/g, ' ');
   if (!t || [...t].length > NAME_MAX) return null;
   if (!NAME_ERLAUBT.test(t) || NAME_FUELLZEICHEN.test(t)) return null;
+  if (NAME_UNSICHTBAR.test(t.replace(EMOJI, ''))) return null;
   return t;
 }
 
