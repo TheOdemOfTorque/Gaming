@@ -1,0 +1,42 @@
+// Spielernamen (Marco, 15.12.2026): höchstens 20 Zeichen und keine Zeichen, mit denen sich
+// HTML oder Code in fremde Seiten schmuggeln lässt. Die App begrenzt das Eingabefeld schon auf
+// 20 Zeichen; der Server prüft selbst, weil jeder die Schnittstelle direkt aufrufen kann.
+const { neueUmgebung } = require('./helfer/worker-d1');
+
+let db, anfrage;
+beforeEach(() => {
+  ({ db, anfrage } = neueUmgebung());
+  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
+});
+const beitreten = (nickname) => anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname, pinHash: 'x' });
+
+test.each([
+  ['normaler Name', 'Henry'],
+  ['mit Leerzeichen und Umlaut', 'Jörg M.'],
+  ['mit Emoji', 'Lina 🦄'],
+  ['genau 20 Zeichen', 'A'.repeat(20)],
+])('%s: erlaubt', async (_, name) => {
+  expect((await beitreten(name)).status).toBe(200);
+});
+
+test.each([
+  ['21 Zeichen', 'A'.repeat(21)],
+  ['HTML-Klammer', '<img src=x>'],
+  ['Anführungszeichen', "Ben'); alert(1)//"],
+  ['doppeltes Anführungszeichen', 'Ben" onclick="x'],
+  ['Kaufmanns-Und', 'Tom &amp; Jerry'],
+  ['Backtick', 'Ben`x`'],
+  ['Steuerzeichen', 'Ben\u0000'],
+  ['nur Leerzeichen', '   '],
+])('%s: 400', async (_, name) => {
+  const r = await beitreten(name);
+  expect(r.status).toBe(400);
+  expect(db.prepare('SELECT COUNT(*) AS n FROM players').get().n).toBe(0);
+});
+
+test('Leerzeichen am Rand werden entfernt', async () => {
+  const r = await beitreten('  Mia  ');
+  expect(r.status).toBe(200);
+  expect(r.body.nickname).toBe('Mia');
+  expect(db.prepare('SELECT nickname FROM players').get().nickname).toBe('Mia');
+});

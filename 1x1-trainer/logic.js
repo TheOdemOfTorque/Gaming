@@ -802,8 +802,31 @@ function buildScorePayload(state, game, todayStr) {
 // Meldung einer Blitz-Runde an POST /api/blitz-runden (14.12.2026): jede Runde in jedem
 // Bereich zählt; die Wochen-Rangliste nimmt je Kind die beste.
 function buildBlitzRundePayload(game, datum, offline) {
-  return { bereich: game.bereich || 'einmaleins', datum, score: game.score,
-           correctCount: game.correct, offlinePlayed: !!offline };
+  const bereich = game.bereich || 'einmaleins';
+  const p = { bereich, datum, score: game.score, correctCount: game.correct, offlinePlayed: !!offline };
+  if (bereich === 'einmaleins') p.umfang = game.umfang;
+  return p;
+}
+
+// Einmaleins-Blitz kommt nur mit dem ganzen 1×1 in die Rangliste (Marco, 15.12.2026):
+// 'klein' bei allen Reihen bis 10, 'gross' bei allen Reihen mit großem 1×1, sonst null.
+function blitzUmfang(cfg, settings) {
+  if (!cfg) return null;
+  const alle = cfg.alleReihen || !(cfg.reihen && cfg.reihen.length);
+  if (!alle) return null;
+  return settings && settings.grosses1x1 ? 'gross' : 'klein';
+}
+
+// Namen anderer Kinder: höchstens 20 Zeichen (sonst gekürzt mit …) und als Text
+// eingesetzt, damit niemand über seinen Namen HTML oder Code einschleust (15.12.2026).
+function htmlSicher(text) {
+  return String(text ?? '').replace(/[&<>"'`]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[c]);
+}
+function namensAnzeige(name) {
+  if (typeof name !== 'string') return '';
+  const zeichen = [...name];
+  return htmlSicher(zeichen.length > 20 ? zeichen.slice(0, 19).join('') + '…' : name);
 }
 
 // Seed für eine neue Blitz-Runde: jede Runde neue Aufgaben (keine Tagesfolge mehr).
@@ -897,7 +920,8 @@ function ueberspringZeit(cfg, klasse) {
 // Eine Blitz-Runde ohne Antwort ist nicht „geübt“ und zählt nicht für Serie und Spielzähler.
 function rundeHatAntworten(game) {
   if (!game) return false;
-  return (game.correct || 0) + (game.wrong || 0) > 0;
+  // Übersprungene Aufgaben (Blitz ohne Antwort) zählen nicht als Antwort.
+  return (game.correct || 0) + (game.wrong || 0) - (game.uebersprungen || 0) > 0;
 }
 
 // Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
@@ -1182,5 +1206,5 @@ if (typeof module !== 'undefined') {
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

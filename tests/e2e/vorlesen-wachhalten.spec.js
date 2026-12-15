@@ -129,6 +129,9 @@ test('Training: bei einem Fehler bleibt die Lösung 4 Sekunden stehen', async ({
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
   const vorher = await page.evaluate(() => game.qCount);
   const idx = await page.evaluate(() => game.q.choices.findIndex((c) => c !== game.q.ans));
+  // Uhr anhalten: clock.install() lässt die Zeit sonst in Echtzeit weiterlaufen, und unter Last
+  // wären die 4 s schon vor runFor(3500) um (zweimal in Folge flaky, 15.12.2026).
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
   await page.click('#choice-' + idx);
   await expect(page.locator('#question-text')).toHaveClass(/loesung/);
   await page.clock.runFor(3500);
@@ -175,4 +178,39 @@ test.describe('Vorlesen trotz Lautlos-Schalter', () => {
     await page.locator('#screen-klasse .vorlesen-btn').click();
     expect(await page.evaluate(() => window.__sprache.gesprochen.length)).toBe(1);
   });
+});
+
+// Review 15.12.2026: zweimal schnell hintereinander tippen darf 'playback' nicht stehen lassen.
+test('zweimal schnell tippen: danach wieder der alte Wert', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'auto' } });
+  });
+  await page.addInitScript(sprachAttrappe(), 'ok');
+  // Die Attrappe meldet „spricht“, solange eine Ansage läuft; cancel() beendet sie ohne onend (wie Safari).
+  await page.addInitScript(() => {
+    const ss = window.speechSynthesis, alt = ss.speak.bind(ss);
+    ss.speak = (u) => { ss.speaking = true; const e = u.onend; u.onend = () => { ss.speaking = false; e && e(); }; alt(u); };
+    ss.cancel = () => { ss.speaking = false; window.__sprache.cancel++; };
+  });
+  await zurKlassenfrage(page);
+  const knopf = page.locator('#screen-klasse .vorlesen-btn');
+  await knopf.click();
+  await page.waitForTimeout(100);
+  await knopf.click();
+  await expect(knopf).not.toHaveClass(/spricht/, { timeout: 4000 });
+  await page.waitForTimeout(2800);
+  expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
+});
+
+test('Klasse 5/6-Themen: Vorlesen leuchtet auch dort', async ({ page }) => {
+  await page.addInitScript(sprachAttrappe(), 'ok');
+  const { frischerStart } = require('./helfer/start');
+  await frischerStart(page, { klasse: 5 });
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); oeffnePM('quadrat'); zeigePMPicker('training'); startePM(); });
+  // Beim ersten Mal erklärt ein Fenster die Quadratzahlen; das Kind kann es überspringen.
+  await page.locator('#erklaer-ueberspringen').click();
+  await expect(page.locator('#screen-game')).toHaveClass(/active/);
+  const knopf = page.locator('#screen-game .vorlesen-btn');
+  await knopf.click();
+  await expect(knopf).toHaveClass(/spricht/);
 });

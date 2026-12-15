@@ -121,11 +121,24 @@ async function handleCreateGroup(request, env) {
   return json({ id, code, name });
 }
 
+// Spielernamen (15.12.2026): höchstens 20 Zeichen, keine Zeichen für HTML oder Code
+// (< > " ' & ` und Steuerzeichen). Die Seiten setzen Namen zusätzlich geschützt ein.
+const NAME_MAX = 20;
+function pruefeName(n) {
+  if (typeof n !== 'string') return null;
+  const t = n.trim();
+  if (!t || [...t].length > NAME_MAX || /[<>"'&`\u0000-\u001f\u007f]/.test(t)) return null;
+  return t;
+}
+
 async function handlePlayerJoin(request, env) {
-  const { groupCode, nickname, pinHash } = await getBody(request);
-  if (!groupCode || !nickname || !pinHash) {
+  const body = await getBody(request);
+  const { groupCode, pinHash } = body;
+  if (!groupCode || !body.nickname || !pinHash) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
+  const nickname = pruefeName(body.nickname);
+  if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} characters, no < > " ' & \`` }, 400);
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
     .bind(groupCode.toUpperCase()).first();
   if (!group) return json({ error: 'Group not found' }, 404);
@@ -145,10 +158,12 @@ async function handlePlayerJoin(request, env) {
 }
 
 async function handlePlayerAuth(request, env) {
-  const { groupCode, nickname, pinHash } = await getBody(request);
-  if (!groupCode || !nickname || !pinHash) {
+  const body = await getBody(request);
+  const { groupCode, pinHash } = body;
+  if (!groupCode || typeof body.nickname !== 'string' || !pinHash) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
+  const nickname = body.nickname.trim();
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
     .bind(groupCode.toUpperCase()).first();
   if (!group) return json({ error: 'Group not found' }, 404);
@@ -226,8 +241,12 @@ const BLITZ_BEREICHE = ['einmaleins', 'plus', 'minus', 'quadrat', 'komma', 'brue
 
 async function handlePostBlitzRunde(request, env) {
   const { id: playerId, group_id: groupId } = await requirePlayer(request, env);
-  const { bereich, datum, score, correctCount, offlinePlayed } = await getBody(request);
+  const { bereich, datum, score, correctCount, offlinePlayed, umfang } = await getBody(request);
   if (!BLITZ_BEREICHE.includes(bereich)) return json({ error: 'unknown bereich' }, 400);
+  // Einmaleins nur mit dem ganzen 1×1 (Marco, 15.12.2026): klein = Reihen 1 bis 10, gross = bis 20.
+  if (bereich === 'einmaleins' && !['klein', 'gross'].includes(umfang)) {
+    return json({ error: "umfang must be 'klein' or 'gross'" }, 400);
+  }
   if (typeof datum !== 'string' || !wocheVon(datum)) return json({ error: 'datum must be YYYY-MM-DD' }, 400);
   if (!Number.isInteger(correctCount) || !Number.isInteger(score)) {
     return json({ error: 'score, correctCount required' }, 400);
@@ -237,9 +256,10 @@ async function handlePostBlitzRunde(request, env) {
   }
   const id = uuid();
   await env.DB.prepare(
-    `INSERT INTO blitz_runden (id, player_id, group_id, bereich, datum, score, correct_count, submitted_at, offline_played)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(id, playerId, groupId, bereich, datum, score, correctCount, now(), offlinePlayed ? 1 : 0).run();
+    `INSERT INTO blitz_runden (id, player_id, group_id, bereich, datum, score, correct_count, submitted_at, offline_played, umfang)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(id, playerId, groupId, bereich, datum, score, correctCount, now(), offlinePlayed ? 1 : 0,
+         bereich === 'einmaleins' ? umfang : null).run();
   return json({ id, bereich, score, correctCount });
 }
 
@@ -259,21 +279,16 @@ async function handleLeaderboard(url, path, env) {
     if (!woche) return json({ error: 'date must be YYYY-MM-DD' }, 400);
     const bereich = url.searchParams.get('bereich') || 'einmaleins';
     if (!BLITZ_BEREICHE.includes(bereich)) return json({ error: 'unknown bereich' }, 400);
-    // Einmaleins: auch Runden älterer App-Versionen aus der Tages-Challenge (Tabelle scores).
-    const alt = bereich === 'einmaleins' ? `
-        UNION ALL
-        SELECT s.player_id, s.score, s.correct_count, s.offline_played, s.submitted_at
-        FROM scores s JOIN challenges c ON c.id = s.challenge_id
-        WHERE c.group_id = ?2 AND c.date BETWEEN ?3 AND ?4` : '';
+    // Einmaleins: nur Runden mit dem ganzen 1×1 (umfang gesetzt). Runden älterer App-Versionen
+    // (Tages-Challenge, Tabelle scores) zählen nicht mehr, ihr Reihen-Umfang ist unbekannt.
     const best = await env.DB.prepare(`
-      SELECT nickname, score, correct_count, offline_played, submitted_at FROM (
-        SELECT p.nickname, r.score, r.correct_count, r.offline_played, r.submitted_at,
+      SELECT nickname, score, correct_count, offline_played, submitted_at, umfang FROM (
+        SELECT p.nickname, r.score, r.correct_count, r.offline_played, r.submitted_at, r.umfang,
                ROW_NUMBER() OVER (PARTITION BY r.player_id
                  ORDER BY r.correct_count DESC, r.score DESC, r.submitted_at ASC) AS nr
-        FROM (
-          SELECT player_id, score, correct_count, offline_played, submitted_at
-          FROM blitz_runden WHERE bereich = ?1 AND group_id = ?2 AND datum BETWEEN ?3 AND ?4${alt}
-        ) r JOIN players p ON p.id = r.player_id
+        FROM blitz_runden r JOIN players p ON p.id = r.player_id
+        WHERE r.bereich = ?1 AND r.group_id = ?2 AND r.datum BETWEEN ?3 AND ?4
+          AND (r.bereich != 'einmaleins' OR r.umfang IS NOT NULL)
       ) WHERE nr = 1
       ORDER BY correct_count DESC, score DESC, submitted_at ASC
     `).bind(bereich, group.id, woche.von, woche.bis).all();

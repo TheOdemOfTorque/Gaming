@@ -28,8 +28,10 @@ beforeEach(async () => {
   }
 });
 
-const runde = (name, bereich, datum, richtig, punkte = richtig * 10) =>
-  anfrage('POST', '/api/blitz-runden', { bereich, datum, correctCount: richtig, score: punkte, offlinePlayed: false }, token[name]);
+// Einmaleins-Runden kommen nur mit dem ganzen 1×1 in die Rangliste (Marco, 15.12.2026):
+// die App meldet dann umfang 'klein' (Reihen 1 bis 10) oder 'gross' (bis 20).
+const runde = (name, bereich, datum, richtig, punkte = richtig * 10, umfang = bereich === 'einmaleins' ? 'klein' : undefined) =>
+  anfrage('POST', '/api/blitz-runden', { bereich, datum, correctCount: richtig, score: punkte, offlinePlayed: false, umfang }, token[name]);
 const liste = (q) => anfrage('GET', `/api/leaderboard/TEST-0001?zeitraum=woche${q}`);
 
 describe('POST /api/blitz-runden', () => {
@@ -120,14 +122,14 @@ describe('Wochen-Rangliste je Bereich', () => {
     expect(r.body.entries.map(e => e.nickname)).toEqual(['Cem']);
   });
 
-  test('Einmaleins: Runden älterer App-Versionen (Tages-Challenge) zählen mit', async () => {
+  test('Einmaleins: Runden älterer App-Versionen (Tages-Challenge) zählen nicht, weil ihr Reihen-Umfang unbekannt ist', async () => {
     const annaId = db.prepare("SELECT id FROM players WHERE nickname = 'Anna'").get().id;
     db.prepare("INSERT INTO challenges (id, group_id, date, seed, reihen_config) VALUES ('c1','g1','2026-12-08',1,'{}')").run();
     db.prepare("INSERT INTO scores (id, player_id, challenge_id, score, correct_count, submitted_at, offline_played) VALUES ('s1',?,'c1',150,15,1,0)").run(annaId);
     await runde('Anna', 'einmaleins', '2026-12-09', 11);
     await runde('Ben', 'einmaleins', '2026-12-09', 13);
     const r = await liste('&date=2026-12-09');
-    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 15], ['Ben', 13]]);
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Ben', 13], ['Anna', 11]]);
   });
 
   test('ohne date gilt die aktuelle Woche', async () => {
@@ -141,6 +143,38 @@ describe('Wochen-Rangliste je Bereich', () => {
   test('ungültiges Datum oder unbekannter Bereich: 400', async () => {
     expect((await liste('&date=13.12.2026')).status).toBe(400);
     expect((await liste('&bereich=turnier')).status).toBe(400);
+  });
+});
+
+describe('Einmaleins nur mit dem ganzen 1×1 (Marco, 15.12.2026)', () => {
+  test.each([
+    ['ohne umfang', undefined],
+    ['unbekannter umfang', 'mittel'],
+  ])('Einmaleins-Runde %s: 400', async (_, umfang) => {
+    const r = await anfrage('POST', '/api/blitz-runden',
+      { bereich: 'einmaleins', datum: '2026-12-08', correctCount: 5, score: 50, umfang }, token.Anna);
+    expect(r.status).toBe(400);
+  });
+
+  test('die Liste zeigt je Eintrag, ob kleines oder großes 1×1 erlaubt war', async () => {
+    await runde('Anna', 'einmaleins', '2026-12-08', 14, 140, 'gross');
+    await runde('Ben', 'einmaleins', '2026-12-08', 12, 120, 'klein');
+    const r = await liste('&bereich=einmaleins&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.umfang])).toEqual([['Anna', 'gross'], ['Ben', 'klein']]);
+  });
+
+  test('Runden ohne umfang aus der Zeit davor tauchen in der Einmaleins-Liste nicht auf', async () => {
+    const annaId = db.prepare("SELECT id FROM players WHERE nickname = 'Anna'").get().id;
+    db.prepare("INSERT INTO blitz_runden (id, player_id, group_id, bereich, datum, score, correct_count, submitted_at) VALUES ('alt',?,'g1','einmaleins','2026-12-08',300,30,1)").run(annaId);
+    await runde('Ben', 'einmaleins', '2026-12-08', 12);
+    const r = await liste('&bereich=einmaleins&date=2026-12-08');
+    expect(r.body.entries.map(e => e.nickname)).toEqual(['Ben']);
+  });
+
+  test('andere Bereiche brauchen keinen umfang', async () => {
+    expect((await runde('Anna', 'plus', '2026-12-08', 9)).status).toBe(200);
+    const r = await liste('&bereich=plus&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.umfang])).toEqual([['Anna', null]]);
   });
 });
 

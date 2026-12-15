@@ -104,3 +104,29 @@ test('Klasse 2 ohne eigene Wahl: 8 s', async ({ page }) => {
   await page.evaluate(() => showScreen('settings'));
   await expect(page.locator('#ueberspringen-seg .seg-btn.active')).toHaveText('8 s');
 });
+
+// Review 15.12.2026
+test('nur übersprungene Aufgaben: die Runde zählt nicht als gespielt (#50)', async ({ page }) => {
+  await vorbereitet(page);
+  const vorher = await page.evaluate(() => ({ spiele: state.totalGames, serie: state.streak }));
+  await page.evaluate(() => startBlitz());
+  await laeuft(page);
+  await expect.poll(() => page.evaluate(() => game.wrong), { timeout: 9000 }).toBeGreaterThanOrEqual(2);
+  await page.evaluate(() => { game.timeLeft = 1; });
+  await expect.poll(() => page.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
+  expect(await page.evaluate(() => ({ spiele: state.totalGames, serie: state.streak }))).toEqual(vorher);
+});
+
+test('Eintippen: wer gerade tippt, wird nicht abgeschnitten (jede Eingabe startet die Zeit neu)', async ({ page }) => {
+  await vorbereitet(page, { inputMode: 'type' });
+  // Nur die 10er-Reihe mal: jedes Ergebnis hat zwei oder drei Stellen, eine Ziffer ist also
+  // noch keine fertige Antwort (sonst schickt die App sie sofort ab).
+  await page.evaluate(() => { state.settings.rechenart = 'mult'; state.blitzConfig = { ...state.blitzConfig, alleReihen: false, reihen: [10], rechenart: 'mult' }; startBlitz(); });
+  await laeuft(page);
+  const inp = page.locator('#type-answer-input');
+  await page.waitForTimeout(2200); // Überspringen ist hier auf 3 s gestellt (vorbereitet)
+  await page.evaluate(() => { const i = document.getElementById('type-answer-input'); i.value = String(game.q.ans)[0]; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForTimeout(1800); // 4 s nach Start (ohne Neustart wäre bei 3 s übersprungen), 1,8 s nach dem Tippen
+  expect((await stand(page)).wrong).toBe(0);
+  await expect(inp).toHaveClass(/wrong/, { timeout: 3000 }); // ohne weitere Eingabe 3 s nach dem Tippen weiter
+});

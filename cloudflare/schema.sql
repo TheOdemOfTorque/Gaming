@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS blitz_runden (
   score          INTEGER NOT NULL,
   correct_count  INTEGER NOT NULL,
   submitted_at   INTEGER NOT NULL,
-  offline_played INTEGER DEFAULT 0
+  offline_played INTEGER DEFAULT 0,
+  umfang         TEXT  -- nur Einmaleins: 'klein' (Reihen 1 bis 10) oder 'gross' (bis 20), 15.12.2026
 );
 CREATE INDEX IF NOT EXISTS idx_blitz_runden_gruppe ON blitz_runden(group_id, bereich, datum);

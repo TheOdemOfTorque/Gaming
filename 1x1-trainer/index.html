@@ -841,6 +841,7 @@
     .rangliste-reiter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; touch-action: pan-x; }
     .rangliste-reiter-btn { flex: none; padding: 8px 14px; border-radius: 999px; border: 3px solid transparent; background: var(--karte); color: var(--text); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
     .rangliste-reiter-btn[aria-pressed="true"] { border-color: var(--wahl-rand); background: var(--wahl); }
+    .rangliste-umfang { font-size: 0.72rem; font-weight: 600; color: var(--text2); white-space: nowrap; }
     .screen .settings-row { border-radius: 18px; padding: 14px 16px; }
     /* Ergebnis: große Zahl, Name, XP; Kennzahlen als drei Karten */
     .results-subtitle { align-self: flex-start; font-size: 0.95rem; font-weight: 800; color: var(--einmaleins-text); margin: 0; }
@@ -1796,7 +1797,7 @@ const CHANGELOG = [
     '🆕 Kommazahlen eintippen mit Komma-Taste',
     '🌌 Neuer Hintergrund: Sterne, ab Klasse 5 von Anfang an',
     '⏱️ Blitz: ohne Antwort kommt nach 5 Sekunden die nächste Aufgabe',
-    '🏆 Rangliste für jeden Bereich, jede Blitz-Runde zählt',
+    '🏆 Rangliste für jeden Bereich, im Einmaleins mit allen Reihen',
   ]},
   { version: '2.15', date: '2026-12-10', entries: [
     '🆕 Sag uns deine Klasse, dann passen Aufgaben und Pyramiden',
@@ -1932,7 +1933,8 @@ async function mpSyncPending() {
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
         body: JSON.stringify(upload.payload),
       });
-      if (res.ok || res.status === 409) {
+      // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich nicht mehr: verwerfen.
+      if (res.ok || res.status === 409 || res.status === 400 || res.status === 404) {
         state.mp.pendingUploads.splice(state.mp.pendingUploads.indexOf(upload), 1);
         saveState();
       }
@@ -1995,10 +1997,17 @@ async function mpJoin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
-    if (!res.ok) { err.textContent = data.error || 'Fehler beim Beitreten.'; err.style.display = 'block'; return; }
+    if (!res.ok) {
+      err.textContent = res.status === 400 && /nickname/.test(data.error || '')
+        ? 'Dein Name darf höchstens 20 Zeichen haben und keines dieser Zeichen: < > " \' & `'
+        : res.status === 409 ? 'Den Namen gibt es in der Gruppe schon. Nimm einen anderen.'
+        : (data.error || 'Fehler beim Beitreten.');
+      err.style.display = 'block';
+      return;
+    }
     state.mp.enabled   = true;
     state.mp.groupCode = code;
-    state.mp.nickname  = nick;
+    state.mp.nickname  = data.nickname || nick;
     state.mp.pinHash   = pinHash;
     state.mp.token     = data.token;
     saveState();
@@ -2101,7 +2110,10 @@ function ranglisteNochmal() {
   zeigePMPicker('blitz');
 }
 
-async function mpShowLeaderboard(myCorrect, bereich) {
+// Einmaleins-Blitz zählt nur mit allen Reihen (Marco, 15.12.2026).
+const NUR_ALLE_REIHEN = 'In die Rangliste kommen nur Runden mit allen Reihen.';
+const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
+async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
   showScreen('mp-leaderboard');
   if (bereich) _ranglisteBereich = bereich;
   document.getElementById('mp-leaderboard-title').textContent = '⚡ Rangliste dieser Woche';
@@ -2119,7 +2131,7 @@ async function mpShowLeaderboard(myCorrect, bereich) {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">📴 Offline: keine Rangliste</td></tr>';
     // Ohne gespielte Runde (Knopf „Rangliste anzeigen“) gibt es kein Ergebnis zu melden.
     if (myCorrect != null) {
-      offlineEl.textContent = 'Dein Ergebnis kommt später in die Rangliste.';
+      offlineEl.textContent = zaehltNicht ? NUR_ALLE_REIHEN : 'Dein Ergebnis kommt später in die Rangliste.';
       rankEl.textContent = `Diese Runde: ${myCorrect} Aufgaben`;
     }
     return;
@@ -2135,12 +2147,13 @@ async function mpShowLeaderboard(myCorrect, bereich) {
     tbody.innerHTML = entries.map((e, i) => {
       const isMe     = e.nickname === state.mp.nickname;
       const offBadge = e.offline_played ? ' <span title="Offline gespielt" style="opacity:0.6">📴</span>' : '';
+      const umfang = UMFANG_NAMEN[e.umfang] ? ` <span class="rangliste-umfang">${UMFANG_NAMEN[e.umfang]}</span>` : '';
       const rowStyle = isMe
         ? 'font-weight:700;background:var(--wahl);border-radius:8px'
         : '';
       return `<tr style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
-        <td style="padding:8px">${e.nickname}${offBadge}</td>
+        <td style="padding:8px">${namensAnzeige(e.nickname)}${umfang}${offBadge}</td>
         <td style="text-align:right;padding:8px">${e.correct_count}</td>
         <td style="text-align:right;padding:8px">${e.score}</td>
       </tr>`;
@@ -2157,6 +2170,7 @@ async function mpShowLeaderboard(myCorrect, bereich) {
     } else {
       rankEl.textContent = myRank > 0 ? `Du bist auf Platz #${myRank}` : '';
     }
+    if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
   } catch (e) {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">Rangliste konnte nicht geladen werden.</td></tr>';
   }
@@ -2227,8 +2241,8 @@ async function mpShowOutgoingChallenges() {
   list.innerHTML = _outgoingChallenges.map(c => {
     const r = formatOutgoingChallengeRow(c, nowSec);
     return `<div style="background:var(--karte);border:1px solid rgba(59,130,246,0.3);border-radius:12px;padding:12px 14px">
-      <div style="font-weight:700;margin-bottom:2px">${r.title}</div>
-      <div style="font-size:0.78rem;color:var(--text2)">${r.subtitle}</div>
+      <div style="font-weight:700;margin-bottom:2px">${htmlSicher(r.title)}</div>
+      <div style="font-size:0.78rem;color:var(--text2)">${htmlSicher(r.subtitle)}</div>
     </div>`;
   }).join('');
 }
@@ -2256,11 +2270,11 @@ async function mpShowChallengeSend() {
       return;
     }
     list.innerHTML = players.map(p => `
-      <button class="btn" onclick="mpPickAndChallenge('${p.nickname}')"
+      <button class="btn" data-nickname="${htmlSicher(p.nickname)}" onclick="mpPickAndChallenge(this.dataset.nickname)"
         style="background:var(--wahl);border:1px solid rgba(139,92,246,0.4);padding:14px 16px;display:flex;align-items:center;gap:10px;width:100%">
         <span style="font-size:1.1rem">⚔️</span>
         <div style="flex:1;text-align:left">
-          <div style="font-weight:600">${p.nickname}</div>
+          <div style="font-weight:600">${namensAnzeige(p.nickname)}</div>
         </div>
       </button>`).join('');
   } catch (e) {
@@ -2305,12 +2319,12 @@ async function mpShowChallengeInbox() {
   const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
   list.innerHTML = _pendingChallenges.map((c, i) => {
     const cfg = c.reihen_config || { alleReihen: true, rechenart: 'mult' };
-    const reihenText = cfg.alleReihen ? 'alle Reihen' : `Reihen: ${(cfg.reihen||[]).join(', ')}`;
+    const reihenText = cfg.alleReihen ? 'alle Reihen' : `Reihen: ${(cfg.reihen||[]).map(Number).filter(Number.isFinite).join(', ')}`;
     const opText = rechenartLabel[cfg.rechenart] || '×';
     return `<div class="card" style="padding:16px">
-      <div style="font-weight:700;font-size:1rem">⚔️ ${c.challenger_nickname} fordert dich heraus!</div>
+      <div style="font-weight:700;font-size:1rem">⚔️ ${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</div>
       <div style="font-size:0.82rem;color:var(--text2);margin-top:4px">
-        ${c.challenger_score} Punkte · ${opText} · ${reihenText} · ${c.seed_date}
+        ${htmlSicher(c.challenger_score)} Punkte · ${opText} · ${reihenText} · ${htmlSicher(c.seed_date)}
       </div>
       <button class="btn btn-primary mt-8" onclick="mpAcceptChallenge(_pendingChallenges[${i}].id, _pendingChallenges[${i}].seed, _pendingChallenges[${i}].seed_date, _pendingChallenges[${i}].challenger_score, _pendingChallenges[${i}].reihen_config)">
         Annehmen &amp; spielen ⚡
@@ -2354,10 +2368,10 @@ function mpShowChallengeResult(result) {
   const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
     <tr style="font-weight:700;background:var(--wahl)">
-      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${labels.myLabel}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td><td style="text-align:right;padding:8px">${result.myScore}</td>
+      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td><td style="text-align:right;padding:8px">${result.myScore}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${labels.theirLabel}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td><td style="text-align:right;padding:8px">${result.theirScore}</td>
+      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td><td style="text-align:right;padding:8px">${result.theirScore}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
@@ -3155,6 +3169,7 @@ function vorleseHinweis(knopf, text) {
   h.textContent = text || '';
   h.hidden = !text;
 }
+let _vorleseNr = 0, _vorleseTypVorher;
 function vorlesen(text, knopf) {
   vorleseHinweis(knopf, '');
   const ss = window.speechSynthesis;
@@ -3165,13 +3180,20 @@ function vorlesen(text, knopf) {
   if (knopf) knopf.classList.add('spricht');
   // Safari: 'playback' spielt auch bei Lautlos-Schalter (Standard ist stumm). Nur während des Vorlesens,
   // danach zurück, damit die Klick-Töne lautlos bleiben (Marco, 10.12.2026).
+  // Zweimal schnell getippt: den Ausgangswert nur beim ersten Mal merken; zurück stellt die letzte Ansage.
   const sitzung = navigator.audioSession;
-  const typVorher = sitzung ? sitzung.type : null;
+  const nr = ++_vorleseNr;
+  if (sitzung && _vorleseTypVorher === undefined) _vorleseTypVorher = sitzung.type;
   try { if (sitzung) sitzung.type = 'playback'; } catch (e) {}
-  let gestartet = false;
+  let gestartet = false, erledigt = false;
   const fertig = (hinweis) => {
+    if (erledigt) return;
+    erledigt = true;
     clearTimeout(warte);
-    try { if (sitzung && sitzung.type !== typVorher) sitzung.type = typVorher; } catch (e) {}
+    if (nr === _vorleseNr && _vorleseTypVorher !== undefined) {
+      try { if (sitzung && sitzung.type !== _vorleseTypVorher) sitzung.type = _vorleseTypVorher; } catch (e) {}
+      _vorleseTypVorher = undefined;
+    }
     if (knopf) knopf.classList.remove('spricht');
     if (hinweis) vorleseHinweis(knopf, hinweis);
   };
@@ -3190,7 +3212,7 @@ function vorlesen(text, knopf) {
 }
 function frageVorlesen(knopf) {
   if (!game.q) return;
-  if (istPM() && logikFuer(game.bereich).vorlesText) return vorlesen(logikFuer(game.bereich).vorlesText(game.q.display));
+  if (istPM() && logikFuer(game.bereich).vorlesText) return vorlesen(logikFuer(game.bereich).vorlesText(game.q.display), knopf);
   const t = String(game.q.display).replace(/\+/g, ' plus ').replace(/−/g, ' minus ')
     .replace(/□/g, ' wie viel ').replace(/= \?/, '').replace(/=/g, ' gleich ');
   vorlesen(t, knopf);
@@ -4214,6 +4236,7 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   const perReihe = {};
   if (!pm && mode === 'training' && Array.isArray(reihen)) reihen.forEach(r => { perReihe[r] = { correct: 0, wrong: 0 }; });
   game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ausGruppe: !!state.mp._activeChallengeId,
+           umfang: !pm && mode === 'blitz' ? blitzUmfang(blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig), state.settings) : null,
            score:0, correct:0, wrong:0, combo:0, maxCombo:0,
            lives:3, timeLeft:60, timer:null, xpEarned:0, qCount:0,
            answered:false, active:true, q:null,
@@ -4552,6 +4575,7 @@ function planeUeberspringen(q) {
     game.ueberspringTimer = null;
     if (!game.active || game.answered || game.pausiert || game.q !== q) return;
     game.answered = true;
+    game.uebersprungen = (game.uebersprungen || 0) + 1;
     if (game.inputType === 'type') {
       const inp = document.getElementById('type-answer-input');
       game.typedValue = inp.value;
@@ -4614,6 +4638,8 @@ function onTypedInput() {
   const inp = document.getElementById('type-answer-input');
   if (game.answered) { inp.value = game.typedValue; return; }
   document.getElementById('feedback-text').textContent = '';
+  // Wer tippt, antwortet gerade: die Zeit bis zum Überspringen beginnt neu.
+  if (game.ueberspringTimer) planeUeberspringen(game.q);
   const fertig = kommaEingabe() ? UnterstufeLogic.sollAutoAbsendenKomma(inp.value, game.q.ans) : sollAutoAbsenden(inp.value, game.q.ans);
   if (fertig) submitTypedAnswer();
 }
@@ -4885,9 +4911,11 @@ function endGame(reason) {
       // sonst zeigt die Rangliste den Pre-Upload-Stand (siehe Issue #20).
       // `.finally` deckt auch Offline/Fehler-Fall ab — Upload landet dann in
       // pendingUploads, und der Renderer öffnet trotzdem die Rangliste.
-      const uploadP = mpUploadBlitzRunde(payload);
       const rundeBereich = game.bereich || 'einmaleins';
-      const zeigeRangliste = fuerRunde(() => mpShowLeaderboard(game.correct, rundeBereich));
+      // Einmaleins nur mit allen Reihen (Marco, 15.12.2026); andere Bereiche zählen immer.
+      const zaehlt = rundeBereich !== 'einmaleins' || !!game.umfang;
+      const uploadP = zaehlt ? mpUploadBlitzRunde(payload) : Promise.resolve();
+      const zeigeRangliste = fuerRunde(() => mpShowLeaderboard(game.correct, rundeBereich, !zaehlt));
       const showLeaderboardAfterUpload = () => uploadP.finally(() =>
         setTimeout(zeigeRangliste, 1500));
       const activeChallengeId = pmRunde ? null : (state.mp._activeChallengeId || null);
