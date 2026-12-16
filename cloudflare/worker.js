@@ -681,8 +681,10 @@ async function handleRespondToChallenge(request, path, env) {
      WHERE id = ?`
   ).bind(score, correctCount, now(), id).run();
 
-  const won = score > challenge.challenger_score;
-  const tied = score === challenge.challenger_score;
+  // Sieger nach richtigen Aufgaben, bei Gleichstand nach Punkten (Marco, 16.12.2026)
+  const vergleich = (correctCount - challenge.challenger_correct) || (score - challenge.challenger_score);
+  const won = vergleich > 0;
+  const tied = vergleich === 0;
   return json({
     result: won ? 'won' : tied ? 'tied' : 'lost',
     myScore: score,
