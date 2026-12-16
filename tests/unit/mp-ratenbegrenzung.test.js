@@ -118,9 +118,17 @@ describe('Master-PIN', () => {
     expect((await gruppe('master-ok', 'NEUE-0009')).status).toBe(200);
   });
 
-  test('Fehlversuche einer fremden Adresse sperren die Master-PIN nicht für Marco', async () => {
-    for (let i = 0; i < 5; i++) await gruppe('falsch', `NEUE-001${i}`, ip(1));
-    expect((await gruppe('master-ok', 'NEUE-0019', ip(2))).status).toBe(200);
+  test('Master-PIN bleibt streng: 5 Fehlversuche von verschiedenen Adressen sperren eine Stunde', async () => {
+    for (let i = 0; i < 5; i++) await gruppe('falsch', `NEUE-001${i}`, ip(40 + i));
+    expect((await gruppe('master-ok', 'NEUE-0019', ip(2))).status).toBe(429);
+  });
+});
+
+describe('Schlüssel lassen sich nicht über den Namen fälschen', () => {
+  test('ein Name mit | und Adresse treibt nicht den Zähler eines anderen Kindes', async () => {
+    // Ohne saubere Schlüssel landete spieler:…:Anna|ip:203.0.113.1 im Zähler „Anna an Adresse 1“.
+    for (let i = 0; i < 5; i++) await login('falsch', 'Anna|ip:203.0.113.1', ip(66));
+    expect((await login('pin-ok', 'Anna', ip(1))).status).toBe(200);
   });
 });
 
