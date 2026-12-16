@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 17;
+var STATE_VERSION = 18;
 // Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
 var STAR_COSTS = [2400, 4200, 6000, 8400];
 
@@ -63,7 +63,7 @@ function defaultState() {
            highScores: { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                          blitzDiv: 0, blitzGemischt: 0,
                          turnierDiv: 0, turnierGemischt: 0 },
-           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: null },
+           blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult', verdecken: null, ueberspringen: null },
            trainingConfig: { rechenart: 'mult', reihen: [], alleReihen: false },
            turnierConfig: { rechenart: 'mult' },
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
@@ -88,8 +88,13 @@ function defaultState() {
 function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
+// Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
+var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'dezimalbrueche'];
+function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
 function defaultPM() {
-  return { plus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }, minus: { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 } };
+  const pm = {};
+  PM_BEREICHE.forEach(b => { pm[b] = defaultPMBereich(); });
+  return pm;
 }
 
 var STATE_MIGRATIONS = [
@@ -258,6 +263,12 @@ var STATE_MIGRATIONS = [
     if (s.blitzConfig && (s.blitzConfig.verdecken === 0 || s.blitzConfig.verdecken === undefined)) s.blitzConfig.verdecken = null;
     return s;
   },
+  // v17 → v18: Bereiche für Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, 6.2). Vorhandenes bleibt.
+  (s) => {
+    if (!s.pm) s.pm = {};
+    PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
+    return s;
+  },
 ];
 
 function migrateState(s) {
@@ -269,6 +280,9 @@ function migrateState(s) {
   // achievements gab es schon vor STATE_MIGRATIONS[0] — ein kaputter/unvollständiger
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
+  // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
+  if (!s.pm || typeof s.pm !== 'object') s.pm = {};
+  PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
   return s;
 }
 
@@ -785,6 +799,47 @@ function buildScorePayload(state, game, todayStr) {
   };
 }
 
+// Meldung einer Blitz-Runde an POST /api/blitz-runden (14.12.2026): jede Runde in jedem
+// Bereich zählt; die Wochen-Rangliste nimmt je Kind die beste.
+function buildBlitzRundePayload(game, datum, offline) {
+  const bereich = game.bereich || 'einmaleins';
+  const p = { bereich, datum, score: game.score, correctCount: game.correct, offlinePlayed: !!offline };
+  if (bereich === 'einmaleins') p.umfang = game.umfang;
+  return p;
+}
+
+// Einmaleins-Blitz kommt nur mit dem ganzen 1×1 in die Rangliste (Marco, 15.12.2026):
+// 'klein' bei allen Reihen bis 10, 'gross' bei allen Reihen mit großem 1×1, sonst null.
+function blitzUmfang(cfg, settings) {
+  if (!cfg) return null;
+  const alle = cfg.alleReihen || !(cfg.reihen && cfg.reihen.length);
+  if (!alle) return null;
+  return settings && settings.grosses1x1 ? 'gross' : 'klein';
+}
+
+// Namen anderer Kinder: höchstens 20 Zeichen (sonst gekürzt mit …) und als Text
+// eingesetzt, damit niemand über seinen Namen HTML oder Code einschleust (15.12.2026).
+function htmlSicher(text) {
+  return String(text ?? '').replace(/[&<>"'`]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[c]);
+}
+// Hinweis bei 429 (zu viele falsche PINs, 16.12.2026); retryAfter in Sekunden.
+function sperrHinweis(retryAfter) {
+  const m = Math.ceil(Number(retryAfter) / 60);
+  if (!(m > 0)) return 'Zu oft die falsche PIN. Versuch es später noch einmal.';
+  return `Zu oft die falsche PIN. Versuch es in ${m} ${m === 1 ? 'Minute' : 'Minuten'} noch einmal.`;
+}
+
+function namensAnzeige(name) {
+  if (typeof name !== 'string') return '';
+  const zeichen = [...name];
+  return htmlSicher(zeichen.length > 20 ? zeichen.slice(0, 19).join('') + '…' : name);
+}
+
+// Seed für eine neue Blitz-Runde: jede Runde neue Aufgaben (keine Tagesfolge mehr).
+// Eine Herausforderung gibt den Seed weiter, damit beide dieselben Aufgaben rechnen.
+function zufallsSeed(zufall = Math.random) { return Math.floor(zufall() * 2147483646) + 1; }
+
 // Baut das Direct-Challenge-Payload für POST /api/challenges. Friert die
 // aktuelle Blitz-Config (alleReihen, reihen, rechenart) ins Challenge-Record
 // ein — damit der Challengee mit identischer Konfiguration spielt.
@@ -858,11 +913,22 @@ function verdeckZeit(cfg, klasse) {
   return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse);
 }
 
+// Blitz: Aufgabe nach dieser Zeit ohne Antwort überspringen (Henry, Marco 14.12.2026); 0 = aus,
+// dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s.
+// Richtwerte: Schulmaterial nennt 4 bis 5 s als Ziel für Klasse 3, Einstiegsübungen bis 10 s.
+var UEBERSPRING_STUFEN = [0, 3000, 5000, 8000, 10000];
+function standardUeberspringZeit(klasse) { return klasse === 1 || klasse === 2 ? 8000 : 5000; }
+function ueberspringZeit(cfg, klasse) {
+  const ms = cfg ? cfg.ueberspringen : null;
+  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse);
+}
+
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
 // Eine Blitz-Runde ohne Antwort ist nicht „geübt“ und zählt nicht für Serie und Spielzähler.
 function rundeHatAntworten(game) {
   if (!game) return false;
-  return (game.correct || 0) + (game.wrong || 0) > 0;
+  // Übersprungene Aufgaben (Blitz ohne Antwort) zählen nicht als Antwort.
+  return (game.correct || 0) + (game.wrong || 0) - (game.uebersprungen || 0) > 0;
 }
 
 // Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
@@ -936,9 +1002,12 @@ function blitzZeitStufe(sekunden) {
 // Ganze Aufgabe mit richtigem Ergebnis (#44): "7 × 8 = ?" → "7 × 8 = 56".
 function loesungsText(q) {
   // Lückenaufgabe (Plus/Minus P2): das Kästchen ist die gesuchte Zahl.
-  if (String(q.display).includes('□')) return String(q.display).replace('□', String(q.ans));
+  // Kommazahlen (Klasse 5 und 6) mit Komma und höchstens drei Nachkommastellen.
+  const ans = Number.isInteger(q.ans) || typeof q.ans !== 'number' ? String(q.ans)
+    : String(Math.round(q.ans * 1000) / 1000).replace('.', ',');
+  if (String(q.display).includes('□')) return String(q.display).replace('□', ans);
   const ohneFrage = String(q.display).replace(/\s*\?\s*$/, '').replace(/\s+$/, '');
-  return `${ohneFrage} ${q.ans}`;
+  return `${ohneFrage} ${ans}`;
 }
 
 // ── MARATHON FORTSETZEN ────────────────────────────────
@@ -949,9 +1018,9 @@ var MARATHON_ZAHLEN = ['score', 'correct', 'wrong', 'combo', 'maxCombo', 'xpEarn
 
 // Eigener Speicherplatz je Bereich (Marco, 10.12.2026): je ein Einmaleins-, Plus- und
 // Minus-Marathon kann offen sein. Das Einmaleins behält den alten Schlüssel.
-var MARATHON_BEREICHE = ['einmaleins', 'plus', 'minus'];
+var MARATHON_BEREICHE = ['einmaleins'].concat(PM_BEREICHE);
 function marathonSchluessel(bereich) {
-  return bereich === 'plus' || bereich === 'minus' ? 'henry_marathon_' + bereich : 'henry_marathon';
+  return PM_BEREICHE.indexOf(bereich) >= 0 ? 'henry_marathon_' + bereich : 'henry_marathon';
 }
 
 function marathonSicherung(game, jetzt) {
@@ -991,8 +1060,11 @@ function marathonWiederherstellen(s) {
   let q = null;
   if (s.q != null) {
     const f = s.q;
-    const ok = f && typeof f.display === 'string' && Number.isInteger(f.ans) && Number.isInteger(f.a) &&
-      Number.isInteger(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
+    // Einmaleins, Plus und Minus haben ganze Zahlen; die Bereiche für Klasse 5 und 6 auch Kommazahlen.
+    const zahlOk = bereich === 'einmaleins' || bereich === 'plus' || bereich === 'minus'
+      ? (x) => Number.isInteger(x) : (x) => Number.isFinite(x) && x >= 0;
+    const ok = f && typeof f.display === 'string' && zahlOk(f.ans) && zahlOk(f.a) &&
+      zahlOk(f.b) && Array.isArray(f.choices) && f.choices.length === 4 && f.choices.indexOf(f.ans) >= 0;
     if (!ok) return null;
     q = f;
   }
@@ -1023,6 +1095,21 @@ function neuesteMarathonSicherung(liste, filter) {
 function marathonSofortOeffnen(s) {
   if (!marathonWiederherstellen(s)) return false;
   return !s.spaeter || s.lives === 0;
+}
+
+// Wie lange die Rückmeldung nach einer Antwort stehen bleibt (ms). Falsch im Training 4 s, damit
+// das Kind die Lösung lesen kann (Marco, 10.12.2026); Blitz und Marathon bleiben flott.
+function rueckmeldeZeit(ok, mode) {
+  if (ok) return 600;
+  if (mode === 'training') return 4000;
+  return mode === 'blitz' ? 1500 : 2000;
+}
+
+// Bildschirm wach halten (Screen Wake Lock), solange die App sichtbar ist und das Kind innerhalb der
+// Frist zuletzt getippt hat; danach sperrt das iPhone wie eingestellt (Marco, 10.12.2026).
+var WACH_FRIST_MS = 2 * 60 * 1000;
+function wachHaltenSoll(sichtbar, letzteAktivitaet, jetzt) {
+  return !!sichtbar && (jetzt - letzteAktivitaet) < WACH_FRIST_MS;
 }
 
 // „Runde beenden“ im Marathon: XP gibt es auch beim vorzeitigen Ende, aber weniger als beim
@@ -1103,7 +1190,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { defaultProfil, defaultPM, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
@@ -1124,7 +1211,7 @@ if (typeof module !== 'undefined') {
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
-                     marathonDifficulty, sollAutoAbsenden, blitzZeitStufe, loesungsText, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
+                     marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

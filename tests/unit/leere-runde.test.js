@@ -16,3 +16,11 @@ describe('rundeHatAntworten (#50)', () => {
     expect(rundeHatAntworten(null)).toBe(false);
   });
 });
+
+// Blitz „Aufgabe überspringen“ (Review 15.12.2026): nur übersprungene Aufgaben sind keine Antworten.
+test('nur übersprungene Aufgaben → false', () => {
+  expect(rundeHatAntworten({ correct: 0, wrong: 9, uebersprungen: 9 })).toBe(false);
+});
+test('übersprungen plus eine echte falsche Antwort → true', () => {
+  expect(rundeHatAntworten({ correct: 0, wrong: 3, uebersprungen: 2 })).toBe(true);
+});

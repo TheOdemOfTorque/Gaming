@@ -66,3 +66,26 @@ CREATE TABLE IF NOT EXISTS direct_challenges (
   created_at          INTEGER NOT NULL,
   responded_at        INTEGER
 );
+
+-- Blitz-Runden je Bereich (14.12.2026): jede Runde zählt, die Wochen-Rangliste nimmt je Kind die beste.
+CREATE TABLE IF NOT EXISTS blitz_runden (
+  id             TEXT PRIMARY KEY,
+  player_id      TEXT NOT NULL REFERENCES players(id),
+  group_id       TEXT NOT NULL REFERENCES groups(id),
+  bereich        TEXT NOT NULL,
+  datum          TEXT NOT NULL,
+  score          INTEGER NOT NULL,
+  correct_count  INTEGER NOT NULL,
+  submitted_at   INTEGER NOT NULL,
+  offline_played INTEGER DEFAULT 0,
+  umfang         TEXT  -- nur Einmaleins: 'klein' (Reihen 1 bis 10) oder 'gross' (bis 20), 15.12.2026
+);
+CREATE INDEX IF NOT EXISTS idx_blitz_runden_gruppe ON blitz_runden(group_id, bereich, datum);
+
+-- Falsche PIN-Versuche je Ziel (spieler:CODE:Name, admin:CODE, master) und je Adresse (ip:…), 16.12.2026.
+CREATE TABLE IF NOT EXISTS fehlversuche (
+  schluessel   TEXT PRIMARY KEY,
+  anzahl       INTEGER NOT NULL,
+  seit         INTEGER NOT NULL,
+  gesperrt_bis INTEGER NOT NULL DEFAULT 0
+);

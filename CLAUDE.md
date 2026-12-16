@@ -79,6 +79,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
   - `thema-logic.js`: background themes Auto, Tag, Nacht, Dino (Auto shows day from 7 to 19 o'clock).
   - Pure functions go into these modules so Jest can cover them. A new module must also be listed in `ASSETS` of `1x1-trainer/sw.js`.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
+- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js` and `index.html` in step.
 - `jumpnrun/` splits its logic into modules under `core/` (physics, collision, level generation, solver, rewards, tutorial, ...) that are loaded as plain scripts and also required by Jest.
 - The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted. `knobel:init` also passes the modes and levels allowed for the child's grade (`inhalte`).
 - `1x1-trainer/`, `knobel/` and `jumpnrun/` each have their own `sw.js`; `1x1-trainer/` and `knobel/` also ship a `manifest.json`.

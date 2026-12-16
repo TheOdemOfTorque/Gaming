@@ -4,7 +4,15 @@
  * Testet die echte Cloudflare Worker API direkt via fetch.
  * Jeder Test-Run erzeugt eine eigene Gruppe mit zufälligem Code,
  * damit parallele Läufe nicht kollidieren.
+ *
+ * Schreibt auf den echten Server: läuft nur mit PW_PROD=1 und der Master-PIN in MP_MASTER_PIN
+ * (seit 15.12.2026; vorher legte jeder normale Testlauf eine Gruppe an, 740 Stück).
+ *   PW_PROD=1 MP_MASTER_PIN=… npx jest tests/unit/mp-api.test.js
  */
+
+const PROD = process.env.PW_PROD === '1';
+const beschreibe = PROD ? describe : describe.skip;
+if (!PROD) test.skip('schreibt auf den echten Server: nur mit PW_PROD=1', () => {});
 
 const { createHash } = require('node:crypto');
 
@@ -41,6 +49,7 @@ let adminPinHash;
 let p1Token, p2Token;
 
 beforeAll(async () => {
+  if (!PROD) return;
   groupCode    = randomCode();
   adminPinHash = sha256hex('9999');
 
@@ -49,6 +58,7 @@ beforeAll(async () => {
     name: 'Test-Gruppe',
     groupCode,
     adminPinHash,
+    masterPinHash: sha256hex(process.env.MP_MASTER_PIN || ''),
   });
   expect(r.status).toBe(200);
   expect(r.body.code).toBe(groupCode);
@@ -75,7 +85,7 @@ beforeAll(async () => {
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 
-describe('Authentifizierung', () => {
+beschreibe('Authentifizierung', () => {
   test('Login mit korrekter PIN gibt Token zurück', async () => {
     const r = await api('POST', '/api/players/auth', {
       groupCode,
@@ -122,7 +132,7 @@ describe('Authentifizierung', () => {
 
 // ── Tages-Challenge ───────────────────────────────────────────────────────────
 
-describe('Tages-Challenge', () => {
+beschreibe('Tages-Challenge', () => {
   let challengeId;
   let seed;
 
@@ -151,7 +161,7 @@ describe('Tages-Challenge', () => {
 
 // ── Score + Rangliste ─────────────────────────────────────────────────────────
 
-describe('Score-Einreichung und Rangliste', () => {
+beschreibe('Score-Einreichung und Rangliste', () => {
   let challengeId;
 
   beforeAll(async () => {
@@ -239,6 +249,7 @@ describe('Score-Einreichung und Rangliste', () => {
       name: 'Andere Gruppe',
       groupCode: otherCode,
       adminPinHash: sha256hex('1111'),
+      masterPinHash: sha256hex(process.env.MP_MASTER_PIN || ''),
     });
     const lb = await api('GET', `/api/leaderboard/${otherCode}`);
     expect(lb.body.entries).toHaveLength(0);
@@ -247,7 +258,7 @@ describe('Score-Einreichung und Rangliste', () => {
 
 // ── Direkte Challenges ────────────────────────────────────────────────────────
 
-describe('Direkte Challenges (A fordert B heraus)', () => {
+beschreibe('Direkte Challenges (A fordert B heraus)', () => {
   let challengeId;
 
   const seed = 20260425;
@@ -351,7 +362,7 @@ describe('Direkte Challenges (A fordert B heraus)', () => {
 
 // ── Admin-Endpunkte ───────────────────────────────────────────────────────────
 
-describe('Admin-Endpunkte', () => {
+beschreibe('Admin-Endpunkte', () => {
   test('Admin-Übersicht gibt Spieler-Liste zurück', async () => {
     const r = await fetch(`${API}/api/admin/group/${groupCode}`, {
       headers: { 'X-Admin-Pin': adminPinHash },

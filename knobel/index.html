@@ -428,6 +428,9 @@ h1 { margin: 0; font-size: 26px; }
       tipps: opt.tipps || 0, sek: opt.sek || 0, tagesraetsel: !!opt.tagesraetsel,
       sel: null, notizModus: false, undo: [], marks: {}, conflicts: {}, solved: false, streifenZustand: {}
     };
+    // Nur ein leerer Stein (z. B. Plus-Pyramide Stufe 1): gleich auswählen,
+    // damit das Kind nicht erst antippen muss (Marco, 11.12.2026).
+    cur.sel = einzigerFreier();
     persistRun();
     buildBoard();
     buildPad();
@@ -1141,6 +1144,14 @@ h1 { margin: 0; font-size: 26px; }
     snd.select();
     renderAll();
   }
+  function einzigerFreier() {
+    var p = cur.puzzle, r, c, frei = [];
+    for (r = 0; r < p.n; r++) for (c = 0; c < (L.istMauer(cur.modus) ? p.n - r : p.n); c++) {
+      if (!L.istFest(cur.modus, p, r, c) && !cur.eingabe[r][c]) frei.push([r, c]);
+    }
+    return frei.length === 1 ? frei[0] : null;
+  }
+
   function firstFree() {
     var p = cur.puzzle, r, c;
     for (r = 0; r < p.n; r++) for (c = 0; c < (L.istMauer(cur.modus) ? p.n - r : p.n); c++) {

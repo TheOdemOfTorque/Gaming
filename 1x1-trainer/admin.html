@@ -89,13 +89,26 @@ th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: upperc
   <!-- Rangliste -->
   <div id="tab-leaderboard" style="display:none">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
-      <select id="lb-date-select" onchange="loadLeaderboard(this.value)"></select>
-      <button class="danger" onclick="resetScores()">Scores zurücksetzen</button>
+      <select id="lb-woche-select" onchange="loadLeaderboard()"></select>
+      <select id="lb-bereich-select" onchange="loadLeaderboard()">
+        <option value="einmaleins">Einmaleins</option>
+        <option value="plus">Plus</option>
+        <option value="minus">Minus</option>
+        <option value="quadrat">Quadratzahlen</option>
+        <option value="komma">Dezimalzahlen</option>
+        <option value="brueche">Brüche</option>
+        <option value="dezimalbrueche">Dezimalbrüche</option>
+      </select>
     </div>
+    <p style="color:#888;font-size:0.85em;margin:0 0 8px">Beste Blitz-Runde je Kind von Montag bis Sonntag. Im Einmaleins zählen nur Runden mit allen Reihen.</p>
     <table>
-      <thead><tr><th>#</th><th>Name</th><th>Punkte</th><th>Richtig</th><th>Offline?</th></tr></thead>
+      <thead><tr><th>#</th><th>Name</th><th>Richtig</th><th>Punkte</th><th>1×1</th><th>Offline?</th></tr></thead>
       <tbody id="leaderboard-body"></tbody>
     </table>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap">
+      <select id="lb-date-select"></select>
+      <button class="danger" onclick="resetScores()">Scores zurücksetzen</button>
+    </div>
   </div>
 
   <!-- Reihen-Power -->
@@ -139,6 +152,7 @@ th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: upperc
   Für die Nutzung in Gruppen wird Eltern-Einverständnis empfohlen, bevor Daten gespeichert werden.
 </p>
 
+<script src="logic.js"></script>
 <script>
 const MP_API = 'https://1x1-api.marco-moebus.workers.dev';
 
@@ -165,7 +179,11 @@ async function adminLogin() {
     const res = await fetch(`${MP_API}/api/admin/group/${code}`, {
       headers: { 'X-Admin-Pin': pinHash }
     });
-    if (!res.ok) { err.textContent = 'Falscher Code oder PIN.'; return; }
+    if (!res.ok) {
+      const d = res.status === 429 ? await res.json().catch(() => ({})) : {};
+      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter) : 'Falscher Code oder PIN.';
+      return;
+    }
     const data = await res.json();
     adminState = { code, pinHash };
     document.getElementById('login-section').style.display = 'none';
@@ -214,9 +232,9 @@ function renderPlayers(players) {
       else                 badge = `<span title="${days} aktive Tage in 30">🟢</span> `;
     }
     return `<tr>
-      <td>${badge}${p.nickname}</td>
+      <td>${badge}${namensAnzeige(p.nickname)}</td>
       <td>${new Date(p.created_at * 1000).toLocaleDateString('de-DE')}</td>
-      <td><button class="danger" onclick="removePlayer('${p.id}','${p.nickname}')">Entfernen</button></td>
+      <td><button class="danger" data-id="${htmlSicher(p.id)}" data-nickname="${htmlSicher(p.nickname)}" onclick="removePlayer(this.dataset.id, this.dataset.nickname)">Entfernen</button></td>
     </tr>`;
   }).join('') || '<tr><td colspan="3" style="color:#666">Keine Spieler</td></tr>';
 }
@@ -244,37 +262,57 @@ async function removePlayer(playerId, nickname) {
   } catch (e) { alert('Netzwerkfehler.'); }
 }
 
-async function loadLeaderboard(date) {
-  const today = new Date().toISOString().split('T')[0];
-  if (!date) date = today;
-
-  const sel = document.getElementById('lb-date-select');
-  if (!sel.options.length) {
+// Montag (UTC) der Woche, in der `d` liegt, als YYYY-MM-DD.
+function montagVon(d) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+  return t.toISOString().slice(0, 10);
+}
+function fuelleAuswahl() {
+  const woche = document.getElementById('lb-woche-select');
+  if (!woche.options.length) {
+    for (let i = 0; i < 4; i++) {
+      const montag = montagVon(new Date(Date.now() - i * 7 * 86400000));
+      const opt = document.createElement('option');
+      opt.value = montag;
+      opt.textContent = i === 0 ? `Diese Woche (ab ${montag})` : i === 1 ? `Letzte Woche (ab ${montag})` : `Woche ab ${montag}`;
+      woche.appendChild(opt);
+    }
+  }
+  const tag = document.getElementById('lb-date-select');
+  if (!tag.options.length) {
     for (let i = 0; i < 7; i++) {
       const d = new Date(Date.now() - i * 86400000).toISOString().split('T')[0];
       const opt = document.createElement('option');
       opt.value = d;
       opt.textContent = i === 0 ? `Heute (${d})` : d;
-      sel.appendChild(opt);
+      tag.appendChild(opt);
     }
   }
-  sel.value = date;
+}
 
+// Wochen-Rangliste je Bereich, wie in der App (15.12.2026).
+async function loadLeaderboard() {
+  fuelleAuswahl();
+  const date = document.getElementById('lb-woche-select').value;
+  const bereich = document.getElementById('lb-bereich-select').value;
+  const umfangNamen = { klein: 'kleines 1×1', gross: 'großes 1×1' };
   try {
-    const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?date=${date}`);
+    const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?zeitraum=woche&bereich=${encodeURIComponent(bereich)}&date=${encodeURIComponent(date)}`);
     const data = await res.json();
     document.getElementById('leaderboard-body').innerHTML = (data.entries || []).map((e, i) =>
       `<tr>
         <td>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
-        <td>${e.nickname}</td>
-        <td>${e.score}</td>
-        <td>${e.correct_count}</td>
+        <td>${namensAnzeige(e.nickname)}</td>
+        <td>${htmlSicher(e.correct_count)}</td>
+        <td>${htmlSicher(e.score)}</td>
+        <td>${umfangNamen[e.umfang] || ''}</td>
         <td>${e.offline_played ? '📴' : ''}</td>
       </tr>`
-    ).join('') || '<tr><td colspan="5" style="color:#666">Keine Einträge</td></tr>';
+    ).join('') || '<tr><td colspan="6" style="color:#666">Keine Einträge</td></tr>';
   } catch (e) {
     document.getElementById('leaderboard-body').innerHTML =
-      '<tr><td colspan="5" style="color:#c0392b">Fehler beim Laden</td></tr>';
+      '<tr><td colspan="6" style="color:#c0392b">Fehler beim Laden</td></tr>';
   }
 }
 
@@ -282,13 +320,13 @@ async function resetScores() {
   const date = document.getElementById('lb-date-select').value;
   if (!confirm(`Alle Scores vom ${date} für diese Gruppe löschen?`)) return;
   try {
-    const res = await fetch(`${MP_API}/api/admin/scores/${adminState.code}`, {
+    const res = await fetch(`${MP_API}/api/admin/scores/${adminState.code}?date=${encodeURIComponent(date)}`, {
       method: 'DELETE',
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
     const data = await res.json();
     alert(`${data.deleted ?? 0} Score(s) gelöscht.`);
-    loadLeaderboard(date);
+    loadLeaderboard();
   } catch (e) { alert('Netzwerkfehler.'); }
 }
 
@@ -311,7 +349,7 @@ async function adminCreateGroup() {
       body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
     });
     const data = await res.json();
-    if (!res.ok) { err.textContent = data.error || `Fehler ${res.status}`; return; }
+    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
     ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
     document.getElementById('c-name').value = '';
     document.getElementById('c-code').value = '';
@@ -377,7 +415,7 @@ function renderReihenPower() {
     }).join('');
     masteredCounts.push(mastered);
     const summary = `<td style="text-align:center;font-weight:600;color:${mastered === 10 ? '#4caf50' : mastered >= 5 ? '#ffd700' : '#888'}">${mastered}/10</td>`;
-    return `<tr><td style="font-weight:500">${p.nickname}</td>${cells}${summary}</tr>`;
+    return `<tr><td style="font-weight:500">${namensAnzeige(p.nickname)}</td>${cells}${summary}</tr>`;
   }).join('') || `<tr><td colspan="12" style="color:#666">Keine Daten — erst nach Training-Sessions verfügbar</td></tr>`;
 
   // Gruppen-Durchschnitt als Footer-Zeile
@@ -409,8 +447,8 @@ function renderUsage() {
     const modes = { blitz: null, turnier: null, training: null };
     (p.sessions7d || []).forEach(s => { if (modes[s.game_mode] !== undefined) modes[s.game_mode] = s; });
     return `<tr>
-      <td style="font-weight:500">${p.nickname}</td>
-      <td>${p.activeDays30d}d</td>
+      <td style="font-weight:500">${namensAnzeige(p.nickname)}</td>
+      <td>${htmlSicher(p.activeDays30d)}d</td>
       <td>${fmtModeCell(modes.blitz)}</td>
       <td>${fmtModeCell(modes.turnier)}</td>
       <td>${fmtModeCell(modes.training)}</td>
