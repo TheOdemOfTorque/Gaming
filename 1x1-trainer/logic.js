@@ -823,6 +823,13 @@ function htmlSicher(text) {
   return String(text ?? '').replace(/[&<>"'`]/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[c]);
 }
+// Hinweis bei 429 (zu viele falsche PINs, 16.12.2026); retryAfter in Sekunden.
+function sperrHinweis(retryAfter) {
+  const m = Math.ceil(Number(retryAfter) / 60);
+  if (!(m > 0)) return 'Zu oft die falsche PIN. Versuch es später noch einmal.';
+  return `Zu oft die falsche PIN. Versuch es in ${m} ${m === 1 ? 'Minute' : 'Minuten'} noch einmal.`;
+}
+
 function namensAnzeige(name) {
   if (typeof name !== 'string') return '';
   const zeichen = [...name];
@@ -1206,5 +1213,5 @@ if (typeof module !== 'undefined') {
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

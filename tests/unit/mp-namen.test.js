@@ -66,3 +66,17 @@ test('gleicher Name in anderer Unicode-Schreibweise gilt als vergeben', async ()
   expect((await beitreten('Jörg')).status).toBe(200);
   expect((await beitreten('Jo\u0308rg')).status).toBe(409); // o + Umlautpunkte statt ö
 });
+
+// Sperre nach zu vielen falschen PINs (16.12.2026): verständlicher Hinweis mit Wartezeit.
+describe('sperrHinweis', () => {
+  const { sperrHinweis } = require('../../1x1-trainer/logic.js');
+  test('Minuten werden aufgerundet', () => {
+    expect(sperrHinweis(61)).toBe('Zu oft die falsche PIN. Versuch es in 2 Minuten noch einmal.');
+  });
+  test('eine Minute in der Einzahl', () => {
+    expect(sperrHinweis(30)).toBe('Zu oft die falsche PIN. Versuch es in 1 Minute noch einmal.');
+  });
+  test('ohne Zeitangabe', () => {
+    expect(sperrHinweis(undefined)).toBe('Zu oft die falsche PIN. Versuch es später noch einmal.');
+  });
+});

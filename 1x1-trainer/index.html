@@ -2039,7 +2039,11 @@ async function mpLogin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
-    if (!res.ok) { err.textContent = data.error || 'Login fehlgeschlagen.'; err.style.display = 'block'; return; }
+    if (!res.ok) {
+      err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter)
+        : res.status === 401 ? 'Name oder PIN stimmt nicht.' : (data.error || 'Anmelden hat nicht geklappt.');
+      err.style.display = 'block'; return;
+    }
     state.mp.enabled   = true;
     state.mp.groupCode = code;
     state.mp.nickname  = nick;

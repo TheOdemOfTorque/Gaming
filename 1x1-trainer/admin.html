@@ -179,7 +179,11 @@ async function adminLogin() {
     const res = await fetch(`${MP_API}/api/admin/group/${code}`, {
       headers: { 'X-Admin-Pin': pinHash }
     });
-    if (!res.ok) { err.textContent = 'Falscher Code oder PIN.'; return; }
+    if (!res.ok) {
+      const d = res.status === 429 ? await res.json().catch(() => ({})) : {};
+      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter) : 'Falscher Code oder PIN.';
+      return;
+    }
     const data = await res.json();
     adminState = { code, pinHash };
     document.getElementById('login-section').style.display = 'none';
@@ -345,7 +349,7 @@ async function adminCreateGroup() {
       body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
     });
     const data = await res.json();
-    if (!res.ok) { err.textContent = res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
+    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
     ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
     document.getElementById('c-name').value = '';
     document.getElementById('c-code').value = '';

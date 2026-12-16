@@ -18,6 +18,9 @@ export default {
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
       return new Response(res.body, { status: res.status, headers });
     } catch (err) {
+      if (err.retryAfter) {
+        return json({ error: err.message, retryAfter: err.retryAfter }, 429, { ...cors, 'Retry-After': String(err.retryAfter) });
+      }
       return json({ error: err.message }, err.status || 500, cors);
     }
   }
@@ -90,15 +93,67 @@ async function requirePlayer(request, env) {
   return player;
 }
 
+// ── Begrenzung falscher PIN-Versuche (16.12.2026) ─────────────────────────
+// Alle PINs sind 4-stellig. Je Ziel (Spieler, Gruppen-Admin) sperren 5 falsche Versuche in 15 Minuten
+// für 15 Minuten, die Master-PIN 5 in einer Stunde für eine Stunde, je Adresse (IP) 20 in 15 Minuten
+// für 15 Minuten. Gesperrt heißt 429 mit Retry-After, auch mit richtiger PIN.
+const SPERR_REGELN = {
+  ziel:   { max: 5,  fenster: 900,  sperre: 900 },
+  master: { max: 5,  fenster: 3600, sperre: 3600 },
+  ip:     { max: 20, fenster: 900,  sperre: 900 },
+};
+function adresse(request) {
+  return 'ip:' + (request.headers.get('CF-Connecting-IP') || 'unbekannt');
+}
+// Wirft 429, wenn einer der Schlüssel gesperrt ist; liefert die Schlüssel, zu denen es Zeilen gibt.
+async function pruefeSperre(env, schluessel) {
+  const t = now();
+  const vorhanden = [];
+  for (const k of schluessel) {
+    const z = await env.DB.prepare('SELECT gesperrt_bis FROM fehlversuche WHERE schluessel = ?').bind(k).first();
+    if (!z) continue;
+    vorhanden.push(k);
+    if (z.gesperrt_bis > t) {
+      throw Object.assign(new Error('Too many wrong PINs, try again later'), { status: 429, retryAfter: z.gesperrt_bis - t });
+    }
+  }
+  return vorhanden;
+}
+async function fehlversuch(env, schluessel, regel) {
+  const t = now();
+  const z = await env.DB.prepare('SELECT anzahl, seit FROM fehlversuche WHERE schluessel = ?').bind(schluessel).first();
+  let anzahl = 1, seit = t, gesperrtBis = 0;
+  if (z && t - z.seit < regel.fenster) { anzahl = z.anzahl + 1; seit = z.seit; }
+  if (anzahl >= regel.max) { gesperrtBis = t + regel.sperre; anzahl = 0; seit = t; }
+  await env.DB.prepare(
+    `INSERT INTO fehlversuche (schluessel, anzahl, seit, gesperrt_bis) VALUES (?, ?, ?, ?)
+     ON CONFLICT(schluessel) DO UPDATE SET anzahl = excluded.anzahl, seit = excluded.seit, gesperrt_bis = excluded.gesperrt_bis`
+  ).bind(schluessel, anzahl, seit, gesperrtBis).run();
+}
+async function erfolg(env, schluessel, vorhanden) {
+  if (vorhanden.includes(schluessel)) {
+    await env.DB.prepare('DELETE FROM fehlversuche WHERE schluessel = ?').bind(schluessel).run();
+  }
+}
+
 async function requireAdmin(request, env, groupCode) {
   const adminPinHash = request.headers.get('X-Admin-Pin');
   if (!adminPinHash) throw Object.assign(new Error('Admin PIN required'), { status: 401 });
+  const code = groupCode.toUpperCase();
+  const ziel = 'admin:' + code, ip = adresse(request);
+  const vorhanden = await pruefeSperre(env, [ziel, ip]);
   const group = await env.DB.prepare('SELECT id, admin_pin_hash, name FROM groups WHERE code = ?')
-    .bind(groupCode.toUpperCase()).first();
-  if (!group) throw Object.assign(new Error('Group not found'), { status: 404 });
+    .bind(code).first();
+  if (!group) {
+    await fehlversuch(env, ip, SPERR_REGELN.ip);
+    throw Object.assign(new Error('Group not found'), { status: 404 });
+  }
   if (group.admin_pin_hash !== adminPinHash) {
+    await fehlversuch(env, ziel, SPERR_REGELN.ziel);
+    await fehlversuch(env, ip, SPERR_REGELN.ip);
     throw Object.assign(new Error('Invalid admin PIN'), { status: 403 });
   }
+  await erfolg(env, ziel, vorhanden);
   return group;
 }
 
@@ -117,9 +172,14 @@ function gleich(a, b) {
 async function handleCreateGroup(request, env) {
   const { name, groupCode, adminPinHash, masterPinHash } = await getBody(request);
   const master = env.MASTER_ADMIN_PIN_HASH;
+  const ip = adresse(request);
+  const vorhanden = await pruefeSperre(env, ['master', ip]);
   if (!master || !gleich(String(masterPinHash ?? '').toLowerCase(), String(master).toLowerCase())) {
+    await fehlversuch(env, 'master', SPERR_REGELN.master);
+    await fehlversuch(env, ip, SPERR_REGELN.ip);
     return json({ error: 'Master PIN required' }, 403);
   }
+  await erfolg(env, 'master', vorhanden);
   if (!name || !groupCode || !adminPinHash) {
     return json({ error: 'name, groupCode, adminPinHash required' }, 400);
   }
@@ -189,16 +249,24 @@ async function handlePlayerAuth(request, env) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const nickname = body.nickname.normalize('NFC').trim().replace(/ {2,}/g, ' ');
+  const ziel = `spieler:${groupCode.toUpperCase()}:${nickname}`, ip = adresse(request);
+  const vorhanden = await pruefeSperre(env, [ziel, ip]);
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
     .bind(groupCode.toUpperCase()).first();
-  if (!group) return json({ error: 'Group not found' }, 404);
+  if (!group) {
+    await fehlversuch(env, ip, SPERR_REGELN.ip);
+    return json({ error: 'Group not found' }, 404);
+  }
 
   const player = await env.DB.prepare(
     'SELECT id, pin_hash FROM players WHERE group_id = ? AND nickname = ?'
   ).bind(group.id, nickname).first();
   if (!player || player.pin_hash !== pinHash) {
+    await fehlversuch(env, ziel, SPERR_REGELN.ziel);
+    await fehlversuch(env, ip, SPERR_REGELN.ip);
     return json({ error: 'Invalid nickname or PIN' }, 401);
   }
+  await erfolg(env, ziel, vorhanden);
 
   const token = await createToken(player.id, env.TOKEN_SECRET);
   return json({ id: player.id, nickname, groupCode: groupCode.toUpperCase(), token });
