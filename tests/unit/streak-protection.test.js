@@ -101,25 +101,49 @@ describe('computeStreakProtection — Lücke mit Diamanten = Auto-Spend', () => 
     expect(r.state.streakFreezeTotal).toBe(5);
   });
 
-  test('Auto-Spend setzt lastPlayDate auf heute — die Lücke ist geschlossen', () => {
+  test('Rettung setzt lastPlayDate auf gestern: der verpasste Tag ist überbrückt, heute zählt erst mit einer Runde', () => {
     const s = makeState({ streak: 3, diamonds: 1, lastPlayDate: daysAgo(2) });
     const r = computeStreakProtection(s, TODAY);
-    expect(r.state.lastPlayDate).toBe(TODAY);
+    expect(r.state.lastPlayDate).toBe(daysAgo(1));
   });
 
-  test('Mehrere-Tage-Lücke + 1 Diamant → genau 1 Diamant verbraucht (nicht pro Tag)', () => {
-    const s = makeState({ streak: 5, diamonds: 1, lastPlayDate: daysAgo(7) });
+  // Ein Diamant je verpasstem Tag (Marco, 16.12.2026). Vorher rettete ein Diamant jede Lücke.
+  test('3 verpasste Tage + 1 Diamant → Serie bricht, der Diamant bleibt', () => {
+    const s = makeState({ streak: 5, diamonds: 1, lastPlayDate: daysAgo(4) });
+    const r = computeStreakProtection(s, TODAY);
+    expect(r.saved).toBe(false);
+    expect(r.broken).toBe(true);
+    expect(r.state.streak).toBe(0);
+    expect(r.state.diamonds).toBe(1);
+  });
+
+  test('3 verpasste Tage + 3 Diamanten → alle drei eingesetzt, Serie bleibt', () => {
+    const s = makeState({ streak: 5, diamonds: 3, lastPlayDate: daysAgo(4), streakFreezeTotal: 1 });
     const r = computeStreakProtection(s, TODAY);
     expect(r.saved).toBe(true);
-    expect(r.state.diamonds).toBe(0);  // nicht 0 - 6 = -6, sondern 1 - 1 = 0
+    expect(r.eingesetzt).toBe(3);
+    expect(r.state.diamonds).toBe(0);
     expect(r.state.streak).toBe(5);
+    expect(r.state.streakFreezeTotal).toBe(4);
   });
 
-  test('Mehrere-Tage-Lücke + 3 Diamanten → genau 1 Diamant verbraucht', () => {
-    const s = makeState({ streak: 5, diamonds: 3, lastPlayDate: daysAgo(4) });
+  test('2 verpasste Tage + 3 Diamanten → genau 2 eingesetzt', () => {
+    const s = makeState({ streak: 5, diamonds: 3, lastPlayDate: daysAgo(3) });
     const r = computeStreakProtection(s, TODAY);
-    expect(r.saved).toBe(true);
-    expect(r.state.diamonds).toBe(2);
+    expect(r.eingesetzt).toBe(2);
+    expect(r.state.diamonds).toBe(1);
+  });
+
+  test('App nur geöffnet zählt nicht als Spieltag: zwei Tage später braucht es wieder Diamanten', () => {
+    // Montag gespielt, Mittwoch nur geöffnet (Dienstag gerettet), Freitag wieder geöffnet:
+    // Mittwoch und Donnerstag fehlen, mit nur noch einem Diamanten bricht die Serie.
+    const mittwoch = daysAgo(2);
+    const erst = computeStreakProtection(makeState({ streak: 5, diamonds: 2, lastPlayDate: daysAgo(4) }), mittwoch);
+    expect(erst.saved).toBe(true);
+    expect(erst.state.diamonds).toBe(1);
+    const dann = computeStreakProtection(erst.state, TODAY);
+    expect(dann.broken).toBe(true);
+    expect(dann.state.diamonds).toBe(1);
   });
 });
 

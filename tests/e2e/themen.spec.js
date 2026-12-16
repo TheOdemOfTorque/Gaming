@@ -58,7 +58,7 @@ test('Einstellungen: Hintergrund wählen, Dino bleibt nach dem Neuladen', async 
   const seg = page.locator('#hintergrund-seg .seg-btn');
   await expect(seg).toHaveText(['Auto', 'Sterne', 'Tag', 'Nacht', 'Dino']);
   await expect(page.locator('#hintergrund-seg .seg-btn.active')).toHaveText('Auto');
-  await expect(page.locator('#hintergrund-hinweis')).toHaveText('Auto: 7 bis 19 Uhr Himmel, danach Sterne');
+  await expect(page.locator('#hintergrund-hinweis')).toHaveText('Auto: 7 bis 19 Uhr Himmel, danach Nacht');
   await page.click('#hintergrund-seg .seg-btn[data-wahl="dino"]');
   expect(await thema(page)).toBe('dino');
   await expect(page.locator('#hintergrund-bild[data-motiv="dino"]')).toBeAttached();

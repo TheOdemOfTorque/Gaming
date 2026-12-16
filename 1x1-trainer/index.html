@@ -1218,7 +1218,7 @@
       <button class="seg-btn" data-wahl="nacht" onclick="setzeHintergrund('nacht')">Nacht</button>
       <button class="seg-btn" data-wahl="dino" onclick="setzeHintergrund('dino')">Dino</button>
     </div>
-    <div class="settings-hinweis" id="hintergrund-hinweis">Auto: 7 bis 19 Uhr Himmel, danach Sterne</div>
+    <div class="settings-hinweis" id="hintergrund-hinweis">Auto: 7 bis 19 Uhr Himmel, danach Nacht</div>
   </div>
 
   <div class="settings-section">
@@ -2444,7 +2444,7 @@ function setzeHintergrund(wahl) {
 function renderHintergrundWahl() {
   const wahl = hintergrundWahl();
   document.querySelectorAll('#hintergrund-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wahl === wahl));
-  const hinweis = { auto: 'Auto: 7 bis 19 Uhr Himmel, danach Sterne', sterne: 'Sterne: der dunkle Sternenhimmel' }[wahl] || '';
+  const hinweis = { auto: 'Auto: 7 bis 19 Uhr Himmel, danach Nacht', sterne: 'Sterne: der dunkle Sternenhimmel' }[wahl] || '';
   const el = document.getElementById('hintergrund-hinweis');
   el.textContent = hinweis; el.hidden = !hinweis;
 }
@@ -3630,7 +3630,9 @@ function updateHomeUI() {
       saveState();
       document.getElementById('home-serie').textContent = serieText();
       if (result.saved) {
-        showToast(`💎 Dein Diamant hat deine ${state.streak}-Tage-Serie gerettet!`);
+        showToast(result.eingesetzt > 1
+          ? `💎 ${result.eingesetzt} Diamanten haben deine ${state.streak}-Tage-Serie gerettet!`
+          : `💎 Dein Diamant hat deine ${state.streak}-Tage-Serie gerettet!`);
       }
     }
   }

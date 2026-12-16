@@ -36,7 +36,7 @@ var LEVELS = [
   { xp: 2800, title: '⚔️ Rechen-Ritter',      avatar: '⚔️' },
   { xp: 3800, title: '🗡️ Mathe-Krieger',      avatar: '🗡️' },
   { xp: 5000, title: '🏆 Zahlen-Meister',     avatar: '🏆' },
-  { xp: 6500, title: '👑 Einmaleins-Legende', avatar: '👑' },
+  { xp: 6500, title: '👑 Rechen-Legende'   , avatar: '👑' },
 ];
 
 function defaultSettings() {
@@ -493,17 +493,17 @@ function applyDiamondPurchase(state) {
 
 // Berechnet Streak-Schutz nach Datum-Lücke. Pure: input-state nie mutiert.
 //
-// Liefert { state, saved, broken }:
+// Liefert { state, saved, broken, eingesetzt }:
 //   - state: neuer State (lastPlayDate, diamonds, streak ggf. angepasst)
-//   - saved: true wenn ein Diamant eingelöst wurde
-//   - broken: true wenn Streak gebrochen wurde (0 Diamanten + Lücke)
+//   - saved: true wenn Diamanten eingelöst wurden, eingesetzt = ihre Zahl
+//   - broken: true wenn Streak gebrochen wurde (zu wenige Diamanten + Lücke)
 //
 // Logik:
 //   - lastPlayDate ist heute oder gestern → keine Aktion (Streak heil)
 //   - state.streak < 1 oder lastPlayDate fehlt → keine Aktion
-//   - Lücke entdeckt + diamonds >= 1 → 1 Diamant verbrauchen, lastPlayDate=today,
+//   - N verpasste Tage + diamonds >= N → N Diamanten verbrauchen, lastPlayDate=gestern,
 //     streakFreezeUsedDate + streakFreezeTotal aktualisieren
-//   - Lücke entdeckt + diamonds === 0 → streak=0
+//   - N verpasste Tage + diamonds < N → streak=0, Diamanten bleiben
 //
 // Tests: tests/unit/streak-protection.test.js
 function computeStreakProtection(state, todayStr) {
@@ -519,18 +519,21 @@ function computeStreakProtection(state, todayStr) {
   const yesterdayStr = y.toDateString();
   if (state.lastPlayDate === yesterdayStr) return noop;
 
-  // Lücke: heute ≠ gestern relativ zum lastPlayDate.
-  if ((state.diamonds || 0) >= 1) {
+  // Lücke: ein Diamant je verpasstem Kalendertag (Marco, 16.12.2026). Reichen die Diamanten
+  // nicht, bricht die Serie und die Diamanten bleiben. Gerettet wird bis gestern: heute zählt
+  // erst mit einer gespielten Runde, das bloße Öffnen der App ist kein Spieltag.
+  const verpasst = Math.round((new Date(todayStr) - new Date(state.lastPlayDate)) / 86400000) - 1;
+  if (verpasst >= 1 && (state.diamonds || 0) >= verpasst) {
     const next = Object.assign({}, state, {
-      diamonds: state.diamonds - 1,
+      diamonds: state.diamonds - verpasst,
       streakFreezeUsedDate: new Date().toISOString(),
-      streakFreezeTotal: (state.streakFreezeTotal || 0) + 1,
-      lastPlayDate: todayStr,
+      streakFreezeTotal: (state.streakFreezeTotal || 0) + verpasst,
+      lastPlayDate: yesterdayStr,
     });
-    return { state: next, saved: true, broken: false };
+    return { state: next, saved: true, broken: false, eingesetzt: verpasst };
   }
 
-  // 0 Diamanten — Streak bricht.
+  // Zu wenige Diamanten: die Serie bricht, die Diamanten bleiben.
   const next = Object.assign({}, state, { streak: 0 });
   return { state: next, saved: false, broken: true };
 }
