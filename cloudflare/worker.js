@@ -333,13 +333,19 @@ async function handleGetChallenge(url, env) {
   });
 }
 
+// Punkte und Aufgabenzahl: ganze, nicht negative Zahlen in plausibler Größe (16.12.2026).
+function punkteGueltig(score, correctCount) {
+  return Number.isInteger(score) && Number.isInteger(correctCount)
+    && score >= 0 && correctCount >= 0 && score <= 30000 && correctCount <= 120;
+}
+
 async function handlePostScore(request, env) {
   const { id: playerId } = await requirePlayer(request, env);
   const { challengeId, score, correctCount, offlinePlayed } = await getBody(request);
   if (!challengeId || score == null || correctCount == null) {
     return json({ error: 'challengeId, score, correctCount required' }, 400);
   }
-  if (correctCount > 120 || score > 30000) {
+  if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
   }
 
@@ -597,7 +603,7 @@ async function handleCreateDirectChallenge(request, env) {
   if (!challengedNickname || seed == null || !seedDate || score == null || correctCount == null) {
     return json({ error: 'challengedNickname, seed, seedDate, score, correctCount required' }, 400);
   }
-  if (correctCount > 120 || score > 30000) {
+  if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
   }
   const challenged = await env.DB.prepare(
@@ -659,7 +665,7 @@ async function handleRespondToChallenge(request, path, env) {
   const id = path.split('/api/challenges/')[1].replace('/respond', '');
   const { score, correctCount } = await getBody(request);
   if (score == null || correctCount == null) return json({ error: 'score, correctCount required' }, 400);
-  if (correctCount > 120 || score > 30000) return json({ error: 'Score implausible' }, 400);
+  if (!punkteGueltig(score, correctCount)) return json({ error: 'Score implausible' }, 400);
 
   const challenge = await env.DB.prepare(
     `SELECT dc.*, p.nickname AS challenger_nickname

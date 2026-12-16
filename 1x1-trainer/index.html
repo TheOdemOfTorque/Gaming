@@ -2158,8 +2158,8 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
       return `<tr style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
         <td style="padding:8px">${namensAnzeige(e.nickname)}${umfang}${offBadge}</td>
-        <td style="text-align:right;padding:8px">${e.correct_count}</td>
-        <td style="text-align:right;padding:8px">${e.score}</td>
+        <td style="text-align:right;padding:8px">${zahl(e.correct_count)}</td>
+        <td style="text-align:right;padding:8px">${zahl(e.score)}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Noch keine Einträge diese Woche</td></tr>';
 
@@ -2372,10 +2372,10 @@ function mpShowChallengeResult(result) {
   const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
     <tr style="font-weight:700;background:var(--wahl)">
-      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td><td style="text-align:right;padding:8px">${result.myScore}</td>
+      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.myCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.myScore)}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td><td style="text-align:right;padding:8px">${result.theirScore}</td>
+      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.theirCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.theirScore)}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
