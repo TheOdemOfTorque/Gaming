@@ -1,9 +1,12 @@
 // Begrenzung falscher PIN-Versuche (Marco, 16.12.2026). Alle PINs sind 4-stellig und ließen sich
 // sonst durch massenhaftes Raten finden. Regeln:
-// - je Ziel (Spieler, Gruppen-Admin): nach 5 falschen Versuchen in 15 Minuten 15 Minuten gesperrt;
-// - Master-PIN (Gruppen anlegen): nach 5 falschen Versuchen in einer Stunde eine Stunde gesperrt;
-// - je Adresse (IP): nach 20 falschen Versuchen in 15 Minuten 15 Minuten gesperrt, für alle PINs;
-// - gesperrt heißt 429 mit Retry-After, auch mit richtiger PIN; ein Erfolg setzt das Ziel zurück.
+// - je Ziel und Adresse (Spieler, Gruppen-Admin): 5 falsche Versuche in 15 Minuten sperren 15 Minuten;
+//   Master-PIN: 5 in einer Stunde sperren eine Stunde. Fremde Adressen sperren das Kind so nicht aus.
+// - je Ziel über alle Adressen: 30 falsche Versuche in einer Stunde sperren eine Stunde (Schutz
+//   gegen Raten von vielen Adressen);
+// - je Adresse (IP): 20 falsche Versuche in 15 Minuten sperren 15 Minuten, für alle PINs;
+// - jeder Versuch wird vor dem PIN-Vergleich gezählt, damit gleichzeitige Anfragen die Grenze
+//   nicht umgehen; gesperrt heißt 429 mit Retry-After; ein Erfolg setzt die Zähler zurück.
 const { neueUmgebung } = require('./helfer/worker-d1');
 
 let db, env, anfrage, jetzt;
@@ -66,9 +69,23 @@ describe('Spieler-Anmeldung', () => {
     expect((await login('pin-ok', 'Ben', ip(2))).status).toBe(200);
   });
 
-  test('die Sperre gilt auch von einer anderen Adresse aus', async () => {
+  test('Fehlversuche von einer fremden Adresse sperren das Kind zu Hause nicht aus', async () => {
     for (let i = 0; i < 5; i++) await login('falsch', 'Anna', ip(1));
+    expect((await login('pin-ok', 'Anna', ip(1))).status).toBe(429);
+    expect((await login('pin-ok', 'Anna', ip(2))).status).toBe(200);
+  });
+
+  test('30 Fehlversuche von vielen Adressen sperren das Kind eine Stunde', async () => {
+    for (let a = 0; a < 10; a++) for (let i = 0; i < 3; i++) await login('falsch', 'Anna', ip(100 + a));
     expect((await login('pin-ok', 'Anna', ip(2))).status).toBe(429);
+    minuten(60);
+    expect((await login('pin-ok', 'Anna', ip(2))).status).toBe(200);
+  });
+
+  test('gleichzeitige Anfragen kommen nicht über die Grenze', async () => {
+    const r = await Promise.all(Array.from({ length: 20 }, () => login('falsch')));
+    expect(r.filter((x) => x.status === 401).length).toBeLessThanOrEqual(5);
+    expect(r.filter((x) => x.status === 429).length).toBeGreaterThanOrEqual(15);
   });
 });
 
@@ -78,6 +95,11 @@ describe('Admin-PIN', () => {
     expect((await admin('admin-ok')).status).toBe(429);
     minuten(15);
     expect((await admin('admin-ok')).status).toBe(200);
+  });
+
+  test('fremde Adresse sperrt den Admin zu Hause nicht aus', async () => {
+    for (let i = 0; i < 5; i++) await admin('falsch', 'TEST-0001', ip(1));
+    expect((await admin('admin-ok', 'TEST-0001', ip(2))).status).toBe(200);
   });
 
   test('andere Gruppen sind nicht betroffen', async () => {
@@ -94,6 +116,11 @@ describe('Master-PIN', () => {
     expect((await gruppe('master-ok', 'NEUE-0009')).status).toBe(429);
     minuten(1);
     expect((await gruppe('master-ok', 'NEUE-0009')).status).toBe(200);
+  });
+
+  test('Fehlversuche einer fremden Adresse sperren die Master-PIN nicht für Marco', async () => {
+    for (let i = 0; i < 5; i++) await gruppe('falsch', `NEUE-001${i}`, ip(1));
+    expect((await gruppe('master-ok', 'NEUE-0019', ip(2))).status).toBe(200);
   });
 });
 
