@@ -34,6 +34,8 @@ function loggedInMpState(over = {}) {
     reiheStats: {}, questionStats: {},
     streakFreezeUsedDate: null, streakFreezeTotal: 0,
     stars: 0, gameSecondsLeft: 0,
+    // Neuigkeiten schon gesehen: sonst legt sich der Neuigkeiten-Dialog über die Startseite.
+    changelogSeenVersion: '999.0',
     mp: {
       enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
       pinHash: 'mock-hash', token: 'mock-token',
@@ -99,122 +101,119 @@ test.afterEach(() => {
 });
 
 test.describe('Issue #20 — Rangliste-Race', () => {
-  // Hinweis: endGame() ist nicht direkt aus page.evaluate aufrufbar, weil
-  // `let game` im Script keine window-Property ist. Stattdessen testen wir den
-  // exakten Fix-Mechanismus: uploadP.finally → setTimeout → mpShowLeaderboard.
-  // Das ist genau der Pattern, den endGame triggert (1x1-trainer/index.html
-  // ~Z.2630ff in der „Multiplayer: upload score + session"-Sektion).
+  // Echter Weg: ein Einmaleins-Blitz läuft in der App zu Ende (endGame), die App meldet die Runde
+  // an /api/blitz-runden und öffnet danach die Rangliste. Restzeit auf eine Sekunde statt 60 s.
+  async function blitzBisZumEnde(page) {
+    // Antippen: bei „Beides“ fragte die App vor dem Start nach der Eingabeart.
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); startBlitz(); });
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    await page.evaluate(() => { game.timeLeft = 1; });
+  }
+  const PENDING_LEER = route =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) });
 
-  test('Score-Upload abgeschlossen bevor Rangliste geladen wird', async ({ page }) => {
-    test.setTimeout(15000);
-    const calls = [];
-
-    await page.route(/\/api\/challenges\/pending$/, route =>
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) }));
-    await page.route(/\/api\/scores$/, async route => {
-      calls.push({ url: 'scores-START', t: Date.now() });
-      await new Promise(r => setTimeout(r, 1500)); // Worker-Latenz simulieren
-      calls.push({ url: 'scores-END', t: Date.now() });
+  test('Runden-Upload ist abgeschlossen, bevor die Rangliste geladen wird', async ({ page }) => {
+    const ablauf = [];
+    await page.route(/\/api\/challenges\/pending$/, PENDING_LEER);
+    // Der Server antwortet erst nach 3 s, also deutlich später als die 1,5 s, die die App nach dem
+    // Upload bis zur Rangliste wartet. Öffnete die App die Rangliste ohne auf den Upload zu warten,
+    // käme der Ranglisten-Abruf vor dem Upload-Ende.
+    await page.route(/\/api\/blitz-runden$/, async route => {
+      ablauf.push('upload-start');
+      await new Promise(r => setTimeout(r, 3000));
+      ablauf.push('upload-ende');
       await route.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
     });
     await page.route(/\/api\/leaderboard\//, async route => {
-      calls.push({ url: 'leaderboard', t: Date.now() });
+      ablauf.push('rangliste');
       await route.fulfill({ contentType: 'application/json',
-        body: JSON.stringify({ entries: [{ nickname: 'TestUser', score: 50, correct_count: 10 }] }) });
+        body: JSON.stringify({ entries: [{ nickname: 'TestUser', score: 0, correct_count: 0 }] }) });
     });
 
     await loginMocked(page);
+    await blitzBisZumEnde(page);
 
-    // Fix-Mechanismus direkt: uploadP.finally → setTimeout(1500) → mpShowLeaderboard
-    await page.evaluate(() => {
-      const payload = buildScorePayload(state, { score: 50, correct: 10 },
-                                        new Date().toISOString().split('T')[0]);
-      const uploadP = mpUploadScore(payload);
-      uploadP.finally(() => setTimeout(() => mpShowLeaderboard(50), 1500));
-    });
-
-    await page.locator('#screen-mp-leaderboard.active').waitFor({ timeout: 10000 });
-
-    // Race-Check: scores-END muss VOR leaderboard kommen
-    const scoresEnd = calls.find(c => c.url === 'scores-END');
-    const leaderboard = calls.find(c => c.url === 'leaderboard');
-    expect(scoresEnd).toBeDefined();
-    expect(leaderboard).toBeDefined();
-    expect(scoresEnd.t).toBeLessThanOrEqual(leaderboard.t);
+    await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
+    // mpShowLeaderboard zeigt den Bildschirm vor dem Abruf; der Route-Handler läuft danach.
+    await expect.poll(() => ablauf).toEqual(['upload-start', 'upload-ende', 'rangliste']);
   });
 
-  test('Rangliste öffnet sich auch bei fehlgeschlagenem Score-Upload', async ({ page }) => {
-    test.setTimeout(15000);
-
-    await page.route(/\/api\/challenges\/pending$/, route =>
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) }));
-    await page.route(/\/api\/scores$/, route => route.abort('failed'));
-    await page.route(/\/api\/leaderboard\//, route =>
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ entries: [] }) }));
-
-    await loginMocked(page);
-
-    // mpUploadScore queued in pendingUploads bei Fehler — .finally feuert trotzdem
-    await page.evaluate(() => {
-      const payload = buildScorePayload(state, { score: 30, correct: 6 },
-                                        new Date().toISOString().split('T')[0]);
-      const uploadP = mpUploadScore(payload);
-      uploadP.finally(() => setTimeout(() => mpShowLeaderboard(30), 1500));
+  test('Rangliste öffnet sich auch bei fehlgeschlagenem Runden-Upload, die Runde wartet', async ({ page }) => {
+    const ablauf = [];
+    await page.route(/\/api\/challenges\/pending$/, PENDING_LEER);
+    await page.route(/\/api\/blitz-runden$/, route => { ablauf.push('upload'); return route.abort('failed'); });
+    await page.route(/\/api\/leaderboard\//, route => {
+      ablauf.push('rangliste');
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ entries: [] }) });
     });
 
-    await page.locator('#screen-mp-leaderboard.active').waitFor({ timeout: 10000 });
+    await loginMocked(page);
+    await blitzBisZumEnde(page);
+
+    await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
+    // mpShowLeaderboard zeigt den Bildschirm vor dem Abruf; der Route-Handler läuft danach.
+    await expect.poll(() => ablauf).toEqual(['upload', 'rangliste']);
+    // Der fehlgeschlagene Upload liegt zum späteren Nachsenden bereit.
+    expect(await page.evaluate(() => state.mp.pendingUploads.map(u => [u.type, u.payload.bereich])))
+      .toEqual([['blitz-runden', 'einmaleins']]);
   });
 });
 
 test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
+  // Beim Start holt die App /pending genau zweimal: showScreen('home') und der Startblock.
+  const START_AUFRUFE = 2;
+
   test('Inbox-Open triggert frischen Fetch (nicht nur Cache-Render)', async ({ page }) => {
-    let fetchCount = 0;
+    let aufrufe = 0;
     await page.route(/\/api\/challenges\/pending$/, route => {
-      fetchCount++;
-      // 1. Call beim App-Start: leer. 2. Call beim Inbox-Open: hat Challenge.
-      const challenges = fetchCount >= 2
+      aufrufe++;
+      // Erst der Aufruf nach dem Start kennt Annas Herausforderung.
+      const challenges = aufrufe > START_AUFRUFE
         ? [{ id: 'c1', challenger_nickname: 'Anna', challenger_score: 42,
              seed: 7, seed_date: '2026-05-17',
              reihen_config: { alleReihen: true, rechenart: 'mult' } }]
         : [];
-      route.fulfill({ contentType: 'application/json',
-        body: JSON.stringify({ challenges }) });
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges }) });
     });
 
     await loginMocked(page);
-    await page.waitForTimeout(300); // initial fetch settle
-    expect(fetchCount).toBeGreaterThanOrEqual(1); // App-Start hat schon gefetcht
+    await expect.poll(() => aufrufe).toBe(START_AUFRUFE);
 
-    // Inbox direkt öffnen (Refetch sollte ausgelöst werden)
-    await page.evaluate(() => showScreen('mp-challenge-inbox'));
-    await page.waitForFunction(() => {
-      const list = document.getElementById('challenge-inbox-list');
-      return list && list.textContent.includes('Anna');
-    }, { timeout: 5000 });
+    // Über die Gruppen-Seite zur Inbox, wie ein Kind.
+    await page.locator('#mp-home-card').click();
+    await expect(page.locator('#screen-mp-join')).toHaveClass(/active/);
+    expect(aufrufe, 'die Gruppen-Seite selbst holt nichts').toBe(START_AUFRUFE);
+    await page.locator('#mp-inbox-btn').click();
 
-    expect(fetchCount).toBeGreaterThanOrEqual(2); // 1× Start + 1× Inbox-Open
+    await expect(page.locator('#challenge-inbox-list')).toContainText('Anna');
+    expect(aufrufe).toBe(START_AUFRUFE + 1);
   });
 
   test('visibilitychange-Event triggert Refetch wenn App wieder sichtbar wird', async ({ page }) => {
-    let fetchCount = 0;
+    let aufrufe = 0;
     await page.route(/\/api\/challenges\/pending$/, route => {
-      fetchCount++;
-      route.fulfill({ contentType: 'application/json',
-        body: JSON.stringify({ challenges: [] }) });
+      aufrufe++;
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) });
     });
 
     await loginMocked(page);
-    await page.waitForTimeout(300);
-    const startCount = fetchCount;
+    await expect.poll(() => aufrufe).toBe(START_AUFRUFE);
 
-    // visibilitychange-Event simulieren (Tab kommt zurück in den Vordergrund)
-    await page.evaluate(() => {
+    // Zählt in der Seite, wie oft das Ereignis /pending anfragt. mpCheckPendingChallenges ruft
+    // fetch vor dem ersten await auf, also noch innerhalb von dispatchEvent: ein zweiter
+    // Listener mit demselben Abruf fiele hier als 2 auf. Genau ein Listener (Startblock) holt
+    // /pending; der allgemeine Listener für Timer und Updates holt nichts.
+    const imEreignis = await page.evaluate(() => {
+      let n = 0;
+      const original = window.fetch;
+      window.fetch = (url, opt) => { if (String(url).endsWith('/api/challenges/pending')) n++; return original(url, opt); };
       Object.defineProperty(document, 'hidden', { value: false, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
+      window.fetch = original;
+      return n;
     });
-    await page.waitForTimeout(500);
-
-    expect(fetchCount).toBeGreaterThan(startCount);
+    expect(imEreignis).toBe(1);
+    await expect.poll(() => aufrufe).toBe(START_AUFRUFE + 1);
   });
 
   test('Home-Card-Badge UND Gruppe-Inbox-Button werden beide aktualisiert', async ({ page }) => {
@@ -230,7 +229,6 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
         ]}) }));
 
     await loginMocked(page);
-    await page.waitForTimeout(500); // initial fetch + UI-Update
 
     // Home-Card-Badge (mp-challenge-badge) zeigt "2 Challenges offen"
     const badge = page.locator('#mp-challenge-badge');

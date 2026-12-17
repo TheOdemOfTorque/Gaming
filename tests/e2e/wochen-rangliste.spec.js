@@ -38,11 +38,18 @@ async function eingeloggt(page, klasse = 5) {
   });
 }
 
-// Blitz bis zum Ende: eine richtige Antwort, dann läuft die Zeit ab.
+// Blitz bis zum Ende: eine richtige Antwort über den Knopf, dann läuft die Zeit ab. Endet erst,
+// wenn die Rangliste die Liste neu abgerufen hat (der Bildschirm erscheint vor dem Abruf).
 async function blitzZuEnde(page) {
+  const vorher = rangliste().length;
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
+  const knopf = await page.evaluate(() => game.q.choices.findIndex(v => v === game.q.ans));
+  expect(knopf, 'richtige Antwort unter den Knöpfen').toBeGreaterThanOrEqual(0);
+  await page.locator(`#choice-${knopf}`).click();
+  await expect.poll(() => page.evaluate(() => game.correct)).toBe(1);
   await page.evaluate(() => { game.timeLeft = 1; });
   await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
+  await expect.poll(() => rangliste().length).toBe(vorher + 1);
 }
 const rangliste = () => api.calls.filter(c => c.startsWith('GET /api/leaderboard/'));
 const param = (call, name) => new URL('https://x' + call.split(' ')[1]).searchParams.get(name);
@@ -54,8 +61,8 @@ test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmalei
   expect(api.calls.some(c => c.includes('/api/challenge/today'))).toBe(false);
   expect(api.calls.some(c => c.startsWith('POST /api/scores'))).toBe(false);
   expect(api.posts).toHaveLength(1);
-  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: new Date().toISOString().slice(0, 10), offlinePlayed: false });
-  expect(Number.isInteger(api.posts[0].correctCount)).toBe(true);
+  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: new Date().toISOString().slice(0, 10),
+    offlinePlayed: false, correctCount: 1 });
   const r = rangliste().at(-1);
   expect(param(r, 'zeitraum')).toBe('woche');
   expect(param(r, 'bereich')).toBe('einmaleins');

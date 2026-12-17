@@ -39,6 +39,9 @@ describe('POST /api/blitz-runden', () => {
     expect((await runde('Anna', 'einmaleins', '2026-12-08', 8)).status).toBe(200);
     expect((await runde('Anna', 'einmaleins', '2026-12-08', 12)).status).toBe(200);
     expect((await runde('Anna', 'einmaleins', '2026-12-08', 9)).status).toBe(200);
+    const zeilen = db.prepare(`SELECT r.correct_count AS n FROM blitz_runden r JOIN players p ON p.id = r.player_id
+      WHERE p.nickname = 'Anna' AND r.datum = '2026-12-08' ORDER BY r.submitted_at, r.rowid`).all();
+    expect(zeilen.map(z => z.n)).toEqual([8, 12, 9]);
     const r = await liste('&bereich=einmaleins&date=2026-12-08');
     expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 12]]);
   });

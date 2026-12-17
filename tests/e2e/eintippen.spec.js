@@ -15,6 +15,7 @@
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
+const { ersteAufgabe } = require('./helfer/mp-erste-aufgabe');
 
 const FELD = 'type-answer-input';
 const HALTER = 'tastatur-halter';
@@ -300,7 +301,8 @@ test.describe('F2 Fokus bleibt über die Runde', () => {
 // ── F3 Eingaben in der Rückmeldephase ────────────────────────────────────────
 
 test.describe('F3 Eingaben in der Rückmeldephase werden verworfen', () => {
-  // Gemeinsamer Anfang: falsche Antwort (2000 ms Rückmeldephase im Training), danach weitertippen.
+  // Gemeinsamer Anfang: falsche Antwort (Rückmeldephase im Training 4000 ms, rueckmeldeZeit in
+  // logic.js), danach weitertippen.
   // Voraussetzung ist F2: Nur wenn das Feld den Fokus behält, kommen die Tasten überhaupt an.
   // Ohne diese Prüfung wäre der Test wirkungslos (Tasten gingen ins Leere).
   async function tippeInRueckmeldephase(page) {
@@ -348,7 +350,8 @@ test.describe('F4 Fokus nach „Bestätigen“', () => {
     // der Klick selbst sendet ab.
     await page.keyboard.type('1');
     await page.click('button:has-text("Bestätigen")');
-    // Sofort abfragen: Die Rückmeldephase (2000 ms) läuft noch, die nächste Frage ist nicht da.
+    // Sofort abfragen: Die Rückmeldephase nach falscher Antwort (4000 ms im Training) läuft noch,
+    // die nächste Frage ist nicht da.
     const erg = await page.evaluate(() => ({
       answered: game.answered, fokus: document.activeElement ? document.activeElement.id : null,
     }));
@@ -477,6 +480,11 @@ test.describe('F6a Duell-Starts', () => {
       return document.activeElement ? document.activeElement.id : null;
     }, weg);
   }
+  // Lässt die laufende Blitz-Runde ablaufen (Restzeit eine Sekunde statt 60).
+  async function blitzAblaufen(page) {
+    await page.evaluate(() => { game.timeLeft = 1; });
+    await expect.poll(() => page.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
+  }
   const WEGE = [
     ['herausfordern', 'mpPickAndChallenge („Herausfordern“)'],
     ['annehmen', 'mpAcceptChallenge („Annehmen“)'],
@@ -507,9 +515,24 @@ test.describe('F6a Duell-Starts', () => {
   test('F6a: angenommenes Duell spielt mit dem Seed des Duells', async ({ page }) => {
     await einstellen(page, 'tap');
     await gruppeEinrichten(page, null);
-    await rufeUndFokus(page, 'annehmen');
-    await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    expect(await page.evaluate(() => state.mp.lastSeed)).toBe(7654321);
+    // Vor jedem Annehmen eine eigene Blitz-Runde: Sie zieht einen neuen Zufalls-Seed. Nutzte das
+    // Duell nicht seinen eigenen Seed, begänne es mit der Aufgabe aus dieser Zufallsfolge.
+    // Das dritte Duell hat einen anderen Seed bei gleichem Datum: Säte die App aus dem Datum oder
+    // einer Konstante, begänne es wie die ersten beiden. 7654321 und 7654322 beginnen mit diesen
+    // Einstellungen verschieden (deterministisch, im Lauf geprüft).
+    const ersteAufgaben = [];
+    for (const seed of [7654321, 7654321, 7654322]) {
+      await page.evaluate(() => startBlitz());
+      await expect.poll(() => page.evaluate(() => game.active && game.mode === 'blitz')).toBe(true);
+      await blitzAblaufen(page);
+      await page.evaluate((s) => mpAcceptChallenge('mock-duell', s, '2026-01-01', 5, null), seed);
+      await expect.poll(() => page.evaluate(() => game.active && state.mp._activeChallengeId)).toBe('mock-duell');
+      ersteAufgaben.push(await ersteAufgabe(page));
+      expect(await page.evaluate(() => state.mp.lastSeed)).toBe(seed);
+      await blitzAblaufen(page);
+    }
+    expect(ersteAufgaben[1]).toEqual(ersteAufgaben[0]);
+    expect(ersteAufgaben[2]).not.toEqual(ersteAufgaben[0]);
   });
 
   test('F6a: mpPickAndChallenge fokussiert das Hilfsfeld auch synchron, wenn der Seed schon bekannt ist (kein Netz, nur Timer)', async ({ page }) => {
@@ -672,7 +695,8 @@ test.describe('A3 Kürzere Eingaben', () => {
     await page.keyboard.press('Enter');
     const s = await stand(page);
     expect({ answered: s.answered, wrong: s.wrong, qCount: s.qCount }).toEqual({ answered: true, wrong: 1, qCount: 1 });
-    // A5 gilt auch für diesen Weg (Rückmeldephase 2000 ms); seit #44 als ganze Aufgabe.
+    // A5 gilt auch für diesen Weg; seit #44 als ganze Aufgabe. Die Lösung steht während der
+    // Rückmeldephase (4000 ms im Training), 800 ms Wartezeit liegen weit darunter.
     await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
   });
 
@@ -724,7 +748,7 @@ test.describe('A4 Genau eine Wertung', () => {
 
 test.describe('A5 Anzeige nach dem Absenden', () => {
   // Nach richtiger Antwort (600 ms Rückmeldephase) liest ein Protokoll in der Seite den Zustand,
-  // nach falscher (2000 ms im Training) genügen kurze Timeouts.
+  // nach falscher (4000 ms im Training, rueckmeldeZeit in logic.js) genügen Timeouts von 800 ms.
   test('A5: Nach richtigem Auto-Absenden bekommt das Feld die Klasse correct', async ({ page }) => {
     await starteEintippen(page, TRAINING);
     const { ans } = await stand(page);

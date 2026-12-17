@@ -20,7 +20,8 @@
  */
 
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { zuModus, profilFuer } = require('./helfer/start');
+const { ersteAufgabe } = require('./helfer/mp-erste-aufgabe');
 const { createHash } = require('node:crypto');
 
 const API  = 'https://1x1-api.marco-moebus.workers.dev';
@@ -75,59 +76,6 @@ async function loginAs(page, nickname, token, extraMp = {}) {
   await page.reload();
   // Warte bis die App initialisiert ist
   await page.waitForSelector('#screen-home.active, #screen-home', { timeout: 5000 });
-}
-
-// Spielt eine Blitz-Runde bis zum Ende (alle Fragen antippen — immer richtig).
-// Gibt den finalen Score zurück.
-async function playBlitzRound(page) {
-  // Blitz-Modal öffnen und sofort starten (alleReihen, inputMode=tap)
-  await zuModus(page, 'blitz');
-  await page.locator('#blitz-modal').waitFor({ state: 'visible' });
-  await page.click('#blitz-start-btn');
-
-  // Warte auf das Spiel-Screen
-  await page.locator('#screen-game.active').waitFor({ timeout: 5000 });
-
-  // Antippen-Modus: richtige Antwort-Schaltfläche per aria-label oder Text finden
-  // Warte bis das Timer-Overlay weg ist und die Frage sichtbar ist
-  let answeredCount = 0;
-  const timeout = Date.now() + 62000; // 60s Spielzeit + 2s Puffer
-
-  while (Date.now() < timeout) {
-    // Prüfe ob das Ergebnis-Screen erschienen ist
-    const resultVisible = await page.locator('#screen-results.active').isVisible().catch(() => false);
-    if (resultVisible) break;
-
-    // Korrekte Antwort ist das Button mit class 'correct-answer' (wenn Antippen-Modus)
-    const correctBtn = page.locator('.answer-btn.correct-answer, [data-correct="true"]');
-    const hasCls = await page.locator('.answer-btn').count().catch(() => 0);
-    if (hasCls > 0) {
-      // Erste sichtbare Antwort-Schaltfläche suchen
-      const btns = await page.locator('.answer-btn').all();
-      if (btns.length > 0) {
-        // Wir evaluieren im Browser, welcher Button die korrekte Antwort hat
-        const correct = await page.evaluate(() => {
-          if (!window.game || !window.game.q) return null;
-          return window.game.q.answer;
-        }).catch(() => null);
-
-        if (correct !== null) {
-          // Klicke den Button mit dem richtigen Text
-          const btn = page.locator(`.answer-btn:text-is("${correct}")`);
-          if (await btn.isVisible({ timeout: 200 }).catch(() => false)) {
-            await btn.click({ timeout: 200 }).catch(() => {});
-            answeredCount++;
-          }
-        }
-      }
-    }
-    await page.waitForTimeout(80);
-  }
-
-  // Warte auf Ergebnis-Screen
-  await page.locator('#screen-results.active').waitFor({ timeout: 5000 });
-  const scoreText = await page.locator('#res-correct').textContent();
-  return parseInt(scoreText, 10);
 }
 
 // ── Hilfsfunktion: Test-Spieler-Tokens holen ─────────────────────────────────
@@ -278,7 +226,7 @@ test.describe('Direkte Challenges', () => {
     await expect(page.locator('#challenge-inbox-list').locator('text=E2E-Anna').first()).toBeVisible({ timeout: 3000 });
   });
 
-  test('Challenge annehmen startet Blitz mit korrektem Seed', async ({ page }) => {
+  test('Challenge annehmen startet Blitz mit korrektem Seed', async ({ page, browser, baseURL }) => {
     const { p1Token, p2Token } = await getTokens();
     const seed = 20260101;
     const today = new Date().toISOString().split('T')[0];
@@ -296,60 +244,79 @@ test.describe('Direkte Challenges', () => {
         reihenConfig: { alleReihen: true, rechenart: 'mult' },
       }),
     });
+    expect(res.status).toBe(200);
     const { id: challengeId } = await res.json();
 
-    // Ben loggt ein und nimmt Challenge an
+    // Ben loggt ein und nimmt genau diese Challenge an (die Inbox kann ältere enthalten).
     await loginAs(page, 'E2E-Ben', p2Token);
     await page.locator('#mp-home-card').click({ timeout: 3000 });
     await page.locator('button:has-text("Herausforderungen")').click();
     await page.locator('#screen-mp-challenge-inbox').waitFor();
-
-    // Klick auf "Annehmen" der frisch erstellten Challenge — neueste zuerst (ORDER BY created_at DESC)
-    const acceptBtn = page.locator('#challenge-inbox-list button:has-text("Annehmen")').first();
-    await acceptBtn.waitFor({ timeout: 5000 });
-    await acceptBtn.click();
+    await expect(page.locator('#challenge-inbox-list button:has-text("Annehmen")').first()).toBeVisible({ timeout: 5000 });
+    const index = await page.evaluate((id) => _pendingChallenges.findIndex(c => c.id === id), challengeId);
+    expect(index, 'neue Challenge in der Inbox').toBeGreaterThanOrEqual(0);
+    const reihenConfig = await page.evaluate((i) => _pendingChallenges[i].reihen_config, index);
+    await page.locator('#challenge-inbox-list button:has-text("Annehmen")').nth(index).click();
 
     // Das Spiel sollte starten
     await page.locator('#screen-game.active').waitFor({ timeout: 8000 });
+    expect(await page.evaluate(() => state.mp._activeChallengeId)).toBe(challengeId);
+    const echt = await ersteAufgabe(page);
 
-    // Verifiziere, dass die richtige Challenge aktiv ist (challengeId aus API-Antwort)
-    // _activeChallengeId wird in mpAcceptChallenge + startBlitz gesetzt und via saveState() persistiert
-    const activeChallenge = await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('henry_einmaleins') || '{}');
-      return s.mp?._activeChallengeId;
-    });
-    expect(activeChallenge).toBe(challengeId);
+    // Gegenstück: eine zweite App ohne Netz nimmt ein Duell mit demselben Seed und derselben
+    // Reihen-Einstellung an. Mit dem Seed des Duells beginnen beide mit derselben Aufgabe.
+    // Danach ein Duell mit seed + 1 bei gleichem Datum: Säte die App aus dem Datum oder einer
+    // Konstante, begänne es gleich. 20260101 und 20260102 beginnen mit Bens Einstellungen
+    // verschieden (deterministisch, gemockt auf dem Mini geprüft).
+    const spiegel = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+    try {
+      const sp = await spiegel.newPage();
+      await sp.route('**/api/**', route => route.fulfill({ status: 501, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: '{"error":"kein Netz im Gegenstück"}' }));
+      await loginAs(sp, 'E2E-Ben', 'kein-token');
+      await sp.evaluate(([s, d, cfg]) => mpAcceptChallenge('gegenstueck', s, d, 300, cfg), [seed, today, reihenConfig]);
+      await sp.locator('#screen-game.active').waitFor({ timeout: 8000 });
+      expect(await ersteAufgabe(sp)).toEqual(echt);
+      // Runde ablaufen lassen (Restzeit eine Sekunde), dann das Duell mit anderem Seed.
+      await sp.evaluate(() => { game.timeLeft = 1; });
+      await expect.poll(() => sp.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
+      await sp.evaluate(([s, d, cfg]) => mpAcceptChallenge('gegenstueck-2', s, d, 300, cfg), [seed + 1, today, reihenConfig]);
+      await expect.poll(() => sp.evaluate(() => game.active && state.mp._activeChallengeId)).toBe('gegenstueck-2');
+      expect(await ersteAufgabe(sp)).not.toEqual(echt);
+    } finally {
+      await spiegel.close();
+    }
   });
 });
 
 test.describe('Offline-Verhalten', () => {
   test('pendingUploads werden beim Start synchronisiert', async ({ page }) => {
     const { p1Token } = await getTokens();
+    const datum = new Date().toISOString().split('T')[0];
 
-    // Heutigen Challenge-ID holen
-    const cr = await fetch(`${API}/api/challenge/today?group=${CODE}`);
-    const { challengeId, date, seed } = await cr.json();
-
-    // State mit einem pending Upload initialisieren
+    // Die App schickt die wartende Runde beim Start an /api/blitz-runden. Sie verwirft einen
+    // Eintrag auch bei 400 und 404, deshalb zählt die Antwort des Servers, nicht nur die leere Liste.
+    const antwort = page.waitForResponse(r =>
+      r.url() === `${API}/api/blitz-runden` && r.request().method() === 'POST', { timeout: 10000 });
     await loginAs(page, 'E2E-Anna', p1Token, {
-      lastChallengeId: challengeId,
-      lastSeedDate: date,
-      lastSeed: seed,
       pendingUploads: [{
-        type: 'scores',
-        payload: { challengeId, score: 150, correctCount: 9, offlinePlayed: true },
+        type: 'blitz-runden',
+        payload: { bereich: 'plus', datum, score: 90, correctCount: 9, offlinePlayed: true },
         createdAt: Date.now() - 60000,
       }],
     });
+    const res = await antwort;
+    expect(res.status()).toBe(200);
+    expect(await res.json()).toMatchObject({ bereich: 'plus', score: 90, correctCount: 9 });
 
-    // mpSyncPending wird beim Load aufgerufen — warte kurz
-    await page.waitForTimeout(3000);
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('henry_einmaleins') || '{}').mp?.pendingUploads?.length ?? -1)).toBe(0);
 
-    // pendingUploads sollte jetzt leer sein
-    const pending = await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('henry_einmaleins') || '{}');
-      return s.mp?.pendingUploads?.length ?? -1;
-    });
-    expect(pending).toBe(0);
+    // Auf dem Server nachlesen: Anna steht in der Plus-Rangliste dieser Woche. Dort steht ihre
+    // beste Runde der Woche, aus früheren Läufen können es mehr als 9 Aufgaben sein.
+    const lb = await (await fetch(`${API}/api/leaderboard/${CODE}?zeitraum=woche&bereich=plus&date=${datum}`)).json();
+    const anna = (lb.entries || []).find(e => e.nickname === 'E2E-Anna');
+    expect(anna).toBeTruthy();
+    expect(anna.correct_count).toBeGreaterThanOrEqual(9);
   });
 });
