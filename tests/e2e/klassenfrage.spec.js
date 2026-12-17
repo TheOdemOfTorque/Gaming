@@ -70,7 +70,8 @@ test.describe('Klassenfrage', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   });
 
-  test('Vorlesen-Knopf ruft speechSynthesis auf', async ({ page }) => {
+  // Attrappe der Sprachausgabe: prüft, dass die App den Fragetext übergibt, nicht ob Ton kommt.
+  test('Vorlesen-Knopf übergibt die Klassenfrage an speechSynthesis.speak (Attrappe, kein echter Ton)', async ({ page }) => {
     await page.addInitScript(() => {
       window.__gesprochen = [];
       Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u) => window.__gesprochen.push(u.text), cancel: () => {} } });
@@ -83,7 +84,10 @@ test.describe('Klassenfrage', () => {
     await page.click('button:has-text("Los geht")');
     await page.locator('#screen-klasse .vorlesen-btn').click();
     await expect.poll(() => page.evaluate(() => window.__gesprochen.length)).toBe(1);
-    expect(await page.evaluate(() => window.__gesprochen)).toEqual(['In welche Klasse gehst du?']);
+    // Im Juli und August fragt die App nach der Klasse nach den Ferien; gelesen wird der sichtbare Titel.
+    const titel = await page.locator('#klasse-titel').textContent();
+    expect(['In welche Klasse gehst du?', 'In welche Klasse kommst du nach den Ferien?']).toContain(titel);
+    expect(await page.evaluate(() => window.__gesprochen)).toEqual([titel]);
   });
 
   test('gespeicherter Stand mit Klasse: keine Frage', async ({ page }) => {

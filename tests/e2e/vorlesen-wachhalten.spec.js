@@ -115,6 +115,17 @@ test.describe('Bildschirm wach halten', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(false);
+    expect(await page.evaluate(() => window.__wach.frei)).toBe(1);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.locator('#klasse-titel').click();
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(true);
+    // Genau eine neue Anfrage: Rückkehr und Antippen fordern die Sperre nicht doppelt an.
+    expect(await page.evaluate(() => ({ anfragen: window.__wach.anfragen, frei: window.__wach.frei })))
+      .toEqual({ anfragen: 2, frei: 1 });
   });
 });
 
@@ -186,7 +197,8 @@ test('zweimal schnell tippen: danach wieder der alte Wert', async ({ page }) => 
     Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'auto' } });
   });
   await page.addInitScript(sprachAttrappe(), 'ok');
-  // Die Attrappe meldet „spricht“, solange eine Ansage läuft; cancel() beendet sie ohne onend (wie Safari).
+  // Die Attrappe meldet „spricht“, solange eine Ansage läuft. cancel() setzt nur speaking zurück; die
+  // abgebrochene erste Ansage meldet ihr onend trotzdem nach 400 ms (so plant es die Attrappe 'ok').
   await page.addInitScript(() => {
     const ss = window.speechSynthesis, alt = ss.speak.bind(ss);
     ss.speak = (u) => { ss.speaking = true; const e = u.onend; u.onend = () => { ss.speaking = false; e && e(); }; alt(u); };
@@ -200,6 +212,76 @@ test('zweimal schnell tippen: danach wieder der alte Wert', async ({ page }) => 
   await expect(knopf).not.toHaveClass(/spricht/, { timeout: 4000 });
   await page.waitForTimeout(2800);
   expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
+});
+
+// Attrappe nach der Spezifikation (Web Speech API), so wie Chrome und Firefox: cancel() bricht die
+// laufende Ansage ab und meldet an ihr onerror mit error 'interrupted'; sie bekommt kein onend.
+// Die zweite Ansage startet nach 50 ms und endet erst, wenn der Test __sprache.beende() ruft.
+// Prüft die Logik der App, nicht echten Ton.
+function sprachAttrappeNachSpezifikation() {
+  window.__sprache = { gesprochen: [], cancel: 0, fehler: [] };
+  class U { constructor(t) { this.text = t; } }
+  window.SpeechSynthesisUtterance = U;
+  let aktuell = null;
+  const ss = {
+    speaking: false, pending: false,
+    getVoices: () => [{ name: 'Anna', lang: 'de-DE' }],
+    cancel() {
+      window.__sprache.cancel++;
+      const u = aktuell; aktuell = null; ss.speaking = false;
+      if (u) setTimeout(() => { window.__sprache.fehler.push({ text: u.text, error: 'interrupted' }); u.onerror && u.onerror({ error: 'interrupted' }); }, 0);
+    },
+    speak(u) {
+      window.__sprache.gesprochen.push({ text: u.text, lang: u.lang });
+      aktuell = u; ss.speaking = true;
+      setTimeout(() => { if (aktuell === u) u.onstart && u.onstart(); }, 50);
+    },
+  };
+  window.__sprache.beende = () => { const u = aktuell; aktuell = null; ss.speaking = false; u && u.onend && u.onend(); };
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: ss });
+}
+
+test('Attrappe nach Spezifikation (cancel meldet „interrupted“): zweimal schnell Vorlesen zeigt keinen Hinweis, der Knopf leuchtet für die zweite Ansage', async ({ page }) => {
+  await page.addInitScript(sprachAttrappeNachSpezifikation);
+  await zurKlassenfrage(page);
+  const knopf = page.locator('#screen-klasse .vorlesen-btn');
+  const hinweis = page.locator('#screen-klasse .vorlese-hinweis');
+  await knopf.click();
+  await expect(knopf).toHaveClass(/spricht/);
+  await knopf.click();
+  // Die erste Ansage ist abgebrochen und hat ihr 'interrupted' gemeldet, die zweite läuft.
+  await expect.poll(() => page.evaluate(() => ({ n: window.__sprache.gesprochen.length, fehler: window.__sprache.fehler.length, cancel: window.__sprache.cancel })))
+    .toEqual({ n: 2, fehler: 1, cancel: 1 });
+  await expect(knopf).toHaveClass(/spricht/);
+  await expect(hinweis).toBeHidden();
+  // Die zweite Ansage endet regulär: Knopf aus, weiter kein Hinweis.
+  await page.evaluate(() => window.__sprache.beende());
+  await expect(knopf).not.toHaveClass(/spricht/);
+  await expect(hinweis).toBeHidden();
+});
+
+// Review Gruppe B (17.12.2026): Ansage an Knopf A, dann eine neue an Knopf B, bevor A fertig ist.
+// Die abgebrochene Ansage A darf ihren Knopf nicht dauerhaft leuchten lassen.
+test('Attrappe nach Spezifikation: neue Ansage an einem anderen Knopf, der erste leuchtet nicht mehr (prüft die App-Logik, nicht den Ton)', async ({ page }) => {
+  await page.addInitScript(sprachAttrappeNachSpezifikation);
+  await zurKlassenfrage(page);
+  const knopfA = page.locator('#screen-klasse .vorlesen-btn');
+  await knopfA.click();
+  await expect(knopfA).toHaveClass(/spricht/);
+  // Klasse wählen und ein Training starten, während A noch vorliest.
+  await page.locator('#screen-klasse .klasse-btn[data-klasse="5"]').click();
+  await expect(page.locator('#screen-home')).toBeVisible();
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); oeffnePM('quadrat'); zeigePMPicker('training'); startePM(); });
+  await page.locator('#erklaer-ueberspringen').click();
+  const knopfB = page.locator('#screen-game .vorlesen-btn');
+  await knopfB.click();
+  await expect.poll(() => page.evaluate(() => ({ n: window.__sprache.gesprochen.length, fehler: window.__sprache.fehler.length })))
+    .toEqual({ n: 2, fehler: 1 });
+  await expect(knopfB).toHaveClass(/spricht/);
+  await expect(knopfA).not.toHaveClass(/spricht/);
+  await page.evaluate(() => window.__sprache.beende());
+  await expect(knopfB).not.toHaveClass(/spricht/);
+  await expect(knopfA).not.toHaveClass(/spricht/);
 });
 
 test('Klasse 5/6-Themen: Vorlesen leuchtet auch dort', async ({ page }) => {

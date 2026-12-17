@@ -42,27 +42,52 @@ test('ohne Antwort: nach der Zeit kommt die Lösung, es zählt als falsch, dann 
   expect(vorher.correct).toBe(0);
 });
 
+// Uhr der Seite anhalten; danach laufen Zeitgeber der App nur noch mit page.clock.runFor().
+async function uhrAnhalten(page) {
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+}
+// Tippt den Knopf mit der richtigen Antwort an (wie das Kind).
+async function richtig(page) {
+  const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+  await page.click('#choice-' + idx);
+}
+
 test('mit Antwort vor Ablauf: nichts wird übersprungen', async ({ page }) => {
-  await vorbereitet(page);
+  await vorbereitet(page); // überspringen nach 3 s
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
-  await page.evaluate(() => selectAnswer(game.q.choices.indexOf(game.q.ans)));
-  // die nächste Aufgabe beantworten wir auch gleich, dann 3,5 s warten
-  await expect.poll(() => page.evaluate(() => game.answered)).toBe(false);
-  await page.evaluate(() => selectAnswer(game.q.choices.indexOf(game.q.ans)));
-  await page.waitForTimeout(2500);
-  expect((await stand(page)).wrong).toBe(0);
+  // Antwort bei 2,7 s: die Rückmeldung (0,6 s) läuft über die 3-s-Marke dieser Aufgabe.
+  await page.clock.runFor(2700);
+  await richtig(page);
+  await page.clock.runFor(600);
+  await expect.poll(() => page.evaluate(() => !game.answered && game.qCount === 1)).toBe(true);
+  await page.clock.runFor(2700);
+  await richtig(page);
+  await page.clock.runFor(600);
+  await expect.poll(() => page.evaluate(() => !game.answered && game.qCount === 2)).toBe(true);
+  // Danach liegt die letzte Antwort 3,5 s zurück (mehr als die 3 s), die dritte Aufgabe steht seit 2,9 s.
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0, correct: 2 });
+  expect(await page.evaluate(() => game.uebersprungen || 0)).toBe(0);
+  // Gegenprobe im selben Lauf: die unbeantwortete dritte Aufgabe wird nach 3 s übersprungen.
+  await page.clock.runFor(200);
+  expect(await stand(page)).toMatchObject({ wrong: 1, correct: 2 });
 });
 
-test('„Aus“: die Aufgabe bleibt stehen wie bisher', async ({ page }) => {
+test('„Aus“: die Aufgabe bleibt stehen wie bisher (auch länger als die größte Stufe, 10 s)', async ({ page }) => {
   await vorbereitet(page, { ueberspringen: 0 });
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
   const q = (await stand(page)).q;
-  await page.waitForTimeout(4000);
+  await page.clock.runFor(11000);
   const s = await stand(page);
   expect(s.wrong).toBe(0);
   expect(s.q).toBe(q);
+  expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount, aktiv: game.active })))
+    .toEqual({ answered: false, qCount: 0, aktiv: true });
 });
 
 test('Eintippen: auch hier wird übersprungen, das Feld zeigt falsch', async ({ page }) => {

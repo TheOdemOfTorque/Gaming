@@ -36,6 +36,13 @@ async function starte(page) {
 
 const frageText = (page) => page.locator('#question-text');
 
+// Uhr der Seite anhalten; danach laufen Zeitgeber der App nur noch mit page.clock.runFor().
+// So lässt sich der Zeitpunkt des Verdeckens auf die Millisekunde prüfen, unabhängig von der Last.
+async function uhrAnhalten(page) {
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+}
+
 test('Im Blitz-Dialog gibt es „Aufgabe verdecken“, voreingestellt sind 1 s', async ({ page }) => {
   await oeffneBlitz(page);
   const leiste = page.locator('#blitz-verdecken-toggle');
@@ -54,19 +61,30 @@ test('Die Wahl bleibt gespeichert', async ({ page }) => {
 test('Mit 0,5 s: Aufgabe erst sichtbar, dann verdeckt, Antworten geht weiter', async ({ page }) => {
   await oeffneBlitz(page);
   await page.click('#blitz-verdecken-toggle button[data-ms="500"]');
+  await uhrAnhalten(page);
   await starte(page);
   const display = await page.evaluate(() => game.q.display);
   await expect(frageText(page)).toHaveText(display);
-  await expect(frageText(page)).toHaveClass(/verdeckt/, { timeout: 2000 });
+  await expect(frageText(page)).not.toHaveClass(/verdeckt/);
+  await page.clock.runFor(499);
+  await expect(frageText(page)).toHaveText(display);
+  await page.clock.runFor(1);
+  await expect(frageText(page)).toHaveClass(/verdeckt/);
   await expect(frageText(page)).not.toContainText(display);
   // Richtige Antwort per Knopf zählt
   const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
   await page.click('#choice-' + idx);
   await expect.poll(() => page.evaluate(() => game.correct)).toBe(1);
-  // Die nächste Aufgabe ist wieder erst sichtbar
+  // Die nächste Aufgabe (nach 0,6 s Rückmeldung) ist wieder erst sichtbar, verdeckt nach 0,5 s
+  await page.clock.runFor(600);
   await expect.poll(() => page.evaluate(() => !game.answered && game.qCount === 1)).toBe(true);
+  const naechste = await page.evaluate(() => game.q.display);
+  await expect(frageText(page)).toHaveText(naechste);
   await expect(frageText(page)).not.toHaveClass(/verdeckt/);
-  await expect(frageText(page)).toHaveClass(/verdeckt/, { timeout: 2000 });
+  await page.clock.runFor(499);
+  await expect(frageText(page)).not.toHaveClass(/verdeckt/);
+  await page.clock.runFor(1);
+  await expect(frageText(page)).toHaveClass(/verdeckt/);
 });
 
 test('Falsche Antwort auf eine verdeckte Aufgabe zeigt die ganze Lösung', async ({ page }) => {
@@ -126,11 +144,17 @@ async function mitKlasse(page, klasse) {
 
 test('Ohne eigene Wahl: Einmaleins-Blitz verdeckt nach 1 s', async ({ page }) => {
   await oeffneBlitz(page);
+  expect(await page.evaluate(() => state.blitzConfig.verdecken)).toBeNull(); // keine eigene Wahl
+  await expect(page.locator('#blitz-verdecken-toggle button.active-blitz')).toHaveAttribute('data-ms', '1000');
+  await uhrAnhalten(page);
   await starte(page);
   const display = await page.evaluate(() => game.q.display);
-  await page.waitForTimeout(500);
   await expect(frageText(page)).toHaveText(display);
-  await expect(frageText(page)).toHaveClass(/verdeckt/, { timeout: 1500 });
+  await page.clock.runFor(999);
+  await expect(frageText(page)).toHaveText(display);
+  await expect(frageText(page)).not.toHaveClass(/verdeckt/);
+  await page.clock.runFor(1);
+  await expect(frageText(page)).toHaveClass(/verdeckt/);
 });
 
 test('Klasse 1: Plus-Blitz hat die Leiste, voreingestellt 2 s, und verdeckt danach', async ({ page }) => {

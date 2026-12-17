@@ -119,10 +119,16 @@ test.describe('Knobelwerkstatt', () => {
   });
 
   test('Tipp zeigt eine Rueckmeldung an, die nicht sofort wieder verschwindet', async ({ page }) => {
+    await page.clock.install();
     await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1');
     await expect(page.locator('#board.mauer')).toBeVisible();
+    const text = 'Tipp: Das Feld ist jetzt verraten. Jeder Tipp senkt die XP.';
     await page.locator('#t-hint').click();
-    await expect(page.locator('#status')).toContainText('Tipp');
+    await expect(page.locator('#status')).toHaveText(text);
+    // 5 s Seitenzeit vorspulen (Zeitgeber und Animationsbilder): der Text steht noch.
+    await page.clock.runFor(5000);
+    await expect(page.locator('#status')).toHaveText(text);
+    await expect(page.locator('#status')).toBeVisible();
   });
 
   for (const vp of [{ name: 'iPhone', width: 390, height: 844 }, { name: 'Desktop', width: 1280, height: 800 }]) {
