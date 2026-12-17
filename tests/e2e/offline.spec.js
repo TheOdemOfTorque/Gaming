@@ -3,7 +3,7 @@
 // Netz nur localhost: alles andere wird abgebrochen, mp bleibt aus (defaultState).
 const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
-const { profilFuer } = require('./helfer/start');
+const { profilFuer, aktuellesSchuljahr, heuteDerSeite } = require('./helfer/start');
 
 test.use({ serviceWorkers: 'allow' });
 // Nur Chromium: Firefox hängt mit aktivem SW (siehe refactoring-smoke.spec.js), WebKit
@@ -24,9 +24,11 @@ test.beforeEach(async ({ context }) => {
 
 async function seed(page, over, base = '') {
   await page.goto(base + '/1x1-trainer/');
+  // Datum aus der Seite: Vorbedingung (heute gespielt, laufendes Schuljahr) und App sehen denselben Tag
+  const heute = await heuteDerSeite(page);
   const s = Object.assign(migrateState(defaultState()), {
-    name: 'TestKind', profil: profilFuer(), streak: 5, stars: 2, gameSecondsLeft: 0,
-    lastRoundDate: new Date().toDateString(), lastPlayDate: new Date().toDateString(),
+    name: 'TestKind', profil: profilFuer(5, aktuellesSchuljahr(heute)), streak: 5, stars: 2, gameSecondsLeft: 0,
+    lastRoundDate: heute.toDateString(), lastPlayDate: heute.toDateString(),
     changelogSeenVersion: '9.9',
   }, over);
   expect(s.mp.enabled).toBe(false);

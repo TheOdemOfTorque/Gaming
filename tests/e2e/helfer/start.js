@@ -62,9 +62,23 @@ async function zuSpiel(page, spiel) {
 
 // Profil-Teil für Spielstände, die eine Spec direkt in localStorage schreibt.
 // Ohne Angabe gilt das laufende Schuljahr, damit keine Wechselfrage aufspringt.
+// Achtung: der Standardwert nimmt die Uhr von Node. Steuert die Spec die Uhr der Seite (page.clock)
+// oder läuft sie über den 1. August, sieht die App ein anderes Datum; dann profilDerSeite nutzen.
 function aktuellesSchuljahr(d = new Date()) { return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; }
 function profilFuer(klasse = 5, schuljahr = aktuellesSchuljahr()) {
   return { klasse, schuljahr, gefragtSchuljahr: schuljahr, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 
-module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr };
+// Heutiges Datum, wie die App es sieht (Uhr der Seite, auch mit page.clock). Gibt ein Datum in Node
+// zurück (gleicher Kalendertag, 12 Uhr), passend für toDateString() und aktuellesSchuljahr().
+// Die Seite muss geladen sein. So sehen Vorbedingung und App denselben Tag, auch um Mitternacht.
+async function heuteDerSeite(page) {
+  const [j, m, t] = await page.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth(), d.getDate()]; });
+  return new Date(j, m, t, 12);
+}
+async function profilDerSeite(page, klasse = 5) {
+  return profilFuer(klasse, aktuellesSchuljahr(await heuteDerSeite(page)));
+}
+
+module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr,
+  heuteDerSeite, profilDerSeite };
