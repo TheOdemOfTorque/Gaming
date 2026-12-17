@@ -7,8 +7,10 @@
 // - Farbverläufe (linear-/radial-gradient): jeder Farbstopp wird einzeln geprüft und der
 //   ungünstigste zählt.
 // Nicht messbar sind Hintergrundbilder (url(...)), Elemente, die ganz durchsichtig sind, und
-// Text nur aus Emoji (seine Farbe stammt aus der Glyphe, nicht aus color); sie werden mit
-// Grund als übersprungen gemeldet, nicht still ausgelassen.
+// Text nur aus Emoji (seine Farbe stammt aus der Glyphe, nicht aus color), außerdem Text,
+// an dem selbst oder an einem Vorfahren gerade eine Animation oder ein Übergang Deckkraft oder
+// Farben ändert (z. B. pulse an #invader-timer.warning): der Messwert hinge sonst vom
+// Zeitpunkt ab. Alle werden mit Grund als übersprungen gemeldet, nicht still ausgelassen.
 // Grenzen: Geschwister, die per position darunter liegen (z. B. #hintergrund-bild), und
 // Textschatten fließen nicht ein; für html und body zählt nur die Hintergrundfarbe.
 
@@ -45,8 +47,27 @@ function kontrastWerkzeug() {
     return o * (fg ? fg[3] : 1);
   }
 
+  // Läuft an el oder einem Vorfahren eine Animation, die Deckkraft oder Farben ändert?
+  const ANIMIERT = /^(opacity|color|backgroundColor|backgroundImage|background|filter)$/;
+  function animiertAn(el) {
+    if (typeof el.getAnimations !== 'function') return null;
+    for (let p = el; p; p = p.parentElement) {
+      for (const a of p.getAnimations()) {
+        // Übergänge (transition) enden von selbst; auf sie wartet pruefeKontrast vor der Messung.
+        if (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition) continue;
+        if (a.playState !== 'running' || !a.effect || typeof a.effect.getKeyframes !== 'function') continue;
+        if (a.effect.getKeyframes().some((k) => Object.keys(k).some((x) => ANIMIERT.test(x)))) {
+          return `${name(p)} (${a.animationName || 'Animation'})`;
+        }
+      }
+    }
+    return null;
+  }
+
   // Ergebnis: { kontrast, deckkraft } oder { uebersprungen: Grund }.
   function messe(el) {
+    const anim = animiertAn(el);
+    if (anim) return { uebersprungen: `Animation von Deckkraft oder Farbe an ${anim}` };
     const fg = parse(getComputedStyle(el).color);
     if (!fg) return { uebersprungen: 'Schriftfarbe nicht lesbar: ' + getComputedStyle(el).color };
     const kette = [];
@@ -106,7 +127,7 @@ function kontrastWerkzeug() {
       const m = messe(el);
       if (m.uebersprungen) { uebersprungen.push(`${name(el)} „${text}“: ${m.uebersprungen}`); continue; }
       geprueft++;
-      if (m.kontrast < mindest) fehler.push(`${name(el)} „${text}“ ${m.kontrast.toFixed(1)}`);
+      if (m.kontrast < mindest) fehler.push(`${name(el)} „${text}“ ${m.kontrast.toFixed(2)}`);
     }
     return { fehler, uebersprungen, geprueft };
   }
@@ -119,4 +140,14 @@ async function bildKontrastBereit(page) {
   await page.evaluate(kontrastWerkzeug);
 }
 
-module.exports = { kontrastWerkzeug, bildKontrastBereit };
+// Wartet, bis laufende CSS-Übergänge (z. B. Hintergrundfarbe eines gerade gewählten Knopfs)
+// fertig sind, und prüft dann alle Texte unter wurzel. Ergebnis wie pruefeBereich.
+async function pruefeKontrast(page, wurzel, mindest) {
+  await bildKontrastBereit(page);
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => typeof CSSTransition !== 'undefined' && a instanceof CSSTransition)
+    .map((a) => a.finished.catch(() => {}))));
+  return page.evaluate(({ wurzel, mindest }) => window.__bildKontrast.pruefeBereich(wurzel, mindest), { wurzel, mindest });
+}
+
+module.exports = { kontrastWerkzeug, bildKontrastBereit, pruefeKontrast };
