@@ -312,14 +312,30 @@ test.describe('Brüche', () => {
     expect(Object.keys((await lies(page, 'henry_einmaleins')).pm.brueche.stats).length).toBeGreaterThan(0);
   });
 
-  test('Vorlesen spricht Brüche als Wörter', async ({ page }) => {
-    await page.evaluate(() => { window.__gesprochen = []; window.vorlesen = (t) => window.__gesprochen.push(t); });
+  // Die Umwandlung einzelner Texte (z. B. „2/3 = □/12“ → „2 Drittel gleich wie viel Zwölftel“) prüft
+  // der Unit-Test „vorlesText mit Brüchen“. Hier geht es um den Weg des Kindes: echte Aufgabe,
+  // Tipp auf den Lautsprecher-Knopf, gesprochen wird die angezeigte Aufgabe in Worten.
+  test('Vorlesen-Knopf spricht die angezeigte Bruchaufgabe in Worten', async ({ page }) => {
+    // Sprachausgabe des Browsers durch eine Attrappe ersetzen, die den Text mitschreibt.
+    await page.evaluate(() => {
+      window.__gesprochen = [];
+      const attrappe = { speaking: false, pending: false, cancel() {}, getVoices: () => [],
+        speak(u) { window.__gesprochen.push(u.text); if (u.onstart) u.onstart(); if (u.onend) u.onend(); } };
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => attrappe });
+      if (typeof window.SpeechSynthesisUtterance === 'undefined') window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    });
     await oeffneBereich(page, 'brueche');
     await page.locator('#screen-pm .mode-card.pm-training').click();
     await page.locator('#pm-start').click();
     await warteAufFrage(page);
-    await page.evaluate(() => { game.q = Object.assign({}, game.q, { display: '2/3 = □/12' }); frageVorlesen(); });
-    expect(await page.evaluate(() => window.__gesprochen)).toEqual(['2 Drittel gleich wie viel Zwölftel']);
+    const angezeigt = await page.evaluate(() => game.q.display);
+    expect(angezeigt).toMatch(/\d+\/\d+/);
+    await page.locator('#frage-vorlesen').click();
+    const gesprochen = await page.evaluate(() => window.__gesprochen);
+    expect(gesprochen).toEqual([await page.evaluate((d) => UnterstufeLogic.vorlesText(d), angezeigt)]);
+    // in Worten: kein Schrägstrich, kein Kästchen, aber ein Bruchwort (Halb/Halbe oder …tel)
+    expect(gesprochen[0]).not.toMatch(/[\/□]/);
+    expect(gesprochen[0]).toMatch(/Halb|tel\b/);
   });
 
   test('Marathon mit Bruch übersteht das Neuladen', async ({ page }) => {
@@ -405,13 +421,17 @@ test.describe('Lange Aufgaben passen in die Karte', () => {
       await page.locator('#screen-pm .mode-card.pm-marathon').click();
       await page.locator('#pm-start').click();
       await warteAufFrage(page);
-      const zuBreit = await page.evaluate(() => {
+      const { fehler: zuBreit, pakete } = await page.evaluate(() => {
         const qt = document.getElementById('question-text');
         const fehler = [];
+        let pakete = 0;
+        // Fester Zufallsstrom (mulberry32 aus logic.js): jeder Lauf prüft dieselben Aufgaben.
+        const rng = mulberry32(20261217);
         UnterstufeLogic.BEREICHE.forEach((b) => UnterstufeLogic.PAKETE_JE_BEREICH[b].forEach((p) => {
+          pakete++;
           let laengste = null;
           for (let i = 0; i < 300; i++) {
-            const q = UnterstufeLogic.erzeugeAufgabe(b, p);
+            const q = UnterstufeLogic.erzeugeAufgabe(b, p, rng);
             if (!laengste || q.display.length > laengste.display.length) laengste = q;
           }
           const q = Object.assign({}, laengste, { display: laengste.luecke ? laengste.display.replace('_', '□') : laengste.display });
@@ -420,8 +440,10 @@ test.describe('Lange Aufgaben passen in die Karte', () => {
           qt.innerHTML = UnterstufeLogic.bruchHtml(loesungsText(q)); qt.classList.add('loesung'); passeAufgabeEin(qt);
           if (qt.scrollWidth > qt.clientWidth + 1) fehler.push('Lösung ' + loesungsText(q));
         }));
-        return fehler;
+        return { fehler, pakete };
       });
+      expect(pakete).toBe(await page.evaluate(() => UnterstufeLogic.BEREICHE.reduce((n, b) => n + UnterstufeLogic.PAKETE_JE_BEREICH[b].length, 0)));
+      expect(pakete).toBeGreaterThan(10);
       expect(zuBreit).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });

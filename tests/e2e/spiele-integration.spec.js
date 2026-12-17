@@ -32,15 +32,25 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   });
 
-  test('Knobelwerkstatt schaltet nach einer echten Runde (endGame) ohne Reload frei', async ({ page }) => {
+  test('Knobelwerkstatt schaltet nach einer echten Trainingsrunde ohne Reload frei', async ({ page }) => {
     await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
     const card = page.locator('.game-card[data-game="knobel"]');
     await expect(card).toBeDisabled();
-    await page.evaluate(() => {
-      game.active = true; game.mode = 'training'; game.correct = 1; game.wrong = 0;
-      endGame('complete');
-      showScreen('home');
-    });
+    // Plus-Training über die Oberfläche bis zum Ergebnis durchspielen (10 Aufgaben)
+    await page.locator('#kachel-plus').click();
+    const erkl = page.locator('#erklaer-modal');
+    if (await erkl.isVisible({ timeout: 1500 }).catch(() => false)) await page.locator('#erklaer-ueberspringen').click();
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    for (let i = 0; i < 10; i++) {
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+      const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+      await page.locator('#choice-' + idx).click();
+    }
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+    await page.locator('#screen-results .zurueck-oben').click();
+    await page.evaluate(() => showScreen('home'));
     await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
     await expect(card).toBeEnabled();
     await page.evaluate(() => openGame('knobel'));
@@ -770,11 +780,26 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(frame.locator('#tut-box')).toBeHidden();
   });
 
-  test('Space Invader bleibt unverändert spielbar (Regression)', async ({ page }) => {
+  test('Space Invader spielbar: Figur fährt und schießt, Stern-Zeit läuft, ✕ führt zur Spiele-Seite', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
     await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
-    await expect(page.locator('#invader-timer')).toContainText('⏱');
+    expect(await page.evaluate(() => [invState, enemies.length > 0])).toEqual(['playing', true]);
+    // Pfeiltaste rechts halten: die Figur fährt nach rechts
+    const x0 = await page.evaluate(() => player.x);
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(() => page.evaluate(() => player.x)).toBeGreaterThan(x0);
+    await page.keyboard.up('ArrowRight');
+    // Leertaste: ein Schuss fliegt
+    await page.keyboard.down('Space');
+    await expect.poll(() => page.evaluate(() => pBullets.length)).toBeGreaterThan(0);
+    await page.keyboard.up('Space');
+    // Stern-Zeit läuft sichtbar herunter (Start 10:00)
+    await expect(page.locator('#invader-timer')).not.toHaveText('⏱ 10:00', { timeout: 5000 });
+    await expect(page.locator('#invader-timer')).toHaveText(/^⏱ 9:\d\d$/);
+    await page.locator('#invader-exit-btn').click();
+    await expect(page.locator('#screen-spiele')).toHaveClass(/active/);
+    expect(await page.evaluate(() => invState)).toBe('menu');
   });
 
   // Gleiche Regel wie Lumo (Marco 30.10.2026): bei Space Invader hält jetzt auch die Pause die Zeit an.
