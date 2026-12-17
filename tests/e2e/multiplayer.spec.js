@@ -265,6 +265,9 @@ test.describe('Direkte Challenges', () => {
 
     // Gegenstück: eine zweite App ohne Netz nimmt ein Duell mit demselben Seed und derselben
     // Reihen-Einstellung an. Mit dem Seed des Duells beginnen beide mit derselben Aufgabe.
+    // Danach ein Duell mit seed + 1 bei gleichem Datum: Säte die App aus dem Datum oder einer
+    // Konstante, begänne es gleich. 20260101 und 20260102 beginnen mit Bens Einstellungen
+    // verschieden (deterministisch, gemockt auf dem Mini geprüft).
     const spiegel = await browser.newContext({ baseURL, serviceWorkers: 'block' });
     try {
       const sp = await spiegel.newPage();
@@ -274,6 +277,12 @@ test.describe('Direkte Challenges', () => {
       await sp.evaluate(([s, d, cfg]) => mpAcceptChallenge('gegenstueck', s, d, 300, cfg), [seed, today, reihenConfig]);
       await sp.locator('#screen-game.active').waitFor({ timeout: 8000 });
       expect(await ersteAufgabe(sp)).toEqual(echt);
+      // Runde ablaufen lassen (Restzeit eine Sekunde), dann das Duell mit anderem Seed.
+      await sp.evaluate(() => { game.timeLeft = 1; });
+      await expect.poll(() => sp.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
+      await sp.evaluate(([s, d, cfg]) => mpAcceptChallenge('gegenstueck-2', s, d, 300, cfg), [seed + 1, today, reihenConfig]);
+      await expect.poll(() => sp.evaluate(() => game.active && state.mp._activeChallengeId)).toBe('gegenstueck-2');
+      expect(await ersteAufgabe(sp)).not.toEqual(echt);
     } finally {
       await spiegel.close();
     }

@@ -134,7 +134,8 @@ test.describe('Issue #20 — Rangliste-Race', () => {
     await blitzBisZumEnde(page);
 
     await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
-    expect(ablauf).toEqual(['upload-start', 'upload-ende', 'rangliste']);
+    // mpShowLeaderboard zeigt den Bildschirm vor dem Abruf; der Route-Handler läuft danach.
+    await expect.poll(() => ablauf).toEqual(['upload-start', 'upload-ende', 'rangliste']);
   });
 
   test('Rangliste öffnet sich auch bei fehlgeschlagenem Runden-Upload, die Runde wartet', async ({ page }) => {
@@ -150,7 +151,8 @@ test.describe('Issue #20 — Rangliste-Race', () => {
     await blitzBisZumEnde(page);
 
     await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
-    expect(ablauf).toEqual(['upload', 'rangliste']);
+    // mpShowLeaderboard zeigt den Bildschirm vor dem Abruf; der Route-Handler läuft danach.
+    await expect.poll(() => ablauf).toEqual(['upload', 'rangliste']);
     // Der fehlgeschlagene Upload liegt zum späteren Nachsenden bereit.
     expect(await page.evaluate(() => state.mp.pendingUploads.map(u => [u.type, u.payload.bereich])))
       .toEqual([['blitz-runden', 'einmaleins']]);

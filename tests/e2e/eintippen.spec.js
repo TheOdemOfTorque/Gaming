@@ -517,18 +517,22 @@ test.describe('F6a Duell-Starts', () => {
     await gruppeEinrichten(page, null);
     // Vor jedem Annehmen eine eigene Blitz-Runde: Sie zieht einen neuen Zufalls-Seed. Nutzte das
     // Duell nicht seinen eigenen Seed, begänne es mit der Aufgabe aus dieser Zufallsfolge.
+    // Das dritte Duell hat einen anderen Seed bei gleichem Datum: Säte die App aus dem Datum oder
+    // einer Konstante, begänne es wie die ersten beiden. 7654321 und 7654322 beginnen mit diesen
+    // Einstellungen verschieden (deterministisch, im Lauf geprüft).
     const ersteAufgaben = [];
-    for (let i = 0; i < 2; i++) {
+    for (const seed of [7654321, 7654321, 7654322]) {
       await page.evaluate(() => startBlitz());
       await expect.poll(() => page.evaluate(() => game.active && game.mode === 'blitz')).toBe(true);
       await blitzAblaufen(page);
-      await page.evaluate(() => mpAcceptChallenge('mock-duell', 7654321, '2026-01-01', 5, null));
+      await page.evaluate((s) => mpAcceptChallenge('mock-duell', s, '2026-01-01', 5, null), seed);
       await expect.poll(() => page.evaluate(() => game.active && state.mp._activeChallengeId)).toBe('mock-duell');
       ersteAufgaben.push(await ersteAufgabe(page));
-      expect(await page.evaluate(() => state.mp.lastSeed)).toBe(7654321);
+      expect(await page.evaluate(() => state.mp.lastSeed)).toBe(seed);
       await blitzAblaufen(page);
     }
     expect(ersteAufgaben[1]).toEqual(ersteAufgaben[0]);
+    expect(ersteAufgaben[2]).not.toEqual(ersteAufgaben[0]);
   });
 
   test('F6a: mpPickAndChallenge fokussiert das Hilfsfeld auch synchron, wenn der Seed schon bekannt ist (kein Netz, nur Timer)', async ({ page }) => {

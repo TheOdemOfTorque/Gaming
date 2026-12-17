@@ -90,12 +90,15 @@ beforeAll(async () => {
 // über den Admin-Endpunkt löschen (DELETE /api/admin/group/<code>, Admin-PIN der Gruppe).
 afterAll(async () => {
   if (!PROD) return;
+  // Erst alle löschen, dann prüfen: ein Fehlschlag lässt die übrigen Gruppen nicht stehen.
+  const ergebnisse = [];
   for (const g of angelegteGruppen) {
     const res = await fetch(`${API}/api/admin/group/${g.code}`, {
       method: 'DELETE', headers: { 'X-Admin-Pin': g.adminPinHash },
-    });
-    expect(res.status).toBe(200);
+    }).catch(e => ({ status: String(e) }));
+    ergebnisse.push([g.code, res.status]);
   }
+  expect(ergebnisse).toEqual(angelegteGruppen.map(g => [g.code, 200]));
 }, 15000);
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
