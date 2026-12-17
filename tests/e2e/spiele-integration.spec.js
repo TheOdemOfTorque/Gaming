@@ -238,7 +238,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-frame')).toHaveAttribute('src', 'about:blank');
   });
 
-  test('✕ während des Stern-Zeit-Dialogs: Fallback verfällt, ein sofort neu geöffnetes Lumo bleibt offen', async ({ page }) => {
+  test('Altes Lumo ohne Zeitende-Meldung: ✕ nach Zeitablauf, der Fallback verfällt und ein sofort neu geöffnetes Lumo bleibt offen', async ({ page }) => {
     // Zuerst ein altes Lumo ohne Bestätigung: nur dann läuft der Fallback noch, wenn das Kind ✕ tippt.
     // Ein aktuelles Lumo meldet sofort jnr:zeitende, und der Trainer löscht den Fallback schon dabei.
     let altesLumo = true;
