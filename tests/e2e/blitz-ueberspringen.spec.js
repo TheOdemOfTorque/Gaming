@@ -6,6 +6,7 @@
  */
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
+const { ohneNull } = require('./helfer/ohne-null');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ status: 501, contentType: 'application/json',
@@ -119,8 +120,9 @@ test('nur übersprungene Aufgaben: die Runde zählt nicht als gespielt (#50)', a
 
 test('Eintippen: wer gerade tippt, wird nicht abgeschnitten (jede Eingabe startet die Zeit neu)', async ({ page }) => {
   await vorbereitet(page, { inputMode: 'type' });
-  // Nur die 10er-Reihe mal: jedes Ergebnis hat zwei oder drei Stellen, eine Ziffer ist also
-  // noch keine fertige Antwort (sonst schickt die App sie sofort ab).
+  // Nur die 10er-Reihe mal, ohne die 0 aus #48 (helfer/ohne-null.js): jedes Ergebnis hat zwei oder
+  // drei Stellen, eine Ziffer ist also noch keine fertige Antwort (sonst schickt die App sie sofort ab).
+  await ohneNull(page);
   await page.evaluate(() => { state.settings.rechenart = 'mult'; state.blitzConfig = { ...state.blitzConfig, alleReihen: false, reihen: [10], rechenart: 'mult' }; startBlitz(); });
   await laeuft(page);
   const inp = page.locator('#type-answer-input');
