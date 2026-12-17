@@ -47,6 +47,8 @@ async function api(method, path, body, token) {
 let groupCode;
 let adminPinHash;
 let p1Token, p2Token;
+// Alle in diesem Lauf angelegten Gruppen mit Admin-PIN-Hash; afterAll löscht sie samt Spielern.
+const angelegteGruppen = [];
 
 beforeAll(async () => {
   if (!PROD) return;
@@ -62,6 +64,7 @@ beforeAll(async () => {
   });
   expect(r.status).toBe(200);
   expect(r.body.code).toBe(groupCode);
+  angelegteGruppen.push({ code: groupCode, adminPinHash });
 
   // Spieler 1 beitreten
   const j1 = await api('POST', '/api/players/join', {
@@ -81,6 +84,18 @@ beforeAll(async () => {
   });
   expect(j2.status).toBe(200);
   p2Token = j2.body.token;
+}, 15000);
+
+// Aufräumen auf dem echten Server: jede angelegte Gruppe samt Spielern, Runden und Duellen
+// über den Admin-Endpunkt löschen (DELETE /api/admin/group/<code>, Admin-PIN der Gruppe).
+afterAll(async () => {
+  if (!PROD) return;
+  for (const g of angelegteGruppen) {
+    const res = await fetch(`${API}/api/admin/group/${g.code}`, {
+      method: 'DELETE', headers: { 'X-Admin-Pin': g.adminPinHash },
+    });
+    expect(res.status).toBe(200);
+  }
 }, 15000);
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -173,8 +188,8 @@ beschreibe('Score-Einreichung und Rangliste', () => {
     const today = new Date().toISOString().split('T')[0];
     const r = await api('GET', `/api/leaderboard/${groupCode}?date=${today}`);
     expect(r.status).toBe(200);
-    // könnte schon Einträge von anderen Tests haben — nur Format prüfen
-    expect(Array.isArray(r.body.entries)).toBe(true);
+    // Die Gruppe ist in diesem Lauf neu angelegt, noch hat niemand einen Score gemeldet.
+    expect(r.body.entries).toEqual([]);
   });
 
   test('Score einreichen → erscheint in Rangliste', async () => {
@@ -245,12 +260,14 @@ beschreibe('Score-Einreichung und Rangliste', () => {
 
   test('Rangliste anderer Gruppe isoliert — keine Kreuzung', async () => {
     const otherCode = randomCode();
-    await api('POST', '/api/groups', {
+    const andere = await api('POST', '/api/groups', {
       name: 'Andere Gruppe',
       groupCode: otherCode,
       adminPinHash: sha256hex('1111'),
       masterPinHash: sha256hex(process.env.MP_MASTER_PIN || ''),
     });
+    expect(andere.status).toBe(200);
+    angelegteGruppen.push({ code: otherCode, adminPinHash: sha256hex('1111') });
     const lb = await api('GET', `/api/leaderboard/${otherCode}`);
     expect(lb.body.entries).toHaveLength(0);
   });
