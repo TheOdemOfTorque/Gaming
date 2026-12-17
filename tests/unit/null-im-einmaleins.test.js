@@ -75,3 +75,8 @@ test('Die 0 zählt nicht für „gemeistert“', () => {
 test('Eintippen: „0“ wird bei Ergebnis 0 sofort abgeschickt', () => {
   expect(L.sollAutoAbsenden('0', 0)).toBe(true);
 });
+
+test('Eine beantwortete ×0-Aufgabe macht die Reihe „geübt“, zählt aber nicht als sicher', () => {
+  const stats = { 7: { 0: { correct: 6, wrong: 0, consecutiveCorrect: 6 } } };
+  expect(L.reiheFortschritt(stats, klein, 7)).toEqual({ sicher: 0, gesamt: 10, gemeistert: false, geuebt: true });
+});

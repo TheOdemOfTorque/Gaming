@@ -1228,6 +1228,9 @@ var SICHER_AB = 6;
 function reiheFortschritt(questionStats, settings, reihe) {
   const gesamt = getMaxFactor(settings, reihe);
   let sicher = 0, geuebt = false;
+  // Auch eine beantwortete ×0-Aufgabe (#48) macht die Reihe „geübt“; für „sicher“ zählt sie nicht.
+  const nullStat = questionStats && questionStats[reihe] && questionStats[reihe][0];
+  if (nullStat && (nullStat.correct || 0) + (nullStat.wrong || 0) > 0) geuebt = true;
   for (let f = 1; f <= gesamt; f++) {
     const qs = questionStats && questionStats[reihe] && questionStats[reihe][f];
     if (!qs) continue;
