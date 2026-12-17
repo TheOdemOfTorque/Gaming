@@ -67,4 +67,16 @@ function profilFuer(klasse = 5, schuljahr = aktuellesSchuljahr()) {
   return { klasse, schuljahr, gefragtSchuljahr: schuljahr, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 
-module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr };
+// Datum und Profil aus der Uhr der Seite (z. B. nach page.clock.setFixedTime), nicht aus der
+// Uhr des Testprozesses. Die Seite muss geladen sein.
+async function heuteDerSeite(page) {
+  return page.evaluate(() => new Date().toDateString());
+}
+async function profilDerSeite(page, klasse = 5) {
+  return page.evaluate((klasse) => {
+    const sj = ProfilLogic.schuljahrVon(new Date());
+    return { klasse, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
+  }, klasse);
+}
+
+module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr, heuteDerSeite, profilDerSeite };
