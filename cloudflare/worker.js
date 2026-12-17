@@ -110,6 +110,7 @@ const SPERR_REGELN = {
   masterGlobal: { max: 5, fenster: 3600 }, // Master-PIN bleibt über alle Adressen streng
   ip:     { max: 20, fenster: 900 },
 };
+const LAENGSTES_FENSTER = Math.max(...Object.values(SPERR_REGELN).map(r => r.fenster));
 function adresse(request) {
   return request.headers.get('CF-Connecting-IP') || 'unbekannt';
 }
@@ -120,6 +121,10 @@ function sperrFehler(sekunden) {
 // oder über der Grenze ist. Liefert die Stände für fehlversuch().
 async function versuch(env, zaehler) {
   const t = now();
+  // Zeilen, deren längstes Fenster abgelaufen und die nicht gesperrt sind, wirken nicht mehr:
+  // weg damit, sie enthalten Internet-Adressen (Befund 5 der Hilfeseite, Marco, 16.12.2026).
+  await env.DB.prepare('DELETE FROM fehlversuche WHERE gesperrt_bis <= ?1 AND seit <= ?1 - ?2')
+    .bind(t, LAENGSTES_FENSTER).run();
   const staende = [];
   for (const { k, regel } of zaehler) {
     const z = await env.DB.prepare(

@@ -148,3 +148,36 @@ describe('je Adresse', () => {
     expect((await login('pin-ok', 'Ben', ip(9))).status).toBe(429);
   });
 });
+
+// Befund 5 der Hilfeseite (Marco, 16.12.2026): Zähler mit Internet-Adressen nicht ewig aufheben.
+// Eine Zeile, deren längstes Fenster (1 Stunde) abgelaufen und die nicht gesperrt ist, wirkt
+// nicht mehr und wird beim nächsten Versuch gelöscht.
+describe('Aufräumen alter Zähler', () => {
+  const adressen = () => db.prepare('SELECT schluessel FROM fehlversuche').all()
+    .map(z => z.schluessel).filter(k => k.includes('203.0.113.1'));
+
+  test('nach mehr als einer Stunde sind die Zeilen mit der alten Adresse weg', async () => {
+    await login('falsch');
+    await login('pin-ok');
+    expect(adressen().length).toBeGreaterThan(0);
+    minuten(61);
+    await login('falsch', 'Ben', ip(2));
+    expect(adressen()).toEqual([]);
+  });
+
+  test('innerhalb der Stunde bleiben sie, die Zählung stimmt weiter', async () => {
+    for (let i = 0; i < 4; i++) await login('falsch');
+    minuten(10);
+    await login('falsch', 'Ben', ip(2));
+    expect(adressen().length).toBeGreaterThan(0);
+    expect((await login('falsch')).status).toBe(401); // der fünfte: noch 401, danach gesperrt
+    expect((await login('pin-ok')).status).toBe(429);
+  });
+
+  test('eine laufende Sperre wird nicht weggeräumt', async () => {
+    for (let i = 0; i < 5; i++) await gruppe('falsch', 'NEU-0001');
+    minuten(59);
+    await login('falsch', 'Ben', ip(2));
+    expect((await gruppe('master-ok', 'NEU-0002')).status).toBe(429);
+  });
+});
