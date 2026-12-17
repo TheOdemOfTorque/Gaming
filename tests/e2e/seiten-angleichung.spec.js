@@ -95,14 +95,28 @@ test.describe('Einstellungen', () => {
 });
 
 test.describe('Ergebnis', () => {
-  test('zeigt groß „8 von 10“ und die XP', async ({ page }) => {
+  test('nach einer echten Plus-Trainingsrunde (8 richtig, 2 falsch): groß „8 von 10“ und die XP', async ({ page }) => {
     await stand(page);
-    await page.evaluate(() => {
-      showScreen('results');
-      zeigeErgebnisKopf({ richtig: 8, gesamt: 10, xp: 46 });
-    });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+    const xpVorher = await page.evaluate(() => state.xp);
+    await page.locator('#kachel-plus').click();
+    const erkl = page.locator('#erklaer-modal');
+    if (await erkl.isVisible({ timeout: 1500 }).catch(() => false)) await page.locator('#erklaer-ueberspringen').click();
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    // Antworten 3 und 7 falsch, die übrigen richtig
+    for (let i = 0; i < 10; i++) {
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+      const richtig = i !== 2 && i !== 6;
+      const idx = await page.evaluate((r) => (r ? game.q.choices.indexOf(game.q.ans) : game.q.choices.findIndex((c) => c !== game.q.ans)), richtig);
+      await page.locator('#choice-' + idx).click();
+    }
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#results-zahl')).toHaveText('8 von 10');
-    await expect(page.locator('#xp-gained')).toHaveText('+46 XP');
+    expect(await page.locator('#results-zahl').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(48);
+    const xpNachher = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).xp);
+    expect(xpNachher).toBeGreaterThan(xpVorher);
+    await expect(page.locator('#xp-gained')).toHaveText(`+${xpNachher - xpVorher} XP`);
   });
 });
 

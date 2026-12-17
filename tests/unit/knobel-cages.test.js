@@ -99,20 +99,36 @@ describe('generateCages', () => {
     const o3 = ops(3);
     expect(o3.has('÷') || o3.has('−')).toBe(true);
   });
-  test('Laufzeit je Raetsel (Stufe 5) unter 500 ms im Schnitt', () => {
-    const t0 = Date.now();
-    for (let s = 1; s <= 10; s++) K.generateCages(5, K.mulberry32(s));
-    expect((Date.now() - t0) / 10).toBeLessThan(500);
+  // Laufzeit-Messwerte: Die Logik zählt ihre Rechenschritte nicht nach außen, deshalb wird
+  // die Zeit gemessen. Auf dem Air liegt Stufe 5 bei rund 3 ms im Schnitt und das langsamste
+  // Rätsel bei rund 25 ms; die Schwellen lassen also mehr als zehnfachen Abstand. Jeder Seed
+  // wird dreimal erzeugt (gleicher Seed, gleiche Arbeit) und das schnellste Ergebnis gewertet,
+  // damit eine Pause des Rechners (Speicherbereinigung, Last) keinen Fehlalarm auslöst.
+  function messeMs(stufe, seed) {
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      K.generateCages(stufe, K.mulberry32(seed));
+      best = Math.min(best, performance.now() - t0);
+    }
+    return best;
+  }
+
+  test('Messwert Laufzeit: Stufe 5 im Schnitt unter 500 ms je Rätsel', () => {
+    let summe = 0;
+    for (let s = 1; s <= 10; s++) summe += messeMs(5, s);
+    expect(summe / 10).toBeLessThan(500);
   });
 
-  test('Laufzeit je einzelnes Raetsel (alle Stufen) unter 300 ms (Ziel: iPhone-Laufzeit)', () => {
+  test('Messwert Laufzeit: jedes einzelne Rätsel (alle Stufen) unter 300 ms (Ziel: iPhone-Laufzeit)', () => {
+    const langsam = [];
     for (let stufe = 1; stufe <= 5; stufe++) {
       for (let seed = 1; seed <= 50; seed++) {
-        const t0 = Date.now();
-        K.generateCages(stufe, K.mulberry32(seed));
-        expect(Date.now() - t0).toBeLessThan(300);
+        const ms = messeMs(stufe, seed);
+        if (ms >= 300) langsam.push(`Stufe ${stufe} Seed ${seed}: ${ms.toFixed(0)} ms`);
       }
     }
+    expect(langsam).toEqual([]);
   });
 
   test('Hinweisanteil: Stufe 5 hat hoechstens rund ein Viertel vorgegebene Zellen', () => {

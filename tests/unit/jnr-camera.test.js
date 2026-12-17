@@ -40,10 +40,13 @@ describe('jnr-camera computeCameraTarget', () => {
     expect(frac).toBeLessThanOrEqual(0.42);
   });
 
-  test('Bildschirmfraktion ist unabhängig von der Levelbreite (keine Randklammer mehr nötig)', () => {
-    const a = screenFraction(60, 10, 1, 317);
-    const b = screenFraction(60, 10, 1, 317);
-    expect(a).toBeCloseTo(b, 10);
+  test('Bildschirmfraktion ist an jeder Levelstelle gleich (keine Randklammer)', () => {
+    // Eine Klammer an Levelanfang oder -ende würde die Figur an diesen Stellen verschieben.
+    const mitte = screenFraction(400, 10, 1, 317);
+    [0, 5, 60, 1590, 5000, 100000].forEach(x => {
+      expect(screenFraction(x, 10, 1, 317)).toBeCloseTo(mitte, 10);
+      expect(screenFraction(x, 10, -1, 317)).toBeCloseTo(screenFraction(400, 10, -1, 317), 10);
+    });
   });
 
   test('Desktop (VW=256): Figur ebenfalls bei ~35-40%', () => {

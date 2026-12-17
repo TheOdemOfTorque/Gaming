@@ -19,8 +19,9 @@ describe('applyKnobelResult', () => {
   test('kappt eine zu hohe gemeldete XP auf die plausible Obergrenze', () => {
     const state = stateWithKnobelJnr({ xp: 0 });
     // Stufe 1 ohne Tipps, kein Tagesrätsel-Bonus bekannt -> Obergrenze mit
-    // dem großzügigsten Fall (tagesraetsel: true) gerechnet.
-    const obergrenze = computeKnobelXP({ stufe: 1, tipps: 0, tagesraetsel: true }, 0).xp;
+    // dem großzügigsten Fall gerechnet: Basis 30 × 1,5 (Tagesrätsel) = 45,
+    // unter der Tagesgrenze von 110.
+    const obergrenze = 45;
     const msg = { type: 'knobel:result', mode: 'kaefige', stufe: 1, tipps: 0, xp: 999999, seed: 2 };
     const { state: next } = applyKnobelResult(state, msg, '2026-10-25', computeKnobelXP);
     expect(next.xp).toBe(obergrenze);

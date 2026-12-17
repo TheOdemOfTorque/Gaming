@@ -1,4 +1,5 @@
-const { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor } = require('../../1x1-trainer/logic.js');
+const { getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+        initSeededRNG, resetRNG } = require('../../1x1-trainer/logic.js');
 
 describe('getMaxReihe', () => {
   test('grosses1x1=false → 10', () => {
@@ -75,9 +76,35 @@ describe('pickWeightedFactor', () => {
     expect(pickWeightedFactor({}, 3, 5)).toBe(5);
   });
 
-  test('Statistik: gleiche Weights → Gleichverteilung über 1000 Runs', () => {
-    const counts = [0, 0, 0, 0, 0, 0]; // Faktoren 0 bis 5 (#48)
-    for (let i = 0; i < 1200; i++) counts[pickWeightedFactor({}, 3, 5)]++;
-    counts.forEach(c => expect(c).toBeGreaterThan(150));
+  // Zählt n Ziehungen mit festem Seed und prüft jede Häufigkeit gegen ihre Erwartung
+  // n * Gewicht / Summe. Grenze: 4 Standardabweichungen der Binomialverteilung; mit dem
+  // festen Seed ist das Ergebnis ohnehin in jedem Lauf gleich.
+  function pruefeVerteilung(stats, gewichte, n, seed) {
+    initSeededRNG(seed);
+    const counts = gewichte.map(() => 0);
+    for (let i = 0; i < n; i++) counts[pickWeightedFactor(stats, 3, gewichte.length - 1)]++;
+    resetRNG();
+    const summe = gewichte.reduce((a, b) => a + b, 0);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(n);
+    counts.forEach((c, f) => {
+      const p = gewichte[f] / summe;
+      const erwartet = n * p, sd = Math.sqrt(n * p * (1 - p));
+      expect(Math.abs(c - erwartet)).toBeLessThan(4 * sd);
+    });
+    return counts;
+  }
+
+  test('Statistik: gleiche Gewichte → Gleichverteilung über 1200 Ziehungen (Seed)', () => {
+    pruefeVerteilung({}, [5, 5, 5, 5, 5, 5], 1200, 4711); // Faktoren 0 bis 5 (#48)
+  });
+
+  test('Statistik: ungleiche Gewichte → Häufigkeit folgt den Gewichten (Seed)', () => {
+    // Faktor 2 oft falsch (Gewicht 12), Faktor 4 sechsmal richtig in Folge (Gewicht 1),
+    // die übrigen ungeübt (Gewicht 5); Summe 33
+    const stats = { 3: { 2: { correct: 0, wrong: 20, consecutiveCorrect: 0 },
+                         4: { correct: 6, wrong: 0, consecutiveCorrect: 6 } } };
+    const counts = pruefeVerteilung(stats, [5, 5, 12, 5, 1, 5], 3300, 4711);
+    expect(counts[2]).toBeGreaterThan(2 * counts[0]);
+    expect(counts[4]).toBeLessThan(counts[0] / 2);
   });
 });

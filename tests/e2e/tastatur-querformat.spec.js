@@ -192,7 +192,11 @@ for (const modus of ['marathon', 'blitz']) {
 test('iPhone SE quer: auch eine lange Aufgabe (400 ÷ 20 = ?) bleibt in ihrer Karte', async ({ page }) => {
   await vorbereiten(page, { width: 667, height: 375 }, 'tap');
   await starte(page, 'training');
-  await page.evaluate(() => { document.getElementById('question-text').textContent = '400 ÷ 20 = ?'; });
+  // Die längste Aufgabe des großen 1×1 kommt über denselben Weg wie jede neue Frage auf den
+  // Bildschirm: Aufgabe aus der Logik (baueEinmaleinsFrage), Anzeige mit zeigeFrage, das die
+  // Schrift über passeAufgabeEin an die Kartenbreite anpasst.
+  await page.evaluate(() => { game.q = baueEinmaleinsFrage(20, 20, 'div'); zeigeFrage(game.q); });
+  await expect(page.locator('#question-text')).toHaveText('400 ÷ 20 = ?');
   const lage = await page.locator('#question-text').evaluate(el => {
     const r = document.createRange(); r.selectNodeContents(el);
     const karte = el.closest('.question-card').getBoundingClientRect();

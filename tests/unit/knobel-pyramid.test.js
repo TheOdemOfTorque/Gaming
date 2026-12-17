@@ -101,9 +101,20 @@ describe('generatePyramid', () => {
     const b = K.generatePyramid(3, K.mulberry32(99));
     expect(a).toEqual(b);
   });
-  test('Laufzeit je Raetsel unter 500 ms (Stufe 5)', () => {
-    const t0 = Date.now();
-    for (let s = 1; s <= 20; s++) K.generatePyramid(5, K.mulberry32(s));
-    expect((Date.now() - t0) / 20).toBeLessThan(500);
+  // Laufzeit-Messwert (die Logik zählt ihre Rechenschritte nicht nach außen): auf dem Air
+  // unter 1 ms je Rätsel, die Schwelle lässt also sehr großen Abstand. Je Seed zählt das
+  // schnellste von drei Erzeugungen, damit eine Rechnerpause keinen Fehlalarm auslöst.
+  test('Messwert Laufzeit: jedes Rätsel der Stufe 5 unter 500 ms', () => {
+    const langsam = [];
+    for (let s = 1; s <= 20; s++) {
+      let best = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const t0 = performance.now();
+        K.generatePyramid(5, K.mulberry32(s));
+        best = Math.min(best, performance.now() - t0);
+      }
+      if (best >= 500) langsam.push(`Seed ${s}: ${best.toFixed(0)} ms`);
+    }
+    expect(langsam).toEqual([]);
   });
 });

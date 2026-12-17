@@ -112,10 +112,12 @@ describe('migrateState', () => {
     expect(result.name).toBe('Henry');
   });
 
-  test('_version > STATE_VERSION wird nicht zurück-migriert, foo bleibt erhalten', () => {
+  // Hält das heutige Verhalten fest: ein Spielstand aus einer neueren App-Version läuft
+  // durch keine Migration, bekommt aber die eigene STATE_VERSION eingetragen. Ob er seine
+  // höhere Version behalten soll, ist eine offene Produktfrage (Bericht Testprüfung 12/2026).
+  test('_version > STATE_VERSION: Version wird auf STATE_VERSION gesetzt, foo bleibt erhalten', () => {
     const future = { _version: 99, foo: 'bar' };
     const result = migrateState(future);
-    // migrateState always sets _version = STATE_VERSION at the end (Iron Rule: byte-identical body)
     expect(result._version).toBe(STATE_VERSION);
     expect(result.foo).toBe('bar');
   });
