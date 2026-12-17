@@ -17,6 +17,7 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { ohneNull } = require('./helfer/ohne-null');
 
 const STORAGE_KEY = 'henry_einmaleins';
 
@@ -110,7 +111,8 @@ function mpState() {
 }
 
 // Frischer Einzelspieler-State. Alle Modi mit der 10er-Reihe (Multiplikation): jedes Ergebnis
-// hat mindestens zwei Stellen, eine einzelne Ziffer ist im Eintippen-Modus also immer „zu kurz“.
+// hat mindestens zwei Stellen (ohne die 0 aus #48, siehe helfer/ohne-null.js), eine einzelne Ziffer
+// ist im Eintippen-Modus also immer „zu kurz“.
 async function ladeEinzelspieler(page, inputMode) {
   await page.goto('/1x1-trainer/');
   await page.evaluate((k) => localStorage.removeItem(k), STORAGE_KEY);
@@ -135,6 +137,7 @@ async function ladeEinzelspieler(page, inputMode) {
     state.turnierConfig.rechenart = 'mult';
     saveState();
   }, inputMode);
+  await ohneNull(page);
   await installiereHelfer(page);
 }
 

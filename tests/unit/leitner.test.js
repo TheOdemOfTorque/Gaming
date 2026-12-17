@@ -65,9 +65,9 @@ describe('getQuestionWeight', () => {
 describe('pickWeightedFactor', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  test('Math.random=0 → erster Faktor (1)', () => {
+  test('Math.random=0 → erster Faktor (0, seit #48)', () => {
     jest.spyOn(Math, 'random').mockReturnValue(0);
-    expect(pickWeightedFactor({}, 3, 5)).toBe(1);
+    expect(pickWeightedFactor({}, 3, 5)).toBe(0);
   });
 
   test('Math.random=0.999 → letzter Faktor (maxF)', () => {
@@ -76,8 +76,8 @@ describe('pickWeightedFactor', () => {
   });
 
   test('Statistik: gleiche Weights → Gleichverteilung über 1000 Runs', () => {
-    const counts = [0, 0, 0, 0, 0];
-    for (let i = 0; i < 1000; i++) counts[pickWeightedFactor({}, 3, 5) - 1]++;
+    const counts = [0, 0, 0, 0, 0, 0]; // Faktoren 0 bis 5 (#48)
+    for (let i = 0; i < 1200; i++) counts[pickWeightedFactor({}, 3, 5)]++;
     counts.forEach(c => expect(c).toBeGreaterThan(150));
   });
 });

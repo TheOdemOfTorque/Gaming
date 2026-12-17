@@ -312,12 +312,49 @@ function getQuestionWeight(questionStats, reihe, factor) {
   return Math.min(4 + qs.wrong * 2, 12);
 }
 
+// Faktoren 0 bis maxF: die 0 gehört seit #48 zu jeder Reihe (Marco, 16.12.2026).
 function pickWeightedFactor(questionStats, reihe, maxF) {
-  const weights = Array.from({length: maxF}, (_, i) => getQuestionWeight(questionStats, reihe, i + 1));
+  const weights = Array.from({length: maxF + 1}, (_, f) => getQuestionWeight(questionStats, reihe, f));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = _rng() * total;
-  for (let i = 0; i < maxF; i++) { r -= weights[i]; if (r <= 0) return i + 1; }
+  for (let f = 0; f <= maxF; f++) { r -= weights[f]; if (r <= 0) return f; }
   return maxF;
+}
+
+// #48: Blitz zieht Faktoren von 0 bis zur Obergrenze; der Marathon nimmt die 0 an die Stelle
+// der (zu leichten) 1 und zieht sonst ab 2 wie bisher.
+function blitzZahl(maxF) { return rnd(0, maxF); }
+function marathonZahl(ober) { const f = rnd(1, ober); return f === 1 ? 0 : f; }
+
+// Einmaleins-Aufgabe mit Anzeige und vier Antworten. Mit 0 (#48): „7 × 0“ oder „0 × 7“ zufällig,
+// geteilt „0 ÷ 7“; die typische Falschantwort (die Reihe selbst) steht immer zur Auswahl.
+// Ohne 0 gleiche Rechnung und gleiche Zufallszüge wie vorher (gleiche Duell-Folgen).
+function baueEinmaleinsFrage(a, b, rechenart) {
+  let ans, display, pool;
+  if (rechenart === 'div') {
+    ans = b;
+    display = `${a * b} ÷ ${a} = ?`;
+    pool = new Set();
+    [-2, -1, 1, 2, 3, 4].forEach(d => { if (b + d > 0) pool.add(b + d); });
+    [1, 2, 3].forEach(d => { pool.add(b + d); if (b - d > 0) pool.add(b - d); });
+  } else {
+    ans = a * b;
+    display = b === 0 && _rng() < 0.5 ? `0 × ${a} = ?` : `${a} × ${b} = ?`;
+    pool = new Set();
+    [[a+1,b],[a-1,b],[a,b+1],[a,b-1],[a+1,b+1],[a-1,b-1],
+     [a+2,b],[a,b+2]].forEach(([x,y])=>{ if(x>0&&y>0) pool.add(x*y); });
+    [1,2,3,5,b,a].forEach(d=>{ if(ans+d>0) pool.add(ans+d); if(ans-d>0) pool.add(ans-d); });
+  }
+  pool.delete(ans);
+  let wrongs;
+  if (b === 0) {
+    pool.delete(a);
+    wrongs = [a, ...shuffle([...pool]).slice(0, 2)];
+  } else {
+    wrongs = shuffle([...pool]).slice(0, 3);
+  }
+  while (wrongs.length < 3) wrongs.push(ans + wrongs.length + 1);
+  return { ans, display, choices: shuffle([ans, ...wrongs]) };
 }
 
 // Generiert die Frage-Sequenz für einen Training-Run.
@@ -346,8 +383,8 @@ function generateTrainingSequence(questionStats, settings, reihen) {
   reihen.forEach((r, idx) => {
     const share = baseShare + (idx < remainder ? 1 : 0);
     const maxF = getMaxFactor(settings, r);
-    const requiredCount = Math.min(maxF, share);
-    const required = shuffle(Array.from({ length: maxF }, (_, i) => i + 1)).slice(0, requiredCount);
+    const requiredCount = Math.min(maxF + 1, share);
+    const required = shuffle(Array.from({ length: maxF + 1 }, (_, f) => f)).slice(0, requiredCount); // 0 bis maxF (#48)
     // Kein Faktor öfter als ⌈share/2⌉-mal, sonst lässt er sich nicht ohne direkte Wiederholung anordnen
     const maxJeFaktor = Math.ceil(share / 2);
     const anzahl = {};
@@ -1190,7 +1227,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
