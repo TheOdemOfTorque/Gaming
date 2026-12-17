@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 // Modal-Sheets (Training, Blitz) im Querformat: Das Sheet war höher als der Viewport
 // und ließ sich nicht scrollen (Overlay ist position:fixed). Headless Chromium schneidet

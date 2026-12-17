@@ -11,16 +11,16 @@
  */
 
 const { test, expect } = require('./fixtures');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite } = require('./helfer/start');
 
 const API_HOST = 'https://1x1-api.marco-moebus.workers.dev';
 
 // Minimaler eingeloggter MP-State zum Injizieren via localStorage. Vermeidet
 // das Onboarding-Formular und reale API-Calls.
-function loggedInMpState(over = {}) {
+function loggedInMpState(profil, over = {}) {
   return {
     _version: 7,
-    profil: profilFuer(),
+    profil,
     name: 'TestUser',
     xp: 0, totalCorrect: 0, totalGames: 0, streak: 0,
     lastPlayDate: null, achievements: [],
@@ -73,7 +73,7 @@ async function loginMocked(page, stateOverride = {}) {
   await page.goto('/1x1-trainer/');
   await page.evaluate((s) => {
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, loggedInMpState(stateOverride));
+  }, loggedInMpState(await profilDerSeite(page), stateOverride));
   await page.reload();
   // Warte bis App-Boot fertig ist — egal welcher Screen aktiv ist
   await page.locator('.screen.active').waitFor({ timeout: 5000 });

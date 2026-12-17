@@ -16,7 +16,7 @@
  *   und lassen den Test in afterEach scheitern.
  */
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilDerSeite } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
 
 const STORAGE_KEY = 'henry_einmaleins';
@@ -82,10 +82,10 @@ test.afterEach(() => {
 // ── Setup ────────────────────────────────────────────────────────────────────
 
 // Minimaler eingeloggter MP-State (wie in multiplayer.mocked.spec.js), Eingabe fest „Antippen“.
-function mpState() {
+function mpState(profil) {
   return {
     _version: 7,
-    profil: profilFuer(),
+    profil,
     name: 'TestUser',
     xp: 0, totalCorrect: 0, totalGames: 0, streak: 0,
     lastPlayDate: null, achievements: [],
@@ -143,7 +143,7 @@ async function ladeEinzelspieler(page, inputMode) {
 
 async function ladeMehrspieler(page) {
   await page.goto('/1x1-trainer/');
-  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState()]);
+  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState(await profilDerSeite(page))]);
   await page.reload();
   await page.locator('#screen-home.active').waitFor({ timeout: 5000 });
   await installiereHelfer(page);

@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite, heuteDerSeite } = require('./helfer/start');
 
 // Hintergrund-Themen (Marco, 08.12.2026): Auto (7 bis 19 Uhr Tag, sonst Nacht), Tag, Nacht, Dino.
 // Entwürfe: Claude Design „1x1-Trainer: Klassenstufen-Entwürfe“, Reihen Nacht, Tag und Dino.
@@ -7,10 +7,10 @@ const { profilFuer } = require('./helfer/start');
 // Diese Datei prüft die echte Umschaltung nach Uhrzeit, also ohne festes Test-Design.
 test.use({ autoThema: null });
 
-const HEUTE = new Date().toDateString();
 async function stand(page, uhr, settings = {}, klasse = 3) {
   await page.clock.setFixedTime(uhr);
   await page.goto('/1x1-trainer/');
+  const HEUTE = (await heuteDerSeite(page)).toDateString(); // der Tag der festen Seitenuhr
   await page.evaluate(({ settings, HEUTE }) => {
     const s = migrateState(defaultState());
     Object.assign(s, { name: 'Henry', profil: null, lastPlayDate: HEUTE, changelogSeenVersion: '9.9' });
@@ -20,7 +20,7 @@ async function stand(page, uhr, settings = {}, klasse = 3) {
   await page.evaluate((p) => {
     const s = JSON.parse(localStorage.getItem('henry_einmaleins')); s.profil = p;
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, profilFuer(klasse));
+  }, await profilDerSeite(page, klasse));
   await page.reload();
 }
 const thema = (page) => page.evaluate(() => document.documentElement.dataset.thema);

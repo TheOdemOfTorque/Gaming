@@ -1,6 +1,6 @@
 const { test, expect } = require('./fixtures');
 const { defaultState } = require('../../1x1-trainer/logic.js');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite, HEUTE, heuteEinsetzen } = require('./helfer/start');
 
 // Umsetzung der Claude-Design-Entwürfe (#37): Startseite, Spiele-Seite, Spielbildschirm,
 // Klassenfrage und Wechselfrage. Die Tests prüfen Aufbau und Verhalten, nicht Pixel.
@@ -10,7 +10,7 @@ async function stand(page, over = {}) {
   await page.evaluate(({ over, profil }) => {
     const s = Object.assign(defaultState(), { name: 'Henry', changelogSeenVersion: '9.9', profil }, over);
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { over, profil: profilFuer(3) });
+  }, { over: await heuteEinsetzen(page, over), profil: await profilDerSeite(page, 3) });
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }
@@ -71,7 +71,7 @@ test.describe('Startseite nach Entwurf', () => {
   });
 
   test('Knobeln und Spiele sind je ein ganzer Knopf mit Linien-Symbol', async ({ page }) => {
-    await stand(page, { streak: 5, stars: 2, lastRoundDate: new Date().toDateString() });
+    await stand(page, { streak: 5, stars: 2, lastRoundDate: HEUTE });
     for (const id of ['#kachel-knobeln', '#kachel-spiele']) {
       const k = page.locator(id);
       expect(await k.evaluate((el) => el.tagName)).toBe('BUTTON');
@@ -92,7 +92,7 @@ test.describe('Startseite nach Entwurf', () => {
   });
 
   test('Knobeln frei: Antippen öffnet die Knobelwerkstatt', async ({ page }) => {
-    await stand(page, { lastRoundDate: new Date().toDateString() });
+    await stand(page, { lastRoundDate: HEUTE });
     await page.locator('#kachel-knobeln').click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
   });

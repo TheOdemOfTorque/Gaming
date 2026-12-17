@@ -3,7 +3,7 @@
  * Startseite, Training-Dialog, Reihen-Power und Trophäen-Text zeigen dieselbe Regel.
  */
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({

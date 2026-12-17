@@ -20,7 +20,7 @@
  */
 
 const { test, expect } = require('./fixtures');
-const { zuModus, profilFuer } = require('./helfer/start');
+const { zuModus, profilDerSeite } = require('./helfer/start');
 const { ersteAufgabe } = require('./helfer/mp-erste-aufgabe');
 const { createHash } = require('node:crypto');
 
@@ -32,10 +32,10 @@ function sha256hex(s) {
 }
 
 // Erstellt einen minimalen state, der einen eingeloggten MP-Spieler simuliert.
-async function buildMpState(nickname, token, extraMp = {}) {
+async function buildMpState(profil, nickname, token, extraMp = {}) {
   return {
     _version: 6,
-    profil: profilFuer(),
+    profil,
     name: nickname,
     xp: 0, stars: 0, streak: 0,
     lastPlayDate: null, streakFreezeUsedDate: null, streakFreezeTotal: 0,
@@ -72,7 +72,7 @@ async function loginAs(page, nickname, token, extraMp = {}) {
   await page.goto('/1x1-trainer/');
   await page.evaluate(([state]) => {
     localStorage.setItem('henry_einmaleins', JSON.stringify(state));
-  }, [await buildMpState(nickname, token, extraMp)]);
+  }, [await buildMpState(await profilDerSeite(page), nickname, token, extraMp)]);
   await page.reload();
   // Warte bis die App initialisiert ist
   await page.waitForSelector('#screen-home.active, #screen-home', { timeout: 5000 });

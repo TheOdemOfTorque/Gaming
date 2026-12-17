@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 // Diese Datei prüft die App samt Service Worker. Die globale Einstellung serviceWorkers: 'block'
 // (nötig für page.route() in den gemockten Multiplayer-Tests) lässt navigator.serviceWorker.register()

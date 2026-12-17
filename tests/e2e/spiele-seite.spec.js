@@ -1,14 +1,14 @@
 const { test, expect } = require('./fixtures');
-const { profilFuer, frischerStart } = require('./helfer/start');
+const { profilDerSeite, HEUTE, heuteEinsetzen, frischerStart } = require('./helfer/start');
 
 // Eigene Spiele-Seite für Space Invader und Lumo, Knobeln als Kachel (#37, Spec 5.2 und 5.6).
 
-async function stand(page, over) {
+async function stand(page, over, klasse = 3) {
   await page.goto('/1x1-trainer/');
   await page.evaluate(({ over, profil }) => {
     const s = Object.assign(defaultState(), { name: 'Kim', changelogSeenVersion: '9.9', profil }, over);
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { over, profil: profilFuer(3) });
+  }, { over: await heuteEinsetzen(page, over), profil: await profilDerSeite(page, klasse) });
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }
@@ -43,13 +43,13 @@ test('Sperrgrund bei weniger als 3 Tagen Serie, auch auf der Kachel', async ({ p
 test('Knobeln-Kachel: gesperrt ohne Training, sonst öffnet sie die Knobelwerkstatt', async ({ page }) => {
   await stand(page, { lastRoundDate: null });
   await expect(page.locator('#kachel-knobeln .game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-  await stand(page, { lastRoundDate: new Date().toDateString() });
+  await stand(page, { lastRoundDate: HEUTE });
   await page.locator('#kachel-knobeln').click();
   await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 });
 
 test('Knobelwerkstatt bekommt die Inhalte der Klasse', async ({ page }) => {
-  await stand(page, { lastRoundDate: new Date().toDateString(), profil: profilFuer(1) });
+  await stand(page, { lastRoundDate: HEUTE }, 1);
   await page.locator('#kachel-knobeln').click();
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(2);

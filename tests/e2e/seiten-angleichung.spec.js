@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite, heuteDerSeite } = require('./helfer/start');
 
 // Angleichung der übrigen Seiten an die Claude-Design-Entwürfe (Marco, 08.12.2026):
 // Kopf mit Zurück und Titel in einer Zeile, neutrale Modus-Karten mit Strich-Symbolen,
@@ -7,12 +7,12 @@ const { profilFuer } = require('./helfer/start');
 
 async function stand(page, over = {}) {
   await page.goto('/1x1-trainer/');
-  await page.evaluate(({ over, profil }) => {
+  await page.evaluate(({ over, profil, heute }) => {
     const s = migrateState(defaultState());
-    Object.assign(s, { name: 'Henry', changelogSeenVersion: '9.9', lastPlayDate: new Date().toDateString(), profil }, over);
+    Object.assign(s, { name: 'Henry', changelogSeenVersion: '9.9', lastPlayDate: heute, profil }, over);
     s.settings.hintergrund = 'nacht';
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { over, profil: profilFuer(3) });
+  }, { over, profil: await profilDerSeite(page, 3), heute: (await heuteDerSeite(page)).toDateString() });
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }
