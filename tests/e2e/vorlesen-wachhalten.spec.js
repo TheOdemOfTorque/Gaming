@@ -214,6 +214,52 @@ test('zweimal schnell tippen: danach wieder der alte Wert', async ({ page }) => 
   expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
 });
 
+// Attrappe nach der Spezifikation (Web Speech API), so wie Chrome und Firefox: cancel() bricht die
+// laufende Ansage ab und meldet an ihr onerror mit error 'interrupted'; sie bekommt kein onend.
+// Die zweite Ansage startet nach 50 ms und endet erst, wenn der Test __sprache.beende() ruft.
+// Prüft die Logik der App, nicht echten Ton.
+function sprachAttrappeNachSpezifikation() {
+  window.__sprache = { gesprochen: [], cancel: 0, fehler: [] };
+  class U { constructor(t) { this.text = t; } }
+  window.SpeechSynthesisUtterance = U;
+  let aktuell = null;
+  const ss = {
+    speaking: false, pending: false,
+    getVoices: () => [{ name: 'Anna', lang: 'de-DE' }],
+    cancel() {
+      window.__sprache.cancel++;
+      const u = aktuell; aktuell = null; ss.speaking = false;
+      if (u) setTimeout(() => { window.__sprache.fehler.push({ text: u.text, error: 'interrupted' }); u.onerror && u.onerror({ error: 'interrupted' }); }, 0);
+    },
+    speak(u) {
+      window.__sprache.gesprochen.push({ text: u.text, lang: u.lang });
+      aktuell = u; ss.speaking = true;
+      setTimeout(() => { if (aktuell === u) u.onstart && u.onstart(); }, 50);
+    },
+  };
+  window.__sprache.beende = () => { const u = aktuell; aktuell = null; ss.speaking = false; u && u.onend && u.onend(); };
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: ss });
+}
+
+test('Attrappe nach Spezifikation (cancel meldet „interrupted“): zweimal schnell Vorlesen zeigt keinen Hinweis, der Knopf leuchtet für die zweite Ansage', async ({ page }) => {
+  await page.addInitScript(sprachAttrappeNachSpezifikation);
+  await zurKlassenfrage(page);
+  const knopf = page.locator('#screen-klasse .vorlesen-btn');
+  const hinweis = page.locator('#screen-klasse .vorlese-hinweis');
+  await knopf.click();
+  await expect(knopf).toHaveClass(/spricht/);
+  await knopf.click();
+  // Die erste Ansage ist abgebrochen und hat ihr 'interrupted' gemeldet, die zweite läuft.
+  await expect.poll(() => page.evaluate(() => ({ n: window.__sprache.gesprochen.length, fehler: window.__sprache.fehler.length, cancel: window.__sprache.cancel })))
+    .toEqual({ n: 2, fehler: 1, cancel: 1 });
+  await expect(knopf).toHaveClass(/spricht/);
+  await expect(hinweis).toBeHidden();
+  // Die zweite Ansage endet regulär: Knopf aus, weiter kein Hinweis.
+  await page.evaluate(() => window.__sprache.beende());
+  await expect(knopf).not.toHaveClass(/spricht/);
+  await expect(hinweis).toBeHidden();
+});
+
 test('Klasse 5/6-Themen: Vorlesen leuchtet auch dort', async ({ page }) => {
   await page.addInitScript(sprachAttrappe(), 'ok');
   const { frischerStart } = require('./helfer/start');

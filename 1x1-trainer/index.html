@@ -3194,7 +3194,10 @@ function vorlesen(text, knopf) {
     if (erledigt) return;
     erledigt = true;
     clearTimeout(warte);
-    if (nr === _vorleseNr && _vorleseTypVorher !== undefined) {
+    // Eine abgebrochene ältere Ansage (cancel meldet in Chrome und Firefox „interrupted“) lässt
+    // Knopf, Hinweis und Audio-Sitzung der neuen Ansage in Ruhe.
+    if (nr !== _vorleseNr) return;
+    if (_vorleseTypVorher !== undefined) {
       try { if (sitzung && sitzung.type !== _vorleseTypVorher) sitzung.type = _vorleseTypVorher; } catch (e) {}
       _vorleseTypVorher = undefined;
     }
