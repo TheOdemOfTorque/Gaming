@@ -47,7 +47,11 @@ async function uhrAnhalten(page) {
   await page.clock.install();
   await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
 }
-const richtig = (page) => page.evaluate(() => selectAnswer(game.q.choices.indexOf(game.q.ans)));
+// Tippt den Knopf mit der richtigen Antwort an (wie das Kind).
+async function richtig(page) {
+  const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+  await page.click('#choice-' + idx);
+}
 
 test('mit Antwort vor Ablauf: nichts wird übersprungen', async ({ page }) => {
   await vorbereitet(page); // überspringen nach 3 s

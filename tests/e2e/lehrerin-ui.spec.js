@@ -335,13 +335,16 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(erwarteLoesung(q));
   });
 
-  test('Blitz: Die Lösung steht länger als 1 s, obwohl die Uhr weiterläuft', async ({ page }) => {
+  // Sollwerte der App: rueckmeldeZeit in logic.js (Blitz 1,5 s, Marathon 2 s) und das Spielende
+  // 2 s nach dem letzten Leben. Untergrenze 50 ms unter dem Sollwert, Obergrenze großzügig für Last.
+  test('Blitz: Die Lösung steht 1,5 s, obwohl die Uhr weiterläuft', async ({ page }) => {
     await starte(page, 'blitz', 'tap');
     const q = await falschMitMessung(page);
     const d = await loesungsDauer(page);
     expect(d.text).toBe(erwarteLoesung(q));
     expect(d.wodurch).toBe('frage');
-    expect(d.ms, JSON.stringify(d)).toBeGreaterThan(1000);
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThanOrEqual(1450);
+    expect(d.ms, JSON.stringify(d)).toBeLessThan(3000);
   });
 
   test('Richtige Antwort zeigt keine Lösungszeile', async ({ page }) => {
@@ -501,23 +504,26 @@ test.describe('#44 Lösung bei offener Tastatur', () => {
 });
 
 test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
-  test('Marathon: die Lösung steht nach einer falschen Antwort länger als 1,5 s', async ({ page }) => {
+  // Sollwerte siehe „Blitz: Die Lösung steht 1,5 s“: Marathon 2 s, Spielende nach dem letzten Leben 2 s.
+  test('Marathon: die Lösung steht nach einer falschen Antwort 2 s', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
     const q = await falschMitMessung(page);
     const d = await loesungsDauer(page);
     expect(d.text).toBe(erwarteLoesung(q));
     expect(d.wodurch).toBe('frage');
-    expect(d.ms, JSON.stringify(d)).toBeGreaterThan(1500);
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThanOrEqual(1950);
+    expect(d.ms, JSON.stringify(d)).toBeLessThan(3500);
   });
 
-  test('Letztes Leben: die Lösung ist lesbar (mindestens 1,5 s), bevor das Ergebnis kommt', async ({ page }) => {
+  test('Letztes Leben: die Lösung ist 2 s lesbar, bevor das Ergebnis kommt', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
     await page.evaluate(() => { game.lives = 1; renderLives(); });
     const q = await falschMitMessung(page);
     const d = await loesungsDauer(page);
     expect(d.text).toBe(erwarteLoesung(q));
     expect(d.wodurch).toBe('ergebnis');
-    expect(d.ms, JSON.stringify(d)).toBeGreaterThanOrEqual(1500);
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThanOrEqual(1950);
+    expect(d.ms, JSON.stringify(d)).toBeLessThan(3500);
     await expect(page.locator('#screen-results')).toHaveClass(/active/);
   });
 
