@@ -226,11 +226,11 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.clock.install();
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
+    await uhrAnhalten(page); // vor dem Öffnen: der Ablauf kann nur noch in uhrBis kommen
     await zuSpiel(page, 'jnr');
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
-    await uhrAnhalten(page);
     // Timer läuft ohne jnr:aktiv durch; in 200-ms-Schritten, also ist der Fallback höchstens 200 ms alt
-    await uhrBis(page, () => state.gameSecondsLeft === 0 && lumoBeendenFallback !== null);
+    expect(await uhrBis(page, () => state.gameSecondsLeft === 0 && lumoBeendenFallback !== null)).toBeGreaterThan(0);
     await page.clock.runFor(LUMO_BEENDEN_FALLBACK_MS - 300);
     await expect(page.locator('#game-overlay')).toHaveClass(/active/); // Fallback noch nicht abgelaufen
     await page.clock.runFor(400);
@@ -344,6 +344,13 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 2, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
+    // aktive 200-ms-Intervalle mitzählen (setzt auf die Uhr der Seite auf, die page.clock schon ersetzt hat)
+    await page.evaluate(() => {
+      const setI = window.setInterval, clearI = window.clearInterval;
+      window.__sternTakte = new Set();
+      window.setInterval = (fn, ms, ...r) => { const id = setI(fn, ms, ...r); if (ms === 200) window.__sternTakte.add(id); return id; };
+      window.clearInterval = (id) => { window.__sternTakte.delete(id); return clearI(id); };
+    });
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 6000 });
@@ -351,12 +358,14 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(frame.locator('#menu')).toBeVisible();
     expect(await page.evaluate(() => state.stars)).toBe(0);
     await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 3000 }).toBeLessThan(600);
-    const a = await page.evaluate(() => state.gameSecondsLeft);
+    // genau ein Stern-Intervall aktiv (200-ms-Takt; andere Zeitgeber der App haben andere Takte)
+    expect(await page.evaluate(() => window.__sternTakte.size)).toBe(1);
+    // angehaltene Uhr: in 4 s läuft genau so viel ab, wie die gesammelte Zeit plus 4000 ms ergibt
+    await uhrAnhalten(page);
+    const [a, sammel] = await page.evaluate(() => [state.gameSecondsLeft, starTimerSammelMs]);
     await page.clock.runFor(4000);
-    // 4 s Uhrzeit plus die angefangene Sekunde und die echte Zeit zwischen den Aufrufen
-    const verbraucht = a - await page.evaluate(() => state.gameSecondsLeft);
-    expect(verbraucht).toBeGreaterThanOrEqual(4); // läuft
-    expect(verbraucht).toBeLessThanOrEqual(5);    // aber nicht doppelt
+    expect(a - await page.evaluate(() => state.gameSecondsLeft)).toBe(Math.floor((sammel + 4000) / 1000));
+    expect(await page.evaluate(() => window.__sternTakte.size)).toBe(1);
   });
 
   test('Timer-Ablauf mit Stern im Menü: „Aufhören“ schließt Lumo, der Stern bleibt', async ({ page }) => {
@@ -539,7 +548,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await seedState(page, { gameSecondsLeft: 600 });
     await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
-    await page.evaluate(() => showPause()); // verbucht sofort (starTimerZwischenstand)
+    await page.evaluate(() => { lives = 99; showPause(); }); // kein Game Over durch Feindfeuer; Pause verbucht sofort
     await uhrAnhalten(page);
     const [vorher, sammel] = await page.evaluate(() => [state.gameSecondsLeft, starTimerSammelMs]);
     for (let i = 0; i < 8; i++) {

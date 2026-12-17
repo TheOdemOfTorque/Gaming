@@ -1,5 +1,6 @@
 const { test, expect } = require('./fixtures');
 const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
+const { uhrAnhalten, uhrBis } = require('./helfer/uhr-schritte');
 
 // iPhone im Querformat (Chromium-Emulation: Touch, Retina, mobile Viewport)
 test.use({
@@ -123,22 +124,31 @@ test('Unbekanntes Level im Debug-Parameter (z. B. die gestrichene 1-1) fällt au
   expect(errors).toEqual([]);
 });
 
+// Angehaltene Uhr: Lumos Schleife läuft nur mit runFor, die Fristen sind Spielzeit, keine Echtzeit.
 test('Tastatur: Pfeil rechts bewegt Lumo, Leertaste lässt ihn springen', async ({ page }) => {
+  await page.clock.install();
   await page.goto(URL1);
   await lumoSteht(page); // Lumo landet auf dem Boden
+  await uhrAnhalten(page);
   const s0 = await state(page);
   await page.keyboard.down('ArrowRight');
-  await bisBild(page, x0 => window.__jnr.state().x > x0 + 20, s0.x);
+  await uhrBis(page, x0 => window.__jnr.state().x > x0 + 20, { arg: s0.x, schrittMs: 50, maxMs: 1500 });
+  // Pfeil loslassen und landen lassen: aufwärts darf danach nur noch die Leertaste bewegen
+  await page.keyboard.up('ArrowRight');
+  await uhrBis(page, () => window.__jnr.state().onGround, { schrittMs: 50, maxMs: 1000 });
   const s1 = await state(page);
   await page.keyboard.down('Space');
-  await bisBild(page, y1 => { const s = window.__jnr.state(); return s.y < y1 - 4 && !s.onGround; }, s1.y);
+  // Sprung innerhalb von 500 ms Spielzeit: Lumo steigt (vy < 0) und ist deutlich höher
+  await uhrBis(page, y1 => { const s = window.__jnr.state(); return s.y < y1 - 4 && s.vy < 0 && !s.onGround; },
+    { arg: s1.y, schrittMs: 50, maxMs: 500 });
   await page.keyboard.up('Space');
-  await page.keyboard.up('ArrowRight');
 });
 
 test('Touch: rechter Daumen springt, linker läuft (Multitouch über Pointer Events)', async ({ page }) => {
+  await page.clock.install();
   await page.goto(URL1);
   await lumoSteht(page);
+  await uhrAnhalten(page);
   const s0 = await state(page);
   // Pointer-Events direkt auslösen (zwei Finger gleichzeitig)
   await page.evaluate(() => {
@@ -151,8 +161,10 @@ test('Touch: rechter Daumen springt, linker läuft (Multitouch über Pointer Eve
     };
     window.__fire();
   });
-  // läuft nach rechts und ist in der Luft (Bild für Bild geprüft, der Sprung ist kurz)
-  await bisBild(page, x0 => { const s = window.__jnr.state(); return s.x > x0 + 5 && !s.onGround; }, s0.x);
+  // innerhalb von 800 ms Spielzeit: weiter rechts und aufwärts unterwegs (vy < 0, deutlich höher);
+  // Herunterfallen allein erfüllt das nicht
+  await uhrBis(page, ([x0, y0]) => { const s = window.__jnr.state(); return s.x > x0 + 5 && s.y < y0 - 4 && s.vy < 0; },
+    { arg: [s0.x, s0.y], schrittMs: 50, maxMs: 800 });
 });
 
 test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem-spielen-Knopf', async ({ page }) => {
