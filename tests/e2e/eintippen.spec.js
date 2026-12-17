@@ -13,7 +13,7 @@
  * - Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt.
  */
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
 const { ersteAufgabe } = require('./helfer/mp-erste-aufgabe');
 

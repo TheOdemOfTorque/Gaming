@@ -5,7 +5,7 @@
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 // Seit den Themen (08.12.2026) hängen die Farben vom Hintergrund ab. Die Spec legt ihn fest;
 // PW_THEMA=tag prüft dieselben Kontrast- und Deckungs-Tests auf dem hellen Hintergrund.

@@ -1,14 +1,12 @@
 const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite, HEUTE, heuteEinsetzen } = require('./helfer/start');
 
 // Spielkarten (Knobeln auf der Startseite, Space Invader und Lumo auf der Spiele-Seite):
 // Untertitel müssen lesbar sein (mind. 12px, Deckkraft >= 0.65) und dürfen bei 320/375/390 px
 // Breite und im Querformat nicht abgeschnitten werden. Die beiden Karten der Spiele-Seite
 // bleiben gleich hoch. Ein Seed-State je Untertitel-Variante; mp.enabled bleibt false, sonst
 // würde der Produktionsserver angerufen.
-
-const HEUTE = new Date().toDateString();
 
 const ZUSTAENDE = {
   // invader/jnr: "🔒 ab 3 Tagen Streak (0)", knobel: "🔒 Erst ein Training durchspielen"
@@ -24,9 +22,9 @@ const ZUSTAENDE = {
 async function seedState(page, over) {
   await page.goto('/1x1-trainer/');
   const base = migrateState(defaultState());
-  const seeded = Object.assign({}, base, {
-    name: 'TestKind', profil: profilFuer(), lastPlayDate: HEUTE, changelogSeenVersion: '9.9',
-  }, over);
+  const seeded = await heuteEinsetzen(page, Object.assign({}, base, {
+    name: 'TestKind', profil: await profilDerSeite(page), lastPlayDate: HEUTE, changelogSeenVersion: '9.9',
+  }, over));
   if (seeded.mp.enabled) throw new Error('mp.enabled muss im Test false bleiben');
   await page.evaluate((state) => {
     localStorage.setItem('henry_einmaleins', JSON.stringify(state));

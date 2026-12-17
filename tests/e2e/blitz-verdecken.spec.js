@@ -3,7 +3,7 @@
  * antworten geht weiter. Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilDerSeite } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -137,7 +137,7 @@ test('Training und Marathon verdecken nie, auch wenn die Blitz-Option an ist', a
 // ── Verdecken als Standard in jedem Blitz (Marco, 08.12.2026) ────────────────
 
 async function mitKlasse(page, klasse) {
-  await page.evaluate((p) => { state.profil = p; state.settings.inputMode = 'tap'; saveState(); }, profilFuer(klasse));
+  await page.evaluate((p) => { state.profil = p; state.settings.inputMode = 'tap'; saveState(); }, await profilDerSeite(page, klasse));
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }

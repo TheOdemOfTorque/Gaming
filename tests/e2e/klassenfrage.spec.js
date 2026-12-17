@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { frischerStart, profilFuer } = require('./helfer/start');
+const { frischerStart, profilDerSeite } = require('./helfer/start');
 
 // Klassenfrage beim ersten Start und Startseite je Klasse (#37, Spec Abschnitte 5.2 und 5.3).
 
@@ -95,7 +95,7 @@ test.describe('Klassenfrage', () => {
     await page.evaluate((profil) => {
       const s = defaultState(); s.name = 'Ole'; s.profil = profil;
       localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-    }, profilFuer(2));
+    }, await profilDerSeite(page, 2));
     await page.reload();
     await expect(page.locator('#screen-home')).toBeVisible();
     await expect(page.locator('#home-klasse')).toHaveText('Klasse 2');

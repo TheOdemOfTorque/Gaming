@@ -60,11 +60,43 @@ async function zuSpiel(page, spiel) {
   await page.locator(`#spiele-karten .game-card[data-game="${spiel}"] button`).click();
 }
 
-// Profil-Teil für Spielstände, die eine Spec direkt in localStorage schreibt.
-// Ohne Angabe gilt das laufende Schuljahr, damit keine Wechselfrage aufspringt.
-function aktuellesSchuljahr(d = new Date()) { return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; }
-function profilFuer(klasse = 5, schuljahr = aktuellesSchuljahr()) {
+// Datum und Schuljahr für Spielstände, die eine Spec direkt in localStorage schreibt, kommen immer aus
+// der Seite (heuteDerSeite, profilDerSeite, HEUTE): so sehen Vorbedingung und App dieselbe Zeit, auch mit
+// page.clock und wenn ein Lauf über Mitternacht oder den 1. August geht. Die Uhr von Node gibt es hier
+// bewusst nicht mehr.
+
+// Reine Rechnung ohne Seite: Schuljahr zu einem gegebenen Datum (Beginn 1. August).
+function aktuellesSchuljahr(d) {
+  if (!(d instanceof Date)) throw new Error('aktuellesSchuljahr: Datum angeben (heuteDerSeite)');
+  return d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
+}
+// Profil-Teil ohne Seite: nur mit ausdrücklichem Schuljahr. Für das laufende Schuljahr profilDerSeite.
+function profilFuer(klasse, schuljahr) {
+  if (!Number.isInteger(klasse) || !Number.isInteger(schuljahr)) {
+    throw new Error('profilFuer: Klasse und Schuljahr angeben, für das laufende Schuljahr profilDerSeite(page, klasse)');
+  }
   return { klasse, schuljahr, gefragtSchuljahr: schuljahr, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 
-module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr };
+// Heutiges Datum, wie die App es sieht (Uhr der Seite, auch mit page.clock). Gibt ein Datum in Node
+// zurück (gleicher Kalendertag, 12 Uhr), passend für toDateString() und aktuellesSchuljahr().
+// Die Seite muss geladen sein. So sehen Vorbedingung und App denselben Tag, auch um Mitternacht.
+async function heuteDerSeite(page) {
+  const [j, m, t] = await page.evaluate(() => { const d = new Date(); return [d.getFullYear(), d.getMonth(), d.getDate()]; });
+  return new Date(j, m, t, 12);
+}
+async function profilDerSeite(page, klasse = 5) {
+  return profilFuer(klasse, aktuellesSchuljahr(await heuteDerSeite(page)));
+}
+
+// Platzhalter für „heute“ in Spielstand-Teilen, die eine Spec vor dem Laden baut. heuteEinsetzen ersetzt
+// ihn in den Feldern der obersten Ebene durch das Datum der Seite (toDateString wie die App).
+const HEUTE = '__heute_der_seite__';
+async function heuteEinsetzen(page, obj) {
+  if (!obj || !Object.values(obj).includes(HEUTE)) return obj;
+  const heute = (await heuteDerSeite(page)).toDateString();
+  return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, v === HEUTE ? heute : v]));
+}
+
+module.exports = { klasseWaehlen, frischerStart, zuEinmaleins, zuModus, zuKarte, zuSpiel, profilFuer, aktuellesSchuljahr,
+  heuteDerSeite, profilDerSeite, HEUTE, heuteEinsetzen };
