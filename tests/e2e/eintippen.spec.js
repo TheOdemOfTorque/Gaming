@@ -14,6 +14,7 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { ohneNull } = require('./helfer/ohne-null');
 
 const FELD = 'type-answer-input';
 const HALTER = 'tastatur-halter';
@@ -47,7 +48,8 @@ test.beforeEach(async ({ page }) => {
 // ── Helfer ───────────────────────────────────────────────────────────────────
 
 // Eingabeart setzen. Training läuft mit der 10er-Reihe (Multiplikation): alle Ergebnisse
-// haben dann mindestens zwei Stellen, eine einzelne Ziffer ist also immer „zu kurz“.
+// haben dann mindestens zwei Stellen (ohne die 0 aus #48, siehe helfer/ohne-null.js), eine einzelne
+// Ziffer ist also immer „zu kurz“.
 async function einstellen(page, inputMode) {
   await page.evaluate((m) => {
     state.settings.inputMode = m;
@@ -56,6 +58,7 @@ async function einstellen(page, inputMode) {
     state.trainingConfig.rechenart = 'mult';
     saveState();
   }, inputMode);
+  await ohneNull(page);
 }
 
 // Öffnet den Start-Dialog des Modus, der Start-Knopf ist danach sichtbar.

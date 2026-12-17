@@ -19,22 +19,22 @@ beforeEach(() => {
 afterEach(() => resetRNG());
 
 describe('generateTrainingSequence — Single-Row (BC zu altem Verhalten)', () => {
-  test('reihen=[3] → 20 pairs, alle a===3, alle b in 1..10', () => {
+  test('reihen=[3] → 20 pairs, alle a===3, alle b in 0..10', () => {
     const seq = generateTrainingSequence(emptyStats(), settingsSmall(), [3]);
     expect(seq.length).toBe(20);
     seq.forEach(p => {
       expect(p.a).toBe(3);
-      expect(p.b).toBeGreaterThanOrEqual(1);
+      expect(p.b).toBeGreaterThanOrEqual(0); // 0 gehört seit #48 dazu
       expect(p.b).toBeLessThanOrEqual(10);
     });
   });
 
-  test('reihen=[7] mit grosses1x1 → 30 pairs, b in 1..20', () => {
+  test('reihen=[7] mit grosses1x1 → 30 pairs, b in 0..20', () => {
     const seq = generateTrainingSequence(emptyStats(), settingsLarge(), [7]);
     expect(seq.length).toBe(30);
     seq.forEach(p => {
       expect(p.a).toBe(7);
-      expect(p.b).toBeGreaterThanOrEqual(1);
+      expect(p.b).toBeGreaterThanOrEqual(0); // 0 gehört seit #48 dazu
       expect(p.b).toBeLessThanOrEqual(20);
     });
   });
@@ -87,11 +87,11 @@ describe('generateTrainingSequence — Multi-Row Mix', () => {
   test('per-Reihe alle b im erlaubten Range', () => {
     const seq = generateTrainingSequence(emptyStats(), settingsSmall(), [4, 6]);
     seq.filter(p => p.a === 4).forEach(p => {
-      expect(p.b).toBeGreaterThanOrEqual(1);
+      expect(p.b).toBeGreaterThanOrEqual(0); // 0 gehört seit #48 dazu
       expect(p.b).toBeLessThanOrEqual(10);
     });
     seq.filter(p => p.a === 6).forEach(p => {
-      expect(p.b).toBeGreaterThanOrEqual(1);
+      expect(p.b).toBeGreaterThanOrEqual(0); // 0 gehört seit #48 dazu
       expect(p.b).toBeLessThanOrEqual(10);
     });
   });

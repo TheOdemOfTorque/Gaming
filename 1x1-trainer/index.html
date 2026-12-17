@@ -4139,7 +4139,7 @@ function makeQuestion() {
     const blitzCfg = blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig);
     ({ a, b } = zieheOhneWiederholung(() => {
       const r = pickBlitzReihe(blitzCfg, getMaxReihe(state.settings)) ?? rnd(1, getMaxReihe(state.settings));
-      return { a: r, b: rnd(1, getMaxFactor(state.settings, r)) };
+      return { a: r, b: blitzZahl(getMaxFactor(state.settings, r)) };
     }, game.q));
   } else { // turnier (Marathon-Modus): unbegrenzte Fragen, sublineare Schwierigkeitskurve
     const max = marathonDifficulty(game.qCount, getMaxReihe(state.settings));
@@ -4147,31 +4147,12 @@ function makeQuestion() {
     const kandidaten = klasseBeschraenktReihen() ? erlaubteReihen().filter(r => r >= 2 && r <= Math.max(2, max)) : null;
     ({ a, b } = zieheOhneWiederholung(() => {
       const r = kandidaten && kandidaten.length ? kandidaten[Math.floor(_rng() * kandidaten.length)] : rnd(2, max);
-      return { a: r, b: rnd(2, Math.max(getMaxFactor(state.settings, r), max)) };
+      return { a: r, b: marathonZahl(Math.max(getMaxFactor(state.settings, r), max)) };
     }, game.q));
   }
 
   const rechenart = resolveRechenart(getActiveRechenartCfg());
-  let ans, display, pool;
-
-  if (rechenart === 'div') {
-    ans = b;
-    display = `${a * b} ÷ ${a} = ?`;
-    pool = new Set();
-    [-2, -1, 1, 2, 3, 4].forEach(d => { if (b + d > 0) pool.add(b + d); });
-    [1, 2, 3].forEach(d => { pool.add(b + d); if (b - d > 0) pool.add(b - d); });
-  } else {
-    ans = a * b;
-    display = `${a} × ${b} = ?`;
-    pool = new Set();
-    [[a+1,b],[a-1,b],[a,b+1],[a,b-1],[a+1,b+1],[a-1,b-1],
-     [a+2,b],[a,b+2]].forEach(([x,y])=>{ if(x>0&&y>0) pool.add(x*y); });
-    [1,2,3,5,b,a].forEach(d=>{ if(ans+d>0) pool.add(ans+d); if(ans-d>0) pool.add(ans-d); });
-  }
-  pool.delete(ans);
-  const wrongs = shuffle([...pool]).slice(0, 3);
-  while (wrongs.length < 3) wrongs.push(ans + wrongs.length + 1);
-  return { a, b, rechenart, ans, display, choices: shuffle([ans, ...wrongs]) };
+  return { a, b, rechenart, ...baueEinmaleinsFrage(a, b, rechenart) };
 }
 
 // ── START GAME ─────────────────────────────────────────
