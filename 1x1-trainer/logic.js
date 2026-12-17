@@ -823,6 +823,12 @@ function htmlSicher(text) {
   return String(text ?? '').replace(/[&<>"'`]/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[c]);
 }
+// Zahl aus Serverdaten für HTML: nur endliche Zahlen, sonst 0 (16.12.2026).
+function zahl(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
 // Hinweis bei 429 (zu viele falsche PINs, 16.12.2026); retryAfter in Sekunden.
 function sperrHinweis(retryAfter) {
   const m = Math.ceil(Number(retryAfter) / 60);
@@ -1213,5 +1219,5 @@ if (typeof module !== 'undefined') {
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

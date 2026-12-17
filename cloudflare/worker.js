@@ -110,6 +110,7 @@ const SPERR_REGELN = {
   masterGlobal: { max: 5, fenster: 3600 }, // Master-PIN bleibt über alle Adressen streng
   ip:     { max: 20, fenster: 900 },
 };
+const LAENGSTES_FENSTER = Math.max(...Object.values(SPERR_REGELN).map(r => r.fenster));
 function adresse(request) {
   return request.headers.get('CF-Connecting-IP') || 'unbekannt';
 }
@@ -120,6 +121,10 @@ function sperrFehler(sekunden) {
 // oder über der Grenze ist. Liefert die Stände für fehlversuch().
 async function versuch(env, zaehler) {
   const t = now();
+  // Zeilen, deren längstes Fenster abgelaufen und die nicht gesperrt sind, wirken nicht mehr:
+  // weg damit, sie enthalten Internet-Adressen (Befund 5 der Hilfeseite, Marco, 16.12.2026).
+  await env.DB.prepare('DELETE FROM fehlversuche WHERE gesperrt_bis <= ?1 AND seit <= ?1 - ?2')
+    .bind(t, LAENGSTES_FENSTER).run();
   const staende = [];
   for (const { k, regel } of zaehler) {
     const z = await env.DB.prepare(
@@ -333,13 +338,19 @@ async function handleGetChallenge(url, env) {
   });
 }
 
+// Punkte und Aufgabenzahl: ganze, nicht negative Zahlen in plausibler Größe (16.12.2026).
+function punkteGueltig(score, correctCount) {
+  return Number.isInteger(score) && Number.isInteger(correctCount)
+    && score >= 0 && correctCount >= 0 && score <= 30000 && correctCount <= 120;
+}
+
 async function handlePostScore(request, env) {
   const { id: playerId } = await requirePlayer(request, env);
   const { challengeId, score, correctCount, offlinePlayed } = await getBody(request);
   if (!challengeId || score == null || correctCount == null) {
     return json({ error: 'challengeId, score, correctCount required' }, 400);
   }
-  if (correctCount > 120 || score > 30000) {
+  if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
   }
 
@@ -597,7 +608,7 @@ async function handleCreateDirectChallenge(request, env) {
   if (!challengedNickname || seed == null || !seedDate || score == null || correctCount == null) {
     return json({ error: 'challengedNickname, seed, seedDate, score, correctCount required' }, 400);
   }
-  if (correctCount > 120 || score > 30000) {
+  if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
   }
   const challenged = await env.DB.prepare(
@@ -659,7 +670,7 @@ async function handleRespondToChallenge(request, path, env) {
   const id = path.split('/api/challenges/')[1].replace('/respond', '');
   const { score, correctCount } = await getBody(request);
   if (score == null || correctCount == null) return json({ error: 'score, correctCount required' }, 400);
-  if (correctCount > 120 || score > 30000) return json({ error: 'Score implausible' }, 400);
+  if (!punkteGueltig(score, correctCount)) return json({ error: 'Score implausible' }, 400);
 
   const challenge = await env.DB.prepare(
     `SELECT dc.*, p.nickname AS challenger_nickname
@@ -675,8 +686,10 @@ async function handleRespondToChallenge(request, path, env) {
      WHERE id = ?`
   ).bind(score, correctCount, now(), id).run();
 
-  const won = score > challenge.challenger_score;
-  const tied = score === challenge.challenger_score;
+  // Sieger nach richtigen Aufgaben, bei Gleichstand nach Punkten (Marco, 16.12.2026)
+  const vergleich = (correctCount - challenge.challenger_correct) || (score - challenge.challenger_score);
+  const won = vergleich > 0;
+  const tied = vergleich === 0;
   return json({
     result: won ? 'won' : tied ? 'tied' : 'lost',
     myScore: score,
