@@ -260,6 +260,30 @@ test('Attrappe nach Spezifikation (cancel meldet „interrupted“): zweimal sch
   await expect(hinweis).toBeHidden();
 });
 
+// Review Gruppe B (17.12.2026): Ansage an Knopf A, dann eine neue an Knopf B, bevor A fertig ist.
+// Die abgebrochene Ansage A darf ihren Knopf nicht dauerhaft leuchten lassen.
+test('Attrappe nach Spezifikation: neue Ansage an einem anderen Knopf, der erste leuchtet nicht mehr (prüft die App-Logik, nicht den Ton)', async ({ page }) => {
+  await page.addInitScript(sprachAttrappeNachSpezifikation);
+  await zurKlassenfrage(page);
+  const knopfA = page.locator('#screen-klasse .vorlesen-btn');
+  await knopfA.click();
+  await expect(knopfA).toHaveClass(/spricht/);
+  // Klasse wählen und ein Training starten, während A noch vorliest.
+  await page.locator('#screen-klasse .klasse-btn[data-klasse="5"]').click();
+  await expect(page.locator('#screen-home')).toBeVisible();
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); oeffnePM('quadrat'); zeigePMPicker('training'); startePM(); });
+  await page.locator('#erklaer-ueberspringen').click();
+  const knopfB = page.locator('#screen-game .vorlesen-btn');
+  await knopfB.click();
+  await expect.poll(() => page.evaluate(() => ({ n: window.__sprache.gesprochen.length, fehler: window.__sprache.fehler.length })))
+    .toEqual({ n: 2, fehler: 1 });
+  await expect(knopfB).toHaveClass(/spricht/);
+  await expect(knopfA).not.toHaveClass(/spricht/);
+  await page.evaluate(() => window.__sprache.beende());
+  await expect(knopfB).not.toHaveClass(/spricht/);
+  await expect(knopfA).not.toHaveClass(/spricht/);
+});
+
 test('Klasse 5/6-Themen: Vorlesen leuchtet auch dort', async ({ page }) => {
   await page.addInitScript(sprachAttrappe(), 'ok');
   const { frischerStart } = require('./helfer/start');
