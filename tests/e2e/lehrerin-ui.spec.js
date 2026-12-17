@@ -82,6 +82,39 @@ function erwarteLoesung(q) {
   return q.display.replace(/\?\s*$/, String(q.ans));
 }
 
+// Tippt eine falsche Antwort an und misst in der Seite, wie lange die Lösung danach steht: bis
+// sich der Aufgabentext ändert (nächste Frage) oder der Ergebnisbildschirm kommt. Klick und
+// Messbeginn im selben Seitenaufruf, damit die Playwright-Latenz die Messung nicht verfälscht.
+// Liefert die Frage davor; das Messergebnis holt loesungsDauer().
+async function falschMitMessung(page) {
+  const q = await frage(page);
+  await page.evaluate(() => {
+    const qt = document.getElementById('question-text');
+    const ergebnis = document.getElementById('screen-results');
+    const m = window.__loesung = { start: 0, text: null, ende: null, wodurch: null };
+    const pruefe = () => {
+      if (m.ende !== null || m.text === null) return;
+      if (ergebnis.classList.contains('active')) { m.ende = performance.now(); m.wodurch = 'ergebnis'; }
+      else if (qt.textContent !== m.text) { m.ende = performance.now(); m.wodurch = 'frage'; }
+    };
+    const beob = new MutationObserver(pruefe);
+    beob.observe(qt, { childList: true, characterData: true, subtree: true });
+    beob.observe(ergebnis, { attributes: true, attributeFilter: ['class'] });
+    const idx = game.q.choices.findIndex(c => c !== game.q.ans);
+    document.getElementById('choice-' + idx).click();
+    // Die App setzt die Lösung synchron im Klick. Gemessen wird ab dem Ende des Klick-Handlers:
+    // Der erste Ton legt dort einmalig den Audio-Kontext an (in Chromium bis zu 0,4 s), und erst
+    // danach sieht das Kind die Lösung. Ab Klickbeginn gemessen fiele eine zu kurze Zeit nicht auf.
+    m.text = qt.textContent;
+    m.start = performance.now();
+  });
+  return q;
+}
+async function loesungsDauer(page) {
+  await expect.poll(() => page.evaluate(() => window.__loesung.ende !== null), { timeout: 6000 }).toBe(true);
+  return page.evaluate(() => { const m = window.__loesung; return { text: m.text, wodurch: m.wodurch, ms: m.ende - m.start }; });
+}
+
 // Alpha-Wert einer berechneten CSS-Farbe ("rgb(...)" = 1).
 function alphaVon(farbe) {
   const m = farbe.match(/rgba?\(([^)]+)\)/);
@@ -304,9 +337,11 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
 
   test('Blitz: Die Lösung steht länger als 1 s, obwohl die Uhr weiterläuft', async ({ page }) => {
     await starte(page, 'blitz', 'tap');
-    const q = await antworteFalsch(page);
-    await page.waitForTimeout(1000);
-    expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(erwarteLoesung(q));
+    const q = await falschMitMessung(page);
+    const d = await loesungsDauer(page);
+    expect(d.text).toBe(erwarteLoesung(q));
+    expect(d.wodurch).toBe('frage');
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThan(1000);
   });
 
   test('Richtige Antwort zeigt keine Lösungszeile', async ({ page }) => {
@@ -468,19 +503,22 @@ test.describe('#44 Lösung bei offener Tastatur', () => {
 test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
   test('Marathon: die Lösung steht nach einer falschen Antwort länger als 1,5 s', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
-    const q = await antworteFalsch(page);
-    await page.waitForTimeout(1500);
-    await expect(page.locator('#screen-game')).toContainText(erwarteLoesung(q));
+    const q = await falschMitMessung(page);
+    const d = await loesungsDauer(page);
+    expect(d.text).toBe(erwarteLoesung(q));
+    expect(d.wodurch).toBe('frage');
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThan(1500);
   });
 
-  test('Letztes Leben: die Lösung ist lesbar, bevor das Ergebnis kommt', async ({ page }) => {
+  test('Letztes Leben: die Lösung ist lesbar (mindestens 1,5 s), bevor das Ergebnis kommt', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
     await page.evaluate(() => { game.lives = 1; renderLives(); });
-    const q = await antworteFalsch(page);
-    await page.waitForTimeout(1500);
-    await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    await expect(page.locator('#screen-game')).toContainText(erwarteLoesung(q));
-    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 3000 });
+    const q = await falschMitMessung(page);
+    const d = await loesungsDauer(page);
+    expect(d.text).toBe(erwarteLoesung(q));
+    expect(d.wodurch).toBe('ergebnis');
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThanOrEqual(1500);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/);
   });
 
   test('Letztes Leben: nach der falschen Antwort lässt sich nicht mehr pausieren', async ({ page }) => {
@@ -1117,14 +1155,17 @@ test.describe('Marathon fortsetzen: Randfälle', () => {
     const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
     await page.click('#choice-' + idx);
     await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
-    const xpVorher = await page.evaluate(() => state.xp);
+    // Frischer Stand: 0 Sterne und wenige XP, die Runde bringt keinen neuen Stern. Der Stern-Zähler
+    // wird mitgeprüft, damit ein Stern die XP-Rechnung nicht unbemerkt verschiebt.
+    const vorher = await page.evaluate(() => ({ xp: state.xp, sterne: state.stars }));
     const xpRunde = await page.evaluate(() => game.xpEarned);
     expect(xpRunde).toBeGreaterThan(0);
     await page.evaluate(() => { game.lives = 1; renderLives(); });
     await antworteFalsch(page);
     await page.reload(); // vor dem Ergebnis (2 s)
     await expect(page.locator('#screen-results')).toHaveClass(/active/);
-    expect(await page.evaluate(() => state.xp)).toBeGreaterThanOrEqual(xpVorher + xpRunde);
+    expect(await page.evaluate(() => ({ xp: state.xp, sterne: state.stars })))
+      .toEqual({ xp: vorher.xp + xpRunde, sterne: vorher.sterne });
     await page.reload();
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
   });
@@ -1174,13 +1215,16 @@ test.describe('Marathon fortsetzen: nach dem Code-Review', () => {
     await page.click('#choice-' + idx);
     await expect.poll(() => page.evaluate(() => game.active && !game.answered), { timeout: 4000 }).toBe(true);
     const xpRunde = await page.evaluate(() => game.xpEarned);
+    expect(xpRunde).toBeGreaterThan(0);
     await page.reload();
-    const xpVorher = await page.evaluate(() => state.xp);
+    // Frischer Stand: 0 Sterne und wenige XP, kein neuer Stern (siehe Test oben).
+    const vorher = await page.evaluate(() => ({ xp: state.xp, sterne: state.stars }));
     await page.click('#weiter-btn');
     await page.evaluate(() => { game.lives = 1; renderLives(); });
     await antworteFalsch(page);
     await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
-    expect(await page.evaluate(() => state.xp)).toBeGreaterThanOrEqual(xpVorher + xpRunde);
+    expect(await page.evaluate(() => ({ xp: state.xp, sterne: state.stars })))
+      .toEqual({ xp: vorher.xp + xpRunde, sterne: vorher.sterne });
   });
 
   test('„Alle Daten zurücksetzen“ löscht auch den gesicherten Marathon', async ({ page }) => {

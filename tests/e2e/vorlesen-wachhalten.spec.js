@@ -115,6 +115,17 @@ test.describe('Bildschirm wach halten', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(false);
+    expect(await page.evaluate(() => window.__wach.frei)).toBe(1);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.locator('#klasse-titel').click();
+    await expect.poll(() => page.evaluate(() => window.__wach.aktiv)).toBe(true);
+    // Genau eine neue Anfrage: Rückkehr und Antippen fordern die Sperre nicht doppelt an.
+    expect(await page.evaluate(() => ({ anfragen: window.__wach.anfragen, frei: window.__wach.frei })))
+      .toEqual({ anfragen: 2, frei: 1 });
   });
 });
 
@@ -186,7 +197,8 @@ test('zweimal schnell tippen: danach wieder der alte Wert', async ({ page }) => 
     Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'auto' } });
   });
   await page.addInitScript(sprachAttrappe(), 'ok');
-  // Die Attrappe meldet „spricht“, solange eine Ansage läuft; cancel() beendet sie ohne onend (wie Safari).
+  // Die Attrappe meldet „spricht“, solange eine Ansage läuft. cancel() setzt nur speaking zurück; die
+  // abgebrochene erste Ansage meldet ihr onend trotzdem nach 400 ms (so plant es die Attrappe 'ok').
   await page.addInitScript(() => {
     const ss = window.speechSynthesis, alt = ss.speak.bind(ss);
     ss.speak = (u) => { ss.speaking = true; const e = u.onend; u.onend = () => { ss.speaking = false; e && e(); }; alt(u); };

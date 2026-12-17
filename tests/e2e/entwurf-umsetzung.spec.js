@@ -141,7 +141,9 @@ test.describe('Spielbildschirm nach Entwurf', () => {
     expect(farben.ist).toBe(farben.soll); // --plus-text des aktuellen Themas
     const breite = () => page.locator('#spiel-fortschritt-balken').evaluate((el) => el.style.width);
     expect(await breite()).toBe('0%');
-    await page.locator('#choice-0').click();
+    // Richtige Antwort: nach 0,6 s kommt die zweite Aufgabe (eine falsche hielte die Lösung 4 s).
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.locator('#choice-' + idx).click();
     await expect.poll(breite).toBe('10%');
   });
 
