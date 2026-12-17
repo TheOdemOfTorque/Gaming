@@ -69,7 +69,7 @@ function defaultState() {
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
            streakFreezeUsedDate: null, streakFreezeTotal: 0,
            questionStats: {},
-           stars: 0, gameSecondsLeft: 0, diamonds: 0,
+           stars: 0, sternBasis: 0, gameSecondsLeft: 0, diamonds: 0,
            mp: { enabled: false, groupCode: null, nickname: null,
                  pinHash: null, token: null, pendingUploads: [],
                  lastSeedDate: null, lastSeed: null, lastChallengeId: null },
@@ -497,6 +497,16 @@ function computeAnswerXP(combo, mode) {
 // XP-Kosten für nächsten Stern; STAR_COSTS-Array wird am letzten Eintrag gecappt.
 function nextStarCost(stars) {
   return STAR_COSTS[Math.min(stars, STAR_COSTS.length - 1)];
+}
+
+// Sterne als eigene Währung (Marco, 17.12.2026): Ein neuer Stern kostet keine XP, die Stufe
+// bleibt. Der Fortschritt zum nächsten Stern ist xp - sternBasis; ein Stern rückt nur die
+// Basis um seinen Preis vor. Höchstens ein Stern je Aufruf (je Runde).
+function sternVerdienen(state) {
+  const basis = state.sternBasis || 0;
+  const preis = nextStarCost(state.stars || 0);
+  if ((state.xp || 0) - basis < preis) return { state: Object.assign({}, state, { sternBasis: basis }), neu: false };
+  return { state: Object.assign({}, state, { stars: (state.stars || 0) + 1, sternBasis: basis + preis }), neu: true };
 }
 
 // XP-Kosten für nächsten Diamant. Fix (DIAMOND_PRICE) bis zum weichen Cap;
@@ -1247,7 +1257,7 @@ if (typeof module !== 'undefined') {
                      STATE_VERSION, STAR_COSTS, LEVELS,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
                      STATE_MIGRATIONS, migrateState, getLevelInfo,
-                     computeAnswerXP, nextStarCost, XP_MODE_MULTIPLIERS,
+                     computeAnswerXP, nextStarCost, sternVerdienen, XP_MODE_MULTIPLIERS,
                      nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,

@@ -4769,13 +4769,10 @@ function quitGame() {
 
 // ── STAR EARNING ───────────────────────────────────────
 function earnStars() {
-  const cost = nextStarCost(state.stars);
-  if (state.xp >= cost) {
-    state.stars++;
-    state.xp -= cost;
-    showToast('⭐ Neuer Stern! Du hast 10 Minuten Spielzeit verdient!');
-  }
-  // Max 1 star per game session — do not loop
+  // Sterne kosten keine XP (sternVerdienen in logic.js); höchstens einer je Runde.
+  const { state: next, neu } = sternVerdienen(state);
+  Object.assign(state, next);
+  if (neu) showToast('⭐ Neuer Stern! Du hast 10 Minuten Spielzeit verdient!');
 }
 
 // ── END GAME ───────────────────────────────────────────
