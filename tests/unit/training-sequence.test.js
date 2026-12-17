@@ -175,7 +175,7 @@ describe('generateTrainingSequence — keine direkte Wiederholung', () => {
 });
 
 describe('ordneOhneDirekteWiederholung — Verteilung bleibt zufällig', () => {
-  const { ordneOhneDirekteWiederholung } = require('../../1x1-trainer/logic.js');
+  const { ordneOhneDirekteWiederholung, mulberry32 } = require('../../1x1-trainer/logic.js');
 
   // 7er-Reihe: 8 und 3 je 5×, die übrigen 8 Faktoren je 1× (20 Aufgaben)
   function eingabe() {
@@ -209,17 +209,24 @@ describe('ordneOhneDirekteWiederholung — Verteilung bleibt zufällig', () => {
   });
 
   test('zufällige lösbare Eingaben: nie eine direkte Wiederholung', () => {
+    // Eingaben aus einem eigenen festen Zufallsstrom (mulberry32), damit jeder Lauf
+    // dieselben 2000 Fälle prüft; initSeededRNG steuert nur die Mischung der App.
+    const zufall = mulberry32(20261217);
+    let geprueft = 0;
     for (let seed = 1; seed <= 2000; seed++) {
       initSeededRNG(seed);
-      const n = 2 + Math.floor(Math.random() * 25);
-      const arten = 1 + Math.floor(Math.random() * 8);
-      const p = Array.from({ length: n }, () => ({ a: 2, b: 1 + Math.floor(Math.random() * arten) }));
+      const n = 2 + Math.floor(zufall() * 25);
+      const arten = 1 + Math.floor(zufall() * 8);
+      const p = Array.from({ length: n }, () => ({ a: 2, b: 1 + Math.floor(zufall() * arten) }));
       const anzahl = {};
       p.forEach(x => { anzahl[x.b] = (anzahl[x.b] || 0) + 1; });
       if (Math.max(...Object.values(anzahl)) > Math.ceil(n / 2)) continue;
+      geprueft++;
       const out = ordneOhneDirekteWiederholung(p);
       expect(out).toHaveLength(n);
       for (let i = 1; i < out.length; i++) expect(out[i].b).not.toBe(out[i - 1].b);
     }
+    // Schutz gegen eine leere Schleife: genug lösbare Fälle müssen dabei sein
+    expect(geprueft).toBeGreaterThan(500);
   });
 });

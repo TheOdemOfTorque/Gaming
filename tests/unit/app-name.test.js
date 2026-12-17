@@ -27,7 +27,7 @@ describe('App-Name Rechenheld', () => {
     expect(JSON.stringify(manifest)).not.toMatch(/Einmaleins-Trainer|1×1 Trainer/);
   });
 
-  test('Fußzeile nennt Rechenheld', () => {
+  test('Quelltext: Fußzeilentext nennt Rechenheld (sichtbar geprüft in e2e/sichtbare-texte.spec.js)', () => {
     expect(html).toContain("'Rechenheld · Großes 1×1 aktiv' : 'Rechenheld · Kleines 1×1'");
   });
 
