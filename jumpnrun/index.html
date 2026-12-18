@@ -256,8 +256,26 @@
      schiebt er „Zurück zum Trainer“ unter den Rand (K1). */
   #tasten-hinweis { display: none; }
   @media (pointer: fine) and (min-height: 421px) { #tasten-hinweis { display: block; } }
-  .menu-row { display: flex; gap: 8px; }
+  /* „Zurück zum Trainer“ steht in derselben Reihe und bricht als eigene volle Zeile darunter um;
+     nur im sehr flachen Fenster stehen alle drei Knöpfe nebeneinander (siehe unten). */
+  .menu-row { display: flex; flex-wrap: wrap; gap: 0 8px; }
   .menu-row .big { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .menu-row #btn-trainer { flex-basis: 100%; padding-left: 14px; padding-right: 14px; }
+  /* Sehr flaches Fenster: Trainer-iframe quer in Safari auf dem iPhone (sichtbar 734×343, iframe rund
+     290 px hoch). Ohne diese Regel liegt „Zurück zum Trainer“ unter dem Rand (Karte 331 px Inhalt, 267 px
+     sichtbar). Engere Abstände, kleinere Überschrift, die drei Menüknöpfe in einer Reihe. Ab 331 px
+     Höhe passt das normale Layout (Knopf endet bei 321 px), dort bleibt alles wie bisher. */
+  @media (max-height: 330px) {
+    #menu.overlay { padding-top: calc(4px + var(--sat)); padding-bottom: calc(4px + var(--sab)); }
+    #menu .card { padding-top: 8px; padding-bottom: 8px; }
+    #menu h1 { font-size: 18px; }
+    #menu .sub { font-size: 12px; margin-bottom: 6px; }
+    #menu h2 { margin-bottom: 2px; }
+    #menu .lvl { min-height: 44px; margin-bottom: 4px; padding-top: 4px; padding-bottom: 4px; }
+    #menu label.opt { min-height: 32px; }
+    #menu .menu-row .big { min-height: 44px; margin-bottom: 0; padding: 4px 6px; font-size: 15px; line-height: 1.15; text-align: center; }
+    .menu-row #btn-trainer { flex-basis: 0; }
+  }
 </style>
 </head>
 <body>
@@ -308,8 +326,8 @@
           <div class="menu-row">
             <button class="big" id="btn-hilfe">? So spielst du</button>
             <button class="big" id="btn-tutorial">Tutorial</button>
+            <button class="big hidden" id="btn-trainer">Zurück zum Trainer</button>
           </div>
-          <button class="big hidden" id="btn-trainer">Zurück zum Trainer</button>
         </div>
       </div>
     </div>
