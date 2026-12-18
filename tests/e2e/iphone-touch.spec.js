@@ -34,16 +34,27 @@ async function invaderSpielt(page) {
 }
 
 // Ein Finger (identifier 1) an der Mitte des Elements, um dx nach rechts verschoben.
+// Beim Aufsetzen (touchstart) muss der Finger das Element selbst treffen und nicht etwas, das darüber
+// liegt; sonst käme die Berührung auf dem Gerät gar nicht an. touchmove und touchend gehen wie in
+// Safari an das Element, auf dem der Finger aufgesetzt hat, auch wenn er inzwischen daneben liegt.
 async function finger(locator, typ, dx = 0) {
-  await locator.evaluate((el, [typ, dx]) => {
+  const getroffen = await locator.evaluate((el, [typ, dx]) => {
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2 + dx, y = r.top + r.height / 2;
+    if (typ === 'touchstart') {
+      const ziel = document.elementFromPoint(x, y);
+      if (!ziel || !el.contains(ziel)) {
+        return ziel ? `${ziel.tagName.toLowerCase()}${ziel.id ? '#' + ziel.id : ''}${ziel.className ? '.' + String(ziel.className).trim().replace(/\s+/g, '.') : ''}` : 'nichts';
+      }
+    }
     const t = document.createTouch(window, el, 1, x + scrollX, y + scrollY, x, y);
     const aufDemGlas = typ === 'touchend' ? document.createTouchList() : document.createTouchList(t);
     el.dispatchEvent(new TouchEvent(typ, {
       bubbles: true, cancelable: true, touches: aufDemGlas, targetTouches: aufDemGlas, changedTouches: document.createTouchList(t),
     }));
+    return null;
   }, [typ, dx]);
+  expect(getroffen, `Finger trifft ${locator} und nicht ein Element darüber`).toBeNull();
 }
 
 // Der Pause-Knopf hört auf touchstart und auf click. Schon das Aufsetzen des Fingers pausiert (touchstart);
