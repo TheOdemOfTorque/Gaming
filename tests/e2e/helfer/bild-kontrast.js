@@ -41,7 +41,12 @@
 //   haben je nur ihren eigenen Text: Knopfbeschriftungen. Die zugehörigen Hinweise stehen
 //   außerhalb der Knöpfe (.game-card-sub der Spielkarte, #diamond-shop-hint) und sind aktiv.
 // Grenze der Regel: ein Hinweis, der als einziger Text in einem inaktiven Knopf steht, gilt als
-// Knopfbeschriftung. Einen solchen Knopf gibt es in index.html heute nicht.
+// Knopfbeschriftung. Solche Knöpfe gibt es in index.html; ob sie als Hinweis gelten, entscheidet
+// Marco, heute werden sie nicht gemessen:
+// - #start-training-btn (updateTrainingStartBtn): ohne gewählte Reihe disabled, Deckkraft 0,5,
+//   Text „▶ Reihe wählen!“, gemessen etwa 1,98:1.
+// - die vier Antwortknöpfe #choice-0 bis #choice-3: nach dem Antworten disabled, die gewählte
+//   Antwort grün (richtig) oder rot (falsch) markiert.
 //
 // Gesondert gemeldet, nicht gemessen:
 // - Knopfbeschriftungen inaktiver Bedienelemente (siehe oben). Liste „ausgenommen“.
