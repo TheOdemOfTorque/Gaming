@@ -461,9 +461,10 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(trainer.y + trainer.height).toBeLessThanOrEqual(card.y + card.height);
     expect(tutorial.y + tutorial.height).toBeLessThanOrEqual(card.y + card.height);
     expect(await frame.locator('#menu .card').evaluate(c => c.scrollTop)).toBe(0);
-    for (const b of [trainer, tutorial]) { // auch seitlich ganz im Rahmen
+    for (const b of [trainer, tutorial]) { // auch seitlich ganz im Rahmen, und groß genug für den Finger
       expect(b.x).toBeGreaterThanOrEqual(fb.x);
       expect(b.x + b.width).toBeLessThanOrEqual(fb.x + fb.width);
+      expect(b.height, 'Tippfläche mindestens 44 px hoch').toBeGreaterThanOrEqual(44);
     }
     await expect(frame.locator('#tasten-hinweis')).toBeHidden();
   });
