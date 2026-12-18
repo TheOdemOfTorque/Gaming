@@ -844,7 +844,7 @@
     .klasse-btn { box-shadow: 0 4px 0 var(--schatten); }
     .klasse-btn.selected, .klasse-btn.aktiv, .klasse-btn[aria-pressed="true"] { border: 3px solid var(--wahl-rand); background: var(--wahl); }
     /* Rangliste: ein Reiter je Bereich, waagrecht scrollbar */
-    .rangliste-reiter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; touch-action: pan-x; }
+    .rangliste-reiter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; touch-action: pan-x; max-width: 100%; align-self: stretch; min-width: 0; } /* bleibt im Bild und scrollt selbst (7 Reiter ab Klasse 5) */
     .rangliste-reiter-btn { flex: none; padding: 8px 14px; border-radius: 999px; border: 3px solid transparent; background: var(--karte); color: var(--text); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
     .rangliste-reiter-btn[aria-pressed="true"] { border-color: var(--wahl-rand); background: var(--wahl); }
     .rangliste-umfang { font-size: 0.72rem; font-weight: 600; color: var(--text2); white-space: nowrap; }
