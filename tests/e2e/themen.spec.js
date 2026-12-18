@@ -250,7 +250,7 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
     test(`Kontrast im Thema ${wahl}: Spielbildschirm nach falscher Antwort, Antwortknöpfe inaktiv, nach WCAG 1.4.3 lesbar`, async ({ page }) => {
       await page.clock.install({ time: new Date(2027, 2, 15, 12, 0) });
       await page.goto('/1x1-trainer/');
-      const heute = await heuteDerSeite(page);
+      const heute = (await heuteDerSeite(page)).toDateString();
       const profil = await profilDerSeite(page, 3);
       await page.evaluate(({ heute, profil, wahl }) => {
         const s = migrateState(defaultState());
@@ -269,6 +269,8 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
       const { falsch, richtig } = await page.evaluate(() => ({
         falsch: game.q.choices.findIndex((c) => c !== game.q.ans), richtig: game.q.choices.indexOf(game.q.ans),
       }));
+      // Seed 4242 legt die Aufgabe fest (9 × 9, „81“ auf Knopf 3): fiele der Seed weg, würde das hier rot.
+      expect({ falsch, richtig }).toEqual({ falsch: 0, richtig: 3 });
       await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
       await page.click('#choice-' + falsch);
       await expect(page.locator('#choice-' + falsch)).toHaveClass(/\bwrong\b/);
