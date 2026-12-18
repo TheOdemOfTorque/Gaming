@@ -434,16 +434,18 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   });
 
   // K1: Im Trainer bleiben Lumo bei 844×390 nur rund 340 px unter der Schließen-Leiste. Mit Maus
-  // (pointer: fine, Standard-Kontext dieser Datei) darf der Tastatur-Hinweis „Zurück zum Trainer“
-  // nicht unter den Rand des iframes schieben.
-  test('Lumo-Menü quer im Trainer mit Maus: Tastatur-Hinweis weg, „Zurück zum Trainer“ und „Tutorial“ ohne Scrollen im Bild', async ({ page }) => {
+  // (pointer: fine, Desktop-Projekte) darf der Tastatur-Hinweis „Zurück zum Trainer“ nicht unter
+  // den Rand des iframes schieben. Im Projekt iphone (pointer: coarse) gilt dasselbe Layout für
+  // den Finger: beide Knöpfe ohne Scrollen im Bild, kein Tastatur-Hinweis.
+  test('Lumo-Menü quer im Trainer mit Maus und Touch: Tastatur-Hinweis weg, „Zurück zum Trainer“ und „Tutorial“ ohne Scrollen im Bild', async ({ page, isMobile }) => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#btn-trainer')).toBeVisible();
-    expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true); // Voraussetzung: Maus
+    // Voraussetzung: Maus auf dem Desktop, Finger auf dem iPhone
+    expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!isMobile);
     const fb = await page.locator('#game-frame').boundingBox();
     expect(fb.height).toBeLessThanOrEqual(345);
     const trainer = await frame.locator('#btn-trainer').boundingBox();

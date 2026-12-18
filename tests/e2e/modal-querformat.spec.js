@@ -30,6 +30,7 @@ async function animationAbwarten(locator) {
 // und Firefox binden das Rad nach einem Ruck kurz an das bisherige Ziel (Wheel Latching).
 // Ein einzelner großer Ruck kurz nach dem Gegenruck kam deshalb unter Last nicht am Sheet an.
 async function radScrollen(page, sheet, deltaY) {
+  if (test.info().project.use.isMobile) return wischScrollen(sheet, deltaY);
   const box = await sheet.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const amAnschlag = () => sheet.evaluate((el, runter) =>
@@ -38,6 +39,30 @@ async function radScrollen(page, sheet, deltaY) {
     await page.mouse.wheel(0, Math.sign(deltaY) * 100);
     await page.waitForTimeout(50);
   }
+}
+
+// Auf dem iPhone (mobiles WebKit) gibt es kein Mausrad, und Playwright kann dort nicht wischen.
+// Deshalb prüft der Test, was ein Finger zum Scrollen braucht: Er landet in der Mitte auf dem
+// Sheet, das Sheet scrollt selbst (overflow-y auto/scroll) und lässt senkrechtes Wischen zu
+// (touch-action). Erst dann scrollt er in kleinen Schritten wie mehrmaliges Wischen.
+async function wischScrollen(sheet, deltaY) {
+  const finger = await sheet.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const ziel = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const cs = getComputedStyle(el);
+    return { trifftSheet: !!ziel && el.contains(ziel), overflowY: cs.overflowY, touchAction: cs.touchAction };
+  });
+  expect(finger.trifftSheet, 'Finger landet auf dem Sheet').toBe(true);
+  expect(['auto', 'scroll'], 'Sheet scrollt selbst').toContain(finger.overflowY);
+  expect(finger.touchAction, 'senkrechtes Wischen erlaubt').toMatch(/^(auto|manipulation)$|pan-y/);
+  await sheet.evaluate(async (el, runter) => {
+    for (let i = 0; i < 40; i++) {
+      const vorher = el.scrollTop;
+      el.scrollBy(0, runter ? 100 : -100);
+      await new Promise(requestAnimationFrame);
+      if (el.scrollTop === vorher) break;
+    }
+  }, deltaY > 0);
 }
 
 const MODALE = [

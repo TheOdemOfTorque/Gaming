@@ -26,6 +26,11 @@ module.exports = defineConfig({
     // fast voller Auslagerung hingen dann alle WebKit-Worker zugleich 30 s in goto, während
     // der Testserver weiter antwortete (08.12.2026). Drei Worker halten den Lauf stabil.
     { name: 'webkit', workers: 3, use: { ...devices['Desktop Safari'] } },
+    // Die Kinder spielen fast nur auf iPhone und iPad. „iPhone 15“ ist die neueste
+    // iPhone-Definition in Playwright 1.59: WebKit, sichtbare Fläche 393×659 (Bildschirm
+    // 393×852 abzüglich Safari-Leisten), isMobile, hasTouch, deviceScaleFactor 3,
+    // iOS-User-Agent. Alle Specs laufen hier zusätzlich zu den drei Desktop-Projekten.
+    { name: 'iphone', workers: 3, use: { ...devices['iPhone 15'] } },
   ],
   webServer: {
     command: `python3 -m http.server ${PORT} --directory .`,
