@@ -238,6 +238,53 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
   });
 }
 
+// Spielbildschirm direkt nach einer falschen Antwort (Marco, 18.12.2026): die vier Antwortknöpfe
+// sind inaktiv, die eigene Antwort rot, die richtige grün. Ihre Zahlen sind Hinweistexte
+// (HINWEIS_KNOEPFE in helfer/bild-kontrast.js) und werden gemessen. Die Uhr steht still, damit
+// die Rückmeldung (4 s) während der Messung stehen bleibt; der Seed legt die Aufgabe fest.
+const ERWARTET_NACH_FEHLER = { geprueft: 10, uebersprungen: [], ausgenommen: [] };
+for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
+  test.describe(`Kontrast im Thema ${wahl}`, () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test(`Kontrast im Thema ${wahl}: Spielbildschirm nach falscher Antwort, Antwortknöpfe inaktiv, nach WCAG 1.4.3 lesbar`, async ({ page }) => {
+      await page.clock.install({ time: new Date(2027, 2, 15, 12, 0) });
+      await page.goto('/1x1-trainer/');
+      const heute = await heuteDerSeite(page);
+      const profil = await profilDerSeite(page, 3);
+      await page.evaluate(({ heute, profil, wahl }) => {
+        const s = migrateState(defaultState());
+        Object.assign(s, { name: 'Henry', profil, lastPlayDate: heute, changelogSeenVersion: '9.9' });
+        Object.assign(s.settings, { hintergrund: wahl, inputMode: 'tap' });
+        localStorage.setItem('henry_einmaleins', JSON.stringify(s));
+      }, { heute, profil, wahl });
+      await page.reload();
+      expect(await thema(page)).toBe(wahl);
+      await page.click('#kachel-einmaleins');
+      await page.click('#screen-einmaleins .mode-card.training');
+      await expect(page.locator('#start-training-btn')).toBeEnabled();
+      await page.evaluate(() => initSeededRNG(4242));
+      await page.click('#start-training-btn');
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+      const { falsch, richtig } = await page.evaluate(() => ({
+        falsch: game.q.choices.findIndex((c) => c !== game.q.ans), richtig: game.q.choices.indexOf(game.q.ans),
+      }));
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+      await page.click('#choice-' + falsch);
+      await expect(page.locator('#choice-' + falsch)).toHaveClass(/\bwrong\b/);
+      await expect(page.locator('#choice-' + richtig)).toHaveClass(/\bcorrect\b/);
+      for (let i = 0; i < 4; i++) await expect(page.locator('#choice-' + i)).toBeDisabled();
+      const r = await pruefeKontrast(page, '#screen-game');
+      // Die Rückmeldung steht noch: die Messung lief im inaktiven Zustand.
+      expect(await page.evaluate(() => game.answered)).toBe(true);
+      for (let i = 0; i < 4; i++) await expect(page.locator('#choice-' + i)).toBeDisabled();
+      if (process.env.KONTRAST_LOG) console.log(`KONTRAST-FEHLER ${wahl} ${JSON.stringify(r)}`);
+      expect.soft({ geprueft: r.geprueft, uebersprungen: r.uebersprungen, ausgenommen: r.ausgenommen }, 'geprüft, übersprungen, ausgenommen').toEqual(ERWARTET_NACH_FEHLER);
+      expect(r.fehler, 'Texte unter der Schwelle nach WCAG 1.4.3').toEqual([]);
+    });
+  });
+}
+
 // Sterne (Marco, 10.12.2026, Feedback Henry): ab Klasse 5 Standard, darunter Auto.
 test('Klasse 5 ohne eigene Wahl: Sterne, auch mittags, dunkler Grund ohne Bild', async ({ page }) => {
   await stand(page, new Date(2027, 2, 15, 12, 0), {}, 5);
