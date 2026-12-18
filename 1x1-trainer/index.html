@@ -33,7 +33,7 @@
       --grund: #2b2b7c; --text: #ffffff; --text2: #dcdcfa; --text3: #c9c9ee;
       --karte: #4242a0; --karte2: #3a3a94; --schatten: #1f1f61; --dialog: #2b2b7c; --dialog-hinten: rgba(15,15,50,0.75);
       --linie: rgba(255,255,255,0.14); --linie-stark: rgba(255,255,255,0.3); --flaeche: rgba(255,255,255,0.1); --spur: rgba(255,255,255,0.22);
-      --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #6C63FF; --haupt-schatten: #17174f; --haupt-text: #ffffff;
+      --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #5f56f2; --haupt-schatten: #17174f; --haupt-text: #ffffff;
       --plus: #5ee8b0; --plus-grund: #1f5f86; --plus-text: #5ee8b0;
       --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
@@ -55,10 +55,10 @@
       --wahl: #3d3d8a;
     }
     html[data-thema="tag"], html[data-thema="dino"] {
-      --grund: #d6edff; --text: #2b2b5e; --text2: #4f4f78; --text3: #6a6a90;
+      --grund: #d6edff; --text: #2b2b5e; --text2: #4f4f78; --text3: #5c5c84;
       --karte: #ffffff; --karte2: #f1f7ff; --schatten: #b0d0ec; --dialog: #eef6ff; --dialog-hinten: rgba(43,43,94,0.45);
       --linie: rgba(43,43,94,0.18); --linie-stark: rgba(43,43,94,0.3); --flaeche: rgba(43,43,94,0.06); --spur: rgba(43,43,94,0.18);
-      --wahl: #ece8ff; --wahl-rand: #5443cc; --haupt: #6C63FF; --haupt-schatten: #4536b8; --haupt-text: #ffffff;
+      --wahl: #ece8ff; --wahl-rand: #5443cc; --haupt: #5f56f2; --haupt-schatten: #4536b8; --haupt-text: #ffffff;
       --plus: #1fae78; --plus-grund: #d5f5e6; --plus-text: #0b7350;
       --minus: #ee7a92; --minus-grund: #ffdfe7; --minus-text: #b92a4b;
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
@@ -75,7 +75,7 @@
       color-scheme: light;
     }
     html[data-thema="dino"] {
-      --grund: #e4f5cf; --text: #23402f; --text2: #42604a; --text3: #5c7462;
+      --grund: #e4f5cf; --text: #23402f; --text2: #42604a; --text3: #4a6150;
       --karte2: #f3faea; --schatten: #b4d196; --dialog: #f2fae6;
       --linie: rgba(35,64,47,0.18); --linie-stark: rgba(35,64,47,0.3); --flaeche: rgba(35,64,47,0.06); --spur: rgba(35,64,47,0.18);
       --spiele-text: #7a4d00; --gold: #7a4d00;
@@ -132,7 +132,7 @@
       color: var(--text);
     }
     .btn:active { transform: scale(0.95); }
-    .btn-primary { background: #6C63FF; color: var(--text); box-shadow: none; }
+    .btn-primary { background: #5f56f2; color: var(--text); box-shadow: none; }
     .btn-secondary { background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); }
     .btn-training { background: linear-gradient(135deg, #10B981, #059669); color: var(--text); box-shadow: 0 4px 20px rgba(16,185,129,0.4); }
 
@@ -175,7 +175,7 @@
     .blitz-uhr-einheit { font-size: 0.85rem; font-weight: 700; color: var(--text2); }
     .game-timer.zeit-gruen { color: var(--gut-text); }
     .game-timer.zeit-gelb  { color: var(--gold); }
-    .game-timer.zeit-rot   { color: var(--schlecht-text); font-size: 3.1rem; animation: pulse 0.5s infinite alternate; }
+    .game-timer.zeit-rot   { color: var(--schlecht-text); font-size: 3.1rem; animation: zeit-puls 0.5s infinite alternate; } /* Größe statt Blässe: bleibt lesbar */
     @media (prefers-reduced-motion: reduce) { .game-timer.zeit-rot { animation: none; } }
     /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
     /* In der Aufgabenkarte oben rechts: bleibt mit der Aufgabe sichtbar, auch bei offener Tastatur. */
@@ -193,6 +193,7 @@
     .pause-text { font-size: 0.95rem; color: var(--text2); margin-bottom: 18px; }
     .pause-text:empty { display: none; }
     @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+    @keyframes zeit-puls { from { transform: scale(1); } to { transform: scale(1.12); } }
     .lives-row { display: flex; gap: 4px; }
     .life { font-size: 1.4rem; transition: transform 0.3s, opacity 0.3s; }
     .life.lost { opacity: 0; transform: scale(0); }
@@ -517,11 +518,14 @@
       background: linear-gradient(135deg, rgba(108,99,255,0.18), rgba(157,151,255,0.08));
       border: 1px solid rgba(108,99,255,0.4);
     }
+    /* Gesperrt erkennt man am gestrichelten Rand und am grauen Bild; die Schrift bleibt voll lesbar
+       (Lesbarkeit, Marco 18.12.2026: Untertitel lagen mit Deckkraft 0,55 bei 2,7:1). */
     .game-card.locked {
       background: var(--flaeche);
-      border: 1px solid var(--linie);
-      opacity: 0.55;
+      border: 2px dashed var(--linie-stark, var(--linie));
+      box-shadow: none;
     }
+    .game-card.locked .game-card-icon { opacity: 0.45; filter: grayscale(1); }
     .game-card-icon { font-size: 1.4rem; }
     .game-card-title { font-size: 0.8rem; font-weight: 800; hyphens: auto; } /* 320px: "Knobelwerkstatt" lief sonst aus der Karte */
     .game-card-sub { font-size: 0.75rem; color: var(--text2); line-height: 1.3; overflow-wrap: anywhere; } /* Firefox: Sternreihe ist breiter als die Karte bei 320px */
@@ -772,7 +776,8 @@
     .vorlese-hinweis[hidden] { display: none; }
     .klasse-ferien-hinweis { font-size: 0.85rem; color: var(--text); margin: -4px 0 8px; }
     .klasse-ferien-hinweis[hidden] { display: none; }
-    .settings-hinweis { font-size: 0.85rem; color: var(--text2); margin-top: 8px; }
+    .settings-hinweis { font-size: 0.85rem; color: var(--text2); margin-top: 8px; width: fit-content; max-width: 100%; background: var(--grund); padding: 6px 12px; border-radius: 12px; }
+    #diamond-shop-hint:empty { display: none; }
     .vorlesen-btn { display: inline-flex; align-items: center; gap: 8px; }
     .ico { display: block; flex: none; }
     .schuljahr-zahlen { display: flex; align-items: center; gap: 16px; font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-weight: 900; }
@@ -829,7 +834,8 @@
     .zeile-name { font-size: 1.05rem; font-weight: 900; }
     .zeile-pfeil { font-size: 1.4rem; color: var(--text2); }
     /* Einstellungen: Abschnittstitel ruhig, Auswahl als einzelne Knöpfe */
-    .settings-section-title { font-size: 0.95rem; font-weight: 800; text-transform: none; letter-spacing: 0; color: var(--text2); margin-bottom: 8px; }
+    .settings-section-title { font-size: 0.95rem; font-weight: 800; text-transform: none; letter-spacing: 0; color: var(--text2); margin-bottom: 8px;
+      display: inline-block; background: var(--grund); padding: 3px 12px; border-radius: 999px; margin-left: -4px; } /* Feld: Motiv liegt nicht hinter der Schrift */
     .seg-control { gap: 8px; border: 0; border-radius: 0; overflow: visible; }
     .screen .seg-btn, .modal-overlay .seg-btn { min-height: 44px; border-radius: 14px; border: 2px solid var(--linie); background-color: var(--karte);
       box-shadow: 0 4px 0 var(--schatten); color: var(--text); font-size: 0.9rem; font-weight: 900; padding: 8px 4px; }
@@ -842,6 +848,7 @@
     .rangliste-reiter-btn { flex: none; padding: 8px 14px; border-radius: 999px; border: 3px solid transparent; background: var(--karte); color: var(--text); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
     .rangliste-reiter-btn[aria-pressed="true"] { border-color: var(--wahl-rand); background: var(--wahl); }
     .rangliste-umfang { font-size: 0.72rem; font-weight: 600; color: var(--text2); white-space: nowrap; }
+    .rangliste-eigene .rangliste-umfang { color: var(--text); } /* auf --wahl reicht --text2 nachts nicht */
     .screen .settings-row { border-radius: 18px; padding: 14px 16px; }
     /* Ergebnis: große Zahl, Name, XP; Kennzahlen als drei Karten */
     .results-subtitle { align-self: flex-start; font-size: 0.95rem; font-weight: 800; color: var(--einmaleins-text); margin: 0; }
@@ -1286,7 +1293,7 @@
 
   <div class="settings-section">
     <div class="settings-section-title">Diamanten</div>
-    <div style="font-size:0.82rem;color:var(--text2);margin-bottom:10px">
+    <div class="settings-hinweis" style="margin-top:0;margin-bottom:10px">
       💎 Diamanten schützen deine Tage-Serie, wenn du mal einen Tag verpasst.
     </div>
     <div style="padding:12px;background:var(--karte);border-radius:10px;margin-bottom:10px">
@@ -1300,7 +1307,7 @@
       </div>
     </div>
     <button class="btn btn-primary" id="diamond-buy-btn" onclick="buyDiamondFromShop()">💎 Diamant kaufen</button>
-    <div id="diamond-shop-hint" style="font-size:0.72rem;color:var(--text2);margin-top:6px;text-align:center"></div>
+    <div id="diamond-shop-hint" class="settings-hinweis" style="font-size:0.72rem;margin:6px auto 0;text-align:center"></div>
   </div>
 
   <div class="settings-section">
@@ -2155,7 +2162,7 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
       const rowStyle = isMe
         ? 'font-weight:700;background:var(--wahl);border-radius:8px'
         : '';
-      return `<tr style="${rowStyle}">
+      return `<tr${isMe ? ' class="rangliste-eigene"' : ''} style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
         <td style="padding:8px">${namensAnzeige(e.nickname)}${umfang}${offBadge}</td>
         <td style="text-align:right;padding:8px">${zahl(e.correct_count)}</td>
