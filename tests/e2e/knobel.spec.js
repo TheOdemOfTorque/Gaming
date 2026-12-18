@@ -412,6 +412,10 @@ test.describe('Knobelwerkstatt', () => {
     // Firefox unterstuetzt isMobile-Geraete-Emulation grundsaetzlich nicht
     // (Playwright-Einschraenkung, nichts mit dieser Funktion zu tun).
     test.skip(({ browserName }) => browserName === 'firefox', 'isMobile wird in Firefox nicht unterstuetzt');
+    // Eigenes Gerät per test.use: im Projekt iphone dieselbe Emulation wie in webkit.
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name === 'iphone', 'Gerät im Spec festgelegt, Doppelung zu webkit');
+    });
 
     test('zeigt den Dreh-Hinweis und verdeckt das unspielbare Raetsel (Stufe 5, groesste Mauer)', async ({ page }) => {
       await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=5&seed=1');
@@ -439,6 +443,10 @@ test.describe('Knobelwerkstatt', () => {
     const { defaultBrowserType, ...geraet } = devices['iPad (gen 7) landscape'];
     test.use(geraet);
     test.skip(({ browserName }) => browserName === 'firefox', 'isMobile wird in Firefox nicht unterstuetzt');
+    // Eigenes Gerät per test.use: im Projekt iphone dieselbe Emulation wie in webkit.
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name === 'iphone', 'Gerät im Spec festgelegt, Doppelung zu webkit');
+    });
 
     test('kein Dreh-Hinweis, Rechenkaefige-Zellen bleiben mindestens 44px (Stufe 5, 6x6)', async ({ page }) => {
       await page.goto('/knobel/index.html?debug=1&modus=kaefige&stufe=5&seed=1');

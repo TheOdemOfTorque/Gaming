@@ -6,6 +6,11 @@ const PROD = !!process.env.PW_PROD;
 module.exports = defineConfig({
   testDir: './tests/e2e',
   testIgnore: PROD ? [] : ['**/multiplayer.spec.js'],
+  // Obergrenze über alle Projekte: Die Projektgrenzen unten gelten je Projekt, ohne diese Zeile
+  // laufen webkit und iphone (beide WebKit) nebeneinander mit zusammen bis zu fünf WebKit-Workern
+  // (Air: 10 Kerne, Standard 5 Worker). Fünf WebKit-Worker brauchen rund 2 GB und haben das Air am
+  // 08.12.2026 in die volle Auslagerung gebracht (siehe webkit unten). Drei Worker insgesamt.
+  workers: 3,
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 390, height: 844 },
@@ -29,8 +34,11 @@ module.exports = defineConfig({
     // Die Kinder spielen fast nur auf iPhone und iPad. „iPhone 15“ ist die neueste
     // iPhone-Definition in Playwright 1.59: WebKit, sichtbare Fläche 393×659 (Bildschirm
     // 393×852 abzüglich Safari-Leisten), isMobile, hasTouch, deviceScaleFactor 3,
-    // iOS-User-Agent. Alle Specs laufen hier zusätzlich zu den drei Desktop-Projekten.
-    { name: 'iphone', workers: 3, use: { ...devices['iPhone 15'] } },
+    // iOS-User-Agent. Alle Specs laufen hier zusätzlich zu den drei Desktop-Projekten; Blöcke
+    // mit eigenem Gerät per test.use überspringen das Projekt (Doppelung zu webkit).
+    // Zwei Worker, weil iphone und webkit zusammen unter der globalen Grenze von drei laufen.
+    // test.use mit viewport oder Gerät in einer Spec setzt das iPhone-Gerät dort außer Kraft.
+    { name: 'iphone', workers: 2, use: { ...devices['iPhone 15'] } },
   ],
   webServer: {
     command: `python3 -m http.server ${PORT} --directory .`,

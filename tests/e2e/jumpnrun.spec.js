@@ -12,6 +12,11 @@ test.use({
 // Firefox kann isMobile nicht emulieren. Diese Tests laufen in Chromium und WebKit,
 // WebKit ist die Engine aller iPhone-Browser. Blöcke mit isMobile: false laufen auch in Firefox.
 test.skip(({ browserName, isMobile }) => browserName === 'firefox' && isMobile, 'isMobile wird in Firefox nicht unterstützt');
+// Die Datei legt ihr Gerät selbst fest (oben iPhone quer, in einzelnen Blöcken Laptop mit Maus und
+// Tastatur). Im Projekt iphone liefe also dieselbe Emulation wie in webkit noch einmal.
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name === 'iphone', 'Gerät im Spec festgelegt, Doppelung zu webkit');
+});
 
 // Seit Stufe 1-1 "Erste Schritte" gestrichen ist, ist 1-2 "Zahlenwiese" die erste Stufe. jnrReihe=2
 // ueberspringt die Reihenwahl, damit Steuerung, Physik und HUD direkt im Level laufen.
