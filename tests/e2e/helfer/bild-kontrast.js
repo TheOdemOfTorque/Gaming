@@ -20,9 +20,31 @@
 // - laufende CSS-Animationen der Deckkraft (z. B. pulse an .game-timer.zeit-rot): jeder
 //   Wert aus den Keyframes wird geprüft, der ungünstigste zählt.
 //
+// Inaktive Bedienelemente (:disabled, aria-disabled="true", auch an einem Vorfahren) nimmt
+// WCAG 1.4.3 vom Kontrast aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe nein.“ Text, den
+// das Kind lesen soll, muss auch im inaktiven Element lesbar sein; die Beschriftung eines
+// ausgegrauten Knopfs darf blass sein. Unterschieden wird am DOM des inaktiven Elements, also
+// des nächsten Vorfahren (oder des Elements selbst) mit :disabled bzw. aria-disabled="true":
+// - Knopfbeschriftung: das inaktive Element enthält genau ein sichtbares Element mit eigenem
+//   Text (Emoji allein zählt nicht mit). Dieser eine Text benennt die Aktion des Knopfs, egal ob
+//   er direkt im Knopf steht oder in einer einzelnen Hülle (span). Liste „ausgenommen“.
+// - Hinweistext: das inaktive Element enthält zwei oder mehr sichtbare Elemente mit eigenem
+//   Text, also eine eigene Gliederung wie Titel und Untertitel einer Kachel. Dann ist es eine
+//   Kachel oder Karte, die etwas mitteilt, und jeder ihrer Texte wird wie aktiver Text gemessen,
+//   mit denselben Schwellen.
+// Beleg an 1x1-trainer/index.html:
+// - #kachel-knobeln (button.hub-kachel, disabled bis zum ersten Training) enthält
+//   span.hub-symbol (nur SVG, ohne Text), span.game-card-title „Knobeln“ und
+//   span#kachel-knobeln-sub „🔒 Erst ein Training durchspielen“: zwei Texte, also Hinweistexte.
+// - button.spielen-btn „Spielen“ (renderSpieleSeite, disabled ohne Serie oder Sterne) und
+//   button#diamond-buy-btn „💎 Diamant kaufen (… XP)“ (populateSettings, disabled ohne genug XP)
+//   haben je nur ihren eigenen Text: Knopfbeschriftungen. Die zugehörigen Hinweise stehen
+//   außerhalb der Knöpfe (.game-card-sub der Spielkarte, #diamond-shop-hint) und sind aktiv.
+// Grenze der Regel: ein Hinweis, der als einziger Text in einem inaktiven Knopf steht, gilt als
+// Knopfbeschriftung. Einen solchen Knopf gibt es in index.html heute nicht.
+//
 // Gesondert gemeldet, nicht gemessen:
-// - inaktive Bedienelemente (:disabled, aria-disabled="true", auch an einem Vorfahren):
-//   WCAG 1.4.3 nimmt sie aus. Liste „ausgenommen“.
+// - Knopfbeschriftungen inaktiver Bedienelemente (siehe oben). Liste „ausgenommen“.
 // - Text nur aus Emoji (seine Farbe stammt aus der Glyphe, nicht aus color),
 //   Hintergrundbilder per url(...), ganz durchsichtige Elemente und Animationen von Farben:
 //   Liste „uebersprungen“ mit Grund.
@@ -207,16 +229,27 @@ function kontrastWerkzeug() {
   // Sichtbar: hat Boxen (auch mit position:fixed, anders als offsetParent) und ist nicht versteckt.
   const sichtbar = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
+  const eigenerText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+
+  // Rolle eines Textelements in einem inaktiven Bedienelement (Regel im Kopfkommentar):
+  // null (nicht inaktiv), 'knopf' (Knopfbeschriftung, ausgenommen) oder 'hinweis' (gemessen).
+  function inaktivRolle(el) {
+    const aus = el.closest(':disabled, [aria-disabled="true"]');
+    if (!aus) return null;
+    const texte = [aus, ...aus.querySelectorAll('*')].filter((x) => eigenerText(x) && sichtbar(x) && !nurEmoji(x));
+    return texte.length >= 2 ? 'hinweis' : 'knopf';
+  }
+
   // Alle sichtbaren Elemente mit eigenem Text unter wurzel prüfen.
   // fehler: „element „Text“ gemessen < Schwelle“, bei Motiv mit Zusatz „(über Hintergrundbild)“.
   function pruefeBereich(wurzel) {
     const fehler = [], uebersprungen = [], ausgenommen = [];
     let geprueft = 0;
     for (const el of document.querySelectorAll(`${wurzel} *`)) {
-      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      if (!eigenerText(el)) continue;
       if (!sichtbar(el)) continue;
       const text = el.textContent.trim().slice(0, 20);
-      if (el.closest(':disabled, [aria-disabled="true"]')) { ausgenommen.push(`${name(el)} „${text}“: ausgenommen: inaktiv (WCAG 1.4.3)`); continue; }
+      if (inaktivRolle(el) === 'knopf') { ausgenommen.push(`${name(el)} „${text}“: ausgenommen: inaktiv (WCAG 1.4.3)`); continue; }
       if (nurEmoji(el)) { uebersprungen.push(`${name(el)} „${text}“: nur Emoji`); continue; }
       const m = messe(el);
       if (m.uebersprungen) { uebersprungen.push(`${name(el)} „${text}“: ${m.uebersprungen}`); continue; }
@@ -226,7 +259,7 @@ function kontrastWerkzeug() {
     return { fehler, uebersprungen, ausgenommen, geprueft };
   }
 
-  window.__bildKontrast = { deckkraft, messe, grenze, pruefeBereich, parse };
+  window.__bildKontrast = { deckkraft, messe, grenze, pruefeBereich, parse, inaktivRolle };
 }
 
 // Stellt das Werkzeug in der aktuellen Seite bereit (nach jedem goto/reload erneut aufrufen).

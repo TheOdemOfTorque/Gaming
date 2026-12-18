@@ -62,6 +62,7 @@ async function kartenMasse(page, container) {
         fontPx: parseFloat(cs.fontSize),
         kontrast: window.__bildKontrast.messe(sub),
         inaktiv: !!sub.closest(':disabled, [aria-disabled="true"]'),
+        rolle: window.__bildKontrast.inaktivRolle(sub),
         subScrollW: sub.scrollWidth, subClientW: sub.clientWidth,
         kartScrollW: k.scrollWidth, kartClientW: k.clientWidth,
         kartH: k.getBoundingClientRect().height,
@@ -71,18 +72,20 @@ async function kartenMasse(page, container) {
   }, container);
 }
 
-// Inaktive Bedienelemente nimmt WCAG 1.4.3 vom Kontrast aus: die gesperrte Knobel-Kachel ist
-// ein deaktivierter Knopf. Welche Karten das sind, prüft der Test genau; ihr Kontrast nicht.
+// Die gesperrte Knobel-Kachel ist ein deaktivierter Knopf. Ihr Untertitel ist trotzdem ein
+// Hinweistext (Kachel mit Titel und Untertitel, Regel in helfer/bild-kontrast.js; Marco,
+// 18.12.2026: „Hinweistexte ja, Knöpfe nein.“) und wird gemessen wie bei aktiven Karten.
+// Welche Karten inaktiv sind, prüft der Test genau.
 function pruefeLesbar(karten, texte, spiele, inaktiv) {
   expect(karten.map(k => k.game), 'Karten').toEqual(spiele);
-  expect(karten.filter(k => k.inaktiv).map(k => k.game), 'ausgenommen: inaktiv (WCAG 1.4.3)').toEqual(inaktiv);
+  expect(karten.filter(k => k.inaktiv).map(k => k.game), 'inaktive Karten').toEqual(inaktiv);
+  expect(karten.map(k => k.rolle), 'Rolle des Untertitels: Hinweistext in inaktiver Karte, sonst aktiv')
+    .toEqual(karten.map(k => (k.inaktiv ? 'hinweis' : null)));
   for (const k of karten) {
     expect(k.text, `${k.game} Untertitel`).toBe(texte[k.game]);
     expect(k.fontPx, `${k.game} Schriftgröße`).toBeGreaterThanOrEqual(12);
-    if (!k.inaktiv) {
-      expect(k.kontrast.uebersprungen, `${k.game} Kontrast messbar`).toBeUndefined();
-      expect.soft(k.kontrast.kontrast, `${k.game} Kontrast des Untertitels „${k.text}“ (Schwelle ${k.kontrast.grenze}:1, WCAG 1.4.3)`).toBeGreaterThanOrEqual(k.kontrast.grenze);
-    }
+    expect(k.kontrast.uebersprungen, `${k.game} Kontrast messbar`).toBeUndefined();
+    expect.soft(k.kontrast.kontrast, `${k.game}${k.inaktiv ? ' (inaktiv)' : ''} Kontrast des Untertitels „${k.text}“ (Schwelle ${k.kontrast.grenze}:1, WCAG 1.4.3)`).toBeGreaterThanOrEqual(k.kontrast.grenze);
     expect(k.subScrollW, `${k.game} Untertitel "${k.text}" läuft über`).toBeLessThanOrEqual(k.subClientW);
     expect(k.kartScrollW, `${k.game} Karte läuft über`).toBeLessThanOrEqual(k.kartClientW);
   }
@@ -100,7 +103,7 @@ for (const vp of VIEWPORTS) {
     test.use({ viewport: vp });
 
     for (const [name, { stand, texte }] of Object.entries(ZUSTAENDE)) {
-      test(`${name}: Untertitel mit erwartetem Text, Kontrast nach WCAG 1.4.3 (inaktive Kachel ausgenommen), nicht abgeschnitten, Karten gleich hoch`, async ({ page }) => {
+      test(`${name}: Untertitel mit erwartetem Text, Kontrast nach WCAG 1.4.3 (auch in der gesperrten Kachel), nicht abgeschnitten, Karten gleich hoch`, async ({ page }) => {
         await seedState(page, stand);
         await expect(page.locator('#kachel-knobeln.game-card')).toHaveCount(1);
         pruefeLesbar(await kartenMasse(page, '#kachel-knobeln'), texte, ['knobel'], texte.knobel === GESPERRT_KNOBEL ? ['knobel'] : []);

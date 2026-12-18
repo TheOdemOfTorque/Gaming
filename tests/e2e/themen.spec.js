@@ -116,13 +116,11 @@ const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
   'mp-leaderboard': ['td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji'],
 });
-// Inaktive Bedienelemente nimmt WCAG 1.4.3 aus: gesperrte Knobel-Kachel, gesperrte
-// „Spielen“-Knöpfe, Diamant-Kauf ohne genug XP. Marco kann später entscheiden, sie doch zu prüfen.
+// Inaktive Bedienelemente nimmt WCAG 1.4.3 aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe
+// nein.“ Ausgenommen bleiben nur Knopfbeschriftungen (Regel in helfer/bild-kontrast.js): die
+// gesperrten „Spielen“-Knöpfe und der Diamant-Kauf ohne genug XP. Titel und Untertitel der
+// gesperrten Knobel-Kachel sind Hinweistexte und werden auf home gemessen.
 const ERWARTET_AUSGENOMMEN = {
-  home: [
-    'span.game-card-title „Knobeln“: ausgenommen: inaktiv (WCAG 1.4.3)',
-    'span#kachel-knobeln-sub.game-card-sub „🔒 Erst ein Training“: ausgenommen: inaktiv (WCAG 1.4.3)',
-  ],
   spiele: [
     'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
     'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
@@ -135,7 +133,7 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 3, klasse: 9, home: 23, einmaleins: 18, pm: 8, spiele: 11, settings: wahl === 'sterne' ? 57 : 56,
+  name: 3, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 11, settings: wahl === 'sterne' ? 57 : 56,
   stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
   'home (Spiele offen)': 25, 'spiele (spielbar)': 13, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
 });

@@ -50,16 +50,35 @@ test('Schwelle: normaler Text braucht 4,5:1, großer 3:1', async ({ page }) => {
   expect(r.geprueft).toBe(4);
 });
 
-test('inaktive Bedienelemente: gesondert ausgewiesen, aktive gemessen', async ({ page }) => {
+test('inaktive Bedienelemente: Hinweistexte in Kacheln gemessen, Knopfbeschriftungen ausgenommen, aktive gemessen', async ({ page }) => {
+  // Regel aus helfer/bild-kontrast.js (Marco, 18.12.2026: „Hinweistexte ja, Knöpfe nein.“):
+  // zwei oder mehr Texte im inaktiven Element sind Hinweistexte, ein einzelner ist die
+  // Beschriftung des Knopfs. #dddddd auf Weiß: 1,36:1.
+  const blass = `${WEISS}color:#dddddd`;
   const r = await probe(page, `
-    <button style="${WEISS}color:#dddddd" disabled id="aus">aus</button>
-    <div aria-disabled="true" style="${WEISS}color:#dddddd"><span id="aria">aria</span></div>
-    <button style="${WEISS}color:#dddddd" id="an">an</button>`);
-  expect(r.ausgenommen).toEqual([
-    'button#aus „aus“: ausgenommen: inaktiv (WCAG 1.4.3)',
-    'span#aria „aria“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    <button disabled style="${blass}" id="kachel"><span id="titel">Knobeln</span><span id="hinweis">Erst ein Training</span></button>
+    <div aria-disabled="true" style="${blass}" id="karte"><div id="k-titel">Lumo</div><div id="k-hinweis">Noch 3 Tage</div></div>
+    <button disabled style="${blass}" id="spielen">Spielen</button>
+    <div aria-disabled="true" style="${blass}"><span id="aria">aria</span></div>
+    <button disabled style="${blass}" id="kaufen"><span id="schloss">🔒</span>Kaufen</button>
+    <button style="${blass}" id="an">an</button>`);
+  expect(r.fehler).toEqual([
+    'span#titel „Knobeln“ 1.36 < 4.5',
+    'span#hinweis „Erst ein Training“ 1.36 < 4.5',
+    'div#k-titel „Lumo“ 1.36 < 4.5',
+    'div#k-hinweis „Noch 3 Tage“ 1.36 < 4.5',
+    'button#an „an“ 1.36 < 4.5',
   ]);
-  expect(r.fehler).toEqual(['button#an „an“ 1.36 < 4.5']);
+  // Emoji allein zählt nicht als zweiter Text: „Kaufen“ bleibt Knopfbeschriftung.
+  expect(r.ausgenommen).toEqual([
+    'button#spielen „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    'span#aria „aria“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    'button#kaufen „🔒Kaufen“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    'span#schloss „🔒“: ausgenommen: inaktiv (WCAG 1.4.3)',
+  ]);
+  expect(r.geprueft).toBe(5);
+  expect(await page.evaluate(() => ['titel', 'spielen', 'an'].map((id) => window.__bildKontrast.inaktivRolle(document.getElementById(id)))))
+    .toEqual(['hinweis', 'knopf', null]);
 });
 
 test('Hintergrundmotiv: Text ohne deckenden Grund über dem Mond fällt auf, mit Grund oder oben nicht', async ({ page }) => {
