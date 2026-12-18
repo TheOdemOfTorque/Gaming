@@ -28,6 +28,7 @@
 // - Knopfbeschriftung: das inaktive Element enthält genau ein sichtbares Element mit eigenem
 //   Text (Emoji allein zählt nicht mit). Dieser eine Text benennt die Aktion des Knopfs, egal ob
 //   er direkt im Knopf steht oder in einer einzelnen Hülle (span). Liste „ausgenommen“.
+//   Ausnahme: die Knöpfe aus HINWEIS_KNOEPFE (siehe unten) sind immer Hinweistext.
 // - Hinweistext: das inaktive Element enthält zwei oder mehr sichtbare Elemente mit eigenem
 //   Text, also eine eigene Gliederung wie Titel und Untertitel einer Kachel. Dann ist es eine
 //   Kachel oder Karte, die etwas mitteilt, und jeder ihrer Texte wird wie aktiver Text gemessen,
@@ -40,13 +41,16 @@
 //   button#diamond-buy-btn „💎 Diamant kaufen (… XP)“ (populateSettings, disabled ohne genug XP)
 //   haben je nur ihren eigenen Text: Knopfbeschriftungen. Die zugehörigen Hinweise stehen
 //   außerhalb der Knöpfe (.game-card-sub der Spielkarte, #diamond-shop-hint) und sind aktiv.
-// Grenze der Regel: ein Hinweis, der als einziger Text in einem inaktiven Knopf steht, gilt als
-// Knopfbeschriftung. Solche Knöpfe gibt es in index.html; ob sie als Hinweis gelten, entscheidet
-// Marco, heute werden sie nicht gemessen:
+// Einzeltext-Knöpfe mit Hinweis (Marco, 18.12.2026): die Zählregel stuft einen inaktiven Knopf
+// mit nur einem Text als Beschriftung ein. Für die folgenden Knöpfe gilt die Rolle Hinweistext
+// trotzdem; sie stehen zentral in HINWEIS_KNOEPFE (unten), als ID bzw. Klasse, nie als Text:
 // - #start-training-btn (updateTrainingStartBtn): ohne gewählte Reihe disabled, Deckkraft 0,5,
-//   Text „▶ Reihe wählen!“, gemessen etwa 1,98:1.
-// - die vier Antwortknöpfe #choice-0 bis #choice-3: nach dem Antworten disabled, die gewählte
-//   Antwort grün (richtig) oder rot (falsch) markiert.
+//   Text „▶ Reihe wählen!“. Der Text sagt dem Kind, was es tun soll, er ist der Hinweis.
+// - .choice-btn: die Antwortknöpfe #choice-0 bis #choice-3 (selectAnswer, auch nach Ablauf der
+//   Zeit) und die Antworten im Erklär-Dialog werden erst nach dem Antworten disabled. Gemessen
+//   werden alle vier: die grüne Zahl ist die richtige Lösung, die rote die eigene falsche
+//   Antwort, und die beiden übrigen bleiben Teil der Aufgabe, mit denen das Kind die Lösung
+//   vergleicht. Jede dieser Zahlen soll das Kind lesen können.
 //
 // Gesondert gemeldet, nicht gemessen:
 // - Knopfbeschriftungen inaktiver Bedienelemente (siehe oben). Liste „ausgenommen“.
@@ -57,8 +61,12 @@
 // Grenzen: Textschatten und die Sterne auf #bg-canvas (Nacht, Sterne) fließen nicht ein;
 // für html und body zählt nur die Hintergrundfarbe.
 
-// Läuft im Browser. Legt window.__bildKontrast an.
-function kontrastWerkzeug() {
+// Inaktive Knöpfe, deren einziger Text ein Hinweis ist (Begründung im Kopfkommentar).
+const HINWEIS_KNOEPFE = ['#start-training-btn', '.choice-btn'];
+
+// Läuft im Browser. Legt window.__bildKontrast an. hinweisKnoepfe: CSS-Selektoren der inaktiven
+// Knöpfe, die immer als Hinweistext gelten (Standard HINWEIS_KNOEPFE, der Selbsttest ändert sie).
+function kontrastWerkzeug(hinweisKnoepfe) {
   if (window.__bildKontrast) return;
 
   // Berechnete Farben kommen als rgb()/rgba() oder transparent. Alles andere ist hier
@@ -241,6 +249,7 @@ function kontrastWerkzeug() {
   function inaktivRolle(el) {
     const aus = el.closest(':disabled, [aria-disabled="true"]');
     if (!aus) return null;
+    if (hinweisKnoepfe.some((sel) => aus.matches(sel))) return 'hinweis';
     const texte = [aus, ...aus.querySelectorAll('*')].filter((x) => eigenerText(x) && sichtbar(x) && !nurEmoji(x));
     return texte.length >= 2 ? 'hinweis' : 'knopf';
   }
@@ -268,8 +277,8 @@ function kontrastWerkzeug() {
 }
 
 // Stellt das Werkzeug in der aktuellen Seite bereit (nach jedem goto/reload erneut aufrufen).
-async function bildKontrastBereit(page) {
-  await page.evaluate(kontrastWerkzeug);
+async function bildKontrastBereit(page, hinweisKnoepfe = HINWEIS_KNOEPFE) {
+  await page.evaluate(kontrastWerkzeug, hinweisKnoepfe);
 }
 
 // Wartet, bis laufende CSS-Übergänge (z. B. Hintergrundfarbe eines gerade gewählten Knopfs)
@@ -282,4 +291,4 @@ async function pruefeKontrast(page, wurzel) {
   return page.evaluate((wurzel) => window.__bildKontrast.pruefeBereich(wurzel), wurzel);
 }
 
-module.exports = { kontrastWerkzeug, bildKontrastBereit, pruefeKontrast };
+module.exports = { kontrastWerkzeug, bildKontrastBereit, pruefeKontrast, HINWEIS_KNOEPFE };

@@ -1,6 +1,6 @@
 const { test, expect } = require('./fixtures');
 const { heuteDerSeite, profilDerSeite } = require('./helfer/start');
-const { bildKontrastBereit } = require('./helfer/bild-kontrast');
+const { bildKontrastBereit, HINWEIS_KNOEPFE } = require('./helfer/bild-kontrast');
 
 // Gegenproben für das Messwerkzeug helfer/bild-kontrast.js: je Regel ein guter Fall (kein
 // Fehler) und ein schlechter Fall (Fehler). Die Proben liegen in #probe auf der echten
@@ -79,6 +79,33 @@ test('inaktive Bedienelemente: Hinweistexte in Kacheln gemessen, Knopfbeschriftu
   expect(r.geprueft).toBe(5);
   expect(await page.evaluate(() => ['titel', 'spielen', 'an'].map((id) => window.__bildKontrast.inaktivRolle(document.getElementById(id)))))
     .toEqual(['hinweis', 'knopf', null]);
+});
+
+test('inaktive Einzeltext-Knöpfe aus HINWEIS_KNOEPFE: gemessen; derselbe Knopf ohne Listeneintrag: ausgenommen', async ({ page }) => {
+  const blass = `${WEISS}color:#dddddd`;
+  const html = `
+    <button disabled style="${blass}" id="start-training-btn">Reihe wählen</button>
+    <button disabled class="choice-btn" style="${blass}" id="antwort">7</button>
+    <button disabled style="${blass}" id="anders">7</button>`;
+  // Mit der Liste des Helfers: Start-Knopf und Antwortknopf sind Hinweistexte (die
+  // Antwortknöpfe haben 1,8rem, also großer Text mit Schwelle 3), der dritte Knopf nicht.
+  expect(HINWEIS_KNOEPFE).toEqual(['#start-training-btn', '.choice-btn']);
+  const mit = await probe(page, html);
+  expect(mit.fehler).toEqual([
+    'button#start-training-btn „Reihe wählen“ 1.36 < 4.5',
+    'button#antwort.choice-btn „7“ 1.36 < 3',
+  ]);
+  expect(mit.ausgenommen).toEqual(['button#anders „7“: ausgenommen: inaktiv (WCAG 1.4.3)']);
+  // Dieselben Knöpfe mit leerer Liste: alle drei sind Knopfbeschriftungen.
+  await page.evaluate(() => { delete window.__bildKontrast; });
+  await bildKontrastBereit(page, []);
+  const ohne = await probe(page, html);
+  expect(ohne.fehler).toEqual([]);
+  expect(ohne.ausgenommen).toEqual([
+    'button#start-training-btn „Reihe wählen“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    'button#antwort.choice-btn „7“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    'button#anders „7“: ausgenommen: inaktiv (WCAG 1.4.3)',
+  ]);
 });
 
 test('Hintergrundmotiv: Text ohne deckenden Grund über dem Mond fällt auf, mit Grund oder oben nicht', async ({ page }) => {
