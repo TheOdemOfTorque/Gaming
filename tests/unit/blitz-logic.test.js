@@ -1,4 +1,4 @@
-const { pickBlitzReihe, addBlitzListeEntry } = require('../../1x1-trainer/logic.js');
+const { pickBlitzReihe, addBlitzListeEntry, initSeededRNG, resetRNG } = require('../../1x1-trainer/logic.js');
 
 describe('pickBlitzReihe', () => {
   test('gibt null zurück wenn alleReihen true', () => {
@@ -9,11 +9,17 @@ describe('pickBlitzReihe', () => {
     expect(pickBlitzReihe({ alleReihen: false, reihen: [] }, 10)).toBeNull();
   });
 
-  test('gibt immer eine Zahl aus reihen zurück', () => {
+  test('gibt immer eine Zahl aus reihen zurück, mit festem Seed beide', () => {
+    initSeededRNG(4242);
     const cfg = { alleReihen: false, reihen: [3, 5] };
+    const gezogen = new Set();
     for (let i = 0; i < 50; i++) {
-      expect([3, 5]).toContain(pickBlitzReihe(cfg, 10));
+      const r = pickBlitzReihe(cfg, 10);
+      expect([3, 5]).toContain(r);
+      gezogen.add(r);
     }
+    expect([...gezogen].sort()).toEqual([3, 5]);
+    resetRNG();
   });
 });
 

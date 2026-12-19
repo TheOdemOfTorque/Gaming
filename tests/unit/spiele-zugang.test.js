@@ -73,8 +73,13 @@ describe('getGameAccess', () => {
   });
 
   test('knobel: ohne heute-Argument wird der aktuelle Kalendertag genommen', () => {
-    expect(getGameAccess(baseState({ lastRoundDate: new Date().toDateString() }), 'knobel').spielbar).toBe(true);
-    expect(getGameAccess(baseState({ lastRoundDate: 'Mon Jan 01 2001' }), 'knobel').spielbar).toBe(false);
+    jest.useFakeTimers({ now: new Date(2026, 10, 3, 12, 0) }); // feste Uhr: Di 03.11.2026, mittags
+    try {
+      expect(getGameAccess(baseState({ lastRoundDate: 'Tue Nov 03 2026' }), 'knobel').spielbar).toBe(true);
+      expect(getGameAccess(baseState({ lastRoundDate: 'Mon Nov 02 2026' }), 'knobel').spielbar).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('knobel: lastPlayDate allein (Streak-Schutz/Dev-Panel) schaltet nicht frei', () => {

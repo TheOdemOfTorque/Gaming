@@ -136,11 +136,23 @@ describe('Wochen-Rangliste je Bereich', () => {
   });
 
   test('ohne date gilt die aktuelle Woche', async () => {
-    const heute = new Date().toISOString().slice(0, 10);
-    await runde('Ben', 'einmaleins', heute, 4);
-    const r = await liste('');
-    expect(r.body.entries.map(e => e.nickname)).toEqual(['Ben']);
-    expect(r.body.von <= heute && heute <= r.body.bis).toBe(true);
+    // Feste Uhr: Mittwoch, 16.12.2026; nur Date wird ersetzt, damit die Datenbank-Aufrufe normal laufen.
+    jest.useFakeTimers({
+      now: new Date('2026-12-16T10:00:00Z'),
+      doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
+        'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval',
+        'setTimeout', 'clearTimeout'],
+    });
+    try {
+      await runde('Ben', 'einmaleins', '2026-12-16', 4);
+      await runde('Anna', 'einmaleins', '2026-12-13', 9); // Sonntag der Vorwoche: zählt nicht
+      const r = await liste('');
+      expect(r.body.entries.map(e => e.nickname)).toEqual(['Ben']);
+      expect(r.body.von).toBe('2026-12-14');
+      expect(r.body.bis).toBe('2026-12-20');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('ungültiges Datum oder unbekannter Bereich: 400', async () => {

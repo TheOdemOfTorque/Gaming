@@ -3,6 +3,8 @@
 const L = require('../../1x1-trainer/logic.js');
 const klein = L.defaultSettings();
 
+// Fester Seed: die Zufallszüge (Faktoren, Richtung, Auswahl) sind in jedem Lauf gleich.
+beforeEach(() => L.initSeededRNG(48));
 afterEach(() => L.resetRNG());
 
 test('Training einer Reihe enthält die Aufgabe mit 0, alle Faktoren 0 bis 10', () => {
