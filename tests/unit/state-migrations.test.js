@@ -407,3 +407,53 @@ test('migrateState füllt fehlende Bereiche unabhängig von der Version auf', ()
   expect(s.pm.komma).toEqual(leer);
   expect(migrateState({ _version: STATE_VERSION }).pm.quadrat).toEqual(leer);
 });
+
+// v18 → v19: Sterne für Übungszeit (Marco, 18.12.2026). Vorhandene Sterne bleiben; der bisherige
+// XP-Fortschritt zum nächsten Stern wird anteilig zu Übungssekunden (Hälfte → 900 s), unter 1800.
+// Alte Preise je Stern: 2400, 4200, 6000, 8400 (danach 8400).
+describe('Migration v18 → v19 (uebungSek)', () => {
+  test('halber Weg zum ersten Stern (2.16 ohne sternBasis) wird 900 s, Sterne und XP bleiben', () => {
+    const s = migrateState({ _version: 18, xp: 1200, stars: 0 });
+    expect(s.uebungSek).toBe(900);
+    expect(s.stars).toBe(0);
+    expect(s.xp).toBe(1200);
+  });
+
+  test('mit sternBasis zählt nur der Fortschritt ab der Basis, zum Preis des nächsten Sterns', () => {
+    // 1 Stern, Basis 2400, xp 2400 + 1050 → 1050 / 4200 = ein Viertel → 450 s
+    const s = migrateState({ _version: 18, xp: 3450, stars: 1, sternBasis: 2400 });
+    expect(s.uebungSek).toBe(450);
+    expect(s.stars).toBe(1);
+  });
+
+  test('ab dem vierten Stern gilt der letzte Preis', () => {
+    expect(migrateState({ _version: 18, xp: 4200, stars: 7 }).uebungSek).toBe(900);
+  });
+
+  test('mehr als 3 Sterne bleiben erhalten', () => {
+    expect(migrateState({ _version: 18, xp: 0, stars: 5 }).stars).toBe(5);
+  });
+
+  test('Fortschritt am oder über dem Preis bleibt unter 1800', () => {
+    expect(migrateState({ _version: 18, xp: 2400, stars: 0 }).uebungSek).toBe(1799);
+    expect(migrateState({ _version: 18, xp: 99999, stars: 0 }).uebungSek).toBe(1799);
+  });
+
+  test('kein oder negativer Fortschritt wird 0, sternBasis fällt weg', () => {
+    const s = migrateState({ _version: 18, xp: 100, stars: 1, sternBasis: 500 });
+    expect(s.uebungSek).toBe(0);
+    expect('sternBasis' in s).toBe(false);
+    expect(migrateState({ _version: 18 }).uebungSek).toBe(0);
+  });
+
+  test('vorhandenes uebungSek bleibt', () => {
+    expect(STATE_MIGRATIONS[18]({ uebungSek: 321, xp: 2000, stars: 0 }).uebungSek).toBe(321);
+  });
+
+  test('neuer Spielstand startet mit uebungSek 0 und ohne sternBasis', () => {
+    const { defaultState } = require('../../1x1-trainer/logic.js');
+    const d = defaultState();
+    expect(d.uebungSek).toBe(0);
+    expect('sternBasis' in d).toBe(false);
+  });
+});

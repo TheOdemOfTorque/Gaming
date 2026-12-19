@@ -18,9 +18,12 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 18;
-// Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
-var STAR_COSTS = [2400, 4200, 6000, 8400];
+var STATE_VERSION = 19;
+// Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
+// zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
+var STERN_UEBUNG_SEK = 1800;
+var STERN_VORRAT_MAX = 3;
+var UEBUNG_MAX_JE_AUFGABE_SEK = 30;
 
 // Diamanten als Streak-Schutz-Currency (#18). Fix-Preis 2000 XP, weiches Cap bei 3
 // — verhindert, dass Henry einen Dauer-Polster anhäuft und Streaks an Bedeutung verlieren.
@@ -69,7 +72,7 @@ function defaultState() {
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
            streakFreezeUsedDate: null, streakFreezeTotal: 0,
            questionStats: {},
-           stars: 0, sternBasis: 0, gameSecondsLeft: 0, diamonds: 0,
+           stars: 0, uebungSek: 0, gameSecondsLeft: 0, diamonds: 0,
            mp: { enabled: false, groupCode: null, nickname: null,
                  pinHash: null, token: null, pendingUploads: [],
                  lastSeedDate: null, lastSeed: null, lastChallengeId: null },
@@ -267,6 +270,20 @@ var STATE_MIGRATIONS = [
   (s) => {
     if (!s.pm) s.pm = {};
     PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
+    return s;
+  },
+  // v18 → v19: Sterne für Übungszeit statt XP (Marco, 18.12.2026). Vorhandene Sterne bleiben, auch über 3.
+  // Der bisherige Fortschritt (xp - sternBasis) zum Preis des nächsten Sterns wird anteilig zu
+  // Übungssekunden, unter einem ganzen Stern. 2.16 kannte keine sternBasis (Sterne zogen XP ab), dort
+  // ist der Fortschritt xp selbst. Die alten Preise stehen nur noch hier.
+  (s) => {
+    if (typeof s.uebungSek !== 'number') {
+      const altePreise = [2400, 4200, 6000, 8400];
+      const preis = altePreise[Math.min(Math.max(0, s.stars || 0), altePreise.length - 1)];
+      const anteil = ((s.xp || 0) - (s.sternBasis || 0)) / preis;
+      s.uebungSek = Math.max(0, Math.min(STERN_UEBUNG_SEK - 1, Math.floor(anteil * STERN_UEBUNG_SEK)));
+    }
+    delete s.sternBasis;
     return s;
   },
 ];
@@ -494,19 +511,34 @@ function computeAnswerXP(combo, mode) {
   return Math.round(baseXP * m);
 }
 
-// XP-Kosten für nächsten Stern; STAR_COSTS-Array wird am letzten Eintrag gecappt.
-function nextStarCost(stars) {
-  return STAR_COSTS[Math.min(stars, STAR_COSTS.length - 1)];
+// Sterne für Übungszeit (Marco, 18.12.2026). XP und Stufe bleiben davon unberührt.
+// uebungZaehlen: die Zeit einer Aufgabe (Anzeige bis Antwort, Überspringen oder Rundenende, ohne Pausen)
+// in Sekunden dazuzählen, höchstens UEBUNG_MAX_JE_AUFGABE_SEK, auf ganze Sekunden gerundet. Ab
+// STERN_VORRAT_MAX Sternen ruht der Zähler: so gibt es keinen Vorrat über 3 und nichts geht verloren,
+// das Kind sammelt nach dem nächsten eingesetzten Stern weiter. Tests: tests/unit/sterne-waehrung.test.js
+function uebungZaehlen(state, sek) {
+  const alt = typeof state.uebungSek === 'number' && isFinite(state.uebungSek) ? state.uebungSek : 0;
+  if ((state.stars || 0) >= STERN_VORRAT_MAX) return Object.assign({}, state, { uebungSek: alt });
+  const dazu = typeof sek === 'number' && isFinite(sek) && sek > 0 ? Math.round(Math.min(sek, UEBUNG_MAX_JE_AUFGABE_SEK)) : 0;
+  return Object.assign({}, state, { uebungSek: alt + dazu });
 }
 
-// Sterne als eigene Währung (Marco, 17.12.2026): Ein neuer Stern kostet keine XP, die Stufe
-// bleibt. Der Fortschritt zum nächsten Stern ist xp - sternBasis; ein Stern rückt nur die
-// Basis um seinen Preis vor. Höchstens ein Stern je Aufruf (je Runde).
+// Am Rundenende: ab STERN_UEBUNG_SEK Übungssekunden ein Stern, der Zähler zieht sie ab. Höchstens ein
+// Stern je Aufruf (je Runde), der Rest bleibt im Zähler; mit vollem Vorrat kein weiterer.
 function sternVerdienen(state) {
-  const basis = state.sternBasis || 0;
-  const preis = nextStarCost(state.stars || 0);
-  if ((state.xp || 0) - basis < preis) return { state: Object.assign({}, state, { sternBasis: basis }), neu: false };
-  return { state: Object.assign({}, state, { stars: (state.stars || 0) + 1, sternBasis: basis + preis }), neu: true };
+  const sek = state.uebungSek || 0;
+  const sterne = state.stars || 0;
+  if (sterne >= STERN_VORRAT_MAX || sek < STERN_UEBUNG_SEK) return { state: Object.assign({}, state), neu: false };
+  return { state: Object.assign({}, state, { stars: sterne + 1, uebungSek: sek - STERN_UEBUNG_SEK }), neu: true };
+}
+
+// Satz für die Spiele-Seite: wie lange noch üben bis zum nächsten Stern (aufgerundete Minuten).
+function sternFortschrittText(state) {
+  const sterne = state.stars || 0;
+  if (sterne >= STERN_VORRAT_MAX) return `Du hast ${sterne} Sterne. Spiel erst einen, dann sammelst du weiter.`;
+  const fehlt = STERN_UEBUNG_SEK - (state.uebungSek || 0);
+  if (fehlt <= 0) return 'Nach deiner nächsten Runde gibt es einen Stern.';
+  return `Noch ${Math.ceil(fehlt / 60)} min üben bis zum nächsten Stern.`;
 }
 
 // XP-Kosten für nächsten Diamant. Fix (DIAMOND_PRICE) bis zum weichen Cap;
@@ -1257,10 +1289,10 @@ if (typeof module !== 'undefined') {
                      formatChallengeAge, formatOutgoingChallengeRow,
                      resetActiveChallengeState, shouldSubmitOutgoingChallenge,
                      formatChallengeResultLabels,
-                     STATE_VERSION, STAR_COSTS, LEVELS,
+                     STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
                      STATE_MIGRATIONS, migrateState, getLevelInfo,
-                     computeAnswerXP, nextStarCost, sternVerdienen, XP_MODE_MULTIPLIERS,
+                     computeAnswerXP, uebungZaehlen, sternVerdienen, sternFortschrittText, XP_MODE_MULTIPLIERS,
                      nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,

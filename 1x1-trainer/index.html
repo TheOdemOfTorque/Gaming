@@ -1052,6 +1052,7 @@
     <div class="sternzeit-rechts"><div class="sternzeit-label">Sterne</div><div class="sternzeit-wert weiss" id="spiele-sterne"></div></div>
   </div>
   <div class="sternzeit-hinweis">Stern-Zeit verdienst du beim Rechnen. Sie läuft nur, solange du spielst.</div>
+  <div class="sternzeit-hinweis" id="spiele-stern-fortschritt"></div>
   <div id="spiele-karten"></div>
 </div>
 
@@ -3560,6 +3561,7 @@ function sperrSatz(zugang) {
 function renderSpieleSeite() {
   document.getElementById('spiele-sternzeit').textContent = sternZeitText();
   document.getElementById('spiele-sterne').textContent = String(state.stars || 0);
+  document.getElementById('spiele-stern-fortschritt').textContent = sternFortschrittText(state);
   const karte = (id, titel, text, onClick) => {
     const z = getGameAccess(state, id);
     return `<div class="game-card spiel-karte ${z.spielbar ? 'ready' : 'locked'}" data-game="${id}">
@@ -4472,6 +4474,7 @@ function zeigeRestzeit() {
 function pauseMarathon() {
   if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
   game.pausiert = true;
+  uebungsUhrAnhalten();
   tastaturSchliessen();
   document.getElementById('pause-text').textContent = '';
   document.getElementById('screen-game').classList.add('pausiert');
@@ -4485,6 +4488,7 @@ function weiterMarathon() {
   document.getElementById('screen-game').classList.remove('pausiert');
   if (!game.active) return;
   if (game.frageWartet) { game.frageWartet = false; nextQuestion(); return; }
+  uebungsUhrWeiter();
   // Im Klick-Handler fokussieren: iOS öffnet die Tastatur nur innerhalb der Tipp-Geste. Auch in
   // der Rückmeldephase, sonst käme der Fokus erst aus dem Timer und die Tastatur bliebe zu.
   if (game.inputType === 'type') document.getElementById('type-answer-input').focus();
@@ -4513,6 +4517,7 @@ function passeAufgabeEin(el) {
 
 // Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
 function zeigeFrage(q) {
+  uebungsUhrNeu();
   const qt = document.getElementById('question-text');
   qt.innerHTML = UnterstufeLogic.bruchHtml(q.display); qt.classList.remove('loesung', 'verdeckt'); passeAufgabeEin(qt);
   document.getElementById('feedback-text').textContent = '';
@@ -4655,7 +4660,33 @@ function tastaturSchliessen() {
   document.getElementById('tastatur-halter').blur();
 }
 
+// ── ÜBUNGSZEIT FÜR STERNE (Marco, 18.12.2026) ─────────
+// Je Aufgabe läuft eine Uhr von der Anzeige bis zur Antwort, zum Überspringen oder zum Rundenende.
+// Marathon-Pausen halten sie an. Die Sekunden gehen über uebungZaehlen (logic.js, höchstens 30 s je
+// Aufgabe) in state.uebungSek; den Stern gibt es am Rundenende (earnStars).
+function uebungsUhrNeu() {
+  game.frageMs = 0;
+  game.frageSeit = game.pausiert ? null : performance.now();
+}
+function uebungsUhrAnhalten() {
+  if (game.frageSeit == null) return;
+  game.frageMs = (game.frageMs || 0) + (performance.now() - game.frageSeit);
+  game.frageSeit = null;
+}
+function uebungsUhrWeiter() {
+  if (game.active && game.q && !game.answered && game.frageSeit == null) game.frageSeit = performance.now();
+}
+// Zeit der aktuellen Aufgabe verbuchen (einmal je Aufgabe: danach steht die Uhr bei 0 und still).
+function aufgabeZeitVerbuchen() {
+  uebungsUhrAnhalten();
+  if (game.frageMs > 0) Object.assign(state, uebungZaehlen(state, game.frageMs / 1000));
+  game.frageMs = 0;
+  // Ein Marathon kann über Tage gehen: die Zeit gleich sichern, nicht erst am Ende.
+  if (game.mode === 'turnier') saveState();
+}
+
 function processAnswer(ok, xpX, xpY) {
+  aufgabeZeitVerbuchen();
   if (ok) {
     playCorrect();
     game.correct++; game.combo++;
@@ -4755,10 +4786,14 @@ function quitGame() {
     const xp = xpBeimBeenden(game.xpEarned);
     if (xp > 0) {
       state.xp += xp;
-      // Zuerst der XP-Hinweis: ein Stern-Hinweis aus earnStars liegt dann obenauf.
       showToast(`+${xp} XP fürs Durchhalten 🌟`);
-      earnStars();
     }
+  }
+  if (game.active) {
+    // Geübte Zeit zählt auch bei „Runde beenden“, die offene Aufgabe mit. Der Stern-Hinweis kommt
+    // nach dem XP-Hinweis und liegt dann obenauf.
+    if (!game.answered && game.q) aufgabeZeitVerbuchen();
+    earnStars();
   }
   if (game.mode === 'turnier') loescheMarathon();
   game.active = false;
@@ -4777,7 +4812,7 @@ function quitGame() {
 
 // ── STAR EARNING ───────────────────────────────────────
 function earnStars() {
-  // Sterne kosten keine XP (sternVerdienen in logic.js); höchstens einer je Runde.
+  // Sterne für Übungszeit, sie kosten keine XP (sternVerdienen in logic.js); höchstens einer je Runde.
   const { state: next, neu } = sternVerdienen(state);
   Object.assign(state, next);
   if (neu) showToast('⭐ Neuer Stern! Du hast 10 Minuten Spielzeit verdient!');
@@ -4788,6 +4823,8 @@ function endGame(reason) {
   resetRNG();
   _challengeConfig = null;
   if (!game.active) return;
+  // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
+  if (!game.answered && game.q) aufgabeZeitVerbuchen();
   game.active = false;
   if (game.mode === 'turnier') loescheMarathon();
   tastaturSchliessen();
