@@ -133,6 +133,12 @@ test('„Rekorde zurücksetzen“ leert beide Listen', async ({ page }) => {
     saveState();
   });
   await marathonMit(page, 5);
+  // Vorher stehen beide Einträge in den Listen; sonst bewiese die leere Liste danach nichts.
+  await page.click(KACHEL);
+  await expect(page.locator(BLITZ_LISTE)).toContainText('12');
+  await expect(page.locator(MARATHON_LISTE)).toContainText('5 Fragen');
+  await page.click('#screen-blitz-highscores .zurueck-oben');
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
   // Wie das Kind: zur Startseite, Zahnrad, Knopf in den Einstellungen, Rückfrage bestätigen.
   const fragen = [];
   page.on('dialog', d => { fragen.push(d.message()); d.accept(); });

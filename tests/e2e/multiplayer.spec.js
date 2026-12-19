@@ -173,8 +173,10 @@ test.describe('Blitz mit Multiplayer', () => {
     await expect(page.locator('#screen-mp-leaderboard')).toBeVisible();
     // Vor dem Abruf steht der Platzhalter „Lade…“ in der Tabelle (mpShowLeaderboard); erst danach zählt sie.
     await expect(page.locator('#mp-leaderboard-body')).not.toContainText('Lade…', { timeout: 8000 });
-    // Entweder Einträge oder "Noch keine Einträge" — beides ist valide.
+    // Entweder Einträge oder "Noch keine Einträge" — beides ist valide, eine Fehler- oder Offline-Zeile nicht
+    // („📴 Offline: keine Rangliste“ in mpShowLeaderboard).
     await expect(page.locator('#mp-leaderboard-body tr').first()).toBeVisible();
+    await expect(page.locator('#mp-leaderboard-body')).not.toContainText(/konnte nicht geladen|Offline/);
   });
 
   test('nach Blitz-Runde erscheint Rangliste automatisch', async ({ page }) => {

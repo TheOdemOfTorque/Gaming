@@ -66,6 +66,8 @@ async function kartenMasse(page, container) {
         kartScrollW: k.scrollWidth, kartClientW: k.clientWidth,
         // Untertitel-Box innerhalb der Karten-Box (senkrecht abgeschnitten wäre: Unterkante darunter).
         subUnten: sub.getBoundingClientRect().bottom, kartUnten: k.getBoundingClientRect().bottom,
+        // „Spielen“-Knopf (nur Karten der Spiele-Seite, index.html renderSpieleSeite): ebenfalls innerhalb.
+        btnUnten: k.querySelector('.spielen-btn') ? k.querySelector('.spielen-btn').getBoundingClientRect().bottom : null,
         kartH: k.getBoundingClientRect().height,
       };
     });
@@ -91,7 +93,10 @@ function pruefeLesbar(karten, texte, spiele, inaktiv) {
     // Auch senkrecht nicht abgeschnitten: der Untertitel endet innerhalb der Karte (Zeilenumbruch in
     // einer zu niedrigen Karte). Gemessen an den Boxen; scrollHeight zählte überstehende Emoji-Glyphen mit.
     expect(k.subUnten, `${k.game} Untertitel "${k.text}" ragt unten aus der Karte`).toBeLessThanOrEqual(k.kartUnten);
+    if (k.btnUnten !== null) expect(k.btnUnten, `${k.game} „Spielen“-Knopf ragt unten aus der Karte`).toBeLessThanOrEqual(k.kartUnten);
   }
+  // Auf der Spiele-Seite hat jede Karte einen „Spielen“-Knopf: die Knopfprüfung lief dort wirklich.
+  if (spiele.includes('jnr')) expect(karten.every(k => k.btnUnten !== null), '„Spielen“-Knopf in jeder Spielkarte').toBe(true);
 }
 
 const VIEWPORTS = [

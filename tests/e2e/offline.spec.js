@@ -53,6 +53,10 @@ async function offlineOhneHttpCache(context, page) {
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await context.setOffline(true);
+  // Die Offline-Schaltung von Chromium lässt Abrufe der Service Worker (Update, Registrierung, deren
+  // fetch) durch (beobachtet am 19.12.2026 im Serverprotokoll). Deshalb zusätzlich jede Anfrage ans Netz
+  // abbrechen: was danach lädt, kam aus einem Service-Worker-Cache, nicht vom Server.
+  await context.route('**/*', (route) => route.abort('internetdisconnected'));
 }
 
 test('H1: Knobel öffnen löscht den Trainer-Cache nicht, Trainer startet danach offline', async ({ page, context }) => {
@@ -117,11 +121,9 @@ test('M1: fehlt Lumo offline im Cache, kostet das Öffnen keinen Stern', async (
     }
   });
 
+  // offlineOhneHttpCache sperrt auch die Abrufe der Service Worker: sonst holte der Trainer Lumos SW beim
+  // Neuladen doch vom Server, und Lumo läge nach ein paar Sekunden wieder im Cache.
   await offlineOhneHttpCache(context, page);
-  // Die Offline-Schaltung von Chromium erfasst die Update- und Registrierungsabrufe der Service Worker
-  // nicht: ohne diese Sperre holte der Trainer Lumos SW beim Neuladen doch vom Server, und Lumo läge nach
-  // ein paar Sekunden wieder im Cache (beobachtet am 19.12.2026, Serverprotokoll). Die Sperre ist reines Netz.
-  await context.route(/\/jumpnrun\//, (route) => route.abort('internetdisconnected'));
   await page.reload();
   // Registrierung durch den Trainer schlägt offline fehl, das darf nichts kaputt machen
   await expect(page.locator('#screen-home')).toHaveClass(/active/);

@@ -577,6 +577,15 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
   test('Eintippen: in der Pause werten Absenden (Enter, „Bestätigen“) und Auto-Absenden nichts', async ({ page }) => {
     await starte(page, 'marathon', 'type');
     await page.click('#pause-btn');
+    // Feld und „Bestätigen“ sind in der Pause versteckt: das Kind kann sie nicht erreichen.
+    await expect(page.locator('#type-answer-input')).toBeHidden();
+    await expect(page.locator('#screen-game .btn-submit')).toBeHidden();
+    // Ziffern über die Tastatur kommen nicht an. Enter fehlt hier mit Absicht: in der Pause liegt der Fokus
+    // auf „Weiter“ (pauseMarathon, index.html), Enter setzt also gewollt fort, statt abzusenden.
+    await expect(page.locator('#weiter-btn')).toBeFocused();
+    await page.keyboard.type(String(await page.evaluate(() => game.q.ans)));
+    expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount })))
+      .toEqual({ answered: false, qCount: 0 });
     // Das Feld ist in der Pause versteckt, Tasten kommen dort nicht an. Geprüft wird deshalb die Sperre
     // in beiden Absende-Wegen der App: submitTypedAnswer (Enter und „Bestätigen“) und onTypedInput
     // (Auto-Absenden). Richtiges Ergebnis im Feld: ohne Pause-Sperre würde jeder der beiden Wege absenden.
@@ -1133,6 +1142,8 @@ test.describe('Marathon fortsetzen', () => {
   test('„Runde beenden“ löscht den gespeicherten Lauf', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
     await page.click('#pause-btn');
+    // Vorher gesichert, sonst bewiese das null danach nichts.
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).not.toBeNull();
     await page.click('#runde-beenden-btn');
     expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
     await page.reload();
@@ -1144,6 +1155,8 @@ test.describe('Marathon fortsetzen', () => {
   test('Game Over löscht den gespeicherten Lauf', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
     await page.evaluate(() => { game.lives = 1; renderLives(); });
+    // Vorher gesichert (die App sichert den Lauf bei jeder neuen Aufgabe, sichereMarathon), sonst bewiese das null danach nichts.
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).not.toBeNull();
     await antworteFalsch(page);
     await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
     expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();

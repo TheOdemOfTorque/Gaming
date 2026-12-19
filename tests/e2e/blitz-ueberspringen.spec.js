@@ -33,16 +33,20 @@ async function laeuft(page) {
 const stand = (page) => page.evaluate(() => ({ wrong: game.wrong, correct: game.correct, q: game.q && game.q.display, combo: game.combo }));
 
 test('ohne Antwort: nach der Zeit kommt die Lösung, es zählt als falsch, dann die nächste Aufgabe', async ({ page }) => {
-  await vorbereitet(page);
+  await vorbereitet(page); // überspringen nach 3 s
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
   const vorher = await stand(page);
-  await expect(page.locator('#question-text')).toHaveClass(/loesung/, { timeout: 4500 });
-  expect((await stand(page)).wrong).toBe(1);
-  await expect.poll(() => page.evaluate(() => game.answered), { timeout: 4000 }).toBe(false);
-  const danach = await stand(page);
-  expect(danach.wrong).toBe(1);
-  expect(await page.evaluate(() => game.qCount)).toBe(1);
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0, q: vorher.q });
+  await expect(page.locator('#question-text')).not.toHaveClass(/loesung/);
+  await page.clock.runFor(200); // 3,1 s: übersprungen, die Lösung steht
+  await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+  expect(await stand(page)).toMatchObject({ wrong: 1, correct: 0 });
+  await page.clock.runFor(1600); // Lösung 1,5 s, dann die nächste Aufgabe
+  expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount, wrong: game.wrong })))
+    .toEqual({ answered: false, qCount: 1, wrong: 1 });
   expect(vorher.correct).toBe(0);
 });
 
@@ -91,18 +95,28 @@ test('„Aus“: die Aufgabe bleibt stehen wie bisher (auch länger als die grö
 
 test('Eintippen: auch hier wird übersprungen, das Feld zeigt falsch', async ({ page }) => {
   await vorbereitet(page, { inputMode: 'type' });
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
-  await expect(page.locator('#type-answer-input')).toHaveClass(/wrong/, { timeout: 4500 });
-  expect((await stand(page)).wrong).toBe(1);
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0 });
+  await expect(page.locator('#type-answer-input')).not.toHaveClass(/wrong/);
+  await page.clock.runFor(200);
+  await expect(page.locator('#type-answer-input')).toHaveClass(/wrong/);
+  expect(await stand(page)).toMatchObject({ wrong: 1 });
 });
 
 test('Plus-Blitz: übersprungen wird auch in Plus und Minus', async ({ page }) => {
   await vorbereitet(page);
+  await uhrAnhalten(page);
   await page.evaluate(() => { oeffnePM('plus'); zeigePMPicker('blitz'); startePM(); });
   await laeuft(page);
-  await expect(page.locator('#question-text')).toHaveClass(/loesung/, { timeout: 4500 });
-  expect((await stand(page)).wrong).toBe(1);
+  expect(await page.evaluate(() => game.bereich)).toBe('plus');
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0 });
+  await page.clock.runFor(200);
+  await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+  expect(await stand(page)).toMatchObject({ wrong: 1 });
 });
 
 test('Training ist nicht betroffen (auch länger als die größte Stufe, 10 s)', async ({ page }) => {

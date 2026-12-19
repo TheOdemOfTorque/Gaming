@@ -77,13 +77,14 @@ test('Fortgesetzter Marathon: „Runde beenden“ gibt die Hälfte der XP aus de
   await starte(page, 'marathon');
   await richtig(page, 2);
   const runde = await page.evaluate(() => game.xpEarned);
-  // Mindestens 2 XP, sonst wäre die Hälfte 0 und ein Verlust der XP beim Fortsetzen fiele nicht auf.
-  expect(runde).toBeGreaterThanOrEqual(2);
+  // Zwei richtige im Marathon: Kombo 1 und 2, je computeAnswerXP (logic.js), zusammen 14 XP.
+  expect(runde).toBe(await page.evaluate(() => computeAnswerXP(1, 'turnier') + computeAnswerXP(2, 'turnier')));
+  expect(runde).toBe(14);
   await page.reload();
   const vorher = await page.evaluate(() => state.xp);
   await page.click('#weiter-btn');
   await page.click('#runde-beenden-btn');
-  expect(await page.evaluate(() => state.xp)).toBe(vorher + Math.floor(runde / 2));
+  expect(await page.evaluate(() => state.xp)).toBe(vorher + 7); // Hälfte von 14 aus dem ganzen Lauf
 });
 
 test('Marathon ohne richtige Antwort: Beenden gibt keine XP und keinen Hinweis', async ({ page }) => {

@@ -40,8 +40,7 @@ function loggedInMpState(profil, over = {}) {
       enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
       pinHash: 'mock-hash', token: 'mock-token',
       pendingUploads: [],
-      // UTC-Datum wie die App selbst (heuteUTC in index.html setzt lastSeedDate so), nicht der Kalendertag der Seite.
-      lastSeedDate: new Date().toISOString().split('T')[0],
+      lastSeedDate: 'HEUTE_UTC', // loginMocked setzt das UTC-Datum der Seite (heuteUTC in index.html)
       lastSeed: 1234567,
       lastChallengeId: 'mock-challenge',
       ...over,
@@ -72,9 +71,12 @@ async function setupBaseMocks(page) {
 async function loginMocked(page, stateOverride = {}) {
   await setupBaseMocks(page);
   await page.goto('/1x1-trainer/');
+  const s = loggedInMpState(await profilDerSeite(page), stateOverride);
+  // Datum aus der Seite, wie die App es setzt (heuteUTC), damit Vorbedingung und App denselben Tag sehen.
+  if (s.mp.lastSeedDate === 'HEUTE_UTC') s.mp.lastSeedDate = await page.evaluate(() => heuteUTC());
   await page.evaluate((s) => {
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, loggedInMpState(await profilDerSeite(page), stateOverride));
+  }, s);
   await page.reload();
   // Warte bis App-Boot fertig ist — egal welcher Screen aktiv ist
   await page.locator('.screen.active').waitFor({ timeout: 5000 });

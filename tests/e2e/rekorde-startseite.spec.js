@@ -12,6 +12,7 @@ async function mitRekorden(page, klasse = 5) {
     state.pm.plus.blitzRekord = 17;
     state.pm.plus.marathonRekord = 25;
     state.pm.minus.blitzRekord = 9;
+    state.pm.minus.marathonRekord = 11;
     state.achievements = state.achievements.concat(['__test1', '__test2']).slice(0, 2);
     saveState();
     updateHomeUI();
@@ -70,8 +71,9 @@ test('„Rekorde zurücksetzen“ löscht auch die Rekorde aus Plus und Minus', 
   await page.locator('#screen-settings button', { hasText: 'Rekorde zurücksetzen' }).click();
   expect(fragen).toEqual(['Rekorde wirklich zurücksetzen?']);
   const gespeichert = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')));
-  expect([gespeichert.pm.plus.blitzRekord, gespeichert.pm.plus.marathonRekord, gespeichert.pm.minus.blitzRekord, gespeichert.highScores.blitzListe])
-    .toEqual([0, 0, 0, []]);
+  expect([gespeichert.pm.plus.blitzRekord, gespeichert.pm.plus.marathonRekord, gespeichert.pm.minus.blitzRekord,
+    gespeichert.pm.minus.marathonRekord, gespeichert.highScores.blitzListe])
+    .toEqual([0, 0, 0, 0, []]);
   await page.locator('#screen-settings .seiten-kopf .zurueck-oben').click();
   await expect(page.locator('#home-rekorde-desc')).toHaveText('Noch keine Runden gespielt');
 });
