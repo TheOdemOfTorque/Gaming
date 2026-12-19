@@ -142,9 +142,9 @@ describe('Coyote Time', () => {
     const r = P.step(p, JUMP, EDGE);
     expect(r.jumped).toBe(true);
   });
-  test('8 Schritte nach der Kante geht der Sprung nicht mehr', () => {
+  test('genau P.COYOTE Schritte nach der Kante geht der Sprung nicht mehr (Grenze)', () => {
     const p = offEdge();
-    run(p, EDGE, NONE, 8);
+    run(p, EDGE, NONE, P.COYOTE);
     expect(P.step(p, JUMP, EDGE).jumped).toBe(false);
   });
   test('Coyote-Fenster entspricht etwa 100 ms (6 Schritte)', () => {
@@ -153,8 +153,8 @@ describe('Coyote Time', () => {
 });
 
 describe('Jump Buffer', () => {
-  function airborneAbove(frames) {
-    // Figur fällt aus der Höhe, Knopf wird "frames" Schritte vor der Landung gedrückt
+  function airborneAbove() {
+    // Figur 40 px über dem Boden, ruhend; wann der Knopf gedrückt wird, legt jeder Test selbst fest
     const p = P.createPlayer(40, FLOOR - P.H - 40);
     p.vy = 0;
     return p;

@@ -99,10 +99,10 @@ describe('migrateState', () => {
 
   test('idempotent: aktueller State unverändert', () => {
     const baseline = migrateState({});
-    const again = migrateState({ ...baseline });
-    expect(again._version).toBe(baseline._version);
-    expect(again.settings).toEqual(baseline.settings);
-    expect(again.mp).toEqual(baseline.mp);
+    // Tiefe Kopie: sonst teilen sich Eingabe und Vergleichswert die inneren Objekte,
+    // und eine Änderung in place fiele beim Vergleich nicht auf.
+    const again = migrateState(structuredClone(baseline));
+    expect(again).toEqual(baseline);
   });
 
   test('unbekannte Felder bleiben erhalten', () => {

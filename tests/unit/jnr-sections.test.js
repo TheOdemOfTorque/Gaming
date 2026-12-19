@@ -123,9 +123,8 @@ describe('Geometrie je Abschnitt (core/level.js geometrie)', () => {
     return parseLevel(rows.map(r => r.join('')));
   }
 
-  test('Messwerte sind ganze Kacheln (Luecke und Stufe mindestens 2, Bibliothek geht bis genau 3)', () => {
-    expect(MASS.luecke).toBeGreaterThanOrEqual(2);
-    expect(MASS.stufe).toBeGreaterThanOrEqual(2);
+  test('Messwerte sind ganze Kacheln: Luecke und Stufe genau 3 (Bibliothek geht bis genau 3)', () => {
+    expect(MASS).toEqual({ luecke: 3, stufe: 3 });
   });
 
   test.each(D.SECTIONS.map(s => [s.id, s]))('%s: jede Luecke und jede Stufe liegt in Sprungweite bzw. -hoehe', (id, s) => {

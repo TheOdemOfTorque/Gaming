@@ -41,7 +41,7 @@ describe('Spieler-Anmeldung', () => {
     for (let i = 0; i < 5; i++) await login('falsch');
     const r = await login('pin-ok');
     expect(r.status).toBe(429);
-    expect(r.body.retryAfter).toBeGreaterThan(0);
+    expect(r.body.retryAfter).toBe(900); // volle 15 Minuten, die Uhr steht still
   });
 
   test('nach 15 Minuten geht es wieder', async () => {
@@ -84,8 +84,8 @@ describe('Spieler-Anmeldung', () => {
 
   test('gleichzeitige Anfragen kommen nicht über die Grenze', async () => {
     const r = await Promise.all(Array.from({ length: 20 }, () => login('falsch')));
-    expect(r.filter((x) => x.status === 401).length).toBeLessThanOrEqual(5);
-    expect(r.filter((x) => x.status === 429).length).toBeGreaterThanOrEqual(15);
+    expect(r.filter((x) => x.status === 401).length).toBe(5);
+    expect(r.filter((x) => x.status === 429).length).toBe(15);
   });
 });
 
@@ -174,10 +174,14 @@ describe('Aufräumen alter Zähler', () => {
     expect((await login('pin-ok')).status).toBe(429);
   });
 
-  test('eine laufende Sperre wird nicht weggeräumt', async () => {
+  test('eine laufende Sperre wird nicht weggeräumt, auch wenn ihr Zählbeginn älter als das längste Fenster ist', async () => {
     for (let i = 0; i < 5; i++) await gruppe('falsch', 'NEU-0001');
+    // Heute endet jede Sperre spätestens eine Stunde nach ihrem Beginn. Damit das Aufräumen eine laufende
+    // Sperre trotzdem nie löscht, auch bei längeren Sperren, liegt der Zählbeginn hier zwei Stunden zurück.
+    const gesperrt = db.prepare('UPDATE fehlversuche SET seit = seit - 7200 WHERE gesperrt_bis > 0').run();
+    expect(gesperrt.changes).toBeGreaterThan(0);
     minuten(59);
-    await login('falsch', 'Ben', ip(2));
+    await login('falsch', 'Ben', ip(2)); // löst das Aufräumen aus
     expect((await gruppe('master-ok', 'NEU-0002')).status).toBe(429);
   });
 });

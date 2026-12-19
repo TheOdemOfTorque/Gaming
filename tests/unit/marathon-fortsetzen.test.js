@@ -108,7 +108,10 @@ describe('marathonSofortOeffnen', () => {
     expect(marathonSofortOeffnen({ v: 2 })).toBe(false);
   });
   test('„Später“ übersteht die Wiederherstellung nicht als Pause-Grund', () => {
-    expect(marathonWiederherstellen({ ...marathonSicherung(laufenderMarathon()), spaeter: true })).not.toBeNull();
+    const g = marathonWiederherstellen({ ...marathonSicherung(laufenderMarathon()), spaeter: true });
+    expect(g).not.toBeNull();
+    expect(g.spaeter).toBeUndefined();
+    expect(g.pausiert).toBe(true); // pausiert ist sie ohnehin, bis das Kind weitermacht
   });
 });
 

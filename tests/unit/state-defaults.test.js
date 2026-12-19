@@ -29,8 +29,16 @@ describe('defaultState', () => {
     expect(defaultState()._version).toBe(STATE_VERSION);
   });
 
-  test('hat alle Top-Level-Felder', () => {
+  test('hat genau diese Top-Level-Felder', () => {
     const s = defaultState();
+    // Neues Feld im State? Dann hier eintragen und an eine Migration denken.
+    expect(Object.keys(s).sort()).toEqual([
+      '_version', 'achievements', 'blitzConfig', 'changelogSeenVersion', 'diamonds', 'gameSecondsLeft',
+      'highScores', 'jnr', 'knobel', 'lastPlayDate', 'lastRoundDate', 'mp', 'name', 'pm', 'profil',
+      'questionStats', 'reiheStats', 'settings', 'stars', 'streak', 'streakFreezeTotal',
+      'streakFreezeUsedDate', 'totalCorrect', 'totalGames', 'trainedReihen', 'trainingConfig',
+      'turnierConfig', 'uebungSek', 'xp',
+    ]);
     expect(s.xp).toBe(0);
     expect(s.name).toBe('');
     expect(s.highScores).toBeDefined();
