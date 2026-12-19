@@ -121,6 +121,40 @@ test('Reiter je Bereich: Klasse 1 öffnet die Rangliste im Reiter Plus und sieht
   await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('plus');
 });
 
+// Gegenprobe zum Fix für Klasse 1: ein gemerkter, gültiger Bereich bleibt beim Öffnen über den Knopf erhalten.
+async function ranglisteUeberKnopf(page) {
+  await page.click('#mp-home-card');
+  await expect(page.locator('#mp-group-actions')).toBeVisible();
+  await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
+  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
+}
+
+test('Klasse 5: zuletzt gewählter Reiter Minus bleibt beim erneuten Öffnen über den Knopf aktiv', async ({ page }) => {
+  await eingeloggt(page, 5);
+  await ranglisteUeberKnopf(page);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
+  await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
+  await page.click('#screen-mp-leaderboard .zurueck-oben'); // „← Gruppe“
+  const ab = rangliste().length;
+  await ranglisteUeberKnopf(page);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
+  await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
+  await expect.poll(() => rangliste().length).toBeGreaterThan(ab);
+  expect(param(rangliste().at(-1), 'bereich')).toBe('minus');
+});
+
+test('Klasse 1 mit Zusatz Einmaleins: die Rangliste öffnet im Reiter Einmaleins', async ({ page }) => {
+  await eingeloggt(page, 1);
+  await page.evaluate(() => { state.profil = Object.assign({}, state.profil, { zusatz: ['einmaleins'] }); saveState(); });
+  await page.reload();
+  await expect(page.locator('#screen-home')).toBeVisible();
+  await ranglisteUeberKnopf(page);
+  await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Einmaleins', 'Plus', 'Minus']);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
+  await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('einmaleins');
+});
+
 test('Spalten: richtige Aufgaben zuerst, dann Punkte', async ({ page }) => {
   await eingeloggt(page);
   api.eintraege = [

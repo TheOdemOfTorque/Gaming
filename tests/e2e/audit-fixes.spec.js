@@ -4,23 +4,8 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
-const { uhrAnhalten } = require('./helfer/uhr-schritte');
+const { blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
 
-// Blitz-Minute über die Uhr der Seite ablaufen lassen (page.clock vor dem ersten Laden installiert):
-// Uhr anhalten, dann sekundenweise vorspulen. Jeder Schritt löst genau einen Takt des Blitz-Timers aus,
-// die Runde endet also nach genau so vielen Schritten, wie Sekunden übrig waren.
-async function blitzMinuteAblaufen(page) {
-  await uhrAnhalten(page);
-  const rest = await page.evaluate(() => game.timeLeft);
-  expect(rest).toBeGreaterThan(0);
-  let schritte = 0;
-  while (!(await page.evaluate(() => document.getElementById('screen-results').classList.contains('active')))) {
-    expect(schritte, 'Blitz endet nach den übrigen Sekunden').toBeLessThan(rest);
-    await page.clock.fastForward(1000);
-    schritte++;
-  }
-  expect(schritte).toBe(rest);
-}
 
 const HOST = 'https://1x1-api.marco-moebus.workers.dev';
 const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
