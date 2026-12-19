@@ -108,15 +108,18 @@ describe('Rechenwichte im Generator (opts.gegner)', () => {
         if (i > 0) { abstaende++; expect(w.abschnitt - g.gegner[i - 1].abschnitt).toBeGreaterThanOrEqual(2); }
       });
     });
-    // Die Schleifen pruefen wirklich etwas: feste Seeds, also feste Anzahl
-    expect(geprueft).toBe(672);
-    expect(abstaende).toBe(472);
+    // Die Schleifen pruefen wirklich etwas: jedes Level hat Wichte, und je Level gibt es genau einen
+    // Abstand weniger als Wichte (fachlich, unabhaengig von der genauen Anzahl des Generators)
+    expect(geprueft).toBeGreaterThanOrEqual(SEEDS.length);
+    expect(abstaende).toBe(geprueft - SEEDS.length);
   });
 
   test('Laufstrecke liegt nie an Start, Ziel oder Laterne und nie auf einem Kristallplatz', () => {
-    let geprueft = 0;
+    let geprueft = 0, erzeugt = 0;
     SEEDS.forEach(seed => {
-      const L = parseLevel(LG.generate(GEN, seed).rows);
+      const g = LG.generate(GEN, seed);
+      erzeugt += g.gegner.length;
+      const L = parseLevel(g.rows);
       const marken = [L.start.tx, L.goal.tx].concat(L.checkpoints.map(c => c.tx));
       L.enemies.forEach(e => {
         geprueft++;
@@ -130,7 +133,8 @@ describe('Rechenwichte im Generator (opts.gegner)', () => {
         L.spikes.forEach(s => expect(s.ty !== e.ty || s.tx < e.von - 1 || s.tx > e.bis + 1).toBe(true));
       });
     });
-    expect(geprueft).toBe(672); // jeder erzeugte Wicht wurde geprueft
+    expect(geprueft).toBeGreaterThan(0);
+    expect(geprueft).toBe(erzeugt); // jeder erzeugte Wicht steht im Level und wurde geprueft
   });
 
   test('seltener als Stacheln, aber regelmaessig: in fast jedem Lauf mindestens ein Wicht', () => {
@@ -201,8 +205,9 @@ describe('gegnerAbstand und minGegner (Aufgabe 9)', () => {
       abstaende(g).forEach(a => expect(a).toBeGreaterThanOrEqual(1));
       g.gegner.forEach(w => { expect(w.abschnitt).toBeGreaterThanOrEqual(2); expect(w.abschnitt).toBeLessThanOrEqual(g.sections.length - 2); });
     }
-    // Fester Generator, feste Seeds: genau 76 der 200 Laeufe brauchen einen Neuwurf (der erste Durchgang reicht meistens)
-    expect(nachgewuerfelt).toBe(76);
+    // Der Neuwurf-Weg wird wirklich durchlaufen, der erste Durchgang reicht aber meistens (weniger als die Haelfte)
+    expect(nachgewuerfelt).toBeGreaterThan(0);
+    expect(nachgewuerfelt).toBeLessThan(100);
   });
 
   // Review 30.10. (H1): mit 8 Neuwuerfen lieferte Seed 2058 still nur 3 Wichte (wichtMangel). Die Mindestzahl

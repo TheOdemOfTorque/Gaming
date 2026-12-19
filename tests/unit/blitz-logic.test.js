@@ -1,6 +1,8 @@
 const { pickBlitzReihe, addBlitzListeEntry, initSeededRNG, resetRNG } = require('../../1x1-trainer/logic.js');
 
 describe('pickBlitzReihe', () => {
+  afterEach(resetRNG);
+
   test('gibt null zurück wenn alleReihen true', () => {
     expect(pickBlitzReihe({ alleReihen: true, reihen: [] }, 10)).toBeNull();
   });
@@ -19,7 +21,6 @@ describe('pickBlitzReihe', () => {
       gezogen.add(r);
     }
     expect([...gezogen].sort()).toEqual([3, 5]);
-    resetRNG();
   });
 });
 

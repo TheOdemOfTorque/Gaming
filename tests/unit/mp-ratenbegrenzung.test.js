@@ -179,7 +179,7 @@ describe('Aufräumen alter Zähler', () => {
     // Heute endet jede Sperre spätestens eine Stunde nach ihrem Beginn. Damit das Aufräumen eine laufende
     // Sperre trotzdem nie löscht, auch bei längeren Sperren, liegt der Zählbeginn hier zwei Stunden zurück.
     const gesperrt = db.prepare('UPDATE fehlversuche SET seit = seit - 7200 WHERE gesperrt_bis > 0').run();
-    expect(gesperrt.changes).toBeGreaterThan(0);
+    expect(gesperrt.changes).toBe(2); // gesperrt sind der Zähler der Master-PIN und der der Adresse
     minuten(59);
     await login('falsch', 'Ben', ip(2)); // löst das Aufräumen aus
     expect((await gruppe('master-ok', 'NEU-0002')).status).toBe(429);
