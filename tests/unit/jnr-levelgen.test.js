@@ -33,13 +33,17 @@ describe('Level-Generator (core/levelgen.js)', () => {
   });
 
   test('Start- und Ziel-Abschnitt sind an jedem Lauf dieselben, Mittelteil respektiert die Schwierigkeit', () => {
-    const g = LG.generate(BASE, 3);
-    expect(g.sections[0]).toBe(g.sections[0]); // Start ist fix (siehe core/levelgen.js START_ID)
-    const middle = g.sections.slice(1, -1);
-    middle.forEach(id => {
-      const sec = SEC.SECTIONS.find(s => s.id === id);
-      expect(sec.schwierigkeit).toBeLessThanOrEqual(1);
-    });
+    expect(LG.START_ID).toBe('d1-lauf-a');
+    expect(LG.GOAL_ID).toBe('d1-lauf-c');
+    for (let seed = 1; seed <= 30; seed++) {
+      const g = LG.generate(BASE, seed);
+      expect(g.sections[0]).toBe(LG.START_ID);
+      expect(g.sections[g.sections.length - 1]).toBe(LG.GOAL_ID);
+      g.sections.slice(1, -1).forEach(id => {
+        const sec = SEC.SECTIONS.find(s => s.id === id);
+        expect(sec.schwierigkeit).toBeLessThanOrEqual(1);
+      });
+    }
   });
 
   test('Anzahl Mittelabschnitte liegt in minSections..maxSections', () => {
@@ -94,21 +98,28 @@ describe('Rechenwichte im Generator (opts.gegner)', () => {
   });
 
   test('nie im Start-, ersten Mittel- oder Ziel-Abschnitt, hoechstens einer je 2 bis 3 Abschnitte', () => {
+    let geprueft = 0, abstaende = 0;
     SEEDS.forEach(seed => {
       const g = LG.generate(GEN, seed);
       g.gegner.forEach((w, i) => {
+        geprueft++;
         expect(w.abschnitt).toBeGreaterThanOrEqual(2);
         expect(w.abschnitt).toBeLessThanOrEqual(g.sections.length - 2);
-        if (i > 0) expect(w.abschnitt - g.gegner[i - 1].abschnitt).toBeGreaterThanOrEqual(2);
+        if (i > 0) { abstaende++; expect(w.abschnitt - g.gegner[i - 1].abschnitt).toBeGreaterThanOrEqual(2); }
       });
     });
+    // Die Schleifen pruefen wirklich etwas: feste Seeds, also feste Anzahl
+    expect(geprueft).toBe(672);
+    expect(abstaende).toBe(472);
   });
 
   test('Laufstrecke liegt nie an Start, Ziel oder Laterne und nie auf einem Kristallplatz', () => {
+    let geprueft = 0;
     SEEDS.forEach(seed => {
       const L = parseLevel(LG.generate(GEN, seed).rows);
       const marken = [L.start.tx, L.goal.tx].concat(L.checkpoints.map(c => c.tx));
       L.enemies.forEach(e => {
+        geprueft++;
         expect(e.bis - e.von + 1).toBeGreaterThanOrEqual(4);
         marken.forEach(m => {
           expect(m < e.von - 3 || m > e.bis + 3).toBe(true);
@@ -119,6 +130,7 @@ describe('Rechenwichte im Generator (opts.gegner)', () => {
         L.spikes.forEach(s => expect(s.ty !== e.ty || s.tx < e.von - 1 || s.tx > e.bis + 1).toBe(true));
       });
     });
+    expect(geprueft).toBe(672); // jeder erzeugte Wicht wurde geprueft
   });
 
   test('seltener als Stacheln, aber regelmaessig: in fast jedem Lauf mindestens ein Wicht', () => {
@@ -189,7 +201,8 @@ describe('gegnerAbstand und minGegner (Aufgabe 9)', () => {
       abstaende(g).forEach(a => expect(a).toBeGreaterThanOrEqual(1));
       g.gegner.forEach(w => { expect(w.abschnitt).toBeGreaterThanOrEqual(2); expect(w.abschnitt).toBeLessThanOrEqual(g.sections.length - 2); });
     }
-    expect(nachgewuerfelt).toBeLessThan(200); // der erste Durchgang reicht meistens
+    // Fester Generator, feste Seeds: genau 76 der 200 Laeufe brauchen einen Neuwurf (der erste Durchgang reicht meistens)
+    expect(nachgewuerfelt).toBe(76);
   });
 
   // Review 30.10. (H1): mit 8 Neuwuerfen lieferte Seed 2058 still nur 3 Wichte (wichtMangel). Die Mindestzahl
@@ -202,7 +215,10 @@ describe('gegnerAbstand und minGegner (Aufgabe 9)', () => {
       maxVersuch = Math.max(maxVersuch, g.versuch);
     }
     expect(maxVersuch).toBeLessThanOrEqual(LG.MAX_VERSUCHE);
-    expect(maxVersuch).toBeGreaterThan(8); // Seed 2058 braucht den neunten Versuch
+    expect(maxVersuch).toBe(9); // Seed 2058 ist der schwerste Fall und braucht den neunten Versuch
+    const g2058 = LG.generate(ZWEI_EINS, 2058);
+    expect(g2058.versuch).toBe(9);
+    expect(g2058.gegner.length).toBeGreaterThanOrEqual(4);
   }, 30000);
 
   test('ohne minGegner liefern dieselben Parameter auch Laeufe unter 4 Wichten (der Parameter wirkt)', () => {
