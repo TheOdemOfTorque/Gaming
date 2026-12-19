@@ -1,9 +1,15 @@
-// Vor dem require setzen: Datumslogik soll in einer Zeitzone mit UTC-Versatz laufen,
-// sonst fällt ein UTC-statt-Lokal-Fehler im Test nicht auf.
-process.env.TZ = 'Europe/Berlin';
+// Die Zeitzone Europe/Berlin setzt tests/unit/helfer/zeitzone.js (globalSetup) für
+// alle Läufe. Ein process.env.TZ hier in der Datei wirkte nicht zuverlässig.
 const { lokalesDatum, spielGeladen, sternZeitEinloesen } = require('../../1x1-trainer/logic.js');
 
 describe('lokalesDatum (Knobel-Tages-XP, QA-Befund N3)', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('Testlauf rechnet in Europe/Berlin (Voraussetzung der übrigen Fälle)', () => {
+    expect(process.env.TZ).toBe('Europe/Berlin');
+    expect(new Date(2026, 9, 27, 0, 30).getTimezoneOffset()).toBe(-60);
+  });
+
   test('liefert das lokale Kalenderdatum als YYYY-MM-DD', () => {
     expect(lokalesDatum(new Date(2026, 9, 26, 14, 0))).toBe('2026-10-26');
   });
@@ -19,10 +25,9 @@ describe('lokalesDatum (Knobel-Tages-XP, QA-Befund N3)', () => {
     expect(lokalesDatum(new Date(2026, 2, 9, 12, 0))).toBe('2026-03-09');
   });
 
-  test('ohne Argument: heute, gleiches Format wie Knobels heute()', () => {
-    const jetzt = new Date();
-    const p = (x) => (x < 10 ? '0' : '') + x;
-    expect(lokalesDatum()).toBe(jetzt.getFullYear() + '-' + p(jetzt.getMonth() + 1) + '-' + p(jetzt.getDate()));
+  test('ohne Argument: heute nach lokaler Uhr, gleiches Format wie Knobels heute()', () => {
+    jest.useFakeTimers({ now: new Date(2026, 2, 9, 0, 15) }); // lokal 9.3., UTC noch 8.3.
+    expect(lokalesDatum()).toBe('2026-03-09');
   });
 });
 
