@@ -19,7 +19,7 @@ describe('marathonSicherung', () => {
     expect(marathonSicherung(laufenderMarathon(), 1234)).toEqual({
       v: 1, mode: 'turnier', inputType: 'tap', rechenart: 'mult', bereich: 'einmaleins', pakete: null, gesichertUm: 1234,
       score: 46, correct: 4, wrong: 1, combo: 2, maxCombo: 3,
-      lives: 2, xpEarned: 30, qCount: 5, q: FRAGE, ersterFehlerNach: null,
+      lives: 2, xpEarned: 30, qCount: 5, q: FRAGE, ersterFehlerNach: null, frageMs: 0,
     });
   });
 
@@ -144,5 +144,32 @@ describe('alte Sicherung ohne „ersterFehlerNach“ (vor dem Update gespeichert
     const s = marathonSicherung(laufenderMarathon({ wrong: 0, correct: 4 }));
     delete s.ersterFehlerNach;
     expect(marathonWiederherstellen(s).ersterFehlerNach).toBeNull();
+  });
+});
+
+// Review K1 (Sterne für Übungszeit): die schon geübte Zeit der offenen Aufgabe (frageMs) geht mit in die
+// Sicherung, damit sie nach „Später“ oder Neuladen weiterzählt.
+describe('Sicherung: geübte Zeit der offenen Aufgabe', () => {
+  const { marathonSicherung: sichern, marathonWiederherstellen: holen } = require('../../1x1-trainer/logic.js');
+  const FRAGE = { a: 7, b: 8, rechenart: 'mult', ans: 56, display: '7 × 8 = ?', choices: [56, 54, 63, 48] };
+  const lauf = (o) => ({ mode: 'turnier', inputType: 'tap', bereich: 'einmaleins', rechenart: 'mult',
+    score: 0, correct: 1, wrong: 0, combo: 1, maxCombo: 1, xpEarned: 5, qCount: 1,
+    lives: 3, answered: false, active: true, q: FRAGE, frageMs: 10000, ...o });
+
+  test('offene Aufgabe: frageMs wird gesichert und wiederhergestellt', () => {
+    const s = sichern(lauf(), 1);
+    expect(s.frageMs).toBe(10000);
+    expect(holen(JSON.parse(JSON.stringify(s))).frageMs).toBe(10000);
+  });
+  test('schon beantwortet: 0, die nächste Aufgabe beginnt neu', () => {
+    expect(sichern(lauf({ answered: true }), 1).frageMs).toBe(0);
+  });
+  test('alte Sicherung ohne Feld oder ungültiger Wert: 0, die Sicherung bleibt gültig', () => {
+    const s = sichern(lauf(), 1);
+    [undefined, -5, 'x', NaN, Infinity].forEach(v => {
+      const g = holen({ ...s, frageMs: v });
+      expect(g).not.toBeNull();
+      expect(g.frageMs).toBe(0);
+    });
   });
 });
