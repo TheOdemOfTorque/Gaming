@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
   // If name screen appears, fill it in
   const nameInput = page.locator('#name-input');
-  if (await nameInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+  if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
     await klasseWaehlen(page);
