@@ -450,13 +450,20 @@ async function nochmal(page) {
 async function uhrVorLaden(page) {
   await page.clock.install();
 }
-// Zählt, wie oft die App einen Zeitgeber über 1500 ms plant (verspätete Rangliste und Duell-Ergebnis).
+// Zählt, wie oft die App ab dem ersten Ergebnis-Bildschirm einen Zeitgeber über 1500 ms plant
+// (verspätete Rangliste und Duell-Ergebnis). Vorher zählt nichts: während der Blitz-Minute plant auch
+// die Rückmeldung nach übersprungenen Aufgaben 1500 ms. Der MutationObserver meldet den
+// Ergebnis-Bildschirm noch in endGame (Mikroaufgabe), also vor jeder Antwort des Servers.
 // So ist belegt, dass die verspätete Anzeige wirklich geplant ist, bevor die Uhr vorläuft.
 async function zaehleSpaeteAnzeigen(page) {
   await page.evaluate(() => {
     window.__spaet = 0;
+    let zaehlen = false;
+    const res = document.getElementById('screen-results');
+    new MutationObserver(() => { if (res.classList.contains('active')) zaehlen = true; })
+      .observe(res, { attributes: true, attributeFilter: ['class'] });
     const st = window.setTimeout;
-    window.setTimeout = function (fn, ms, ...rest) { if (ms === 1500) window.__spaet++; return st.call(this, fn, ms, ...rest); };
+    window.setTimeout = function (fn, ms, ...rest) { if (zaehlen && ms === 1500) window.__spaet++; return st.call(this, fn, ms, ...rest); };
   });
 }
 const spaeteAnzeigen = (page) => page.evaluate(() => window.__spaet);

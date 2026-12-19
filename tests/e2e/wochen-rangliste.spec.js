@@ -123,7 +123,8 @@ test('Reiter je Bereich: Klasse 1 öffnet die Rangliste im Reiter Plus und sieht
 
 // Gegenprobe zum Fix für Klasse 1: ein gemerkter, gültiger Bereich bleibt beim Öffnen über den Knopf erhalten.
 async function ranglisteUeberKnopf(page) {
-  await page.click('#mp-home-card');
+  // Von der Startseite über die Mehrspieler-Karte; auf der Gruppen-Seite steht der Knopf schon da.
+  if (!(await page.locator('#mp-group-actions').isVisible())) await page.click('#mp-home-card');
   await expect(page.locator('#mp-group-actions')).toBeVisible();
   await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
   await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
@@ -136,6 +137,7 @@ test('Klasse 5: zuletzt gewählter Reiter Minus bleibt beim erneuten Öffnen üb
   await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
   await page.click('#screen-mp-leaderboard .zurueck-oben'); // „← Gruppe“
+  await expect(page.locator('#screen-mp-join')).toHaveClass(/active/);
   const ab = rangliste().length;
   await ranglisteUeberKnopf(page);
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
