@@ -53,8 +53,8 @@ async function offlineOhneHttpCache(context, page) {
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await context.setOffline(true);
-  // Die Offline-Schaltung von Chromium lässt Abrufe der Service Worker (Update, Registrierung, deren
-  // fetch) durch (beobachtet am 19.12.2026 im Serverprotokoll). Deshalb zusätzlich jede Anfrage ans Netz
+  // Die Offline-Schaltung von Chromium lässt das fetch der Service Worker (zum Beispiel den Precache
+  // beim Installieren) durch (beobachtet am 19.12.2026 im Serverprotokoll). Deshalb zusätzlich jede Anfrage ans Netz
   // abbrechen: was danach lädt, kam aus einem Service-Worker-Cache, nicht vom Server.
   await context.route('**/*', (route) => route.abort('internetdisconnected'));
 }

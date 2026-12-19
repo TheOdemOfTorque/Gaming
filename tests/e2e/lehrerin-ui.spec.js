@@ -576,6 +576,10 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
 
   test('Eintippen: in der Pause werten Absenden (Enter, „Bestätigen“) und Auto-Absenden nichts', async ({ page }) => {
     await starte(page, 'marathon', 'type');
+    // Vor der Pause sind Feld und „Bestätigen“ da und sichtbar, das toBeHidden danach beweist also etwas.
+    await expect(page.locator('#type-answer-input')).toBeVisible();
+    await expect(page.locator('#screen-game .btn-submit')).toHaveCount(1);
+    await expect(page.locator('#screen-game .btn-submit')).toBeVisible();
     await page.click('#pause-btn');
     // Feld und „Bestätigen“ sind in der Pause versteckt: das Kind kann sie nicht erreichen.
     await expect(page.locator('#type-answer-input')).toBeHidden();
