@@ -58,6 +58,8 @@ test.describe('with clean state', () => {
   test('Training-Flow: Reihe 3 öffnen, Frage erscheint', async ({ page }) => {
     await zuModus(page, 'training');
     await page.click('#reihe-grid button:has-text("3er-Reihe")');
+    // Rechenart fest auf ×, sonst wählt Klasse 5 „gemischt“ und die Aufgabe kann eine Division sein
+    await page.click('#training-rechenart-toggle .rechenart-btn[data-r="mult"]');
     await page.click('#start-training-btn');
     // Default inputMode='both' shows an intermediate picker — choose tap to proceed
     const inputModal = page.locator('#input-type-modal');
@@ -65,8 +67,9 @@ test.describe('with clean state', () => {
       await inputModal.locator('button:has-text("Antippen")').click();
     }
     await expect(page.locator('#question-text')).toBeVisible();
-    const text = await page.locator('#question-text').textContent();
-    expect(text).toMatch(/3\s*[×x]\s*\d+|\d+\s*[×x]\s*3|^\d+\s*[÷:]\s*3/);
+    // Aufgabe der 3er-Reihe: „3 × b = ?“, seit #48 auch „0 × 3 = ?“
+    await expect(page.locator('#question-text')).toHaveText(/^(3 × \d+|0 × 3) = \?$/);
+    expect(await page.evaluate(() => game.q.a)).toBe(3);
   });
 
   test('Migration: v1-State wird beim Boot auf aktuelle STATE_VERSION migriert', async ({ page }) => {

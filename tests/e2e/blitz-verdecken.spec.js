@@ -4,8 +4,11 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilDerSeite } = require('./helfer/start');
+const { uhrAnhalten } = require('./helfer/uhr-schritte');
 
 test.beforeEach(async ({ page }) => {
+  // Uhr der Seite vor dem ersten Laden: sie läuft in Echtzeit, bis ein Test sie mit uhrAnhalten anhält.
+  await page.clock.install();
   await page.route('**/api/**', route => route.fulfill({
     status: 501, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' },
@@ -36,12 +39,8 @@ async function starte(page) {
 
 const frageText = (page) => page.locator('#question-text');
 
-// Uhr der Seite anhalten; danach laufen Zeitgeber der App nur noch mit page.clock.runFor().
+// uhrAnhalten (helfer/uhr-schritte.js): danach laufen Zeitgeber der App nur noch mit page.clock.runFor().
 // So lässt sich der Zeitpunkt des Verdeckens auf die Millisekunde prüfen, unabhängig von der Last.
-async function uhrAnhalten(page) {
-  await page.clock.install();
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
-}
 
 test('Im Blitz-Dialog gibt es „Aufgabe verdecken“, voreingestellt sind 1 s', async ({ page }) => {
   await oeffneBlitz(page);
@@ -115,24 +114,30 @@ test('Eintippen: verdeckt, das Antwortfeld bleibt bedienbar', async ({ page }) =
 test('Mit „Aus“ bleibt die Aufgabe stehen', async ({ page }) => {
   await oeffneBlitz(page);
   await page.click('#blitz-verdecken-toggle button[data-ms="0"]');
+  await uhrAnhalten(page);
   await starte(page);
   const display = await page.evaluate(() => game.q.display);
-  await page.waitForTimeout(1200);
+  await page.clock.runFor(3000); // länger als die längste Stufe (2 s), kürzer als das Überspringen (Klasse 5: 5 s)
   await expect(frageText(page)).toHaveText(display);
   await expect(frageText(page)).not.toHaveClass(/verdeckt/);
 });
 
-test('Training und Marathon verdecken nie, auch wenn die Blitz-Option an ist', async ({ page }) => {
-  await page.evaluate(() => {
-    state.blitzConfig.verdecken = 500; state.settings.inputMode = 'tap';
-    state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; saveState();
+for (const [modus, start] of [['training', '#start-training-btn'], ['turnier', '#turnier-modal button:has-text("Los geht")']]) {
+  test(`${modus === 'training' ? 'Training' : 'Marathon'} verdeckt nie, auch wenn die Blitz-Option an ist`, async ({ page }) => {
+    await page.evaluate(() => {
+      state.blitzConfig.verdecken = 500; state.settings.inputMode = 'tap';
+      state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; saveState();
+    });
+    await zuModus(page, modus);
+    await uhrAnhalten(page);
+    await page.click(start);
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    const display = await page.evaluate(() => game.q.display);
+    await page.clock.runFor(2000); // viermal so lang wie die eingestellten 0,5 s
+    await expect(frageText(page)).toHaveText(display);
+    await expect(frageText(page)).not.toHaveClass(/verdeckt/);
   });
-  await zuModus(page, 'training');
-  await page.click('#start-training-btn');
-  await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
-  await page.waitForTimeout(1000);
-  await expect(frageText(page)).not.toHaveClass(/verdeckt/);
-});
+}
 
 // ── Verdecken als Standard in jedem Blitz (Marco, 08.12.2026) ────────────────
 
@@ -164,12 +169,15 @@ test('Klasse 1: Plus-Blitz hat die Leiste, voreingestellt 2 s, und verdeckt dana
   const leiste = page.locator('#pm-verdecken-toggle');
   await expect(leiste).toBeVisible();
   await expect(leiste.locator('button[data-ms="2000"]')).toHaveClass(/active-blitz/);
+  await uhrAnhalten(page);
   await page.click('#pm-start');
   await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
   const display = await page.evaluate(() => game.q.display);
-  await page.waitForTimeout(1300);
+  await page.clock.runFor(1999);
   await expect(frageText(page)).toHaveText(display);
-  await expect(frageText(page)).toHaveClass(/verdeckt/, { timeout: 1500 });
+  await expect(frageText(page)).not.toHaveClass(/verdeckt/);
+  await page.clock.runFor(1);
+  await expect(frageText(page)).toHaveClass(/verdeckt/);
 });
 
 test('Plus- und Minus-Training zeigen keine Verdecken-Leiste', async ({ page }) => {

@@ -49,9 +49,6 @@ test.beforeEach(async ({ page }) => {
       headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify(obj),
     });
-    if (p === '/api/challenge/today') {
-      return json({ seed: 1234567, date: new Date().toISOString().split('T')[0], challengeId: 'mock-challenge' });
-    }
     if (p === '/api/blitz-runden') {
       if (api.scoresGate) await api.scoresGate;
       return json({ ok: true });
@@ -82,7 +79,7 @@ test.afterEach(() => {
 // ── Setup ────────────────────────────────────────────────────────────────────
 
 // Minimaler eingeloggter MP-State (wie in multiplayer.mocked.spec.js), Eingabe fest „Antippen“.
-function mpState(profil) {
+function mpState(profil, heute) {
   return {
     _version: 7,
     profil,
@@ -103,7 +100,7 @@ function mpState(profil) {
       enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
       pinHash: 'mock-hash', token: 'mock-token',
       pendingUploads: [],
-      lastSeedDate: new Date().toISOString().split('T')[0],
+      lastSeedDate: heute, // Tag der Seite (heuteUTC), nicht die Uhr von Node
       lastSeed: 1234567,
       lastChallengeId: 'mock-challenge',
     },
@@ -143,7 +140,7 @@ async function ladeEinzelspieler(page, inputMode) {
 
 async function ladeMehrspieler(page) {
   await page.goto('/1x1-trainer/');
-  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState(await profilDerSeite(page))]);
+  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState(await profilDerSeite(page), await page.evaluate(() => heuteUTC()))]);
   await page.reload();
   await page.locator('#screen-home.active').waitFor({ timeout: 5000 });
   await installiereHelfer(page);
@@ -503,7 +500,7 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
   // Angenommene Herausforderung, gestartet über mpAcceptChallenge (wie der Knopf „Annehmen & spielen“).
   async function spieleDuellZuEnde(page) {
     await page.evaluate(() => mpAcceptChallenge('c1', 4242,
-      new Date().toISOString().split('T')[0], 5, { alleReihen: true, reihen: [], rechenart: 'mult' }));
+      heuteUTC(), 5, { alleReihen: true, reihen: [], rechenart: 'mult' }));
     await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
     await warteAufOffeneFrage(page, 0);
     await page.evaluate(() => { window.__t.antworte(true); });
@@ -568,7 +565,7 @@ function respondAufrufe(id) {
 // Nimmt ein eingehendes Duell an (wie der Knopf „Annehmen & spielen“) und wartet auf die erste Frage.
 async function nimmDuellAn(page, id) {
   await page.evaluate((cid) => mpAcceptChallenge(cid, 4242,
-    new Date().toISOString().split('T')[0], 5, { alleReihen: true, reihen: [], rechenart: 'mult' }), id);
+    heuteUTC(), 5, { alleReihen: true, reihen: [], rechenart: 'mult' }), id);
   await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
   await warteAufOffeneFrage(page, 0);
 }
@@ -582,12 +579,39 @@ async function spieleRundeZuEnde(page) {
   await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
 }
 
+// Meldet, wann die App eine /respond-Antwort fertig verarbeitet hat: der eigene Eintrag kommt per
+// setTimeout erst nach den Mikroaufgaben, in denen die App die Antwort liest und ihr .then ausführt.
+async function respondFertigMelden(page) {
+  await page.evaluate(() => {
+    window.__respondFertig = [];
+    const f = window.fetch;
+    window.fetch = function (url) {
+      const p = f.apply(this, arguments);
+      const m = String(url).match(/\/api\/challenges\/([^/]+)\/respond$/);
+      if (!m) return p;
+      return p.then((res) => {
+        const lies = res.json.bind(res);
+        res.json = () => lies().then((v) => { setTimeout(() => window.__respondFertig.push(m[1]), 0); return v; });
+        return res;
+      });
+    };
+  });
+}
+const respondFertig = (page, id) => page.evaluate((cid) => window.__respondFertig.filter((x) => x === cid).length, id);
+
+// Ruft am Rundenende die Rangliste ab (1,5 s nach dem Upload). Ist sie abgefragt, sind alle Anfragen
+// dieses Rundenendes gestellt, auch ein etwaiges zweites /respond.
+async function warteAufRanglisteAb(page, ab) {
+  await expect.poll(() => api.calls.slice(ab).some((c) => c.startsWith('GET /api/leaderboard/')), { timeout: 5000 }).toBe(true);
+}
+
 test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
   for (const freigabe of ['während Runde 2', 'nach Runde 2']) {
     test(`T6a zweites Duell: Antwort für c2 wird gesendet (Freigabe c1 ${freigabe})`, async ({ page }) => {
       const [gate, freigeben] = sperre();
       api.respondGates.c1 = gate;
       await ladeMehrspieler(page);
+      await respondFertigMelden(page);
       await nimmDuellAn(page, 'c1');
       await spieleRundeZuEnde(page);
       await expect.poll(() => respondAufrufe('c1'), { timeout: 3000 }).toBe(1);
@@ -595,15 +619,17 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       await nimmDuellAn(page, 'c2');
       if (freigabe === 'während Runde 2') {
         freigeben();
-        // Die alte Antwort kommt jetzt an, die Runde läuft weiter.
-        await page.evaluate(() => window.__t.beobachte(500));
+        // Die alte Antwort kommt jetzt an und ist verarbeitet, die Runde läuft weiter.
+        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
+        await expect(page.locator('#screen-game')).toHaveClass(/active/);
       }
       await spieleRundeZuEnde(page);
       await expect.poll(() => respondAufrufe('c2'), {
         timeout: 4000, message: 'Antwort für das zweite Duell an /api/challenges/c2/respond',
       }).toBe(1);
       if (freigabe === 'nach Runde 2') freigeben();
-      await page.evaluate(() => window.__t.beobachte(1000));
+      await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
+      await expect.poll(() => respondFertig(page, 'c2')).toBe(1);
       expect(respondAufrufe('c1'), 'genau eine Antwort für c1').toBe(1);
       expect(respondAufrufe('c2'), 'genau eine Antwort für c2').toBe(1);
     });
@@ -614,6 +640,7 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       const [gate, freigeben] = sperre();
       api.respondGates.c1 = gate;
       await ladeMehrspieler(page);
+      await respondFertigMelden(page);
       await nimmDuellAn(page, 'c1');
       await spieleRundeZuEnde(page);
       await expect.poll(() => respondAufrufe('c1'), { timeout: 3000 }).toBe(1);
@@ -621,14 +648,16 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       await nochmal(page);
       if (freigabe === 'während der neuen Runde') {
         freigeben();
-        await page.evaluate(() => window.__t.beobachte(500));
+        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
+        await expect(page.locator('#screen-game')).toHaveClass(/active/);
       }
+      const ab = api.calls.length;
       await spieleRundeZuEnde(page);
-      // Zeit für einen etwaigen zweiten /respond-Aufruf am Rundenende.
-      await page.evaluate(() => window.__t.beobachte(2000));
+      // Ein etwaiges zweites /respond käme mit dem Rundenende, also vor dem Abruf der Rangliste.
+      await warteAufRanglisteAb(page, ab);
       if (freigabe === 'nach dem Ende der neuen Runde') {
         freigeben();
-        await page.evaluate(() => window.__t.beobachte(1000));
+        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
       }
       const alleRespond = api.calls.filter(c => /\/respond$/.test(c));
       expect(alleRespond, 'über den ganzen Test genau ein /respond, und zwar für c1')

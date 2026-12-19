@@ -57,9 +57,12 @@ test.describe('Startseite nach Entwurf', () => {
   });
 
   test('XP-Karte: Titel, XP, Balken und die Tage-Serie in einem Satz', async ({ page }) => {
-    await stand(page, { streak: 12, xp: 500 });
+    // 700 XP: Stufe „Schüler“ beginnt bei 500, die nächste bei 900 (LEVELS in logic.js), also 200 von 400.
+    await stand(page, { streak: 12, xp: 700 });
     const karte = page.locator('#screen-home .level-card');
-    await expect(karte.locator('#level-xp-home')).toContainText('XP');
+    await expect(karte.locator('#level-title-home')).toHaveText('📚 Schüler');
+    await expect(karte.locator('#level-xp-home')).toHaveText('200 / 400 XP');
+    await expect(karte.locator('#xp-fill-home')).toHaveAttribute('style', /width:\s*50%/);
     await expect(karte.locator('#home-serie')).toHaveText('12 Tage hintereinander geübt');
   });
 

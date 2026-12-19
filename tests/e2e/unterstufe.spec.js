@@ -97,6 +97,7 @@ test.describe('Quadratzahlen', () => {
     await expect(page.locator('#pm-modal .paket-btn[data-paket="Q3"]')).toBeHidden();
     await page.locator('#pm-mehr summary').click();
     await expect(page.locator('#pm-modal .paket-btn[data-paket="Q3"]')).toContainText('Rückwärts');
+    const xpVorher = await page.evaluate(() => state.xp);
     await page.locator('#pm-start').click();
     await warteAufFrage(page);
     await expect(page.locator('#spiel-kopf')).toHaveText('x² Quadratzahlen · Training');
@@ -104,10 +105,15 @@ test.describe('Quadratzahlen', () => {
     for (let i = 0; i < 9; i++) await antworte(page, true);
     await antworte(page, false);
     await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#res-correct')).toHaveText('9');
     const s = await lies(page, 'henry_einmaleins');
-    expect(Object.keys(s.pm.quadrat.stats).length).toBeGreaterThan(0);
+    // Statistik genau für die gespielten Aufgaben (frischer Stand)
+    const gespielt = await page.evaluate(() => [...new Set(game.sequence.map((q) => q.key))].sort());
+    expect(Object.keys(s.pm.quadrat.stats).sort()).toEqual(gespielt);
     expect(s.pm.quadrat.pakete).toEqual(['Q1', 'Q2']);
-    expect(s.xp).toBeGreaterThan(0);
+    // Gutgeschrieben ist genau, was das Ergebnis anzeigt, und es ist mehr als nichts.
+    expect(s.xp).toBeGreaterThan(xpVorher);
+    await expect(page.locator('#xp-gained')).toHaveText(`+${s.xp - xpVorher} XP`);
   });
 
   test('falsche Antwort zeigt die Lösung in der Aufgabenkarte', async ({ page }) => {

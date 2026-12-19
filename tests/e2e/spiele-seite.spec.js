@@ -1,4 +1,5 @@
 const { test, expect } = require('./fixtures');
+const { defaultState } = require('../../1x1-trainer/logic.js');
 const { profilDerSeite, HEUTE, heuteEinsetzen, frischerStart } = require('./helfer/start');
 
 // Eigene Spiele-Seite für Space Invader und Lumo, Knobeln als Kachel (#37, Spec 5.2 und 5.6).
@@ -76,25 +77,44 @@ test('Space Invader verlassen führt zurück auf die Spiele-Seite', async ({ pag
   await page.locator('#kachel-spiele').click();
   await page.locator('#spiele-karten .game-card[data-game="invader"] button').click();
   await expect(page.locator('#space-invader')).toHaveClass(/active/);
-  await page.evaluate(() => exitInvaderScreen());
+  // Das ✕ oben links, so wie das Kind das Spiel verlässt
+  await page.locator('#invader-exit-btn').click();
   await expect(page.locator('#screen-spiele')).toBeVisible();
-  await expect(page.locator('#spiele-sterne')).toHaveText('1');
+  await expect(page.locator('#spiele-sterne')).toHaveText('1'); // der Start hat einen Stern gekostet
 });
 
 test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ page }) => {
-  await stand(page, { streak: 5, stars: 2 });
+  await stand(page, { streak: 5, stars: 2, jnr: Object.assign(defaultState().jnr, { tutorialGesehen: true }) });
+  await page.setViewportSize({ width: 844, height: 390 }); // Lumo spielt quer
   await page.locator('#kachel-spiele').click();
   await expect(page.locator('#spiele-sterne')).toHaveText('2');
-  await page.evaluate(() => { state.stars = 1; closeGame(); });
+  await expect(page.locator('#spiele-sternzeit')).toHaveText('20:00');
+  // Lumo öffnen: sobald es geladen ist, kostet das einen Stern (10 Minuten Stern-Zeit)
+  await page.locator('#spiele-karten .game-card[data-game="jnr"] button').click();
+  await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible();
+  // Im Menü läuft die Stern-Zeit: abwarten, bis die erste Sekunde verbucht ist, damit sich die Anzeige
+  // sicher von den 20:00 vor dem Öffnen unterscheidet.
+  await expect.poll(() => page.evaluate(() => state.gameSecondsLeft)).toBeLessThan(600);
+  // ✕ der Trainer-Leiste: im Lumo-Menü schließt es sofort
+  await page.locator('#game-overlay-close').click();
+  await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   await expect(page.locator('#screen-spiele')).toBeVisible();
   await expect(page.locator('#spiele-sterne')).toHaveText('1');
+  // Ein Stern (10 Minuten) plus die Restzeit aus dem eingesetzten Stern. Ohne Neuzeichnen stünde hier
+  // weiter 20:00, ohne Stern-Abzug mehr als 20 Minuten.
+  const rest = await page.evaluate(() => state.gameSecondsLeft);
+  expect(rest).toBeGreaterThan(540); // nur wenige Sekunden im Menü
+  const gesamt = 600 + rest;
+  await expect(page.locator('#spiele-sternzeit')).toHaveText(`${Math.floor(gesamt / 60)}:${String(gesamt % 60).padStart(2, '0')}`);
 });
 
 // Review Klein 7: das Klassen-Abzeichen ist per Tastatur erreichbar.
-test('Klassen-Abzeichen ist ein Knopf und öffnet die Einstellungen', async ({ page }) => {
+test('Klassen-Abzeichen ist ein Knopf und öffnet per Tastatur (Enter) die Einstellungen', async ({ page }) => {
   await stand(page, {});
   const badge = page.locator('#home-klasse');
   expect(await badge.evaluate((el) => el.tagName)).toBe('BUTTON');
-  await badge.click();
+  await badge.focus();
+  await expect(badge).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#screen-settings')).toBeVisible();
 });

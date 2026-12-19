@@ -103,15 +103,18 @@ test('Reiter je Bereich: Klasse 5 sieht alle sieben, ein Tipp lädt die Liste de
     ['Einmaleins', 'Plus', 'Minus', 'Quadratzahlen', 'Dezimalzahlen', 'Brüche', 'Dezimalbrüche']);
   await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
-  expect(param(rangliste().at(-1), 'bereich')).toBe('minus');
+  // Der Abruf folgt dem Tipp asynchron: warten, bis die Minus-Liste angefragt ist.
+  await expect.poll(() => param(rangliste().at(-1), 'bereich')).toBe('minus');
 });
 
-test('Reiter je Bereich: Klasse 1 sieht keine Klasse-5-Themen', async ({ page }) => {
+test('Reiter je Bereich: Klasse 1 sieht genau Plus und Minus, keine Klasse-5-Themen', async ({ page }) => {
   await eingeloggt(page, 1);
   await page.evaluate(() => mpShowLeaderboard(null));
-  const namen = await page.locator('#mp-rangliste-bereiche button').allTextContents();
-  expect(namen).toEqual(expect.arrayContaining(['Plus', 'Minus']));
-  expect(namen).not.toContain('Quadratzahlen');
+  // Geöffnet wird die Rangliste im Reiter Einmaleins (Standard). Nach dem Tipp auf Plus zeigt die Leiste
+  // genau die Bereiche, die Klasse 1 hat.
+  await page.click('#mp-rangliste-bereiche button:has-text("Plus")');
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
+  await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Plus', 'Minus']);
 });
 
 test('Spalten: richtige Aufgaben zuerst, dann Punkte', async ({ page }) => {
@@ -155,8 +158,12 @@ test('offline gespielt: Runde wartet und wird später an /api/blitz-runden gesch
   await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.length), { timeout: 10000 }).toBe(1);
   expect(await page.evaluate(() => state.mp.pendingUploads[0])).toMatchObject({ type: 'blitz-runden', payload: { bereich: 'minus', offlinePlayed: true } });
   await context.setOffline(false);
-  await page.evaluate(() => mpSyncPending());
-  expect(api.posts.map(p => p.bereich)).toEqual(['minus']);
+  // Wieder online: beim nächsten Öffnen der App schickt sie die wartende Runde ab.
+  expect(api.posts).toEqual([]);
+  await page.reload();
+  await expect.poll(() => api.posts.map(p => p.bereich)).toEqual(['minus']);
+  expect(api.posts[0]).toMatchObject({ offlinePlayed: true });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp.pendingUploads)).toEqual([]);
 });
 
 test('„Jemanden herausfordern“ nur im Reiter Einmaleins', async ({ page }) => {
