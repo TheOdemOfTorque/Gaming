@@ -348,7 +348,8 @@ function marathonZahl(ober) { const f = rnd(1, ober); return f === 1 ? 0 : f; }
 
 // Einmaleins-Aufgabe mit Anzeige und vier Antworten. Mit 0 (#48): „7 × 0“ oder „0 × 7“ zufällig,
 // geteilt „0 ÷ 7“; die typische Falschantwort (die Reihe selbst) steht immer zur Auswahl.
-// Ohne 0 gleiche Rechnung und gleiche Zufallszüge wie vorher (gleiche Duell-Folgen).
+// Ohne 0 gleiche Rechnung und gleiche Zufallszüge wie vorher. Achtung: blitzZahl zieht seit 2.17 ab 0,
+// ein Duell zwischen 2.16 und 2.17 bekommt bei gleichem Seed also verschiedene Aufgaben (bis alle aktualisiert sind).
 function baueEinmaleinsFrage(a, b, rechenart) {
   let ans, display, pool;
   if (rechenart === 'div') {
