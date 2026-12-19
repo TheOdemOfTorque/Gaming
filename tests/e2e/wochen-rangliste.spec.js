@@ -18,17 +18,24 @@ test.use({ timezoneId: 'Europe/Berlin' });
 
 let api, unmocked;
 test.beforeEach(async ({ page }) => {
-  // Zählt in der Seite jeden Abruf der Rangliste, sofort beim Aufruf von fetch. Der Mock unten sieht
-  // eine Anfrage erst etwas später; dieser Zähler fängt auch einen Abruf, der gerade erst losging.
+  // Beobachtet fetch in der Seite (die App selbst bleibt unverändert):
+  // - zählt jeden Abruf der Rangliste sofort beim Aufruf (der Mock unten sieht eine Anfrage erst etwas
+  //   später, dieser Zähler fängt auch einen Abruf, der gerade erst losging);
+  // - merkt sich die Seiten-Uhr, wenn die Antwort auf die Meldung einer Runde ankommt.
   await page.addInitScript(() => {
     const echtesFetch = window.fetch;
     window.__ranglisteAbrufe = 0;
+    window.__meldungBeantwortet = null;
     window.fetch = function (url, ...rest) {
       if (String(url).includes('/api/leaderboard/')) window.__ranglisteAbrufe++;
-      return echtesFetch.call(this, url, ...rest);
+      const antwort = echtesFetch.call(this, url, ...rest);
+      if (!String(url).includes('/api/blitz-runden')) return antwort;
+      return antwort.then((r) => { window.__meldungBeantwortet = Date.now(); return r; });
     };
   });
-  api = { calls: [], posts: [], eintraege: [] };
+  // zurueckhalten: die Antwort auf die Meldung (POST /api/blitz-runden) wartet in api.wartend, bis der
+  // Test sie mit meldungBeantworten schickt. Sonst antwortet der Mock sofort.
+  api = { calls: [], posts: [], eintraege: [], zurueckhalten: false, wartend: [] };
   unmocked = [];
   await page.route('**/api/**', async (route) => {
     const req = route.request();
@@ -36,7 +43,11 @@ test.beforeEach(async ({ page }) => {
     api.calls.push(`${req.method()} ${u.pathname}${u.search}`);
     const json = (obj, status = 200) => route.fulfill({ status, contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(obj) });
-    if (u.pathname === '/api/blitz-runden') { api.posts.push(JSON.parse(req.postData())); return json({ ok: true }); }
+    if (u.pathname === '/api/blitz-runden') {
+      api.posts.push(JSON.parse(req.postData()));
+      if (api.zurueckhalten) { api.wartend.push(() => json({ ok: true })); return; }
+      return json({ ok: true });
+    }
     if (u.pathname.startsWith('/api/leaderboard/')) {
       return json({ von: '2026-12-14', bis: '2026-12-20', bereich: u.searchParams.get('bereich'), entries: api.eintraege });
     }
@@ -62,6 +73,8 @@ async function eingeloggt(page, klasse = 5) {
 // Blitz bis zum Ende, mit angehaltener Uhr (Start mit blitzStarten/pmBlitzStarten oder „Nochmal“).
 // Je richtige Antwort: Knopf antippen, die Rückmeldung (0,6 s) über die Uhr laufen lassen, dann steht
 // genau die nächste Aufgabe offen. Danach läuft die Minute ab (blitzMinuteAblaufen, Ergebnis-Bildschirm).
+// Die Antwort auf die Meldung hält der Mock zurück: die Rangliste darf erst genau 1,5 s Seiten-Uhr nach
+// dieser Antwort erscheinen (#20: sonst zeigt sie den Stand vor der Meldung).
 // Endet, wenn die Rangliste genau einmal neu abgerufen wurde, auch 3 s Seiten-Uhr später nicht öfter.
 async function blitzZuEnde(page, richtige = 1) {
   const vorher = rangliste().length;
@@ -77,12 +90,22 @@ async function blitzZuEnde(page, richtige = 1) {
       .toEqual({ correct: i, qCount: i, offen: true });
   }
   await bildschirmZeitenMerken(page);
+  api.zurueckhalten = true;
+  await page.evaluate(() => { window.__meldungBeantwortet = null; });
   await blitzMinuteAblaufen(page);
-  await uhrBis(page, ranglisteOffen, { schrittMs: 100 });
-  // Die Rangliste öffnet 1,5 s Seiten-Uhr nach der Antwort auf die Meldung. Die Antwort des Mocks kommt
-  // in Echtzeit, also irgendwann nach dem Rundenende: genau ist nur die Untergrenze, und die ist die
-  // Eigenschaft (nicht vor 1,5 s nach dem Ergebnis-Bildschirm).
-  expect(await ranglisteNach(page), 'Rangliste frühestens 1,5 s nach dem Ergebnis').toBeGreaterThanOrEqual(1500);
+  // Die Meldung ist unterwegs, ihre Antwort steht aus (die Uhr der Seite steht ab hier still).
+  await expect.poll(() => api.wartend.length).toBe(1);
+  await page.clock.runFor(5000);
+  expect(await page.evaluate(ranglisteOffen), 'keine Rangliste, solange die Meldung unbeantwortet ist').toBe(false);
+  api.zurueckhalten = false;
+  await api.wartend.shift()();
+  // Warten in Echtzeit, bis die Antwort in der Seite angekommen ist; die Seiten-Uhr steht dabei.
+  await expect.poll(() => page.evaluate(() => window.__meldungBeantwortet)).not.toBeNull();
+  await page.clock.runFor(1499);
+  expect(await page.evaluate(ranglisteOffen), '1499 ms nach der Antwort noch keine Rangliste').toBe(false);
+  await page.clock.runFor(1);
+  expect(await page.evaluate(ranglisteOffen), 'genau 1500 ms nach der Antwort die Rangliste').toBe(true);
+  expect(await page.evaluate(() => window.__erschienen['screen-mp-leaderboard'] - window.__meldungBeantwortet)).toBe(1500);
   await expect.poll(() => rangliste().length).toBe(vorher + 1);
   // Später kommt kein zweiter Abruf dazu (auch nicht über einen Zeitgeber der Seite).
   await page.clock.runFor(3000);
