@@ -40,6 +40,7 @@ function loggedInMpState(profil, over = {}) {
       enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
       pinHash: 'mock-hash', token: 'mock-token',
       pendingUploads: [],
+      // UTC-Datum wie die App selbst (heuteUTC in index.html setzt lastSeedDate so), nicht der Kalendertag der Seite.
       lastSeedDate: new Date().toISOString().split('T')[0],
       lastSeed: 1234567,
       lastChallengeId: 'mock-challenge',

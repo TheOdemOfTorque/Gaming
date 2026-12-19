@@ -74,8 +74,9 @@ async function loginAs(page, nickname, token, extraMp = {}) {
     localStorage.setItem('henry_einmaleins', JSON.stringify(state));
   }, [await buildMpState(await profilDerSeite(page), nickname, token, extraMp)]);
   await page.reload();
-  // Warte bis die App initialisiert ist
-  await page.waitForSelector('#screen-home.active, #screen-home', { timeout: 5000 });
+  // Warte bis die App initialisiert ist: irgendein Bildschirm ist aktiv (#screen-home steht immer im DOM,
+  // ein Selektor ohne .active wartete auf nichts).
+  await page.locator('.screen.active').waitFor({ timeout: 5000 });
 }
 
 // ── Hilfsfunktion: Test-Spieler-Tokens holen ─────────────────────────────────
@@ -120,7 +121,7 @@ test.describe('Multiplayer Onboarding', () => {
 
     // Name eingeben falls nötig
     const nameInput = page.locator('#name-input');
-    if (await nameInput.isVisible({ timeout: 1500 }).catch(() => false)) {
+    if (await nameInput.isVisible()) {
       await nameInput.fill('Tester');
       await page.locator('#screen-name button').click();
     }
@@ -136,7 +137,7 @@ test.describe('Multiplayer Onboarding', () => {
     await page.evaluate(() => localStorage.removeItem('henry_einmaleins'));
     await page.reload();
     const nameInput = page.locator('#name-input');
-    if (await nameInput.isVisible({ timeout: 1500 }).catch(() => false)) {
+    if (await nameInput.isVisible()) {
       await nameInput.fill('Tester');
       await page.locator('#screen-name button').click();
     }
@@ -170,10 +171,10 @@ test.describe('Blitz mit Multiplayer', () => {
     await page.locator('button:has-text("Rangliste")').click();
 
     await expect(page.locator('#screen-mp-leaderboard')).toBeVisible();
-    // Entweder Einträge oder "Noch keine Einträge" — beides ist valide
-    await expect(
-      page.locator('#mp-leaderboard-body tr').first()
-    ).toBeVisible({ timeout: 8000 });
+    // Vor dem Abruf steht der Platzhalter „Lade…“ in der Tabelle (mpShowLeaderboard); erst danach zählt sie.
+    await expect(page.locator('#mp-leaderboard-body')).not.toContainText('Lade…', { timeout: 8000 });
+    // Entweder Einträge oder "Noch keine Einträge" — beides ist valide.
+    await expect(page.locator('#mp-leaderboard-body tr').first()).toBeVisible();
   });
 
   test('nach Blitz-Runde erscheint Rangliste automatisch', async ({ page }) => {
@@ -200,9 +201,9 @@ test.describe('Direkte Challenges', () => {
   test('Challenge-Inbox zeigt offene Herausforderungen', async ({ page }) => {
     const { p1Token, p2Token } = await getTokens();
 
-    // Anna fordert Ben heraus (direkt via API)
+    // Anna fordert Ben heraus (direkt via API). Datum in UTC wie die App (heuteUTC in index.html).
     const today = new Date().toISOString().split('T')[0];
-    await fetch(`${API}/api/challenges`, {
+    const res = await fetch(`${API}/api/challenges`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': p1Token },
       body: JSON.stringify({
@@ -214,6 +215,9 @@ test.describe('Direkte Challenges', () => {
         reihenConfig: { alleReihen: true, rechenart: 'mult' },
       }),
     });
+    // Ohne diese Prüfung reichten alte Herausforderungen von E2E-Anna aus früheren Läufen.
+    expect(res.status).toBe(200);
+    const { id: challengeId } = await res.json();
 
     // Ben öffnet seine Inbox
     await loginAs(page, 'E2E-Ben', p2Token);
@@ -224,6 +228,8 @@ test.describe('Direkte Challenges', () => {
     // Mindestens eine offene Challenge sollte sichtbar sein
     await expect(page.locator('#challenge-inbox-list')).toBeVisible({ timeout: 6000 });
     await expect(page.locator('#challenge-inbox-list').locator('text=E2E-Anna').first()).toBeVisible({ timeout: 3000 });
+    // Genau die eben angelegte Herausforderung ist in der Inbox.
+    expect(await page.evaluate((id) => _pendingChallenges.some(c => c.id === id), challengeId)).toBe(true);
   });
 
   test('Challenge annehmen startet Blitz mit korrektem Seed', async ({ page, browser, baseURL }) => {
