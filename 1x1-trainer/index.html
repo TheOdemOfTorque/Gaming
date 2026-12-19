@@ -4502,6 +4502,7 @@ function nextQuestion() {
 
   game.answered = false;
   game.q = makeQuestion();
+  uebungsUhrNeu(); // nur bei neuer Aufgabe; ein fortgesetzter Marathon bringt frageMs aus der Sicherung mit
   zeigeFrage(game.q);
   if (game.mode === 'turnier') sichereMarathon();
 }
@@ -4517,7 +4518,6 @@ function passeAufgabeEin(el) {
 
 // Zeigt eine Aufgabe an (neue Frage oder die gesicherte nach dem Fortsetzen eines Marathons).
 function zeigeFrage(q) {
-  uebungsUhrNeu();
   const qt = document.getElementById('question-text');
   qt.innerHTML = UnterstufeLogic.bruchHtml(q.display); qt.classList.remove('loesung', 'verdeckt'); passeAufgabeEin(qt);
   document.getElementById('feedback-text').textContent = '';
@@ -4576,6 +4576,8 @@ function planeUeberspringen(q) {
     if (!game.active || game.answered || game.pausiert || game.q !== q) return;
     game.answered = true;
     game.uebersprungen = (game.uebersprungen || 0) + 1;
+    // Nur aktive Zeit zählt (Review W1): eine automatisch übersprungene Aufgabe zählt 0 s.
+    game.frageMs = 0; game.frageSeit = null;
     if (game.inputType === 'type') {
       const inp = document.getElementById('type-answer-input');
       game.typedValue = inp.value;
@@ -4661,8 +4663,10 @@ function tastaturSchliessen() {
 }
 
 // ── ÜBUNGSZEIT FÜR STERNE (Marco, 18.12.2026) ─────────
-// Je Aufgabe läuft eine Uhr von der Anzeige bis zur Antwort, zum Überspringen oder zum Rundenende.
-// Marathon-Pausen halten sie an. Die Sekunden gehen über uebungZaehlen (logic.js, höchstens 30 s je
+// Je Aufgabe läuft eine Uhr von der Anzeige bis zur Antwort oder zum Rundenende. Marathon-Pausen
+// halten sie an, „Später“ und Neuladen nehmen die Zeit der offenen Aufgabe in der Sicherung mit.
+// Nur aktive Zeit zählt: automatisch übersprungene Aufgaben zählen 0 s, die offene Aufgabe am
+// Rundenende nur, wenn die Runde mindestens eine Antwort hatte (rundeHatAntworten, wie bei #50). Die Sekunden gehen über uebungZaehlen (logic.js, höchstens 30 s je
 // Aufgabe) in state.uebungSek; den Stern gibt es am Rundenende (earnStars).
 function uebungsUhrNeu() {
   game.frageMs = 0;
@@ -4677,6 +4681,9 @@ function uebungsUhrWeiter() {
   if (game.active && game.q && !game.answered && game.frageSeit == null) game.frageSeit = performance.now();
 }
 // Zeit der aktuellen Aufgabe verbuchen (einmal je Aufgabe: danach steht die Uhr bei 0 und still).
+function offeneAufgabeVerbuchen() {
+  if (!game.answered && game.q && rundeHatAntworten(game)) aufgabeZeitVerbuchen();
+}
 function aufgabeZeitVerbuchen() {
   uebungsUhrAnhalten();
   if (game.frageMs > 0) Object.assign(state, uebungZaehlen(state, game.frageMs / 1000));
@@ -4792,7 +4799,7 @@ function quitGame() {
   if (game.active) {
     // Geübte Zeit zählt auch bei „Runde beenden“, die offene Aufgabe mit. Der Stern-Hinweis kommt
     // nach dem XP-Hinweis und liegt dann obenauf.
-    if (!game.answered && game.q) aufgabeZeitVerbuchen();
+    offeneAufgabeVerbuchen();
     earnStars();
   }
   if (game.mode === 'turnier') loescheMarathon();
@@ -4824,7 +4831,7 @@ function endGame(reason) {
   _challengeConfig = null;
   if (!game.active) return;
   // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
-  if (!game.answered && game.q) aufgabeZeitVerbuchen();
+  offeneAufgabeVerbuchen();
   game.active = false;
   if (game.mode === 'turnier') loescheMarathon();
   tastaturSchliessen();

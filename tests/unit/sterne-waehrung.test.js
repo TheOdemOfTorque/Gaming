@@ -38,8 +38,23 @@ describe('uebungZaehlen', () => {
     expect(uebungZaehlen({ stars: 0 }, 5).uebungSek).toBe(5);
   });
 
-  test('darf über 1800 wachsen, solange weniger als 3 Sterne da sind (Stern erst am Rundenende)', () => {
-    expect(uebungZaehlen(stand({ stars: 2, uebungSek: 1795 }), 10).uebungSek).toBe(1805);
+  // Review W2: wüchse der Zähler in einer Runde über 1800, läge nach dem dritten Stern schon der
+  // nächste bereit (2 Sterne + 3590 s → 3 Sterne + 1810 Rest). Er bleibt deshalb bei 1800 stehen,
+  // der eine bereitliegende Stern kommt am Rundenende.
+  test('wächst höchstens bis 1800 (ein Stern liegt dann bereit)', () => {
+    expect(uebungZaehlen(stand({ stars: 2, uebungSek: 1795 }), 10).uebungSek).toBe(1800);
+    expect(uebungZaehlen(stand({ stars: 0, uebungSek: 1800 }), 5).uebungSek).toBe(1800);
+  });
+
+  test('2 Sterne und eine sehr lange Runde: nach dem dritten Stern liegt kein weiterer bereit', () => {
+    let s = stand({ stars: 2, uebungSek: 1790 });
+    for (let i = 0; i < 60; i++) s = uebungZaehlen(s, 30);
+    const { state } = sternVerdienen(s);
+    expect(state).toMatchObject({ stars: 3, uebungSek: 0 });
+  });
+
+  test('ein kaputter negativer Zähler zählt ab 0', () => {
+    expect(uebungZaehlen(stand({ uebungSek: -50 }), 5).uebungSek).toBe(5);
   });
 
   test('ab 3 Sternen ruht der Zähler', () => {
@@ -110,9 +125,9 @@ describe('sternFortschrittText', () => {
 
   test('voller Vorrat: erst spielen, dann weiter sammeln', () => {
     expect(sternFortschrittText(stand({ stars: 3, uebungSek: 500 })))
-      .toBe('Du hast 3 Sterne. Spiel erst einen, dann sammelst du weiter.');
+      .toBe('Du hast 3 Sterne. Setz erst einen Stern beim Spielen ein, dann sammelst du weiter.');
     expect(sternFortschrittText(stand({ stars: 4 })))
-      .toBe('Du hast 4 Sterne. Spiel erst einen, dann sammelst du weiter.');
+      .toBe('Du hast 4 Sterne. Setz erst einen Stern beim Spielen ein, dann sammelst du weiter.');
   });
 
   test('alter Spielstand ohne Felder', () => {

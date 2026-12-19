@@ -277,10 +277,13 @@ var STATE_MIGRATIONS = [
   // Übungssekunden, unter einem ganzen Stern. 2.16 kannte keine sternBasis (Sterne zogen XP ab), dort
   // ist der Fortschritt xp selbst. Die alten Preise stehen nur noch hier.
   (s) => {
-    if (typeof s.uebungSek !== 'number') {
+    // Kaputte Werte (Bruch, Text, negativ) zählen als ganze Zahl bzw. 0.
+    const zahl = (x) => typeof x === 'number' && isFinite(x) ? x : 0;
+    s.stars = Math.max(0, Math.floor(zahl(s.stars)));
+    if (typeof s.uebungSek !== 'number' || !isFinite(s.uebungSek)) {
       const altePreise = [2400, 4200, 6000, 8400];
-      const preis = altePreise[Math.min(Math.max(0, s.stars || 0), altePreise.length - 1)];
-      const anteil = ((s.xp || 0) - (s.sternBasis || 0)) / preis;
+      const preis = altePreise[Math.min(s.stars, altePreise.length - 1)];
+      const anteil = (zahl(s.xp) - zahl(s.sternBasis)) / preis;
       s.uebungSek = Math.max(0, Math.min(STERN_UEBUNG_SEK - 1, Math.floor(anteil * STERN_UEBUNG_SEK)));
     }
     delete s.sternBasis;
@@ -513,14 +516,16 @@ function computeAnswerXP(combo, mode) {
 
 // Sterne für Übungszeit (Marco, 18.12.2026). XP und Stufe bleiben davon unberührt.
 // uebungZaehlen: die Zeit einer Aufgabe (Anzeige bis Antwort, Überspringen oder Rundenende, ohne Pausen)
-// in Sekunden dazuzählen, höchstens UEBUNG_MAX_JE_AUFGABE_SEK, auf ganze Sekunden gerundet. Ab
-// STERN_VORRAT_MAX Sternen ruht der Zähler: so gibt es keinen Vorrat über 3 und nichts geht verloren,
-// das Kind sammelt nach dem nächsten eingesetzten Stern weiter. Tests: tests/unit/sterne-waehrung.test.js
+// in Sekunden dazuzählen, höchstens UEBUNG_MAX_JE_AUFGABE_SEK, auf ganze Sekunden gerundet. Der Zähler
+// bleibt bei STERN_UEBUNG_SEK stehen (ein Stern liegt dann bis zum Rundenende bereit), ab
+// STERN_VORRAT_MAX Sternen ruht er: so gibt es keinen Vorrat über 3, auch nicht versteckt im Zähler,
+// und nichts geht verloren, das Kind sammelt nach dem nächsten eingesetzten Stern weiter.
+// Tests: tests/unit/sterne-waehrung.test.js
 function uebungZaehlen(state, sek) {
-  const alt = typeof state.uebungSek === 'number' && isFinite(state.uebungSek) ? state.uebungSek : 0;
+  const alt = typeof state.uebungSek === 'number' && isFinite(state.uebungSek) ? Math.max(0, state.uebungSek) : 0;
   if ((state.stars || 0) >= STERN_VORRAT_MAX) return Object.assign({}, state, { uebungSek: alt });
   const dazu = typeof sek === 'number' && isFinite(sek) && sek > 0 ? Math.round(Math.min(sek, UEBUNG_MAX_JE_AUFGABE_SEK)) : 0;
-  return Object.assign({}, state, { uebungSek: alt + dazu });
+  return Object.assign({}, state, { uebungSek: Math.max(alt, Math.min(STERN_UEBUNG_SEK, alt + dazu)) });
 }
 
 // Am Rundenende: ab STERN_UEBUNG_SEK Übungssekunden ein Stern, der Zähler zieht sie ab. Höchstens ein
@@ -535,7 +540,7 @@ function sternVerdienen(state) {
 // Satz für die Spiele-Seite: wie lange noch üben bis zum nächsten Stern (aufgerundete Minuten).
 function sternFortschrittText(state) {
   const sterne = state.stars || 0;
-  if (sterne >= STERN_VORRAT_MAX) return `Du hast ${sterne} Sterne. Spiel erst einen, dann sammelst du weiter.`;
+  if (sterne >= STERN_VORRAT_MAX) return `Du hast ${sterne} Sterne. Setz erst einen Stern beim Spielen ein, dann sammelst du weiter.`;
   const fehlt = STERN_UEBUNG_SEK - (state.uebungSek || 0);
   if (fehlt <= 0) return 'Nach deiner nächsten Runde gibt es einen Stern.';
   return `Noch ${Math.ceil(fehlt / 60)} min üben bis zum nächsten Stern.`;
@@ -1125,6 +1130,8 @@ function marathonSicherung(game, jetzt) {
   s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
   // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
   s.q = game.answered ? null : (game.q || null);
+  // Schon geübte Zeit der offenen Aufgabe (Sterne für Übungszeit): zählt nach dem Fortsetzen weiter.
+  s.frageMs = s.q && typeof game.frageMs === 'number' && isFinite(game.frageMs) && game.frageMs > 0 ? game.frageMs : 0;
   return s;
 }
 
@@ -1159,6 +1166,7 @@ function marathonWiederherstellen(s) {
   const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {}, bereich, pakete,
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
                  rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
+                 frageMs: q && typeof s.frageMs === 'number' && isFinite(s.frageMs) && s.frageMs > 0 ? s.frageMs : 0,
                  // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
                  // (sonst könnte „Perfekter Marathon“ zu Unrecht kommen).
                  ersterFehlerNach: fehler != null ? fehler : (s.wrong > 0 ? 0 : null) };

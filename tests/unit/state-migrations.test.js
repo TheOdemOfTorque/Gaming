@@ -450,6 +450,25 @@ describe('Migration v18 → v19 (uebungSek)', () => {
     expect(STATE_MIGRATIONS[18]({ uebungSek: 321, xp: 2000, stars: 0 }).uebungSek).toBe(321);
   });
 
+  // Review K5: kaputte Werte im alten Stand dürfen keinen ungültigen Zähler ergeben.
+  test('Bruch- oder ungültige Sternzahl und kaputte XP ergeben einen gültigen Zähler', () => {
+    // 2,5 Sterne: abgerundet 2, Preis 6000; 3000 / 6000 = halb → 900
+    const halb = migrateState({ _version: 18, xp: 3000, stars: 2.5 });
+    expect(halb.uebungSek).toBe(900);
+    expect(halb.stars).toBe(2);
+    [{ stars: 'x' }, { stars: -3 }, { stars: NaN }, { stars: null }].forEach(o => {
+      const s = migrateState({ _version: 18, xp: 1200, ...o });
+      expect(s.uebungSek).toBe(900); // wie 0 Sterne
+      expect(s.stars).toBe(0);
+    });
+    [{ xp: 'viel' }, { xp: NaN }, { xp: 1200, sternBasis: 'x' }].forEach(o => {
+      const s = migrateState({ _version: 18, stars: 0, ...o });
+      expect(Number.isInteger(s.uebungSek)).toBe(true);
+      expect(s.uebungSek).toBeGreaterThanOrEqual(0);
+      expect(s.uebungSek).toBeLessThan(1800);
+    });
+  });
+
   test('neuer Spielstand startet mit uebungSek 0 und ohne sternBasis', () => {
     const { defaultState } = require('../../1x1-trainer/logic.js');
     const d = defaultState();
