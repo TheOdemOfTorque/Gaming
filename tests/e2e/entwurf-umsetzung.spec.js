@@ -34,7 +34,7 @@ test.describe('Schrift und Knöpfe', () => {
     await expect(ja).toBeVisible();
     const st = await ja.evaluate((el) => { const c = getComputedStyle(el); return { bild: c.backgroundImage, farbe: c.backgroundColor }; });
     expect(st.bild).toBe('none');
-    expect(st.farbe).toBe('rgb(108, 99, 255)');
+    expect(st.farbe).toBe('rgb(95, 86, 242)'); // #5f56f2, Lesbarkeit 2.17
   });
 
   test('Vorlesen-Knöpfe zeigen ein Lautsprecher-Symbol statt eines Emojis', async ({ page }) => {

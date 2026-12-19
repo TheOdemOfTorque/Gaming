@@ -133,9 +133,9 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 3, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 11, settings: wahl === 'sterne' ? 57 : 56,
+  name: 3, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 12, settings: wahl === 'sterne' ? 57 : 56,
   stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
-  'home (Spiele offen)': 25, 'spiele (spielbar)': 13, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
+  'home (Spiele offen)': 25, 'spiele (spielbar)': 14, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
 });
 
 // Rangliste ohne Server: zwei Einträge, einer davon das Kind selbst (hervorgehobene Zeile),
