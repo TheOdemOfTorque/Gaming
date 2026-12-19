@@ -5,9 +5,9 @@
 // Kein echter Netzverkehr: der Server ist gemockt.
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
-const { blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
-// Starts wie das Kind (Karte, Dialog, Start-Knopf). Hier mit anhalten: false: die Uhr läuft bis zum
-// Ende der Runde in Echtzeit, erst blitzMinuteAblaufen hält sie an.
+const { blitzMinuteAblaufen, uhrBis } = require('./helfer/uhr-schritte');
+// Starts wie das Kind (Karte, Dialog, Start-Knopf). Die Uhr der Seite hält direkt vor dem Start-Tipp an
+// und läuft danach nur noch in Schritten (runFor, blitzMinuteAblaufen, uhrBis): keine Echtzeit-Rennen.
 const { blitzStarten, pmBlitzStarten } = require('./helfer/runde-starten');
 
 // Feste Uhr und Zeitzone für alle Tests der Datei: Mittwoch, 16.12.2026, 0:30 Uhr in Berlin. In UTC
@@ -18,6 +18,16 @@ test.use({ timezoneId: 'Europe/Berlin' });
 
 let api, unmocked;
 test.beforeEach(async ({ page }) => {
+  // Zählt in der Seite jeden Abruf der Rangliste, sofort beim Aufruf von fetch. Der Mock unten sieht
+  // eine Anfrage erst etwas später; dieser Zähler fängt auch einen Abruf, der gerade erst losging.
+  await page.addInitScript(() => {
+    const echtesFetch = window.fetch;
+    window.__ranglisteAbrufe = 0;
+    window.fetch = function (url, ...rest) {
+      if (String(url).includes('/api/leaderboard/')) window.__ranglisteAbrufe++;
+      return echtesFetch.call(this, url, ...rest);
+    };
+  });
   api = { calls: [], posts: [], eintraege: [] };
   unmocked = [];
   await page.route('**/api/**', async (route) => {
@@ -49,28 +59,54 @@ async function eingeloggt(page, klasse = 5) {
   });
 }
 
-// Blitz bis zum Ende: richtige Antworten über die Knöpfe (Standard eine), dann läuft die Minute über
-// die Uhr der Seite ab (blitzMinuteAblaufen, endet auf dem Ergebnis-Bildschirm). Endet erst, wenn die
-// Rangliste die Liste neu abgerufen hat (der Bildschirm erscheint vor dem Abruf).
+// Blitz bis zum Ende, mit angehaltener Uhr (Start mit blitzStarten/pmBlitzStarten oder „Nochmal“).
+// Je richtige Antwort: Knopf antippen, die Rückmeldung (0,6 s) über die Uhr laufen lassen, dann steht
+// genau die nächste Aufgabe offen. Danach läuft die Minute ab (blitzMinuteAblaufen, Ergebnis-Bildschirm).
+// Endet, wenn die Rangliste genau einmal neu abgerufen wurde, auch 3 s Seiten-Uhr später nicht öfter.
 async function blitzZuEnde(page, richtige = 1) {
   const vorher = rangliste().length;
+  const vorherSeite = await page.evaluate(() => window.__ranglisteAbrufe);
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
+  expect(await page.evaluate(() => !!(game.active && game.q && !game.answered)), 'erste Aufgabe offen').toBe(true);
   for (let i = 1; i <= richtige; i++) {
-    // Nach der Rückmeldung (0,6 s) steht die nächste Aufgabe offen.
-    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
     const knopf = await page.evaluate(() => game.q.choices.findIndex(v => v === game.q.ans));
     expect(knopf, 'richtige Antwort unter den Knöpfen').toBeGreaterThanOrEqual(0);
     await page.locator(`#choice-${knopf}`).click();
-    await expect.poll(() => page.evaluate(() => game.correct)).toBe(i);
+    await page.clock.runFor(600);
+    expect(await page.evaluate(() => ({ correct: game.correct, qCount: game.qCount, offen: !!(game.active && game.q && !game.answered) })))
+      .toEqual({ correct: i, qCount: i, offen: true });
   }
+  await bildschirmZeitenMerken(page);
   await blitzMinuteAblaufen(page);
-  // Die Rangliste öffnet 1,5 s nach der Meldung über einen Zeitgeber der Seite. Die Meldung selbst
-  // antwortet in echter Zeit (Mock), deshalb die Uhr wieder in Echtzeit laufen lassen statt runFor.
-  await page.clock.resume();
-  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
+  await uhrBis(page, ranglisteOffen, { schrittMs: 100 });
+  // Die Rangliste öffnet 1,5 s Seiten-Uhr nach der Antwort auf die Meldung. Die Antwort des Mocks kommt
+  // in Echtzeit, also irgendwann nach dem Rundenende: genau ist nur die Untergrenze, und die ist die
+  // Eigenschaft (nicht vor 1,5 s nach dem Ergebnis-Bildschirm).
+  expect(await ranglisteNach(page), 'Rangliste frühestens 1,5 s nach dem Ergebnis').toBeGreaterThanOrEqual(1500);
   await expect.poll(() => rangliste().length).toBe(vorher + 1);
+  // Später kommt kein zweiter Abruf dazu (auch nicht über einen Zeitgeber der Seite).
+  await page.clock.runFor(3000);
+  expect(await page.evaluate(() => window.__ranglisteAbrufe)).toBe(vorherSeite + 1);
+  expect(rangliste().length).toBe(vorher + 1);
 }
 const rangliste = () => api.calls.filter(c => c.startsWith('GET /api/leaderboard/'));
+// Merkt sich die Seiten-Uhr (Date.now der Seite) in dem Moment, in dem der Ergebnis-Bildschirm bzw. die
+// Rangliste erscheint. So lässt sich der Abstand messen, egal in welchem Uhrschritt das Rundenende lag.
+async function bildschirmZeitenMerken(page) {
+  await page.evaluate(() => {
+    window.__erschienen = {};
+    for (const id of ['screen-results', 'screen-mp-leaderboard']) {
+      const el = document.getElementById(id);
+      new MutationObserver(() => {
+        if (el.classList.contains('active') && !(id in window.__erschienen)) window.__erschienen[id] = Date.now();
+      }).observe(el, { attributes: true, attributeFilter: ['class'] });
+    }
+  });
+}
+const ranglisteNach = async (page) => page.evaluate(() =>
+  window.__erschienen['screen-mp-leaderboard'] - window.__erschienen['screen-results']);
+const ranglisteOffen = () => document.getElementById('screen-mp-leaderboard').classList.contains('active');
+
 const param = (call, name) => new URL('https://x' + call.split(' ')[1]).searchParams.get(name);
 
 // Rangliste ohne gespielte Runde öffnen, wie das Kind: Startseite → Mehrspieler-Karte → Gruppen-Seite →
@@ -84,7 +120,7 @@ async function ranglisteUeberKnopf(page) {
 
 test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmaleins', async ({ page }) => {
   await eingeloggt(page);
-  await blitzStarten(page, { anhalten: false });
+  await blitzStarten(page);
   await blitzZuEnde(page);
   expect(api.calls.some(c => c.includes('/api/challenge/today'))).toBe(false);
   expect(api.calls.some(c => c.startsWith('POST /api/scores'))).toBe(false);
@@ -101,7 +137,7 @@ test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmalei
 
 test('zweite Runde am selben Tag wird auch gemeldet, mit neuen Aufgaben', async ({ page }) => {
   await eingeloggt(page);
-  await blitzStarten(page, { anhalten: false });
+  await blitzStarten(page);
   const seed1 = await page.evaluate(() => state.mp.lastSeed);
   await blitzZuEnde(page);
   // Zweite Runde wie das Kind: „Nochmal ⚡“ unter der Einmaleins-Rangliste startet sofort den nächsten Blitz.
@@ -116,7 +152,7 @@ test('zweite Runde am selben Tag wird auch gemeldet, mit neuen Aufgaben', async 
 
 test('Plus-Blitz: Runde wird mit Bereich Plus gemeldet, Rangliste Plus, „Nochmal“ startet Plus', async ({ page }) => {
   await eingeloggt(page);
-  await pmBlitzStarten(page, 'plus', { anhalten: false });
+  await pmBlitzStarten(page, 'plus');
   await blitzZuEnde(page);
   expect(api.posts.map(p => p.bereich)).toEqual(['plus']);
   expect(param(rangliste().at(-1), 'bereich')).toBe('plus');
@@ -198,7 +234,7 @@ test('nach einer Runde unter dem Wochenbestwert: Platz und beide Aufgabenzahlen'
   await eingeloggt(page);
   api.eintraege = [{ nickname: 'Test', score: 120, correct_count: 12 }];
   // Diesen Satz sieht das Kind nur nach einer Runde: also eine echte Runde mit 9 richtigen Aufgaben.
-  await blitzStarten(page, { anhalten: false });
+  await blitzStarten(page);
   await blitzZuEnde(page, 9);
   await expect(page.locator('#mp-own-rank')).toHaveText('Platz #1 von 1 · diese Runde 9 Aufgaben, deine beste 12');
 });
@@ -207,7 +243,7 @@ test('neuer Wochenbestwert: Platz und Aufgaben', async ({ page }) => {
   await eingeloggt(page);
   api.eintraege = [{ nickname: 'Test', score: 120, correct_count: 12 }];
   // Eine echte Runde mit 12 richtigen Aufgaben, so viele wie der Wochenbestwert des Servers.
-  await blitzStarten(page, { anhalten: false });
+  await blitzStarten(page);
   await blitzZuEnde(page, 12);
   await expect(page.locator('#mp-own-rank')).toHaveText('Platz #1 von 1 · 12 Aufgaben 🎯');
 });
@@ -221,11 +257,18 @@ test('leere Woche: „Noch keine Einträge diese Woche“', async ({ page }) => 
 test('offline gespielt: Runde wartet und wird später an /api/blitz-runden geschickt', async ({ page, context }) => {
   await eingeloggt(page);
   await context.setOffline(true);
-  await pmBlitzStarten(page, 'minus', { anhalten: false });
+  await pmBlitzStarten(page, 'minus');
+  await bildschirmZeitenMerken(page);
   await blitzMinuteAblaufen(page);
-  // Uhr wieder in Echtzeit, damit Zeitgeber der App (Rangliste nach 1,5 s, nach dem Neuladen) laufen.
+  // Offline legt die App die Runde schon beim Rundenende zurück (ohne Netz, ohne Warten).
+  expect(await page.evaluate(() => state.mp.pendingUploads.length)).toBe(1);
+  // Ohne Netz gibt es nichts abzuwarten: die Rangliste folgt genau 1,5 s Seiten-Uhr nach dem Ergebnis.
+  await uhrBis(page, ranglisteOffen, { schrittMs: 100 });
+  expect(await ranglisteNach(page)).toBe(1500);
+  await expect(page.locator('#mp-leaderboard-body')).toContainText('Offline');
+  expect(rangliste()).toEqual([]);
+  // Für das Neuladen die Uhr wieder in Echtzeit laufen lassen (Zeitgeber beim Start der App).
   await page.clock.resume();
-  await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.length)).toBe(1);
   expect(await page.evaluate(() => state.mp.pendingUploads[0])).toMatchObject({ type: 'blitz-runden', payload: { bereich: 'minus', offlinePlayed: true } });
   await context.setOffline(false);
   // Wieder online: beim nächsten Öffnen der App schickt sie die wartende Runde ab.
