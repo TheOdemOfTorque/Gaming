@@ -153,7 +153,9 @@ test('Farbschreibweisen: transparent wird gelesen, unbekannte führen zu einem F
   expect(await page.evaluate(() => window.__bildKontrast.parse('transparent'))).toEqual([0, 0, 0, 0]);
   for (const farbe of ['oklch(0.5 0.1 200)', 'color(srgb 1 0 0)']) {
     const unterstuetzt = await page.evaluate((f) => CSS.supports('color', f), farbe);
-    test.skip(!unterstuetzt, `Browser kennt ${farbe} nicht`);
+    // Kennt der Browser die Schreibweise nicht, kann er sie nicht berechnen: diese eine Probe entfällt
+    // (als Vermerk im Bericht), die übrigen laufen weiter. Ein test.skip hier bräche alle folgenden ab.
+    if (!unterstuetzt) { test.info().annotations.push({ type: 'nicht geprüft', description: `Browser kennt ${farbe} nicht` }); continue; }
     await expect(probe(page, `<div style="background:${farbe};color:#000" id="neu">neu</div>`)).rejects.toThrow(/Unbekannte Farbschreibweise/);
   }
 });

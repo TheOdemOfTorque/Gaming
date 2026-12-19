@@ -3,7 +3,7 @@
 // Netz nur localhost: alles andere wird abgebrochen, mp bleibt aus (defaultState).
 const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
-const { profilFuer, aktuellesSchuljahr, heuteDerSeite } = require('./helfer/start');
+const { profilFuer, aktuellesSchuljahr, heuteDerSeite, zuSpiel } = require('./helfer/start');
 
 test.use({ serviceWorkers: 'allow' });
 // Nur Chromium: Firefox hängt mit aktivem SW (siehe refactoring-smoke.spec.js), WebKit
@@ -59,12 +59,17 @@ test('H1: Knobel öffnen löscht den Trainer-Cache nicht, Trainer startet danach
   await seed(page, {});
   await wartenBisAlleSwAktiv(page);
 
-  await page.evaluate(() => openGame('knobel'));
+  // Wie das Kind: Kachel „Knobeln“ auf der Startseite (heute schon gerechnet, also offen).
+  await page.locator('#kachel-knobeln').click();
   await expect.poll(() => page.evaluate(() => {
     const w = document.getElementById('game-frame').contentWindow;
     return !!(w && w.KnobelLogic && w.navigator.serviceWorker.controller);
   }), { timeout: 10000 }).toBe(true);
-  await page.waitForTimeout(500); // activate des Knobel-SW hätte hier schon geräumt
+  // Kein Knobel-SW mehr in Installation oder Wartestellung: ein activate, das räumen könnte, ist durch.
+  await expect.poll(() => page.evaluate(async () => {
+    const r = (await navigator.serviceWorker.getRegistrations()).find((x) => new URL(x.scope).pathname === '/knobel/');
+    return r ? [!!r.installing, !!r.waiting, r.active && r.active.state] : null;
+  })).toEqual([false, false, 'activated']);
   expect(await cacheNamen(page)).toEqual([...CACHES].sort());
   await page.evaluate(() => closeGame());
 
@@ -84,7 +89,7 @@ test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abg
   await page.reload();
   await expect(page.locator('#screen-home')).toHaveClass(/active/);
 
-  await page.evaluate(() => openGame('jnr'));
+  await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('#menu')).toBeVisible({ timeout: 10000 });
   // N2: der Knopf nennt keine feste Reihe mehr (die wählt das Kind vor dem Start)
@@ -113,11 +118,15 @@ test('M1: fehlt Lumo offline im Cache, kostet das Öffnen keinen Stern', async (
   });
 
   await offlineOhneHttpCache(context, page);
+  // Die Offline-Schaltung von Chromium erfasst die Update- und Registrierungsabrufe der Service Worker
+  // nicht: ohne diese Sperre holte der Trainer Lumos SW beim Neuladen doch vom Server, und Lumo läge nach
+  // ein paar Sekunden wieder im Cache (beobachtet am 19.12.2026, Serverprotokoll). Die Sperre ist reines Netz.
+  await context.route(/\/jumpnrun\//, (route) => route.abort('internetdisconnected'));
   await page.reload();
   // Registrierung durch den Trainer schlägt offline fehl, das darf nichts kaputt machen
   await expect(page.locator('#screen-home')).toHaveClass(/active/);
 
-  await page.evaluate(() => openGame('jnr'));
+  await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/, { timeout: 10000 });
   await expect(page.getByText('Das Spiel konnte nicht laden. Bist du online?')).toBeVisible();
   expect(await page.evaluate(() => [state.stars, state.gameSecondsLeft])).toEqual([2, 0]);
@@ -154,7 +163,7 @@ test.describe('Update eines Spiels', () => {
   test('neuer jumpnrun-Cache liefert im iframe die neuen Dateien, keine alten Kopien aus anderen Caches', async ({ page, context }) => {
     await seed(page, { stars: 2, gameSecondsLeft: 600 }, BASE);
     await wartenBisAlleSwAktiv(page);
-    await page.evaluate(() => openGame('jnr'));
+    await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
     await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible({ timeout: 10000 });
     await page.evaluate(() => closeGame());
 
@@ -180,7 +189,7 @@ test.describe('Update eines Spiels', () => {
 
     await offlineOhneHttpCache(context, page);
     await page.reload();
-    await page.evaluate(() => openGame('jnr'));
+    await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
     await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible({ timeout: 10000 });
     expect(await page.evaluate(() => {
       const w = document.getElementById('game-frame').contentWindow;
