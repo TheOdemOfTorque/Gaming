@@ -48,8 +48,11 @@ test.describe('Knobelwerkstatt nach Klasse', () => {
     await expect(page.locator('#board.plus')).toBeVisible();
     await loese(page);
     await expect(page.locator('#solved')).toBeVisible();
+    // Plus-Pyramide Stufe 2 ohne Tipp: 40 XP (computeKnobelXP in knobel-logic.js).
+    await expect(page.locator('#s-xp')).toHaveText('+40 XP');
     const s = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_knobel')));
     expect(s.geloest.plus).toBe(1);
+    expect(s.tagesXp.xp).toBe(40);
   });
 
   test('Klasse 1: nur Plus-Pyramiden Stufe 1 und 2', async ({ page }) => {
@@ -73,13 +76,19 @@ test.describe('Knobelwerkstatt nach Klasse', () => {
     await expect(page.locator('.mode[data-modus="plus"] .lvl[aria-pressed="true"]')).toHaveText(/^2/);
   });
 
-  test('Tagesrätsel wählt nur erlaubte Rätselarten', async ({ page }) => {
+  test('Tagesrätsel wählt nur erlaubte Rätselarten und Stufen', async ({ page }) => {
+    // Fester Tag: am 17.03.2027 zöge das Tagesrätsel ohne Filter die Rechenkäfige
+    // (dailySeed('2027-03-17', 'wahl') % 3 === 2, Reihenfolge plus, mauer, kaefige).
+    await page.clock.setFixedTime(new Date(2027, 2, 17, 12, 0));
     await page.goto('/knobel/index.html?debug=1');
     await init(page, { plusStufen: [1, 2], mal: false, kaefige: [] });
     await expect(page.locator('.mode[data-modus="mauer"]')).toBeHidden();
+    // Empfohlene Stufe 5 liegt über der Klasse: das Tagesrätsel kappt auf Stufe 2.
+    await page.evaluate(() => { window.__knobel.S.stufe.plus = 5; });
     await page.locator('#daily').click();
     await expect(page.locator('#board.plus')).toBeVisible();
-    expect(await page.evaluate(() => window.__knobel.cur.stufe)).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => ({ modus: window.__knobel.cur.modus, stufe: window.__knobel.cur.stufe, tages: window.__knobel.cur.tagesraetsel })))
+      .toEqual({ modus: 'plus', stufe: 2, tages: true });
   });
 
   // Review W1: „Weiter“ nach dem Lösen darf nicht über die Stufen der Klasse hinausführen.
