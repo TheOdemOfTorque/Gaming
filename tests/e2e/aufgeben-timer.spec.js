@@ -345,7 +345,7 @@ test.describe('T2 Eintippen (Blitz): getippte Ziffer bleibt stehen', () => {
 
 // ── T3 ───────────────────────────────────────────────────────────────────────
 
-test.describe('T3 Blitz-Zeit endet in der Rückmeldephase', () => {
+test.describe('T3 Blitz-Zeit endet in der Rückmeldephase (ohne automatisches Überspringen)', () => {
   test('„Nochmal“ sofort: erste Frage der neuen Blitzrunde bleibt stehen', async ({ page }) => {
     await uhrVorLaden(page);
     await ladeEinzelspieler(page, 'tap');
@@ -369,7 +369,7 @@ test.describe('T3 Blitz-Zeit endet in der Rückmeldephase', () => {
     const ende = await uhrBis(page, () => document.getElementById('screen-results').classList.contains('active'),
       { schrittMs: 100, maxMs: 1000 });
     // Vorbedingung: die Zeit lief ab, bevor die Rückmeldephase vorbei war (keine neue Aufgabe dazwischen).
-    expect(ende, 'Zeitende noch in der Rückmeldephase').toBeLessThan(1500);
+    expect(ende, 'Zeitende noch in der Rückmeldephase').toBeLessThanOrEqual(1000);
     expect(await page.evaluate(() => game.qCount), 'keine neue Aufgabe vor dem Ende').toBe(gewertet);
 
     // Sofort „Nochmal“: die erste Frage der neuen Runde bleibt stehen, auch wenn die Uhr über die
