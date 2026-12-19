@@ -353,7 +353,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
     await expect(frame.locator('#msg')).toBeHidden();
     await expect(frame.locator('#hud')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 5000 }).toBeLessThan(600);
+    // Über 0: der Stern ist eingelöst (vorher stand die Zeit auf 0); unter 600: die Zeit läuft.
+    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft > 0 && state.gameSecondsLeft < 600), { timeout: 5000 }).toBe(true);
   });
 
   test('„Stern einsetzen“ im Lumo-Menü: Lumo bleibt im Menü, genau ein Timer läuft', async ({ page }) => {
@@ -969,7 +970,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
     expect(await page.evaluate(() => [state.stars, invState])).toEqual([0, 'playing']);
     await expect(timer).not.toHaveClass(/warning/);
-    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 5000 }).toBeLessThan(600);
+    // Über 0: der Stern ist eingelöst (vorher stand die Zeit auf 0); unter 600: die Zeit läuft.
+    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft > 0 && state.gameSecondsLeft < 600), { timeout: 5000 }).toBe(true);
   });
 
   test('Lädt das Spiel nicht (Request hängt), schließt das Overlay nach dem Lade-Timeout ohne Stern-Abzug', async ({ page }) => {

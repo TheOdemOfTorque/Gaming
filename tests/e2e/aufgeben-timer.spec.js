@@ -366,10 +366,10 @@ test.describe('T3 Blitz-Zeit endet in der Rückmeldephase (ohne automatisches Ü
     await page.evaluate(() => window.__t.antworte(false));
     await expect(page.locator('#question-text')).toHaveClass(/loesung/);
     const gewertet = await page.evaluate(() => game.qCount);
-    const ende = await uhrBis(page, () => document.getElementById('screen-results').classList.contains('active'),
+    await uhrBis(page, () => document.getElementById('screen-results').classList.contains('active'),
       { schrittMs: 100, maxMs: 1000 });
-    // Vorbedingung: die Zeit lief ab, bevor die Rückmeldephase vorbei war (keine neue Aufgabe dazwischen).
-    expect(ende, 'Zeitende noch in der Rückmeldephase').toBeLessThanOrEqual(1000);
+    // Vorbedingung: die Zeit lief ab, bevor die Rückmeldephase vorbei war. uhrBis bricht nach 1000 ms
+    // mit Fehler ab, und es kam keine neue Aufgabe dazwischen.
     expect(await page.evaluate(() => game.qCount), 'keine neue Aufgabe vor dem Ende').toBe(gewertet);
 
     // Sofort „Nochmal“: die erste Frage der neuen Runde bleibt stehen, auch wenn die Uhr über die
