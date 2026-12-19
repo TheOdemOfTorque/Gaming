@@ -434,18 +434,22 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   });
 
   // K1: Im Trainer bleiben Lumo bei 844×390 nur rund 340 px unter der Schließen-Leiste. Mit Maus
-  // (pointer: fine, Standard-Kontext dieser Datei) darf der Tastatur-Hinweis „Zurück zum Trainer“
-  // nicht unter den Rand des iframes schieben.
-  test('Lumo-Menü quer im Trainer mit Maus: Tastatur-Hinweis weg, „Zurück zum Trainer“ und „Tutorial“ ohne Scrollen im Bild', async ({ page }) => {
+  // (pointer: fine, Desktop-Projekte) darf der Tastatur-Hinweis „Zurück zum Trainer“ nicht unter
+  // den Rand des iframes schieben. Im Projekt iphone (pointer: coarse) gilt dasselbe Layout für
+  // den Finger, auf der sichtbaren Fläche in Safari quer (devices['iPhone 15 landscape'], 734×343):
+  // beide Knöpfe ohne Scrollen im Bild, kein Tastatur-Hinweis.
+  test('Lumo-Menü quer im Trainer mit Maus und Touch: Tastatur-Hinweis weg, „Zurück zum Trainer“ und „Tutorial“ ohne Scrollen im Bild', async ({ page, isMobile }) => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
-    await page.setViewportSize({ width: 844, height: 390 });
+    const vp = isMobile ? { width: 734, height: 343 } : { width: 844, height: 390 };
+    await page.setViewportSize(vp);
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#btn-trainer')).toBeVisible();
-    expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true); // Voraussetzung: Maus
+    // Voraussetzung: Maus auf dem Desktop, Finger auf dem iPhone
+    expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!isMobile);
     const fb = await page.locator('#game-frame').boundingBox();
-    expect(fb.height).toBeLessThanOrEqual(345);
+    expect(fb.height).toBeLessThanOrEqual(vp.height - 45); // Fläche unter der Schließen-Leiste
     const trainer = await frame.locator('#btn-trainer').boundingBox();
     expect(trainer.y + trainer.height).toBeLessThanOrEqual(fb.y + fb.height); // Knopf nicht unter dem Rand
     const tutorial = await frame.locator('#btn-tutorial').boundingBox();
@@ -455,7 +459,13 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     // rund 17 px in den unteren Innenabstand der Karte, das war mit Touch genauso und ist kein K1-Thema)
     const card = await frame.locator('#menu .card').boundingBox();
     expect(trainer.y + trainer.height).toBeLessThanOrEqual(card.y + card.height);
+    expect(tutorial.y + tutorial.height).toBeLessThanOrEqual(card.y + card.height);
     expect(await frame.locator('#menu .card').evaluate(c => c.scrollTop)).toBe(0);
+    for (const b of [trainer, tutorial]) { // auch seitlich ganz im Rahmen, und groß genug für den Finger
+      expect(b.x).toBeGreaterThanOrEqual(fb.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(fb.x + fb.width);
+      expect(b.height, 'Tippfläche mindestens 44 px hoch').toBeGreaterThanOrEqual(44);
+    }
     await expect(frame.locator('#tasten-hinweis')).toBeHidden();
   });
 
