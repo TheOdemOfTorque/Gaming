@@ -41,9 +41,19 @@ describe('uebungZaehlen', () => {
   // Review W2: wüchse der Zähler in einer Runde über 1800, läge nach dem dritten Stern schon der
   // nächste bereit (2 Sterne + 3590 s → 3 Sterne + 1810 Rest). Er bleibt deshalb bei 1800 stehen,
   // der eine bereitliegende Stern kommt am Rundenende.
-  test('wächst höchstens bis 1800 (ein Stern liegt dann bereit)', () => {
+  test('mit 2 Sternen wächst er höchstens bis 1800 (der dritte Stern liegt dann bereit)', () => {
     expect(uebungZaehlen(stand({ stars: 2, uebungSek: 1795 }), 10).uebungSek).toBe(1800);
-    expect(uebungZaehlen(stand({ stars: 0, uebungSek: 1800 }), 5).uebungSek).toBe(1800);
+  });
+
+  // Review Runde 2: ein Deckel bei 1800 ließ in langen Runden Zeit still verfallen (1790 + 2 × 20 s → 1800).
+  // Der Deckel ist (3 − Sterne) × 1800: der Rest bleibt, aber Sterne plus Zähler ergeben nie mehr als 3.
+  test('ohne Sterne bleibt der Rest über 1800 erhalten, gedeckelt bei (3 − Sterne) × 1800', () => {
+    let s = stand({ stars: 0, uebungSek: 1790 });
+    s = uebungZaehlen(s, 20); s = uebungZaehlen(s, 20);
+    expect(s.uebungSek).toBe(1830);
+    expect(sternVerdienen(s)).toMatchObject({ neu: true, state: { stars: 1, uebungSek: 30 } });
+    expect(uebungZaehlen(stand({ stars: 0, uebungSek: 5395 }), 30).uebungSek).toBe(5400);
+    expect(uebungZaehlen(stand({ stars: 1, uebungSek: 3590 }), 30).uebungSek).toBe(3600);
   });
 
   test('2 Sterne und eine sehr lange Runde: nach dem dritten Stern liegt kein weiterer bereit', () => {

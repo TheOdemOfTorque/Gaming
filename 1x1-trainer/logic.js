@@ -517,15 +517,16 @@ function computeAnswerXP(combo, mode) {
 // Sterne für Übungszeit (Marco, 18.12.2026). XP und Stufe bleiben davon unberührt.
 // uebungZaehlen: die Zeit einer Aufgabe (Anzeige bis Antwort, Überspringen oder Rundenende, ohne Pausen)
 // in Sekunden dazuzählen, höchstens UEBUNG_MAX_JE_AUFGABE_SEK, auf ganze Sekunden gerundet. Der Zähler
-// bleibt bei STERN_UEBUNG_SEK stehen (ein Stern liegt dann bis zum Rundenende bereit), ab
-// STERN_VORRAT_MAX Sternen ruht er: so gibt es keinen Vorrat über 3, auch nicht versteckt im Zähler,
-// und nichts geht verloren, das Kind sammelt nach dem nächsten eingesetzten Stern weiter.
+// wächst höchstens bis (STERN_VORRAT_MAX − Sterne) × STERN_UEBUNG_SEK: der Rest einer langen Runde bleibt
+// für die nächsten Sterne, aber Sterne plus Zähler ergeben nie mehr als 3 (kein versteckter Vorrat).
+// Ab STERN_VORRAT_MAX Sternen ruht er; nach dem nächsten eingesetzten Stern sammelt das Kind weiter.
 // Tests: tests/unit/sterne-waehrung.test.js
 function uebungZaehlen(state, sek) {
   const alt = typeof state.uebungSek === 'number' && isFinite(state.uebungSek) ? Math.max(0, state.uebungSek) : 0;
   if ((state.stars || 0) >= STERN_VORRAT_MAX) return Object.assign({}, state, { uebungSek: alt });
   const dazu = typeof sek === 'number' && isFinite(sek) && sek > 0 ? Math.round(Math.min(sek, UEBUNG_MAX_JE_AUFGABE_SEK)) : 0;
-  return Object.assign({}, state, { uebungSek: Math.max(alt, Math.min(STERN_UEBUNG_SEK, alt + dazu)) });
+  const deckel = (STERN_VORRAT_MAX - (state.stars || 0)) * STERN_UEBUNG_SEK; // Sterne plus Zähler nie mehr als 3
+  return Object.assign({}, state, { uebungSek: Math.max(alt, Math.min(deckel, alt + dazu)) });
 }
 
 // Am Rundenende: ab STERN_UEBUNG_SEK Übungssekunden ein Stern, der Zähler zieht sie ab. Höchstens ein
