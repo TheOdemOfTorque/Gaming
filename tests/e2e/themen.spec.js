@@ -1,5 +1,6 @@
 const { test, expect } = require('./fixtures');
-const { profilDerSeite, heuteDerSeite } = require('./helfer/start');
+const { heuteDerSeite, profilDerSeite } = require('./helfer/start');
+const { pruefeKontrast } = require('./helfer/bild-kontrast');
 
 // Hintergrund-Themen (Marco, 08.12.2026): Auto (7 bis 19 Uhr Tag, sonst Nacht), Tag, Nacht, Dino.
 // Entwürfe: Claude Design „1x1-Trainer: Klassenstufen-Entwürfe“, Reihen Nacht, Tag und Dino.
@@ -7,20 +8,18 @@ const { profilDerSeite, heuteDerSeite } = require('./helfer/start');
 // Diese Datei prüft die echte Umschaltung nach Uhrzeit, also ohne festes Test-Design.
 test.use({ autoThema: null });
 
+// Datum und Schuljahr kommen aus der fest gestellten Uhr der Seite, nicht aus der Uhr des Tests.
 async function stand(page, uhr, settings = {}, klasse = 3) {
   await page.clock.setFixedTime(uhr);
   await page.goto('/1x1-trainer/');
-  const HEUTE = (await heuteDerSeite(page)).toDateString(); // der Tag der festen Seitenuhr
-  await page.evaluate(({ settings, HEUTE }) => {
+  const heute = (await heuteDerSeite(page)).toDateString();
+  const profil = await profilDerSeite(page, klasse);
+  await page.evaluate(({ settings, heute, profil }) => {
     const s = migrateState(defaultState());
-    Object.assign(s, { name: 'Henry', profil: null, lastPlayDate: HEUTE, changelogSeenVersion: '9.9' });
+    Object.assign(s, { name: 'Henry', profil, lastPlayDate: heute, changelogSeenVersion: '9.9' });
     Object.assign(s.settings, settings);
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { settings, HEUTE });
-  await page.evaluate((p) => {
-    const s = JSON.parse(localStorage.getItem('henry_einmaleins')); s.profil = p;
-    localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, await profilDerSeite(page, klasse));
+  }, { settings, heute, profil });
   await page.reload();
 }
 const thema = (page) => page.evaluate(() => document.documentElement.dataset.thema);
@@ -95,42 +94,196 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 });
 
 // Review 08.12.2026: Nach der Umstellung auf Themen darf nirgends Schrift auf gleichfarbigem Grund stehen.
-// Prüft jedes sichtbare Textelement gegen den nächsten deckenden Hintergrund (WCAG-Kontrast, mindestens 3:1).
-async function kontrastFehler(page, wurzel) {
-  return page.evaluate((wurzel) => {
-    const parse = (c) => { const m = c.match(/[\d.]+/g).map(Number); return m.length === 3 ? [...m, 1] : m; };
-    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-    const grund = (el) => { for (let p = el; p; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.backgroundImage !== 'none' && !p.matches('html, body')) return null; const c = parse(cs.backgroundColor); if (c[3] === 1) return c; } return parse(getComputedStyle(document.body).backgroundColor); };
-    const fehler = [];
-    for (const el of document.querySelectorAll(`${wurzel} *`)) {
-      if (!el.offsetParent || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
-      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.5) continue;
-      const bg = grund(el); if (!bg) continue;
-      const fg = parse(cs.color); if (fg[3] < 1) { for (let i = 0; i < 3; i++) fg[i] = fg[i] * fg[3] + bg[i] * (1 - fg[3]); }
-      const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
-      const k = (a + 0.05) / (b + 0.05);
-      if (k < 3) fehler.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} „${el.textContent.trim().slice(0, 20)}“ ${k.toFixed(1)}`);
+// Prüft jedes sichtbare Textelement nach WCAG 2.2, Kriterium 1.4.3: 4,5:1, großer Text
+// (ab 24 px, oder ab 18,66 px und fett) 3:1. Messung in helfer/bild-kontrast.js: Deckkraft aller
+// Vorfahren und Alpha der Schrift zählen mit, bei Farbverläufen der ungünstigste Farbstopp, beim
+// Hintergrundmotiv die ungünstigste Motivfarbe unter dem Element (auch beim Rollen), bei
+// pulsierender Deckkraft der ungünstigste Keyframe.
+// Bildschirme in der Reihenfolge, in der der Test sie öffnet; Telefonformat wie im Entwurf (390 × 844).
+const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'trophies', 'blitz-highscores', 'mp-join', 'space-invader'];
+
+// Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
+// 56 Emoji-Texte, davon 45 gesperrte Trophäen.
+// Emoji-Glyphen bringen ihre eigenen Farben mit; color und damit der Kontrast nach WCAG sagen
+// über ihre Lesbarkeit nichts aus. Die Symbole der gesperrten Trophäen kommen aus den
+// Trophäen-Daten der Seite (ACHIEVEMENTS), damit die Liste nicht doppelt gepflegt wird.
+const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
+  name: ['span „🌟“: nur Emoji'],
+  home: ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
+  trophies: gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`),
+  'mp-join': ['span „💡“: nur Emoji'],
+  'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
+  results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
+  'mp-leaderboard': ['td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji'],
+});
+// Inaktive Bedienelemente nimmt WCAG 1.4.3 aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe
+// nein.“ Ausgenommen bleiben nur Knopfbeschriftungen (Regel in helfer/bild-kontrast.js): die
+// gesperrten „Spielen“-Knöpfe und der Diamant-Kauf ohne genug XP. Titel und Untertitel der
+// gesperrten Knobel-Kachel sind Hinweistexte und werden auf home gemessen.
+const ERWARTET_AUSGENOMMEN = {
+  spiele: [
+    'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
+    'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
+  ],
+  settings: [
+    'button#diamond-buy-btn.btn.btn-primary.btn-gesperrt „💎 Diamant kaufen (2“: ausgenommen: inaktiv (WCAG 1.4.3)',
+  ],
+};
+// Zahl der gemessenen Texte je Bildschirm. Nur bei „Sterne“ steht in den Einstellungen ein
+// Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
+// der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
+const ERWARTET_GEPRUEFT = (wahl) => ({
+  name: 3, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 11, settings: wahl === 'sterne' ? 57 : 56,
+  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
+  'home (Spiele offen)': 25, 'spiele (spielbar)': 13, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
+});
+
+// Rangliste ohne Server: zwei Einträge, einer davon das Kind selbst (hervorgehobene Zeile),
+// mit Umfang und Offline-Zeichen.
+async function apiMock(page) {
+  await page.route('**/api/**', (route) => {
+    const u = new URL(route.request().url());
+    const json = (obj) => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(obj) });
+    if (u.pathname.startsWith('/api/leaderboard/')) {
+      return json({ entries: [
+        { nickname: 'Lina', score: 130, correct_count: 14, umfang: 'gross' },
+        { nickname: 'Henry', score: 120, correct_count: 12, umfang: 'klein', offline_played: 1 },
+      ] });
     }
-    return fehler;
-  }, wurzel);
+    if (u.pathname.startsWith('/api/challenges/')) return json({ challenges: [] });
+    return json({ ok: true });
+  });
 }
 
 for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
-  test(`Kontrast im Thema ${wahl}: alle Seiten lesbar`, async ({ page }) => {
-    await page.route('**/api/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"entries":[],"players":[],"challenges":[]}' }));
-    await stand(page, new Date(2027, 2, 15, 12, 0), { hintergrund: wahl });
-    const fehler = {};
-    for (const s of ['home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'trophies', 'blitz-highscores', 'mp-join', 'space-invader']) {
-      // Space Invader ist ein eigener Bildschirm ohne „screen-“-Präfix.
-      const wurzel = s === 'space-invader' ? '#space-invader' : `#screen-${s}`;
-      await page.evaluate(({ s, wurzel }) => {
-        if (s === 'space-invader') { document.querySelectorAll('.screen').forEach((x) => x.classList.remove('active')); document.querySelector(wurzel).classList.add('active'); }
-        else { showScreen(s); if (s === 'settings') populateSettings(); }
-      }, { s, wurzel });
-      const f = await kontrastFehler(page, wurzel);
-      if (f.length) fehler[s] = f;
-    }
-    expect(fehler).toEqual({});
+  test.describe(`Kontrast im Thema ${wahl}`, () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test(`Kontrast im Thema ${wahl}: alle Bildschirme nach WCAG 1.4.3 lesbar`, async ({ page }) => {
+      test.setTimeout(90000);
+      await apiMock(page);
+      await stand(page, new Date(2027, 2, 15, 12, 0), { hintergrund: wahl });
+      expect(await thema(page)).toBe(wahl);
+      const fehler = {}, uebersprungen = {}, ausgenommen = {}, geprueft = {};
+      const messe = async (s, wurzel) => {
+        await expect(page.locator(wurzel)).toBeVisible();
+        const r = await pruefeKontrast(page, wurzel);
+        if (r.fehler.length) fehler[s] = r.fehler;
+        if (r.uebersprungen.length) uebersprungen[s] = r.uebersprungen;
+        if (r.ausgenommen.length) ausgenommen[s] = r.ausgenommen;
+        geprueft[s] = r.geprueft;
+      };
+
+      for (const s of STATISCH) {
+        // Space Invader ist ein eigener Bildschirm ohne „screen-“-Präfix.
+        const wurzel = s === 'space-invader' ? '#space-invader' : `#screen-${s}`;
+        await page.evaluate(({ s, wurzel }) => {
+          if (s === 'space-invader') { document.querySelectorAll('.screen').forEach((x) => x.classList.remove('active')); document.querySelector(wurzel).classList.add('active'); }
+          else { showScreen(s); if (s === 'settings') populateSettings(); }
+        }, { s, wurzel });
+        await messe(s, wurzel);
+      }
+      // Im Spielstand ist keine Trophäe freigeschaltet: alle Symbole sind gesperrt.
+      const gesperrteTrophaeen = await page.evaluate(() => ACHIEVEMENTS.filter((a) => !state.achievements.includes(a.id)).map((a) => a.icon));
+      expect(gesperrteTrophaeen).toHaveLength(await page.evaluate(() => ACHIEVEMENTS.length));
+
+      // Spiele freigeschaltet: Karten .ready, Knobeln offen. Den Verlauf von .game-card.ready
+      // überdeckt auf der Spiele-Seite „#spiele-karten .spiel-karte“ (Hintergrund --karte).
+      await page.evaluate(() => {
+        const st = JSON.parse(localStorage.getItem('henry_einmaleins'));
+        Object.assign(st, { streak: 5, stars: 7, gameSecondsLeft: 90, lastRoundDate: new Date().toDateString() });
+        localStorage.setItem('henry_einmaleins', JSON.stringify(st));
+      });
+      await page.reload();
+      expect(await thema(page)).toBe(wahl);
+      await messe('home (Spiele offen)', '#screen-home');
+      await page.click('#kachel-spiele');
+      await expect(page.locator('#spiele-karten .game-card.ready')).toHaveCount(2);
+      await messe('spiele (spielbar)', '#screen-spiele');
+
+      // Laufender Blitz in den letzten Sekunden: rote, pulsierende Restzeit.
+      await page.evaluate(() => { state.settings.inputMode = 'tap'; state.blitzConfig.verdecken = 0; saveState(); showScreen('home'); });
+      await page.click('#kachel-einmaleins');
+      await page.click('#screen-einmaleins .mode-card.blitz');
+      await page.click('#blitz-start-btn');
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
+      const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+      await page.click('#choice-' + idx);
+      await expect.poll(() => page.evaluate(() => game.active && !game.answered)).toBe(true);
+      await page.evaluate(() => { game.timeLeft = 9; zeigeRestzeit(); });
+      await expect(page.locator('#game-timer.zeit-rot')).toBeVisible();
+      await messe('game (Blitz, rote Restzeit)', '#screen-game');
+      await page.evaluate(() => { game.timeLeft = 1; });
+      await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 5000 });
+      await messe('results', '#screen-results');
+
+      // Wochen-Rangliste mit gemockten Daten.
+      await page.evaluate(() => {
+        state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Henry', token: 'mock', pendingUploads: [] };
+        saveState();
+        mpShowLeaderboard(null);
+      });
+      await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(2);
+      await expect(page.locator('#mp-own-rank')).toHaveText('Du bist auf Platz #2');
+      await messe('mp-leaderboard', '#screen-mp-leaderboard');
+
+      const summe = Object.values(geprueft).reduce((a, b) => a + b, 0);
+      test.info().annotations.push({ type: 'Kontrast', description: `${summe} Texte geprüft` });
+      if (process.env.KONTRAST_LOG) console.log(`KONTRAST ${wahl} ${JSON.stringify({ geprueft, uebersprungen, ausgenommen, fehler })}`);
+      expect.soft(geprueft, 'geprüfte Textelemente je Bildschirm').toEqual(ERWARTET_GEPRUEFT(wahl));
+      expect.soft(uebersprungen, 'übersprungen (nur Emoji)').toEqual(ERWARTET_UEBERSPRUNGEN(gesperrteTrophaeen));
+      expect.soft(ausgenommen, 'ausgenommen: inaktiv (WCAG 1.4.3)').toEqual(ERWARTET_AUSGENOMMEN);
+      expect(fehler, 'Texte unter der Schwelle nach WCAG 1.4.3').toEqual({});
+    });
+  });
+}
+
+// Spielbildschirm direkt nach einer falschen Antwort (Marco, 18.12.2026): die vier Antwortknöpfe
+// sind inaktiv, die eigene Antwort rot, die richtige grün. Ihre Zahlen sind Hinweistexte
+// (HINWEIS_KNOEPFE in helfer/bild-kontrast.js) und werden gemessen. Die Uhr steht still, damit
+// die Rückmeldung (4 s) während der Messung stehen bleibt; der Seed legt die Aufgabe fest.
+const ERWARTET_NACH_FEHLER = { geprueft: 10, uebersprungen: [], ausgenommen: [] };
+for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
+  test.describe(`Kontrast im Thema ${wahl}`, () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test(`Kontrast im Thema ${wahl}: Spielbildschirm nach falscher Antwort, Antwortknöpfe inaktiv, nach WCAG 1.4.3 lesbar`, async ({ page }) => {
+      await page.clock.install({ time: new Date(2027, 2, 15, 12, 0) });
+      await page.goto('/1x1-trainer/');
+      const heute = (await heuteDerSeite(page)).toDateString();
+      const profil = await profilDerSeite(page, 3);
+      await page.evaluate(({ heute, profil, wahl }) => {
+        const s = migrateState(defaultState());
+        Object.assign(s, { name: 'Henry', profil, lastPlayDate: heute, changelogSeenVersion: '9.9' });
+        Object.assign(s.settings, { hintergrund: wahl, inputMode: 'tap' });
+        localStorage.setItem('henry_einmaleins', JSON.stringify(s));
+      }, { heute, profil, wahl });
+      await page.reload();
+      expect(await thema(page)).toBe(wahl);
+      await page.click('#kachel-einmaleins');
+      await page.click('#screen-einmaleins .mode-card.training');
+      await expect(page.locator('#start-training-btn')).toBeEnabled();
+      await page.evaluate(() => initSeededRNG(4242));
+      await page.click('#start-training-btn');
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+      const { falsch, richtig } = await page.evaluate(() => ({
+        falsch: game.q.choices.findIndex((c) => c !== game.q.ans), richtig: game.q.choices.indexOf(game.q.ans),
+      }));
+      // Seed 4242 legt die Aufgabe fest (9 × 9, „81“ auf Knopf 3): fiele der Seed weg, würde das hier rot.
+      expect({ falsch, richtig }).toEqual({ falsch: 0, richtig: 3 });
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+      await page.click('#choice-' + falsch);
+      await expect(page.locator('#choice-' + falsch)).toHaveClass(/\bwrong\b/);
+      await expect(page.locator('#choice-' + richtig)).toHaveClass(/\bcorrect\b/);
+      for (let i = 0; i < 4; i++) await expect(page.locator('#choice-' + i)).toBeDisabled();
+      const r = await pruefeKontrast(page, '#screen-game');
+      // Die Rückmeldung steht noch: die Messung lief im inaktiven Zustand.
+      expect(await page.evaluate(() => game.answered)).toBe(true);
+      for (let i = 0; i < 4; i++) await expect(page.locator('#choice-' + i)).toBeDisabled();
+      if (process.env.KONTRAST_LOG) console.log(`KONTRAST-FEHLER ${wahl} ${JSON.stringify(r)}`);
+      expect.soft({ geprueft: r.geprueft, uebersprungen: r.uebersprungen, ausgenommen: r.ausgenommen }, 'geprüft, übersprungen, ausgenommen').toEqual(ERWARTET_NACH_FEHLER);
+      expect(r.fehler, 'Texte unter der Schwelle nach WCAG 1.4.3').toEqual([]);
+    });
   });
 }
 

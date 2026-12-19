@@ -164,3 +164,36 @@ test('„Jemanden herausfordern“ nur im Reiter Einmaleins', async ({ page }) =
   await page.click('#mp-rangliste-bereiche button:has-text("Einmaleins")');
   await expect(page.locator('#mp-rangliste-herausfordern')).toBeVisible();
 });
+
+// Handy-Breite (Befund iPhone-Projekt, 18.12.2026): Ab Klasse 5 hat die Rangliste 7 Reiter. Die Leiste
+// muss im Bild bleiben und selbst seitlich scrollen; vorher war sie 776 px breit, begann bei x = −191,
+// und „Einmaleins“ und „Plus“ ließen sich nicht erreichen.
+test.describe('Reiterleiste auf Handy-Breite', () => {
+  test.use({ viewport: { width: 393, height: 659 } });
+  test('Klasse 5: Leiste bleibt im Bild, scrollt selbst, jeder Reiter ist erreichbar', async ({ page }) => {
+    await eingeloggt(page, 5);
+    await page.evaluate(() => mpShowLeaderboard(null, 'plus'));
+    const leiste = page.locator('#mp-rangliste-bereiche');
+    await expect(leiste.locator('button')).toHaveCount(7);
+    const m = await leiste.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { links: r.left, rechts: r.right, breite: innerWidth, seite: document.documentElement.scrollWidth,
+        scrollt: el.scrollWidth > el.clientWidth };
+    });
+    expect(m.links, 'Leiste beginnt nicht links außerhalb').toBeGreaterThanOrEqual(0);
+    expect(m.rechts, 'Leiste endet nicht rechts außerhalb').toBeLessThanOrEqual(m.breite);
+    expect(m.seite, 'Seite wird nicht breiter als der Bildschirm').toBeLessThanOrEqual(m.breite);
+    expect(m.scrollt, 'die Leiste selbst scrollt seitlich').toBe(true);
+    // Jeden der 7 Reiter (über data-bereich, nicht über den Text) in die Leiste scrollen: er liegt dann ganz im Bild.
+    const bereiche = await leiste.locator('button').evaluateAll(bs => bs.map(b => b.dataset.bereich));
+    for (const b of bereiche) {
+      const knopf = leiste.locator(`button[data-bereich="${b}"]`);
+      await knopf.scrollIntoViewIfNeeded();
+      const r = await knopf.boundingBox();
+      expect(r.x, `${b}: links im Bild`).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width, `${b}: rechts im Bild`).toBeLessThanOrEqual(m.breite);
+    }
+    await leiste.locator('button[data-bereich="einmaleins"]').click();
+    await expect(page.locator('#mp-rangliste-herausfordern')).toBeVisible();
+  });
+});
