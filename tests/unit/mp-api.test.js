@@ -246,19 +246,19 @@ beschreibe('Score-Einreichung und Rangliste', () => {
   });
 
   test('Rangliste sortiert nach Score absteigend', async () => {
-    // Ben sendet einen Score
-    await api('POST', '/api/scores', {
+    // Ben sendet einen Score; Bens frühere Versuche (über 30000, über 120 Richtige) wurden abgelehnt
+    const submit = await api('POST', '/api/scores', {
       challengeId,
       score: 300,
       correctCount: 18,
       offlinePlayed: false,
     }, p2Token);
+    expect(submit.status).toBe(200);
 
     const lb = await api('GET', `/api/leaderboard/${groupCode}`);
-    const scores = lb.body.entries.map(e => e.score);
-    for (let i = 1; i < scores.length; i++) {
-      expect(scores[i - 1]).toBeGreaterThanOrEqual(scores[i]);
-    }
+    expect(lb.status).toBe(200);
+    // Frische Gruppe: genau Anna (520) und Ben (300), absteigend
+    expect(lb.body.entries.map(e => e.score)).toEqual([520, 300]);
   });
 
   test('Rangliste anderer Gruppe isoliert — keine Kreuzung', async () => {
@@ -295,8 +295,11 @@ beschreibe('Direkte Challenges (A fordert B heraus)', () => {
       reihenConfig,
     }, p1Token);
     expect(r.status).toBe(200);
-    expect(r.body.id).toBeTruthy();
-    expect(r.body.status).toBe('pending');
+    // worker.js antwortet mit { id: crypto.randomUUID(), status: 'pending' }
+    expect(r.body).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+      status: 'pending',
+    });
     challengeId = r.body.id;
   });
 
@@ -408,8 +411,15 @@ beschreibe('Admin-Endpunkte', () => {
     const body = await r.json();
     expect(r.status).toBe(200);
     expect(Array.isArray(body.players)).toBe(true);
+    expect(body.players.map(p => p.nickname)).toEqual(['Anna', 'Ben']); // nach Namen sortiert
     const anna = body.players.find(p => p.nickname === 'Anna');
-    expect(anna).toBeTruthy();
-    expect(typeof anna.activeDays30d).toBe('number');
+    // Dieser Lauf meldet weder Sitzungen noch Lernstände: alles leer, aktive Tage genau 0
+    expect(anna).toEqual({
+      id: expect.any(String),
+      nickname: 'Anna',
+      reiheStats: null,
+      sessions7d: [],
+      activeDays30d: 0,
+    });
   });
 });

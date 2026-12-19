@@ -46,12 +46,29 @@ describe('generatePuzzle("plus")', () => {
     const leer = p.gegeben.findIndex((row) => row.some((v) => v === null));
     const c = p.gegeben[leer].findIndex((v) => v === null);
     expect(K.istFest('plus', p, leer, c)).toBe(false);
+    // Seed 5, Stufe 2: gegeben ist [[4, null, 2], [8, null], [null]]
+    expect(p.gegeben).toEqual([[4, null, 2], [8, null], [null]]);
+    expect(K.istFest('plus', p, 0, 0)).toBe(true);
+    expect(K.festerWert('plus', p, 0, 0)).toBe(4);
+    expect(K.festerWert('plus', p, 1, 0)).toBe(8);
+    expect(K.festerWert('plus', p, 0, 1)).toBeNull();
   });
-  test('findHint liefert einen Stein', () => {
+  test('findHint liefert einen leeren Stein mit seinem Lösungswert', () => {
     const p = K.generatePuzzle('plus', 4, 8);
     const eingabe = p.gegeben.map((row) => row.map(() => null));
     const h = K.findHint('plus', p, eingabe);
-    expect(h).toBeTruthy();
+    expect(p.gegeben[h.r][h.c]).toBeNull();
+    expect(h.wert).toBe(p.loesung[h.r][h.c]);
+    expect(h).toEqual({ r: 0, c: 0, wert: 3 }); // Seed 8, Stufe 4: erster ableitbarer Stein
+  });
+  test('findHint überspringt richtig ausgefüllte und feste Steine', () => {
+    const p = K.generatePuzzle('plus', 4, 8); // gegeben [[null, 8, null, null], [11, 13, 14], ...]
+    const eingabe = p.gegeben.map((row) => row.map(() => null));
+    eingabe[0][0] = p.loesung[0][0];
+    const h = K.findHint('plus', p, eingabe);
+    expect(p.gegeben[h.r][h.c]).toBeNull();
+    expect(eingabe[h.r][h.c]).toBeNull();
+    expect(h).toEqual({ r: 0, c: 2, wert: 5 });
   });
 });
 
@@ -80,6 +97,8 @@ describe('Knobel-Spielstand mit Plus', () => {
 
 describe('computeKnobelXP für plus', () => {
   test('gibt XP wie die Mauer', () => {
-    expect(K.computeKnobelXP({ modus: 'plus', stufe: 3 }, 0).xp).toBeGreaterThan(0);
+    const mauer = K.computeKnobelXP({ modus: 'mauer', stufe: 3 }, 0);
+    expect(mauer).toEqual({ xp: 55, gedeckelt: false, basis: 55 });
+    expect(K.computeKnobelXP({ modus: 'plus', stufe: 3 }, 0)).toEqual(mauer);
   });
 });
