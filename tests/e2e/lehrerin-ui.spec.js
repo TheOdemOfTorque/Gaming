@@ -6,6 +6,17 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
+const { uhrAnhalten } = require('./helfer/uhr-schritte');
+const { bildKontrastBereit } = require('./helfer/bild-kontrast');
+
+// Uhr der Seite (page.clock) für einen Test: install muss vor dem Laden laufen (helfer/uhr-schritte.js),
+// beforeEach hat die Seite aber schon geladen. Name und Klasse liegen in localStorage, das Neuladen
+// führt also wieder auf die Startseite, jetzt mit der Uhr der Seite.
+async function mitUhrNeuLaden(page) {
+  await page.clock.install();
+  await page.reload();
+  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+}
 
 // Seit den Themen (08.12.2026) hängen die Farben vom Hintergrund ab. Die Spec legt ihn fest;
 // PW_THEMA=tag prüft dieselben Kontrast- und Deckungs-Tests auf dem hellen Hintergrund.
@@ -270,14 +281,17 @@ test.describe('#43 Marathon-Pause', () => {
   });
 
   test('Pause während der Rückmeldung: die nächste Aufgabe erscheint erst nach „Weiter“', async ({ page }) => {
+    await mitUhrNeuLaden(page);
     await starte(page, 'marathon', 'tap');
+    await uhrAnhalten(page);
     const q = await antworteFalsch(page);
     await page.click('#pause-btn');
-    await page.waitForTimeout(2600); // länger als jede Rückmeldephase
+    await page.clock.runFor(2600); // länger als die Rückmeldephase im Marathon (2 s, rueckmeldeZeit in logic.js)
     await expect(page.locator('#question-text')).toBeHidden();
     // Die nächste Frage darf in der Pause nicht geladen sein (sofort lesen, ohne Auto-Warten).
     const inDerPause = await page.evaluate(() => ({ answered: game.answered, display: game.q.display }));
     expect(inDerPause).toEqual({ answered: true, display: q.display });
+    await page.clock.resume();
     await page.click('#weiter-btn');
     await expect(page.locator('#question-text')).toBeVisible();
     await expect.poll(() => page.evaluate(() => game.active && !game.answered)).toBe(true);
@@ -327,12 +341,15 @@ test.describe('#44 Richtige Lösung bei falscher Antwort', () => {
     expect(text).toContain(erwarteLoesung(q));
   });
 
-  test('Training: Die Lösung bleibt lange genug zum Lesen stehen (mindestens 1,5 s)', async ({ page }) => {
+  // Sollwert Training 4 s (rueckmeldeZeit in logic.js), also weit über den 1,5 s, die ein Kind zum Lesen braucht.
+  test('Training: Die Lösung steht 4 s, lange genug zum Lesen', async ({ page }) => {
     await starte(page, 'training', 'tap');
-    const q = await antworteFalsch(page);
-    await page.waitForTimeout(1500);
-    // Sofort lesen: Nach dem Wechsel zur nächsten Frage stünde hier eine neue Aufgabe.
-    expect(await page.locator('#question-text').evaluate(el => el.textContent)).toBe(erwarteLoesung(q));
+    const q = await falschMitMessung(page);
+    const d = await loesungsDauer(page);
+    expect(d.text).toBe(erwarteLoesung(q));
+    expect(d.wodurch).toBe('frage');
+    expect(d.ms, JSON.stringify(d)).toBeGreaterThanOrEqual(3950);
+    expect(d.ms, JSON.stringify(d)).toBeLessThan(5500);
   });
 
   // Sollwerte der App: rueckmeldeZeit in logic.js (Blitz 1,5 s, Marathon 2 s) und das Spielende
@@ -417,9 +434,10 @@ test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
 
   test('Spiel: Aufgabenkarte und Antwortknöpfe sind nicht durchsichtig', async ({ page }) => {
     await starte(page, 'training', 'tap');
-    for (const sel of ['.question-card', '.choice-btn']) {
+    for (const [sel, anzahl] of [['.question-card', 1], ['.choice-btn', 4]]) {
       const farben = await page.locator(`#screen-game ${sel}`).evaluateAll(
         els => els.map(e => getComputedStyle(e).backgroundColor));
+      expect(farben.length, `${sel} vorhanden`).toBe(anzahl);
       for (const f of farben) expect(alphaVon(f), `${sel}: ${f}`).toBe(1);
     }
   });
@@ -435,9 +453,12 @@ test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
 });
 
 test.describe('#46 Weniger Bewegung', () => {
+  // Zwei Bilder der Leinwand im Abstand von 600 ms Seitenzeit (page.clock treibt auch requestAnimationFrame).
   async function canvasBilder(page) {
+    await uhrAnhalten(page);
+    await page.clock.runFor(200);
     const a = await page.evaluate(() => document.getElementById('bg-canvas').toDataURL());
-    await page.waitForTimeout(600);
+    await page.clock.runFor(600);
     const b = await page.evaluate(() => document.getElementById('bg-canvas').toDataURL());
     return [a, b];
   }
@@ -446,7 +467,7 @@ test.describe('#46 Weniger Bewegung', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // Sterne gibt es nur im Nacht-Thema.
     await page.evaluate(() => { state.settings.hintergrund = 'nacht'; saveState(); });
-    await page.reload();
+    await mitUhrNeuLaden(page);
     const [a, b] = await canvasBilder(page);
     expect(a).toBe(b);
     const sichtbar = await page.evaluate(() => {
@@ -462,7 +483,7 @@ test.describe('#46 Weniger Bewegung', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     // Sterne gibt es nur im Nacht-Thema.
     await page.evaluate(() => { state.settings.hintergrund = 'nacht'; saveState(); });
-    await page.reload();
+    await mitUhrNeuLaden(page);
     const [a, b] = await canvasBilder(page);
     expect(a).not.toBe(b);
   });
@@ -532,7 +553,12 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
     await page.evaluate(() => { game.lives = 1; renderLives(); });
     await antworteFalsch(page);
     await expect(page.locator('#pause-btn')).toBeHidden();
-    await page.evaluate(() => pauseMarathon());
+    // Der einzige Weg zur Pause ohne Knopf: die App geht in den Hintergrund (index.html, visibilitychange).
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
     await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 3000 });
     await expect(page.locator('#screen-game')).not.toHaveClass(/pausiert/);
   });
@@ -548,10 +574,12 @@ test.describe('#43/#44 Marathon: letztes Leben und Anzeigedauer', () => {
     await expect(page.locator('#pause-btn')).toBeVisible();
   });
 
-  test('Eintippen: in der Pause sendet auch Enter keine Antwort ab', async ({ page }) => {
+  test('Eintippen: in der Pause werten Absenden (Enter, „Bestätigen“) und Auto-Absenden nichts', async ({ page }) => {
     await starte(page, 'marathon', 'type');
     await page.click('#pause-btn');
-    // Richtiges Ergebnis im Feld: ohne Pause-Sperre würde jeder der beiden Wege absenden.
+    // Das Feld ist in der Pause versteckt, Tasten kommen dort nicht an. Geprüft wird deshalb die Sperre
+    // in beiden Absende-Wegen der App: submitTypedAnswer (Enter und „Bestätigen“) und onTypedInput
+    // (Auto-Absenden). Richtiges Ergebnis im Feld: ohne Pause-Sperre würde jeder der beiden Wege absenden.
     await page.evaluate(() => {
       document.getElementById('type-answer-input').value = String(game.q.ans);
       submitTypedAnswer(); onTypedInput();
@@ -711,25 +739,20 @@ test.describe('#42 Rot ohne Bewegung', () => {
 });
 
 test.describe('#46 Kontrast der kleinen Texte im Spiel', () => {
-  // Kontrast nach WCAG; die Farbe wird über die (deckende) Kartenfarbe gemischt.
-  function kontrast(page, sel) {
-    return page.locator(sel).evaluate((el) => {
-      const parse = s => s.match(/[\d.]+/g).map(Number);
-      const [r, g, b, a = 1] = parse(getComputedStyle(el).color);
-      let p = el, bg;
-      while (p) { const c = parse(getComputedStyle(p).backgroundColor); if ((c[3] ?? 1) === 1) { bg = c; break; } p = p.parentElement; }
-      bg = bg || [13, 13, 43];
-      const mix = [r, g, b].map((v, i) => v * a + bg[i] * (1 - a));
-      const lum = c => { const [R, G, B] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * R + 0.7152 * G + 0.0722 * B; };
-      const [l1, l2] = [lum(mix), lum(bg)].sort((x, y) => y - x);
-      return (l1 + 0.05) / (l2 + 0.05);
-    });
+  // Kontrast nach WCAG 1.4.3 mit dem Messwerkzeug helfer/bild-kontrast.js: Deckkraft aller Vorfahren,
+  // Verläufe und das Hintergrundmotiv zählen mit.
+  async function kontrast(page, sel) {
+    await bildKontrastBereit(page);
+    return page.locator(sel).evaluate((el) => window.__bildKontrast.messe(el));
   }
   // „Punkte“ oben links ist seit dem 01.12. entfernt (Marcos Entscheidung).
   for (const sel of ['#spiel-kopf', '#question-progress']) {
     test(`${sel}: Kontrast mindestens 4,5:1`, async ({ page }) => {
       await starte(page, 'blitz', 'tap');
-      expect(await kontrast(page, sel)).toBeGreaterThanOrEqual(4.5);
+      const m = await kontrast(page, sel);
+      expect(m.uebersprungen, `${sel} messbar`).toBeUndefined();
+      expect(m.grenze).toBe(4.5); // kleiner Text
+      expect(m.kontrast, JSON.stringify(m)).toBeGreaterThanOrEqual(4.5);
     });
   }
 });
@@ -742,8 +765,9 @@ test.describe('Layout bleibt ruhig', () => {
       await page.setViewportSize({ width: breite, height: 700 });
       await starte(page, 'training', 'tap');
       await page.evaluate(() => {
+        // Über die Anzeige der App (zeigeFrage), damit ihre Schriftanpassung mitläuft.
         game.q = { ...game.q, a: 20, b: 20, display: '20 × 20 = ?', ans: 400, choices: [400, 380, 420, 399] };
-        document.getElementById('question-text').textContent = game.q.display;
+        zeigeFrage(game.q);
       });
       const karte = page.locator('#screen-game .question-card');
       const vorher = (await karte.boundingBox()).height;
@@ -797,7 +821,9 @@ test('Marathon Eintippen: der Pause-Knopf bleibt bei offener Tastatur sichtbar',
 test('320 px: auch eine lange unbeantwortete Aufgabe (400 ÷ 20 = ?) passt in die Karte', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await starte(page, 'training', 'tap');
-  await page.evaluate(() => { document.getElementById('question-text').textContent = '400 ÷ 20 = ?'; });
+  // Über die Anzeige der App (zeigeFrage mit passeAufgabeEin), nicht per textContent.
+  await page.evaluate(() => { game.q = { ...game.q, display: '400 ÷ 20 = ?' }; zeigeFrage(game.q); });
+  await expect(page.locator('#question-text')).toHaveText('400 ÷ 20 = ?');
   const lage = await page.locator('#question-text').evaluate(el => {
     const r = document.createRange(); r.selectNodeContents(el);
     const karte = el.closest('.question-card').getBoundingClientRect();
@@ -1108,8 +1134,11 @@ test.describe('Marathon fortsetzen', () => {
     await starte(page, 'marathon', 'tap');
     await page.click('#pause-btn');
     await page.click('#runde-beenden-btn');
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
     await page.reload();
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    // Auch nach „Später“ öffnet die Startseite; dann stünde dort aber die Karte „Dein Marathon wartet“.
+    await expect(page.locator('#marathon-wartet')).toBeHidden();
   });
 
   test('Game Over löscht den gespeicherten Lauf', async ({ page }) => {
@@ -1117,8 +1146,10 @@ test.describe('Marathon fortsetzen', () => {
     await page.evaluate(() => { game.lives = 1; renderLives(); });
     await antworteFalsch(page);
     await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
     await page.reload();
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
+    await expect(page.locator('#marathon-wartet')).toBeHidden();
   });
 
   test('Blitz und Training werden nicht fortgesetzt', async ({ page }) => {
@@ -1157,6 +1188,7 @@ test.describe('Marathon fortsetzen: Randfälle', () => {
   });
 
   test('Letztes Leben verloren und App sofort beendet: beim Start kommt das Ergebnis mit den XP', async ({ page }) => {
+    await mitUhrNeuLaden(page);
     await starte(page, 'marathon', 'tap');
     const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
     await page.click('#choice-' + idx);
@@ -1167,8 +1199,12 @@ test.describe('Marathon fortsetzen: Randfälle', () => {
     const xpRunde = await page.evaluate(() => game.xpEarned);
     expect(xpRunde).toBeGreaterThan(0);
     await page.evaluate(() => { game.lives = 1; renderLives(); });
+    // Uhr anhalten: das Ergebnis kommt erst 2 s nach der falschen Antwort, die Seite wird sicher vorher neu geladen.
+    await uhrAnhalten(page);
     await antworteFalsch(page);
-    await page.reload(); // vor dem Ergebnis (2 s)
+    await expect(page.locator('#screen-results')).not.toHaveClass(/active/);
+    await page.reload();
+    await page.clock.resume();
     await expect(page.locator('#screen-results')).toHaveClass(/active/);
     expect(await page.evaluate(() => ({ xp: state.xp, sterne: state.stars })))
       .toEqual({ xp: vorher.xp + xpRunde, sterne: vorher.sterne });
@@ -1236,8 +1272,16 @@ test.describe('Marathon fortsetzen: nach dem Code-Review', () => {
   test('„Alle Daten zurücksetzen“ löscht auch den gesicherten Marathon', async ({ page }) => {
     await starte(page, 'marathon', 'tap');
     await page.click('#pause-btn');
-    page.on('dialog', d => d.accept());
-    await page.evaluate(() => resetAll());
+    await page.click('#spaeter-btn');
+    expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).not.toBeNull();
+    // Wie das Kind: zur Startseite, Zahnrad, Knopf in den Einstellungen, Rückfrage bestätigen.
+    const fragen = [];
+    page.on('dialog', d => { fragen.push(d.message()); d.accept(); });
+    await page.click('#screen-einmaleins .zurueck-oben');
+    await page.locator('#screen-home .home-zahnrad').click();
+    await page.locator('#screen-settings button', { hasText: 'Alle Daten zurücksetzen' }).click();
+    expect(fragen).toEqual(['Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.']);
+    await expect(page.locator('#screen-name')).toHaveClass(/active/);
     expect(await page.evaluate(() => localStorage.getItem('henry_marathon'))).toBeNull();
   });
 });

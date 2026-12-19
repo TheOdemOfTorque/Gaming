@@ -63,8 +63,15 @@ test('von der Einmaleins-Seite führt „Zurück“ weiter zur Einmaleins-Seite'
 
 test('„Rekorde zurücksetzen“ löscht auch die Rekorde aus Plus und Minus', async ({ page }) => {
   await mitRekorden(page);
-  page.on('dialog', d => d.accept());
-  await page.evaluate(() => resetHighscores());
-  expect(await page.evaluate(() => [state.pm.plus.blitzRekord, state.pm.plus.marathonRekord, state.pm.minus.blitzRekord])).toEqual([0, 0, 0]);
+  // Wie das Kind: Zahnrad, Knopf in den Einstellungen, Rückfrage bestätigen.
+  const fragen = [];
+  page.on('dialog', d => { fragen.push(d.message()); d.accept(); });
+  await page.locator('#screen-home .home-zahnrad').click();
+  await page.locator('#screen-settings button', { hasText: 'Rekorde zurücksetzen' }).click();
+  expect(fragen).toEqual(['Rekorde wirklich zurücksetzen?']);
+  const gespeichert = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')));
+  expect([gespeichert.pm.plus.blitzRekord, gespeichert.pm.plus.marathonRekord, gespeichert.pm.minus.blitzRekord, gespeichert.highScores.blitzListe])
+    .toEqual([0, 0, 0, []]);
+  await page.locator('#screen-settings .seiten-kopf .zurueck-oben').click();
   await expect(page.locator('#home-rekorde-desc')).toHaveText('Noch keine Runden gespielt');
 });

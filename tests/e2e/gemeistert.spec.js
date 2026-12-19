@@ -64,7 +64,7 @@ test('Training-Dialog: „gemeistert ✅“ bzw. „N von M Aufgaben sicher“, 
   await expect(kachel(3)).toContainText('gemeistert ✅');
   await expect(kachel(3)).toHaveClass(/mastered/);
   await expect(kachel(4)).toContainText('7 von 10 Aufgaben sicher');
-  await expect(kachel(5)).toContainText('0 von 10 Aufgaben sicher');
+  await expect(kachel(5)).toContainText(/\b0 von 10 Aufgaben sicher/);
   await expect(kachel(5)).not.toHaveClass(/mastered/);
   await expect(kachel(8)).toContainText('noch nicht geübt');
   await expect(page.locator('#reihe-grid')).not.toContainText('von 6 ⭐');
@@ -79,9 +79,14 @@ test('Reihen-Power erklärt die Regel, die Legende passt zu den Farben der Kache
 });
 
 test('Trophäe „Ner-Reihe gemeistert“ beschreibt dieselbe Regel', async ({ page }) => {
-  const desc = await page.evaluate(() => ACHIEVEMENTS.find(a => a.id === 'reihe3').desc);
-  expect(desc).toMatch(/Jede Aufgabe/);
-  expect(desc).not.toMatch(/perfekt/);
+  // Der Text auf der Trophäen-Seite, so wie das Kind ihn liest.
+  await page.click('#home-trophaeen');
+  await expect(page.locator('#screen-trophies')).toHaveClass(/active/);
+  // Genau die 3er-Reihe; ein hasText '3er-Reihe' träfe auch die 13er-Reihe.
+  const karte = page.locator('#trophies-grid .trophy-card')
+    .filter({ has: page.locator('.trophy-name', { hasText: /^3er-Reihe gemeistert$/ }) });
+  await expect(karte).toHaveCount(1);
+  await expect(karte.locator('.trophy-desc')).toHaveText('Jede Aufgabe der 3er-Reihe 6× in Folge richtig');
 });
 
 test('Reihen-Power und Training-Dialog sind sich nach „Runde beenden“ einig: die Reihe ist geübt', async ({ page }) => {
@@ -98,12 +103,13 @@ test('Reihen-Power und Training-Dialog sind sich nach „Runde beenden“ einig:
   await page.click('#runde-beenden-btn');
   // Training-Dialog: geübt
   await zuModus(page, 'training');
-  await expect(page.locator('#reihe-grid .training-reihe-btn[data-reihe="7"]')).toContainText('von 10 Aufgaben sicher');
+  // Eine Antwort macht noch keine Aufgabe sicher (6× in Folge nötig): geübt, 0 von 10.
+  await expect(page.locator('#reihe-grid .training-reihe-btn[data-reihe="7"]')).toContainText(/\b0 von 10 Aufgaben sicher/);
   await page.click('#training-modal .btn-secondary');
   // Reihen-Power: ebenfalls geübt (orange, mit „N/M sicher“)
   await page.evaluate(() => showScreen('stats'));
   const karte = page.locator('#stats-grid .stats-card').nth(6);
   await expect(karte).toHaveClass(/orange/);
-  await expect(karte).toContainText('/10 sicher');
+  await expect(karte).toContainText(/(^|\D)0\/10 sicher/);
   await expect(karte).not.toContainText('noch nicht geübt');
 });
