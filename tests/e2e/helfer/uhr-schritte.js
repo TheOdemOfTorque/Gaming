@@ -19,3 +19,25 @@ async function uhrBis(page, bedingung, { schrittMs = 200, maxMs = 15000, arg } =
 }
 
 module.exports = { uhrAnhalten, uhrBis };
+
+// Blitz-Minute über die Uhr der Seite ablaufen lassen (page.clock vor dem ersten Laden installiert):
+// hält die Uhr an und lässt sie sekundenweise laufen. Jeder Schritt bringt genau einen Takt des
+// Blitz-Timers; die Runde endet also nach genau so vielen Schritten, wie Sekunden übrig waren.
+// Danach bleibt die Uhr angehalten (page.clock.resume() lässt sie wieder in Echtzeit laufen).
+async function blitzMinuteAblaufen(page) {
+  const { test, expect } = require('@playwright/test');
+  // Bis zu 60 s Uhrzeit mit allen Bildern der App: dafür mehr Zeit für den Test.
+  test.info().setTimeout(test.info().timeout + 60000);
+  await uhrAnhalten(page);
+  const rest = await page.evaluate(() => game.timeLeft);
+  expect(rest).toBeGreaterThan(0);
+  let schritte = 0;
+  while (!(await page.evaluate(() => document.getElementById('screen-results').classList.contains('active')))) {
+    expect(schritte, 'Blitz endet nach den übrigen Sekunden').toBeLessThan(rest);
+    await page.clock.runFor(1000);
+    schritte++;
+  }
+  expect(schritte).toBe(rest);
+}
+
+module.exports.blitzMinuteAblaufen = blitzMinuteAblaufen;

@@ -2,7 +2,8 @@ const { test, expect } = require('./fixtures');
 const { defaultState, migrateState, LUMO_BEENDEN_FALLBACK_MS } = require('../../1x1-trainer/logic.js');
 const { profilFuer, aktuellesSchuljahr, heuteDerSeite, zuSpiel } = require('./helfer/start');
 const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
-const { uhrAnhalten, uhrBis } = require('./helfer/uhr-schritte');
+const { uhrAnhalten, uhrBis, blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
+
 
 // Vollständiger State (über migrateState(defaultState()) statt eines handgebauten
 // Teil-Objekts — ein Teil-Objekt ohne z.B. `achievements` lässt updateHomeUI crashen,
@@ -58,18 +59,36 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.evaluate(() => showScreen('home'));
     await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
     await expect(card).toBeEnabled();
-    await page.evaluate(() => openGame('knobel'));
+    await card.click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
   });
 
+  // Echter Einmaleins-Blitz über die Oberfläche: Karte, Start-Knopf, Antworten antippen, dann Zeit ablaufen lassen.
+  async function blitzSpielen(page, richtige) {
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+    await page.locator('#kachel-einmaleins').click();
+    await page.locator('#screen-einmaleins .mode-card.blitz').click();
+    await page.locator('#blitz-start-btn').click();
+    for (let i = 0; i < richtige; i++) {
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+      const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+      await page.locator('#choice-' + idx).click();
+      await expect.poll(() => page.evaluate(() => game.correct)).toBe(i + 1);
+    }
+    await expect.poll(() => page.evaluate(() => !!game.active)).toBe(true);
+    await blitzMinuteAblaufen(page);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/);
+    // zurück zur Startseite wie das Kind: Ergebnis → Einmaleins-Seite → Startseite
+    await page.locator('#screen-results .zurueck-oben').click();
+    await page.locator('#screen-einmaleins .zurueck-btn').click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+  }
+
   test('Blitz-Runde ohne eine einzige Antwort (Timeout) schaltet die Knobelwerkstatt nicht frei', async ({ page }) => {
+    await page.clock.install(); // vor dem ersten Laden: der Blitz-Timer läuft dann über die Uhr
     await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
     const card = page.locator('.game-card[data-game="knobel"]');
-    await page.evaluate(() => {
-      game.active = true; game.mode = 'blitz'; game.rechenart = 'mul'; game.correct = 0; game.wrong = 0;
-      endGame('timeout');
-      showScreen('home');
-    });
+    await blitzSpielen(page, 0);
     expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
     await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
     await expect(card).toBeDisabled();
@@ -77,15 +96,13 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(await page.evaluate(() => [state.streak, state.lastPlayDate])).toEqual([0, null]);
   });
 
-  test('Blitz mit vielen richtigen Antworten schaltet die Knobelwerkstatt nicht frei', async ({ page }) => {
+  test('Blitz mit richtigen Antworten schaltet die Knobelwerkstatt nicht frei (zählt aber für die Tage-Serie)', async ({ page }) => {
+    await page.clock.install(); // vor dem ersten Laden: der Blitz-Timer läuft dann über die Uhr
     await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
     const card = page.locator('.game-card[data-game="knobel"]');
-    await page.evaluate(() => {
-      game.active = true; game.mode = 'blitz'; game.rechenart = 'mul'; game.correct = 25; game.wrong = 2;
-      endGame('timeout');
-      showScreen('home');
-    });
-    expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
+    await blitzSpielen(page, 3);
+    expect(await page.evaluate(() => [state.lastRoundDate, state.streak])).toEqual([null, 1]);
+    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
     await expect(card).toBeDisabled();
   });
 
@@ -558,13 +575,17 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await seedState(page, { gameSecondsLeft: 600 });
     await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
-    await page.evaluate(() => { lives = 99; showPause(); }); // kein Game Over durch Feindfeuer; Pause verbucht sofort
+    await page.evaluate(() => { lives = 99; }); // kein Game Over durch Feindfeuer
+    await page.locator('#bPause').click(); // Pause verbucht sofort
+    await expect(page.locator('#pauseOv')).toHaveClass(/show/);
     await uhrAnhalten(page);
     const [vorher, sammel] = await page.evaluate(() => [state.gameSecondsLeft, starTimerSammelMs]);
     for (let i = 0; i < 8; i++) {
-      await page.evaluate(() => resumeGame());
+      await page.locator('#pauseResume').click();
+      await expect.poll(() => page.evaluate(() => invState)).toBe('playing');
       await page.clock.runFor(800);
-      await page.evaluate(() => showPause());
+      await page.locator('#bPause').click();
+      await expect(page.locator('#pauseOv')).toHaveClass(/show/);
       await page.clock.runFor(500);
     }
     const verbraucht = vorher - await page.evaluate(() => state.gameSecondsLeft);

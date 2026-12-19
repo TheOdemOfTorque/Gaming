@@ -97,17 +97,35 @@ test.describe('Quadratzahlen', () => {
     await expect(page.locator('#pm-modal .paket-btn[data-paket="Q3"]')).toBeHidden();
     await page.locator('#pm-mehr summary').click();
     await expect(page.locator('#pm-modal .paket-btn[data-paket="Q3"]')).toContainText('Rückwärts');
+    const xpVorher = await page.evaluate(() => state.xp);
     await page.locator('#pm-start').click();
     await warteAufFrage(page);
     await expect(page.locator('#spiel-kopf')).toHaveText('x² Quadratzahlen · Training');
     await expect(page.locator('#question-text')).toHaveText(/^\d+² = \?$/);
-    for (let i = 0; i < 9; i++) await antworte(page, true);
-    await antworte(page, false);
+    // Die angezeigten Aufgaben mitschreiben: daraus ergibt sich die erwartete Statistik.
+    // „n² = ?“ hat den Schlüssel q:n, die Rückwärts-Aufgabe „_² = m“ den Schlüssel w:√m.
+    const erwartet = {};
+    for (let i = 0; i < 10; i++) {
+      await warteAufFrage(page);
+      const text = (await page.locator('#question-text').textContent()).trim();
+      const vor = /^(\d+)² = \?$/.exec(text), rueck = /^[_□]² = (\d+)$/.exec(text);
+      expect(vor || rueck, `angezeigte Aufgabe „${text}“`).toBeTruthy();
+      const key = vor ? 'q:' + vor[1] : 'w:' + Math.round(Math.sqrt(+rueck[1]));
+      const richtig = i < 9;
+      erwartet[key] = erwartet[key] || { correct: 0, wrong: 0 };
+      erwartet[key][richtig ? 'correct' : 'wrong']++;
+      await antworte(page, richtig);
+    }
     await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#res-correct')).toHaveText('9');
     const s = await lies(page, 'henry_einmaleins');
-    expect(Object.keys(s.pm.quadrat.stats).length).toBeGreaterThan(0);
+    // Statistik genau für die gezeigten Aufgaben (frischer Stand), mit richtig und falsch je Aufgabe
+    const stats = Object.fromEntries(Object.entries(s.pm.quadrat.stats).map(([k, v]) => [k, { correct: v.correct, wrong: v.wrong }]));
+    expect(stats).toEqual(erwartet);
     expect(s.pm.quadrat.pakete).toEqual(['Q1', 'Q2']);
-    expect(s.xp).toBeGreaterThan(0);
+    // Gutgeschrieben ist genau, was das Ergebnis anzeigt, und es ist mehr als nichts.
+    expect(s.xp).toBeGreaterThan(xpVorher);
+    await expect(page.locator('#xp-gained')).toHaveText(`+${s.xp - xpVorher} XP`);
   });
 
   test('falsche Antwort zeigt die Lösung in der Aufgabenkarte', async ({ page }) => {

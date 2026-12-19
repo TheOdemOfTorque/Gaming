@@ -18,6 +18,7 @@
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilDerSeite } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
+const { uhrAnhalten, uhrBis, blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
 
 const STORAGE_KEY = 'henry_einmaleins';
 
@@ -49,9 +50,6 @@ test.beforeEach(async ({ page }) => {
       headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify(obj),
     });
-    if (p === '/api/challenge/today') {
-      return json({ seed: 1234567, date: new Date().toISOString().split('T')[0], challengeId: 'mock-challenge' });
-    }
     if (p === '/api/blitz-runden') {
       if (api.scoresGate) await api.scoresGate;
       return json({ ok: true });
@@ -82,7 +80,7 @@ test.afterEach(() => {
 // ── Setup ────────────────────────────────────────────────────────────────────
 
 // Minimaler eingeloggter MP-State (wie in multiplayer.mocked.spec.js), Eingabe fest „Antippen“.
-function mpState(profil) {
+function mpState(profil, heute) {
   return {
     _version: 7,
     profil,
@@ -103,7 +101,7 @@ function mpState(profil) {
       enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
       pinHash: 'mock-hash', token: 'mock-token',
       pendingUploads: [],
-      lastSeedDate: new Date().toISOString().split('T')[0],
+      lastSeedDate: heute, // Tag der Seite (heuteUTC), nicht die Uhr von Node
       lastSeed: 1234567,
       lastChallengeId: 'mock-challenge',
     },
@@ -143,7 +141,7 @@ async function ladeEinzelspieler(page, inputMode) {
 
 async function ladeMehrspieler(page) {
   await page.goto('/1x1-trainer/');
-  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState(await profilDerSeite(page))]);
+  await page.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [STORAGE_KEY, mpState(await profilDerSeite(page), await page.evaluate(() => heuteUTC()))]);
   await page.reload();
   await page.locator('#screen-home.active').waitFor({ timeout: 5000 });
   await installiereHelfer(page);
@@ -349,51 +347,38 @@ test.describe('T2 Eintippen (Blitz): getippte Ziffer bleibt stehen', () => {
 
 test.describe('T3 Blitz-Zeit endet in der Rückmeldephase', () => {
   test('„Nochmal“ sofort: erste Frage der neuen Blitzrunde bleibt stehen', async ({ page }) => {
+    await uhrVorLaden(page);
     await ladeEinzelspieler(page, 'tap');
+    // Ohne automatisches Überspringen bleibt die Aufgabe bis zur letzten Sekunde offen.
+    await page.evaluate(() => { state.blitzConfig.ueberspringen = 0; saveState(); });
     await page.evaluate(() => window.__t.starte('blitz'));
     await warteAufOffeneFrage(page, 0);
 
-    // Zeit auf 2 s setzen. Direkt nach dem Tick auf „1“ falsch antworten (1500 ms Rückmeldung im
-    // Blitz, die Lösung steht dann grün in der Aufgabenkarte, #44);
-    // der nächste Tick nach ~1000 ms beendet die Runde, während die Rückmeldephase noch läuft.
-    // Sobald der Ergebnis-Bildschirm aktiv wird: sofort „Nochmal“ und beobachten.
-    const r = await page.evaluate(() => new Promise((resolve, reject) => {
-      const timerEl = document.getElementById('game-timer');
-      const qEl = document.getElementById('question-text');
-      const resEl = document.getElementById('screen-results');
-      let antwortZeit = null, frageWechselVorEnde = 0, fertig = false;
-      // Die grüne Lösung (#44) ersetzt den Aufgabentext auch; nur eine neue Frage zählt.
-      const qObs = new MutationObserver(recs => {
-        if (antwortZeit != null && !qEl.classList.contains('loesung')) frageWechselVorEnde += recs.length;
-      });
-      qObs.observe(qEl, { childList: true, characterData: true, subtree: true });
-      const tObs = new MutationObserver(() => {
-        if (antwortZeit == null && timerEl.textContent.trim() === '1') {
-          antwortZeit = performance.now();
-          window.__t.antworte(false);
-        }
-      });
-      tObs.observe(timerEl, { childList: true, characterData: true, subtree: true });
-      const rObs = new MutationObserver(async () => {
-        if (fertig || !resEl.classList.contains('active')) return;
-        fertig = true;
-        qObs.disconnect(); tObs.disconnect(); rObs.disconnect();
-        const ende = Math.round(performance.now() - antwortZeit);
-        document.getElementById('results-again-btn').click();
-        const start = { frage: qEl.textContent, screen: window.__t.aktiverScreen() };
-        const beob = await window.__t.beobachte(1600);
-        resolve({ ende, frageWechselVorEnde, start, beob });
-      });
-      rObs.observe(resEl, { attributes: true, attributeFilter: ['class'] });
-      game.timeLeft = 2;
-      setTimeout(() => reject(new Error('Blitz endete nicht')), 6000);
-    }));
+    // Uhr anhalten und sekundenweise bis zur Anzeige „1“ laufen lassen. Dann falsch antworten
+    // (1500 ms Rückmeldung im Blitz, die Lösung steht grün in der Aufgabenkarte, #44); der nächste
+    // Takt (höchstens 1000 ms später) beendet die Runde, während die Rückmeldephase noch läuft.
+    await uhrAnhalten(page);
+    for (let i = 0; (await page.locator('#game-timer').textContent()).trim() !== '1'; i++) {
+      expect(i, 'Blitz-Anzeige erreicht „1“').toBeLessThan(60);
+      await page.clock.runFor(1000);
+    }
+    expect(await page.evaluate(() => [game.active, game.answered, game.qCount])).toEqual([true, false, 0]);
+    await page.evaluate(() => window.__t.antworte(false));
+    await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+    const gewertet = await page.evaluate(() => game.qCount);
+    const ende = await uhrBis(page, () => document.getElementById('screen-results').classList.contains('active'),
+      { schrittMs: 100, maxMs: 1000 });
+    // Vorbedingung: die Zeit lief ab, bevor die Rückmeldephase vorbei war (keine neue Aufgabe dazwischen).
+    expect(ende, 'Zeitende noch in der Rückmeldephase').toBeLessThan(1500);
+    expect(await page.evaluate(() => game.qCount), 'keine neue Aufgabe vor dem Ende').toBe(gewertet);
 
-    // Vorbedingung: die Zeit lief ab, bevor die Rückmeldephase vorbei war.
-    expect(r.frageWechselVorEnde, 'Vorbedingung: Zeitende noch in der Rückmeldephase').toBe(0);
-    expect(r.ende).toBeLessThan(1500);
-    expect(r.start.screen).toBe('screen-game');
-    erwarteStabileFrage(r.beob, r.start);
+    // Sofort „Nochmal“: die erste Frage der neuen Runde bleibt stehen, auch wenn die Uhr über die
+    // Rückmeldezeit der alten Runde hinaus läuft.
+    await page.click('#results-again-btn');
+    const start = await page.evaluate(() => ({ frage: document.getElementById('question-text').textContent, screen: window.__t.aktiverScreen() }));
+    expect(start.screen).toBe('screen-game');
+    const beob = await beobachteMitUhr(page, 1600);
+    erwarteStabileFrage(beob, start);
   });
 });
 
@@ -438,15 +423,15 @@ test.describe('T4 Regression ohne Aufgeben', () => {
 
 // ── T5 ───────────────────────────────────────────────────────────────────────
 
-// Startet einen Mehrspieler-Blitz über die Oberfläche, setzt die Zeit herab und wartet auf den
-// Ergebnis-Bildschirm.
+// Startet einen Mehrspieler-Blitz über die Oberfläche, beantwortet eine Aufgabe und lässt die Minute über
+// die Uhr der Seite ablaufen (uhrVorLaden nötig). Danach steht die Uhr auf dem Ergebnis-Bildschirm still.
 async function spieleMpBlitzZuEnde(page) {
   await page.evaluate(() => window.__t.starte('blitz'));
   await warteAufOffeneFrage(page, 0);
   await page.evaluate(() => { window.__t.antworte(true); });
   await warteAufOffeneFrage(page, 1);
-  await page.evaluate(() => { game.timeLeft = 1; });
-  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+  await blitzMinuteAblaufen(page);
+  await expect(page.locator('#screen-results')).toHaveClass(/active/);
 }
 
 // Klickt „Nochmal“, prüft, dass die neue Runde läuft.
@@ -459,6 +444,36 @@ async function nochmal(page) {
   await warteAufOffeneFrage(page, 0);
 }
 
+// T5/T5b mit der Uhr der Seite: page.clock vor dem ersten Laden installieren (uhrVorLaden), nach dem
+// Start der neuen Runde anhalten. Die verspätete Rangliste (setTimeout 1500 ms nach dem Upload) und die
+// Beobachtung laufen dann nur mit runFor, unabhängig von der Last.
+async function uhrVorLaden(page) {
+  await page.clock.install();
+}
+// Zählt, wie oft die App ab dem ersten Ergebnis-Bildschirm einen Zeitgeber über 1500 ms plant
+// (verspätete Rangliste und Duell-Ergebnis). Vorher zählt nichts: während der Blitz-Minute plant auch
+// die Rückmeldung nach übersprungenen Aufgaben 1500 ms. Der MutationObserver meldet den
+// Ergebnis-Bildschirm noch in endGame (Mikroaufgabe), also vor jeder Antwort des Servers.
+// So ist belegt, dass die verspätete Anzeige wirklich geplant ist, bevor die Uhr vorläuft.
+async function zaehleSpaeteAnzeigen(page) {
+  await page.evaluate(() => {
+    window.__spaet = 0;
+    let zaehlen = false;
+    const res = document.getElementById('screen-results');
+    new MutationObserver(() => { if (res.classList.contains('active')) zaehlen = true; })
+      .observe(res, { attributes: true, attributeFilter: ['class'] });
+    const st = window.setTimeout;
+    window.setTimeout = function (fn, ms, ...rest) { if (zaehlen && ms === 1500) window.__spaet++; return st.call(this, fn, ms, ...rest); };
+  });
+}
+const spaeteAnzeigen = (page) => page.evaluate(() => window.__spaet);
+// beobachte(ms) im Seitenkontext starten und die angehaltene Uhr genau ms vorlaufen lassen.
+async function beobachteMitUhr(page, ms) {
+  await page.evaluate((m) => { window.__beobP = window.__t.beobachte(m); }, ms);
+  await page.clock.runFor(ms);
+  return page.evaluate(() => window.__beobP);
+}
+
 function erwarteKeineRangliste(beob, erwarteterScreen, wann) {
   const fremd = beob.proben.filter(p => p.screen !== erwarteterScreen);
   expect(fremd[0] || null, `${wann}: nur ${erwarteterScreen} sichtbar`).toBeNull();
@@ -466,55 +481,69 @@ function erwarteKeineRangliste(beob, erwarteterScreen, wann) {
 
 test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
   test('bleibt das Kind auf dem Ergebnis-Bildschirm, erscheint die Rangliste (Regression)', async ({ page }) => {
+    await uhrVorLaden(page);
     await ladeMehrspieler(page);
     await spieleMpBlitzZuEnde(page);
+    await page.clock.resume();
     await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 5000 });
     await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Rangliste/);
   });
 
   test('„Nochmal“ vor der Rangliste: sie erscheint weder während noch nach der neuen Runde', async ({ page }) => {
+    await uhrVorLaden(page);
     await ladeMehrspieler(page);
-    await spieleMpBlitzZuEnde(page);
+    await zaehleSpaeteAnzeigen(page);
+    await spieleMpBlitzZuEnde(page); // Uhr steht ab dem Ergebnis-Bildschirm still
+    // Upload ist zurück, die alte Rangliste ist geplant, kann aber bei angehaltener Uhr nicht erscheinen
+    await expect.poll(() => spaeteAnzeigen(page)).toBe(1);
+    await expect(page.locator('#screen-results')).toHaveClass(/active/);
     await nochmal(page);
-    const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
+    const waehrend = await beobachteMitUhr(page, 3000);
     erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
     // Neue Runde per Aufgeben beenden (die eigene Rangliste einer zu Ende gespielten Runde
     // wäre erlaubt), danach darf die alte Rangliste auch auf dem Startbildschirm nicht kommen.
     await page.evaluate(() => window.__t.gibAuf());
-    const danach = await page.evaluate(() => window.__t.beobachte(2500));
+    const danach = await beobachteMitUhr(page, 2500);
     erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
 
   test('Score-Upload kommt erst nach dem Start der neuen Runde zurück: keine alte Rangliste', async ({ page }) => {
     let freigeben;
     api.scoresGate = new Promise(r => { freigeben = r; });
+    await uhrVorLaden(page);
     await ladeMehrspieler(page);
-    await spieleMpBlitzZuEnde(page);
+    await zaehleSpaeteAnzeigen(page);
+    await spieleMpBlitzZuEnde(page); // Uhr steht ab dem Ergebnis-Bildschirm still
     await nochmal(page);
     expect(api.calls.filter(c => c === 'POST /api/blitz-runden').length, 'Upload wurde gesendet').toBe(1);
+    expect(await spaeteAnzeigen(page)).toBe(0);
     freigeben();
-    const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
+    // Der Upload ist zurück und die App hat die alte Rangliste geplant; erst dann läuft die Uhr.
+    await expect.poll(() => spaeteAnzeigen(page)).toBe(1);
+    const waehrend = await beobachteMitUhr(page, 3000);
     erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
     await page.evaluate(() => window.__t.gibAuf());
-    const danach = await page.evaluate(() => window.__t.beobachte(2500));
+    const danach = await beobachteMitUhr(page, 2500);
     erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
 
   // Angenommene Herausforderung, gestartet über mpAcceptChallenge (wie der Knopf „Annehmen & spielen“).
   async function spieleDuellZuEnde(page) {
     await page.evaluate(() => mpAcceptChallenge('c1', 4242,
-      new Date().toISOString().split('T')[0], 5, { alleReihen: true, reihen: [], rechenart: 'mult' }));
+      heuteUTC(), 5, { alleReihen: true, reihen: [], rechenart: 'mult' }));
     await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
     await warteAufOffeneFrage(page, 0);
     await page.evaluate(() => { window.__t.antworte(true); });
     await warteAufOffeneFrage(page, 1);
-    await page.evaluate(() => { game.timeLeft = 1; });
-    await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+    await blitzMinuteAblaufen(page); // Uhr steht danach still
+    await expect(page.locator('#screen-results')).toHaveClass(/active/);
   }
 
   test('Duell: bleibt das Kind auf dem Ergebnis-Bildschirm, erscheint das Duell-Ergebnis (Regression)', async ({ page }) => {
+    await uhrVorLaden(page);
     await ladeMehrspieler(page);
     await spieleDuellZuEnde(page);
+    await page.clock.resume();
     await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 5000 });
     await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Ergebnis der Herausforderung/);
   });
@@ -522,15 +551,21 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
   test('Duell: Server-Antwort kommt erst nach dem Start der neuen Runde: kein Duell-Ergebnis', async ({ page }) => {
     let freigeben;
     api.respondGate = new Promise(r => { freigeben = r; });
+    await uhrVorLaden(page);
     await ladeMehrspieler(page);
+    await zaehleSpaeteAnzeigen(page);
     await spieleDuellZuEnde(page);
     await nochmal(page);
     expect(api.calls.some(c => /\/api\/challenges\/c1\/respond$/.test(c)), 'Antwort wurde gesendet').toBe(true);
+    const vorher = await spaeteAnzeigen(page);
+    expect(vorher).toBe(0); // Duell-Antwort steht noch aus, nichts geplant
     freigeben();
-    const waehrend = await page.evaluate(() => window.__t.beobachte(3000));
+    // Die Duell-Antwort ist da und das Duell-Ergebnis geplant; erst dann läuft die Uhr.
+    await expect.poll(() => spaeteAnzeigen(page)).toBe(vorher + 1);
+    const waehrend = await beobachteMitUhr(page, 3000);
     erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
     await page.evaluate(() => window.__t.gibAuf());
-    const danach = await page.evaluate(() => window.__t.beobachte(2500));
+    const danach = await beobachteMitUhr(page, 2500);
     erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
 });
@@ -541,14 +576,18 @@ test.describe('T5b Rangliste nach aufgegebener neuer Runde', () => {
   test('Score-Upload kommt erst zurück, wenn die neue Runde schon aufgegeben ist: keine alte Rangliste', async ({ page }) => {
     let freigeben;
     api.scoresGate = new Promise(r => { freigeben = r; });
+    await uhrVorLaden(page);
     await ladeMehrspieler(page);
-    await spieleMpBlitzZuEnde(page);
+    await zaehleSpaeteAnzeigen(page);
+    await spieleMpBlitzZuEnde(page); // Uhr steht ab dem Ergebnis-Bildschirm still
     await nochmal(page);
     expect(api.calls.filter(c => c === 'POST /api/blitz-runden').length, 'Upload wurde gesendet').toBe(1);
     await page.evaluate(() => window.__t.gibAuf());
     await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
+    expect(await spaeteAnzeigen(page)).toBe(0);
     freigeben();
-    const danach = await page.evaluate(() => window.__t.beobachte(3000));
+    await expect.poll(() => spaeteAnzeigen(page)).toBe(1);
+    const danach = await beobachteMitUhr(page, 3000);
     erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach Freigabe auf der Einmaleins-Seite');
   });
 });
@@ -568,18 +607,46 @@ function respondAufrufe(id) {
 // Nimmt ein eingehendes Duell an (wie der Knopf „Annehmen & spielen“) und wartet auf die erste Frage.
 async function nimmDuellAn(page, id) {
   await page.evaluate((cid) => mpAcceptChallenge(cid, 4242,
-    new Date().toISOString().split('T')[0], 5, { alleReihen: true, reihen: [], rechenart: 'mult' }), id);
+    heuteUTC(), 5, { alleReihen: true, reihen: [], rechenart: 'mult' }), id);
   await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
   await warteAufOffeneFrage(page, 0);
 }
 
-// Spielt die laufende Blitzrunde zu Ende: eine richtige Antwort, dann Zeit auf 1 s.
+// Spielt die laufende Blitzrunde zu Ende: eine richtige Antwort, dann läuft die Minute über die Uhr der
+// Seite ab (uhrVorLaden nötig). Danach läuft die Uhr wieder in Echtzeit weiter.
 async function spieleRundeZuEnde(page) {
   await warteAufOffeneFrage(page, 0);
   await page.evaluate(() => { window.__t.antworte(true); });
   await warteAufOffeneFrage(page, 1);
-  await page.evaluate(() => { game.timeLeft = 1; });
-  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 4000 });
+  await blitzMinuteAblaufen(page);
+  await expect(page.locator('#screen-results')).toHaveClass(/active/);
+  await page.clock.resume();
+}
+
+// Meldet, wann die App eine /respond-Antwort fertig verarbeitet hat: der eigene Eintrag kommt per
+// setTimeout erst nach den Mikroaufgaben, in denen die App die Antwort liest und ihr .then ausführt.
+async function respondFertigMelden(page) {
+  await page.evaluate(() => {
+    window.__respondFertig = [];
+    const f = window.fetch;
+    window.fetch = function (url) {
+      const p = f.apply(this, arguments);
+      const m = String(url).match(/\/api\/challenges\/([^/]+)\/respond$/);
+      if (!m) return p;
+      return p.then((res) => {
+        const lies = res.json.bind(res);
+        res.json = () => lies().then((v) => { setTimeout(() => window.__respondFertig.push(m[1]), 0); return v; });
+        return res;
+      });
+    };
+  });
+}
+const respondFertig = (page, id) => page.evaluate((cid) => window.__respondFertig.filter((x) => x === cid).length, id);
+
+// Ruft am Rundenende die Rangliste ab (1,5 s nach dem Upload). Ist sie abgefragt, sind alle Anfragen
+// dieses Rundenendes gestellt, auch ein etwaiges zweites /respond.
+async function warteAufRanglisteAb(page, ab) {
+  await expect.poll(() => api.calls.slice(ab).some((c) => c.startsWith('GET /api/leaderboard/')), { timeout: 5000 }).toBe(true);
 }
 
 test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
@@ -587,7 +654,9 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
     test(`T6a zweites Duell: Antwort für c2 wird gesendet (Freigabe c1 ${freigabe})`, async ({ page }) => {
       const [gate, freigeben] = sperre();
       api.respondGates.c1 = gate;
+      await uhrVorLaden(page);
       await ladeMehrspieler(page);
+      await respondFertigMelden(page);
       await nimmDuellAn(page, 'c1');
       await spieleRundeZuEnde(page);
       await expect.poll(() => respondAufrufe('c1'), { timeout: 3000 }).toBe(1);
@@ -595,15 +664,17 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       await nimmDuellAn(page, 'c2');
       if (freigabe === 'während Runde 2') {
         freigeben();
-        // Die alte Antwort kommt jetzt an, die Runde läuft weiter.
-        await page.evaluate(() => window.__t.beobachte(500));
+        // Die alte Antwort kommt jetzt an und ist verarbeitet, die Runde läuft weiter.
+        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
+        await expect(page.locator('#screen-game')).toHaveClass(/active/);
       }
       await spieleRundeZuEnde(page);
       await expect.poll(() => respondAufrufe('c2'), {
         timeout: 4000, message: 'Antwort für das zweite Duell an /api/challenges/c2/respond',
       }).toBe(1);
       if (freigabe === 'nach Runde 2') freigeben();
-      await page.evaluate(() => window.__t.beobachte(1000));
+      await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
+      await expect.poll(() => respondFertig(page, 'c2')).toBe(1);
       expect(respondAufrufe('c1'), 'genau eine Antwort für c1').toBe(1);
       expect(respondAufrufe('c2'), 'genau eine Antwort für c2').toBe(1);
     });
@@ -613,7 +684,9 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
     test(`T6b „Nochmal“ nach dem Duell ist ein normaler Blitz (Freigabe c1 ${freigabe})`, async ({ page }) => {
       const [gate, freigeben] = sperre();
       api.respondGates.c1 = gate;
+      await uhrVorLaden(page);
       await ladeMehrspieler(page);
+      await respondFertigMelden(page);
       await nimmDuellAn(page, 'c1');
       await spieleRundeZuEnde(page);
       await expect.poll(() => respondAufrufe('c1'), { timeout: 3000 }).toBe(1);
@@ -621,14 +694,16 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       await nochmal(page);
       if (freigabe === 'während der neuen Runde') {
         freigeben();
-        await page.evaluate(() => window.__t.beobachte(500));
+        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
+        await expect(page.locator('#screen-game')).toHaveClass(/active/);
       }
+      const ab = api.calls.length;
       await spieleRundeZuEnde(page);
-      // Zeit für einen etwaigen zweiten /respond-Aufruf am Rundenende.
-      await page.evaluate(() => window.__t.beobachte(2000));
+      // Ein etwaiges zweites /respond käme mit dem Rundenende, also vor dem Abruf der Rangliste.
+      await warteAufRanglisteAb(page, ab);
       if (freigabe === 'nach dem Ende der neuen Runde') {
         freigeben();
-        await page.evaluate(() => window.__t.beobachte(1000));
+        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
       }
       const alleRespond = api.calls.filter(c => /\/respond$/.test(c));
       expect(alleRespond, 'über den ganzen Test genau ein /respond, und zwar für c1')

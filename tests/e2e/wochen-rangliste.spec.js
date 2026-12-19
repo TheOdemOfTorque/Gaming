@@ -103,15 +103,58 @@ test('Reiter je Bereich: Klasse 5 sieht alle sieben, ein Tipp lädt die Liste de
     ['Einmaleins', 'Plus', 'Minus', 'Quadratzahlen', 'Dezimalzahlen', 'Brüche', 'Dezimalbrüche']);
   await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
+  // Der Abruf folgt dem Tipp asynchron: warten, bis die Minus-Liste angefragt ist.
+  await expect.poll(() => param(rangliste().at(-1), 'bereich')).toBe('minus');
+});
+
+test('Reiter je Bereich: Klasse 1 öffnet die Rangliste im Reiter Plus und sieht genau Plus und Minus', async ({ page }) => {
+  // Klasse 1 hat kein Einmaleins (Klassenkonzept): auch der Knopf „Rangliste anzeigen“ der Gruppe
+  // darf keinen Einmaleins-Reiter und kein „Jemanden herausfordern“ zeigen.
+  await eingeloggt(page, 1);
+  await page.click('#mp-home-card');
+  await expect(page.locator('#mp-group-actions')).toBeVisible();
+  await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
+  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
+  await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Plus', 'Minus']);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
+  await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
+  await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('plus');
+});
+
+// Gegenprobe zum Fix für Klasse 1: ein gemerkter, gültiger Bereich bleibt beim Öffnen über den Knopf erhalten.
+async function ranglisteUeberKnopf(page) {
+  // Von der Startseite über die Mehrspieler-Karte; auf der Gruppen-Seite steht der Knopf schon da.
+  if (!(await page.locator('#mp-group-actions').isVisible())) await page.click('#mp-home-card');
+  await expect(page.locator('#mp-group-actions')).toBeVisible();
+  await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
+  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
+}
+
+test('Klasse 5: zuletzt gewählter Reiter Minus bleibt beim erneuten Öffnen über den Knopf aktiv', async ({ page }) => {
+  await eingeloggt(page, 5);
+  await ranglisteUeberKnopf(page);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
+  await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
+  await page.click('#screen-mp-leaderboard .zurueck-oben'); // „← Gruppe“
+  await expect(page.locator('#screen-mp-join')).toHaveClass(/active/);
+  const ab = rangliste().length;
+  await ranglisteUeberKnopf(page);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
+  await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
+  await expect.poll(() => rangliste().length).toBeGreaterThan(ab);
   expect(param(rangliste().at(-1), 'bereich')).toBe('minus');
 });
 
-test('Reiter je Bereich: Klasse 1 sieht keine Klasse-5-Themen', async ({ page }) => {
+test('Klasse 1 mit Zusatz Einmaleins: die Rangliste öffnet im Reiter Einmaleins', async ({ page }) => {
   await eingeloggt(page, 1);
-  await page.evaluate(() => mpShowLeaderboard(null));
-  const namen = await page.locator('#mp-rangliste-bereiche button').allTextContents();
-  expect(namen).toEqual(expect.arrayContaining(['Plus', 'Minus']));
-  expect(namen).not.toContain('Quadratzahlen');
+  await page.evaluate(() => { state.profil = Object.assign({}, state.profil, { zusatz: ['einmaleins'] }); saveState(); });
+  await page.reload();
+  await expect(page.locator('#screen-home')).toBeVisible();
+  await ranglisteUeberKnopf(page);
+  await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Einmaleins', 'Plus', 'Minus']);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
+  await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('einmaleins');
 });
 
 test('Spalten: richtige Aufgaben zuerst, dann Punkte', async ({ page }) => {
@@ -155,8 +198,12 @@ test('offline gespielt: Runde wartet und wird später an /api/blitz-runden gesch
   await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.length), { timeout: 10000 }).toBe(1);
   expect(await page.evaluate(() => state.mp.pendingUploads[0])).toMatchObject({ type: 'blitz-runden', payload: { bereich: 'minus', offlinePlayed: true } });
   await context.setOffline(false);
-  await page.evaluate(() => mpSyncPending());
-  expect(api.posts.map(p => p.bereich)).toEqual(['minus']);
+  // Wieder online: beim nächsten Öffnen der App schickt sie die wartende Runde ab.
+  expect(api.posts).toEqual([]);
+  await page.reload();
+  await expect.poll(() => api.posts.map(p => p.bereich)).toEqual(['minus']);
+  expect(api.posts[0]).toMatchObject({ offlinePlayed: true });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp.pendingUploads)).toEqual([]);
 });
 
 test('„Jemanden herausfordern“ nur im Reiter Einmaleins', async ({ page }) => {

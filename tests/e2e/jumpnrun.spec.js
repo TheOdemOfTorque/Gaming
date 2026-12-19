@@ -530,6 +530,7 @@ const sendTo = (page, m) => page.evaluate(msg => document.getElementById('f').co
 const INIT12 = { type: 'jnr:init', level: '1-2', jnr: { levels: { '1-1': { medals: 2, bestTimeMs: 1, bestFunken: 1 } } }, lernstand: { 7: 0.3, 9: 0.45 } };
 
 test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort dieselbe Reihe, nicht die Empfehlung', async ({ page }) => {
+  await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
   await harness(page);
   await page.goto('/jumpnrun-harness.html');
   const frame = page.frameLocator('#f');
@@ -538,8 +539,11 @@ test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort
   await sendTo(page, INIT12);
   await frame.locator('#rw-grid .rw[data-reihe="4"]').click();
   await expect(frame.locator('#ziel .z-reihe')).toHaveText('4er-Reihe');
-  // rund eine Sekunde Spielzeit: so ist klar zu sehen, dass „Nochmal“ einen neuen Lauf startet (t < 30)
-  await expect.poll(async () => (await fs()).t).toBeGreaterThan(60);
+  // Uhr anhalten, dann rund 1,5 s Spielzeit: so ist klar zu sehen, dass „Nochmal“ einen neuen Lauf startet.
+  await uhrAnhalten(page);
+  await page.clock.runFor(1500);
+  const tVorher = (await fs()).t;
+  expect(tVorher).toBeGreaterThan(60);
   await frame.locator('#btn-pause').click();
   await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
   await frame.getByRole('button', { name: 'Nochmal' }).click();
@@ -548,7 +552,8 @@ test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort
   await expect(frame.locator('#ziel .z-reihe')).toHaveText('4er-Reihe');
   const s = await fs();
   expect(s).toMatchObject({ mode: 'play', reihe: 4, funken: 0 });
-  expect(s.t).toBeLessThan(30); // neuer Lauf
+  // Neuer Lauf: bei angehaltener Uhr ist seit „Nochmal“ kein Bild gelaufen, die Spielzeit steht auf 0.
+  expect(s.t).toBe(0);
 });
 
 // Lumo direkt vor den Leuchtturm setzen (im Harness-iframe)

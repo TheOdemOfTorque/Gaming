@@ -13,8 +13,10 @@ test('Ohne eigene Wahl zeigt die App im Testlauf das Tag-Design, auch nachts', a
 });
 
 test('Eine eigene Wahl des Kindes gilt auch im Testlauf', async ({ page }) => {
+  // Eine Wahl, die sich vom Test-Design unterscheidet, sonst könnte der Test nichts unterscheiden.
+  const wahl = ERWARTET === 'dino' ? 'nacht' : 'dino';
   await page.goto('/1x1-trainer/');
-  await page.evaluate(() => { state.settings.hintergrund = 'dino'; saveState(); });
+  await page.evaluate((w) => { state.settings.hintergrund = w; saveState(); }, wahl);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-thema', 'dino');
+  await expect(page.locator('html')).toHaveAttribute('data-thema', wahl);
 });

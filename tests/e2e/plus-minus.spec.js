@@ -44,21 +44,36 @@ test('Klasse 1: Pakete P1 bis P4 vorausgewählt, P5 unter „Mehr Aufgaben“', 
 
 test('Plus-Training durchspielen: Ergebnis, XP, Tage-Serie, Statistik', async ({ page }) => {
   await pmTraining(page, 'plus');
+  const xpVorher = await page.evaluate(() => state.xp);
   await page.locator('#pm-start').click();
   await expect(page.locator('#screen-game')).toBeVisible();
   await expect(page.locator('#spiel-kopf')).toContainText('Plus');
-  for (let i = 0; i < 10; i++) await antworte(page, true);
+  // Die angezeigten Aufgaben mitschreiben: „3 + 4 = ?“ hat den Schlüssel 3+4, „3 + _ = 7“ den Schlüssel 3+_=7.
+  const erwartet = {};
+  for (let i = 0; i < 10; i++) {
+    await warteAufFrage(page);
+    const text = (await page.locator('#question-text').textContent()).trim();
+    expect(text, 'angezeigte Plus-Aufgabe').toMatch(/^\d+ \+ (\d+ = \?|[_□] = \d+)$/);
+    const key = text.replace(/ /g, '').replace(/=\?$/, '').replace('□', '_');
+    erwartet[key] = (erwartet[key] || 0) + 1;
+    await antworte(page, true);
+  }
   await expect(page.locator('#screen-results')).toBeVisible();
   await expect(page.locator('#res-correct')).toHaveText('10');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')));
-  expect(s.xp).toBeGreaterThan(0);
+  // Gutgeschrieben ist genau, was das Ergebnis anzeigt, und es ist mehr als nichts.
+  expect(s.xp).toBeGreaterThan(xpVorher);
+  await expect(page.locator('#xp-gained')).toHaveText(`+${s.xp - xpVorher} XP`);
   expect(s.streak).toBe(1);
-  expect(Object.keys(s.pm.plus.stats).length).toBeGreaterThan(0);
+  // Statistik genau für die gezeigten Aufgaben (frischer Stand), alle richtig beantwortet
+  const stats = Object.fromEntries(Object.entries(s.pm.plus.stats).map(([k, v]) => [k, v.correct]));
+  expect(stats).toEqual(erwartet);
+  expect(Object.values(s.pm.plus.stats).every((v) => v.wrong === 0)).toBe(true);
   expect(s.questionStats).toEqual({});
   expect(s.pm.plus.pakete).toEqual(['P1', 'P2', 'P3', 'P4']);
 });
 
-test('Auswahl merkt sich die Pakete', async ({ page }) => {
+test('Auswahl gilt für die Runde und ist nach dem Neuladen wieder gewählt', async ({ page }) => {
   await pmTraining(page, 'plus');
   await page.locator('#pm-modal .paket-btn[data-paket="P1"]').click();
   await page.locator('#pm-modal .paket-btn[data-paket="P2"]').click();
@@ -67,6 +82,12 @@ test('Auswahl merkt sich die Pakete', async ({ page }) => {
   await warteAufFrage(page);
   const pakete = await page.evaluate(() => game.sequence.map((q) => q.paket));
   expect(new Set(pakete)).toEqual(new Set(['P4']));
+  await page.locator('#runde-beenden-btn').click();
+  await page.reload();
+  await expect(page.locator('#screen-home')).toBeVisible();
+  await pmTraining(page, 'plus');
+  const gewaehlt = await page.locator('#pm-modal .paket-btn.selected').evaluateAll((b) => b.map((x) => x.dataset.paket));
+  expect(gewaehlt).toEqual(['P4']);
 });
 
 test('ohne Paket ist Start gesperrt', async ({ page }) => {

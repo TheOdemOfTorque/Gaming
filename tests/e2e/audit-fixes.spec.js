@@ -4,12 +4,16 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
+const { blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
+
 
 const HOST = 'https://1x1-api.marco-moebus.workers.dev';
 const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
   headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
 test.beforeEach(async ({ page }) => {
+  // Uhr der Seite vor dem ersten Laden; sie läuft in Echtzeit, bis ein Test sie anhält (Blitz-Minute).
+  await page.clock.install();
   await page.route('**/api/**', route => route.fulfill({
     status: 501, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: '{"error":"nicht gemockt"}',
@@ -53,11 +57,21 @@ test('1: Challenge-Ergebnis hat so viele Spalten wie Überschriften, Punkte steh
 
 // ── 2. Blitz-Ergebnis: Rekord der gespielten Rechenart, „Neuer Rekord“ ───────────
 
+// Blitz über die Oberfläche: Rechenart im Dialog wählen, starten, `richtig` Aufgaben richtig antippen,
+// dann die Minute über die Uhr der Seite ablaufen lassen.
 async function blitzMitErgebnis(page, rechenart, richtig) {
-  await page.evaluate((r) => { state.blitzConfig.rechenart = r; saveState(); startGame('blitz'); }, rechenart);
-  await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
-  await page.evaluate((n) => { game.correct = n; endGame('timeout'); }, richtig);
-  await expect(page.locator('#screen-results')).toHaveClass(/active/);
+  await page.evaluate(() => { state.blitzConfig.verdecken = 0; saveState(); });
+  await zuModus(page, 'blitz');
+  await page.click(`#blitz-rechenart-toggle .rechenart-btn[data-r="${rechenart}"]`);
+  await page.click('#blitz-start-btn');
+  for (let i = 0; i < richtig; i++) {
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.click('#choice-' + idx);
+    await expect.poll(() => page.evaluate(() => game.correct)).toBe(i + 1);
+  }
+  expect(await page.evaluate(() => game.rechenart)).toBe(rechenart);
+  await blitzMinuteAblaufen(page);
 }
 
 test('2: Nach einem ÷-Blitz steht der ÷-Rekord im Ergebnis, nicht der ×-Rekord', async ({ page }) => {
@@ -128,25 +142,32 @@ test('4: Tippen außerhalb schließt den Antwortart-Dialog wie die anderen Dialo
 });
 
 test('4: Abbrechen bei einer angenommenen Challenge hinterlässt keinen Challenge-Zustand', async ({ page }) => {
-  // So wie mpAcceptChallenge/startBlitz es vorbereiten: Challenge-Kennung, Duell-Einstellungen, fester Zufall.
+  // Eingehende Herausforderung mit eigenen Einstellungen (÷) und festem Seed, angenommen über den Knopf im Posteingang.
+  await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [
+    { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 4242, seed_date: '2026-12-01',
+      reihen_config: { alleReihen: true, reihen: [], rechenart: 'div' } },
+  ] }));
+  await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [] }));
   await page.evaluate(() => {
     state.settings.inputMode = 'both';
-    state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [],
-                 _activeChallengeId: 'c1', _activeChallengeTheirScore: 90 };
+    state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [] };
     saveState();
-    _challengeConfig = { alleReihen: true, reihen: [], rechenart: 'div' };
-    initSeededRNG(4242);
-    startGame('blitz');
+    showScreen('mp-challenge-inbox'); mpShowChallengeInbox();
   });
+  await page.locator('#challenge-inbox-list button', { hasText: 'Annehmen' }).click();
   await expect(page.locator('#input-type-modal')).toHaveClass(/active/);
+  // Vorbedingung: die Challenge ist wirklich angenommen
+  expect(await page.evaluate(() => ({ challenge: state.mp._activeChallengeId, config: _challengeConfig && _challengeConfig.rechenart })))
+    .toEqual({ challenge: 'c1', config: 'div' });
   await page.click('#input-type-modal button:has-text("Abbrechen")');
   const rest = await page.evaluate(() => ({
     challenge: state.mp._activeChallengeId || null,
+    gespeichert: JSON.parse(localStorage.getItem('henry_einmaleins')).mp._activeChallengeId || null,
     config: _challengeConfig,
     // Nach resetRNG ist _rng wieder die Math.random-Funktion, nicht der feste Generator.
     zufallFrei: String(_rng).includes('Math.random'),
   }));
-  expect(rest).toEqual({ challenge: null, config: null, zufallFrei: true });
+  expect(rest).toEqual({ challenge: null, gespeichert: null, config: null, zufallFrei: true });
   await expect(page.locator('#screen-home')).toHaveClass(/active/);
   await expect(page.locator('#blitz-modal')).not.toHaveClass(/active/);
 });

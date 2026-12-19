@@ -2135,6 +2135,9 @@ const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
 async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
   showScreen('mp-leaderboard');
   if (bereich) _ranglisteBereich = bereich;
+  // Ohne gewählten Bereich (Knopf „Rangliste anzeigen“): einen Bereich der eigenen Klasse zeigen.
+  // Klasse 1 hat kein Einmaleins und startet deshalb bei Plus.
+  else if (!ranglisteBereiche().includes(_ranglisteBereich)) _ranglisteBereich = ranglisteBereiche()[0] || 'einmaleins';
   document.getElementById('mp-leaderboard-title').textContent = '⚡ Rangliste dieser Woche';
   zeigeRanglisteReiter();
   // Herausforderungen gibt es nur im Einmaleins-Blitz.
