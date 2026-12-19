@@ -130,9 +130,11 @@ describe('Rechenwicht (w): Laufstrecke auf flachem Boden', () => {
   });
 
   test('Dornen: die Kachel davor und dahinter gehoert nicht zur Strecke (Landestelle bleibt frei)', () => {
-    const L = parseLevel(withRow('S.........w..^.....G'));
+    // Kristall direkt hinter den Dornen: eine Landestelle, die außerhalb der Strecke liegen muss
+    const L = parseLevel(withRow('S.........w..^o....G'));
     expect(L.enemies[0]).toMatchObject({ von: 4, bis: 11 });
     const landing = L.crystalSlots.filter(s => s.landung);
+    expect(landing).toEqual([{ tx: 14, ty: 1, landung: true }]);
     landing.forEach(s => expect(s.tx < L.enemies[0].von || s.tx > L.enemies[0].bis).toBe(true));
   });
 

@@ -12,13 +12,24 @@
 
 const { computeStreakProtection } = require('../../1x1-trainer/logic.js');
 
-// Helper: Tagesabstand-strings
+// Fester Bezugstag statt echter Uhr: Donnerstag, 17.12.2026, 12:00 Uhr Ortszeit (Europe/Berlin,
+// gesetzt in tests/unit/helfer/zeitzone.js). Die feste Uhr gilt auch für den Zeitstempel der Rettung.
+const JETZT = new Date(2026, 11, 17, 12, 0);
+beforeEach(() => jest.useFakeTimers({ now: JETZT }));
+afterEach(() => jest.useRealTimers());
+
+// Helper: Tagesabstand-strings relativ zum festen Bezugstag
 function daysAgo(n) {
-  const d = new Date();
+  const d = new Date(JETZT);
   d.setDate(d.getDate() - n);
   return d.toDateString();
 }
-const TODAY = new Date().toDateString();
+const TODAY = JETZT.toDateString();
+test('fester Bezugstag: TODAY und daysAgo sind die erwarteten Kalendertage', () => {
+  expect(TODAY).toBe('Thu Dec 17 2026');
+  expect(daysAgo(1)).toBe('Wed Dec 16 2026');
+  expect(daysAgo(4)).toBe('Sun Dec 13 2026');
+});
 
 function makeState(over = {}) {
   return {
@@ -97,7 +108,7 @@ describe('computeStreakProtection — Lücke mit Diamanten = Auto-Spend', () => 
     const s = makeState({ streak: 7, diamonds: 2, lastPlayDate: daysAgo(2),
                           streakFreezeUsedDate: null, streakFreezeTotal: 4 });
     const r = computeStreakProtection(s, TODAY);
-    expect(r.state.streakFreezeUsedDate).not.toBeNull();
+    expect(r.state.streakFreezeUsedDate).toBe('2026-12-17T11:00:00.000Z'); // feste Uhr, 12:00 Ortszeit
     expect(r.state.streakFreezeTotal).toBe(5);
   });
 

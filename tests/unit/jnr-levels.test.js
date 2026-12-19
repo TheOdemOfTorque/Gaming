@@ -359,6 +359,7 @@ describe('Struktur-Messung (scripts/jnr-messen.js struktur)', () => {
 
   test('Geometrie-Verstoesse werden gezaehlt (handgebautes Level mit zu breiter Luecke)', () => {
     const L = parseLevel(['S..............G', '###.........####']);
-    expect(MESSEN.strukturWert({ gegner: [], versuch: 0 }, L).verstoesse).toBeGreaterThan(0);
+    // genau eine Lücke (9 Kacheln), und die ist zu breit: genau ein Verstoß
+    expect(MESSEN.strukturWert({ gegner: [], versuch: 0 }, L)).toMatchObject({ luecken: 1, verstoesse: 1 });
   });
 });
