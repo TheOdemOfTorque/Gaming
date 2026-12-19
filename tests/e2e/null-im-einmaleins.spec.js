@@ -34,13 +34,31 @@ for (const art of ['tap', 'type']) {
       if (q.b === 0) {
         gesehen = q;
         await expect(page.locator('#question-text')).toHaveText(q.display);
+        // Protokoll in der Seite: die grüne/rote Markierung steht nur 0,6 s, ein Abfragen von außen
+        // könnte sie unter Last verpassen. Mitgeschrieben wird jede Klassenänderung der Antwortknöpfe
+        // bzw. des Antwortfelds, so wie das Kind die Rückmeldung sieht.
+        await page.evaluate(() => {
+          window.__markiert = [];
+          const ziel = document.getElementById(game.inputType === 'type' ? 'type-answer-input' : 'choices-grid');
+          new MutationObserver((ms) => ms.forEach((m) => {
+            if (/\b(correct|wrong)\b/.test(m.target.className)) {
+              window.__markiert.push({ text: m.target.textContent.trim(), klasse: m.target.className });
+            }
+          })).observe(ziel, { attributes: true, attributeFilter: ['class'], subtree: true });
+        });
       }
       if (art === 'tap') await page.locator('.choice-btn', { hasText: new RegExp(`^${q.ans}$`) }).click();
       else await page.locator('#type-answer-input').pressSequentially(String(q.ans));
-      if (!gesehen) await expect.poll(() => page.evaluate(() => game.qCount), { timeout: 8000 }).toBeGreaterThan(q.nr);
+      if (!gesehen) await expect.poll(() => page.evaluate(() => game.qCount), { timeout: 8000 }).toBe(q.nr + 1);
     }
     expect(gesehen).not.toBeNull();
     expect(['7 × 0 = ?', '0 × 7 = ?']).toContain(gesehen.display);
+    // Sichtbar: genau eine Markierung, grün, beim angetippten Knopf „0“ bzw. im Antwortfeld.
+    await expect.poll(() => page.evaluate(() => window.__markiert.length)).toBe(1);
+    const [markierung] = await page.evaluate(() => window.__markiert);
+    expect(markierung.klasse).toMatch(/\bcorrect\b/);
+    expect(markierung.klasse).not.toMatch(/\bwrong\b/);
+    if (art === 'tap') expect(markierung.text).toBe('0');
     await expect.poll(() => page.evaluate(() => state.questionStats[7] && state.questionStats[7][0] && state.questionStats[7][0].correct)).toBe(1);
   });
 }

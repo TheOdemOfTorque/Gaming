@@ -106,12 +106,16 @@ test('Plus-Blitz: übersprungen wird auch in Plus und Minus', async ({ page }) =
   expect((await stand(page)).wrong).toBe(1);
 });
 
-test('Training ist nicht betroffen', async ({ page }) => {
-  await vorbereitet(page);
+test('Training ist nicht betroffen (auch länger als die größte Stufe, 10 s)', async ({ page }) => {
+  await vorbereitet(page); // überspringen nach 3 s, gilt nur im Blitz
+  await uhrAnhalten(page);
   await page.evaluate(() => startGame('training', [2]));
   await laeuft(page);
-  await page.waitForTimeout(3800);
-  expect((await stand(page)).wrong).toBe(0);
+  const q = (await stand(page)).q;
+  await page.clock.runFor(11000);
+  expect(await stand(page)).toMatchObject({ wrong: 0, correct: 0, q });
+  expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount, aktiv: game.active })))
+    .toEqual({ answered: false, qCount: 0, aktiv: true });
 });
 
 test('Einstellungen: „Blitz: Aufgabe überspringen“ mit Aus, 3, 5, 8, 10 s; Standard 5 s', async ({ page }) => {

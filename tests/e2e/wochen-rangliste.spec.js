@@ -61,7 +61,9 @@ test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmalei
   expect(api.calls.some(c => c.includes('/api/challenge/today'))).toBe(false);
   expect(api.calls.some(c => c.startsWith('POST /api/scores'))).toBe(false);
   expect(api.posts).toHaveLength(1);
-  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: new Date().toISOString().slice(0, 10),
+  // Datum nach der Uhr der Seite (der Server rechnet in UTC, daher toISOString), nicht nach der Uhr von Node.
+  const heuteUtcDerSeite = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: heuteUtcDerSeite,
     offlinePlayed: false, correctCount: 1 });
   const r = rangliste().at(-1);
   expect(param(r, 'zeitraum')).toBe('woche');

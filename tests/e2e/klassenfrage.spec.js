@@ -77,6 +77,9 @@ test.describe('Klassenfrage', () => {
       Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u) => window.__gesprochen.push(u.text), cancel: () => {} } });
       Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, writable: true, value: function (t) { this.text = t; } });
     });
+    // Feste Seitenzeit im Oktober: die Frage lautet dann immer gleich. Die Fassung für Juli und August
+    // („nach den Ferien“) prüft der Block „Klassenwahl im Juli“.
+    await page.clock.setFixedTime(new Date('2026-10-01T10:00:00'));
     await page.goto('/1x1-trainer/');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
@@ -84,10 +87,9 @@ test.describe('Klassenfrage', () => {
     await page.click('button:has-text("Los geht")');
     await page.locator('#screen-klasse .vorlesen-btn').click();
     await expect.poll(() => page.evaluate(() => window.__gesprochen.length)).toBe(1);
-    // Im Juli und August fragt die App nach der Klasse nach den Ferien; gelesen wird der sichtbare Titel.
-    const titel = await page.locator('#klasse-titel').textContent();
-    expect(['In welche Klasse gehst du?', 'In welche Klasse kommst du nach den Ferien?']).toContain(titel);
-    expect(await page.evaluate(() => window.__gesprochen)).toEqual([titel]);
+    // Gelesen wird genau der sichtbare Titel.
+    await expect(page.locator('#klasse-titel')).toHaveText('In welche Klasse gehst du?');
+    expect(await page.evaluate(() => window.__gesprochen)).toEqual(['In welche Klasse gehst du?']);
   });
 
   test('gespeicherter Stand mit Klasse: keine Frage', async ({ page }) => {
