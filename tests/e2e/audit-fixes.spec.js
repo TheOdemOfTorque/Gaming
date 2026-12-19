@@ -4,12 +4,31 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
+const { uhrAnhalten } = require('./helfer/uhr-schritte');
+
+// Blitz-Minute über die Uhr der Seite ablaufen lassen (page.clock vor dem ersten Laden installiert):
+// Uhr anhalten, dann sekundenweise vorspulen. Jeder Schritt löst genau einen Takt des Blitz-Timers aus,
+// die Runde endet also nach genau so vielen Schritten, wie Sekunden übrig waren.
+async function blitzMinuteAblaufen(page) {
+  await uhrAnhalten(page);
+  const rest = await page.evaluate(() => game.timeLeft);
+  expect(rest).toBeGreaterThan(0);
+  let schritte = 0;
+  while (!(await page.evaluate(() => document.getElementById('screen-results').classList.contains('active')))) {
+    expect(schritte, 'Blitz endet nach den übrigen Sekunden').toBeLessThan(rest);
+    await page.clock.fastForward(1000);
+    schritte++;
+  }
+  expect(schritte).toBe(rest);
+}
 
 const HOST = 'https://1x1-api.marco-moebus.workers.dev';
 const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
   headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
 test.beforeEach(async ({ page }) => {
+  // Uhr der Seite vor dem ersten Laden; sie läuft in Echtzeit, bis ein Test sie anhält (Blitz-Minute).
+  await page.clock.install();
   await page.route('**/api/**', route => route.fulfill({
     status: 501, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: '{"error":"nicht gemockt"}',
@@ -54,7 +73,7 @@ test('1: Challenge-Ergebnis hat so viele Spalten wie Überschriften, Punkte steh
 // ── 2. Blitz-Ergebnis: Rekord der gespielten Rechenart, „Neuer Rekord“ ───────────
 
 // Blitz über die Oberfläche: Rechenart im Dialog wählen, starten, `richtig` Aufgaben richtig antippen,
-// dann die letzte Sekunde über den echten Takt ablaufen lassen.
+// dann die Minute über die Uhr der Seite ablaufen lassen.
 async function blitzMitErgebnis(page, rechenart, richtig) {
   await page.evaluate(() => { state.blitzConfig.verdecken = 0; saveState(); });
   await zuModus(page, 'blitz');
@@ -67,8 +86,7 @@ async function blitzMitErgebnis(page, rechenart, richtig) {
     await expect.poll(() => page.evaluate(() => game.correct)).toBe(i + 1);
   }
   expect(await page.evaluate(() => game.rechenart)).toBe(rechenart);
-  await page.evaluate(() => { game.timeLeft = 1; });
-  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 5000 });
+  await blitzMinuteAblaufen(page);
 }
 
 test('2: Nach einem ÷-Blitz steht der ÷-Rekord im Ergebnis, nicht der ×-Rekord', async ({ page }) => {

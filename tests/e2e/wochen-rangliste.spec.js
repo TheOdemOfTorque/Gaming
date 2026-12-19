@@ -107,14 +107,18 @@ test('Reiter je Bereich: Klasse 5 sieht alle sieben, ein Tipp lädt die Liste de
   await expect.poll(() => param(rangliste().at(-1), 'bereich')).toBe('minus');
 });
 
-test('Reiter je Bereich: Klasse 1 sieht genau Plus und Minus, keine Klasse-5-Themen', async ({ page }) => {
+test('Reiter je Bereich: Klasse 1 öffnet die Rangliste im Reiter Plus und sieht genau Plus und Minus', async ({ page }) => {
+  // Klasse 1 hat kein Einmaleins (Klassenkonzept): auch der Knopf „Rangliste anzeigen“ der Gruppe
+  // darf keinen Einmaleins-Reiter und kein „Jemanden herausfordern“ zeigen.
   await eingeloggt(page, 1);
-  await page.evaluate(() => mpShowLeaderboard(null));
-  // Geöffnet wird die Rangliste im Reiter Einmaleins (Standard). Nach dem Tipp auf Plus zeigt die Leiste
-  // genau die Bereiche, die Klasse 1 hat.
-  await page.click('#mp-rangliste-bereiche button:has-text("Plus")');
-  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
+  await page.click('#mp-home-card');
+  await expect(page.locator('#mp-group-actions')).toBeVisible();
+  await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
+  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
   await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Plus', 'Minus']);
+  await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
+  await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
+  await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('plus');
 });
 
 test('Spalten: richtige Aufgaben zuerst, dann Punkte', async ({ page }) => {
