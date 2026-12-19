@@ -55,6 +55,12 @@ for (const art of ['tap', 'type']) {
     expect(['7 × 0 = ?', '0 × 7 = ?']).toContain(gesehen.display);
     // Sichtbar: genau eine Markierung, grün, beim angetippten Knopf „0“ bzw. im Antwortfeld.
     await expect.poll(() => page.evaluate(() => window.__markiert.length)).toBe(1);
+    // Die erste Markierung reicht dem Poll schon. Erst wenn die Rückmeldung vorbei ist (die nächste
+    // Aufgabe steht offen, oder die Runde ist zu Ende, falls die 0 die letzte Aufgabe war), darf
+    // keine zweite mehr dazukommen: deshalb danach noch einmal genau zählen.
+    await expect.poll(() => page.evaluate((nr) => (!game.answered && game.qCount === nr + 1) || !game.active, gesehen.nr),
+      { timeout: 8000 }).toBe(true);
+    expect(await page.evaluate(() => window.__markiert.length)).toBe(1);
     const [markierung] = await page.evaluate(() => window.__markiert);
     expect(markierung.klasse).toMatch(/\bcorrect\b/);
     expect(markierung.klasse).not.toMatch(/\bwrong\b/);

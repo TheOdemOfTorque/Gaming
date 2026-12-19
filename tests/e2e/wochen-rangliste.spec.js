@@ -5,6 +5,13 @@
 // Kein echter Netzverkehr: der Server ist gemockt.
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
+const { blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
+
+// Feste Uhr und Zeitzone für alle Tests der Datei: Mittwoch, 16.12.2026, 0:30 Uhr in Berlin. In UTC
+// ist es dann noch Dienstag, der 15.12. Die Runde muss mit dem UTC-Datum gemeldet werden (der Server
+// rechnet die Woche in UTC); eine App, die das lokale Datum meldet, fällt so auf.
+const JETZT = new Date('2026-12-16T00:30:00+01:00');
+test.use({ timezoneId: 'Europe/Berlin' });
 
 let api, unmocked;
 test.beforeEach(async ({ page }) => {
@@ -29,6 +36,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => { expect(unmocked, 'API-Aufrufe ohne Mock').toEqual([]); });
 
 async function eingeloggt(page, klasse = 5) {
+  await page.clock.install({ time: JETZT }); // vor dem ersten Laden, die Uhr läuft ab hier normal weiter
   await frischerStart(page, { klasse });
   await page.evaluate(() => {
     state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
@@ -38,8 +46,9 @@ async function eingeloggt(page, klasse = 5) {
   });
 }
 
-// Blitz bis zum Ende: eine richtige Antwort über den Knopf, dann läuft die Zeit ab. Endet erst,
-// wenn die Rangliste die Liste neu abgerufen hat (der Bildschirm erscheint vor dem Abruf).
+// Blitz bis zum Ende: eine richtige Antwort über den Knopf, dann läuft die Minute über die Uhr der
+// Seite ab (blitzMinuteAblaufen, endet auf dem Ergebnis-Bildschirm). Endet erst, wenn die Rangliste
+// die Liste neu abgerufen hat (der Bildschirm erscheint vor dem Abruf).
 async function blitzZuEnde(page) {
   const vorher = rangliste().length;
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
@@ -47,8 +56,11 @@ async function blitzZuEnde(page) {
   expect(knopf, 'richtige Antwort unter den Knöpfen').toBeGreaterThanOrEqual(0);
   await page.locator(`#choice-${knopf}`).click();
   await expect.poll(() => page.evaluate(() => game.correct)).toBe(1);
-  await page.evaluate(() => { game.timeLeft = 1; });
-  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 10000 });
+  await blitzMinuteAblaufen(page);
+  // Die Rangliste öffnet 1,5 s nach der Meldung über einen Zeitgeber der Seite. Die Meldung selbst
+  // antwortet in echter Zeit (Mock), deshalb die Uhr wieder in Echtzeit laufen lassen statt runFor.
+  await page.clock.resume();
+  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
   await expect.poll(() => rangliste().length).toBe(vorher + 1);
 }
 const rangliste = () => api.calls.filter(c => c.startsWith('GET /api/leaderboard/'));
@@ -61,9 +73,8 @@ test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmalei
   expect(api.calls.some(c => c.includes('/api/challenge/today'))).toBe(false);
   expect(api.calls.some(c => c.startsWith('POST /api/scores'))).toBe(false);
   expect(api.posts).toHaveLength(1);
-  // Datum nach der Uhr der Seite (der Server rechnet in UTC, daher toISOString), nicht nach der Uhr von Node.
-  const heuteUtcDerSeite = await page.evaluate(() => new Date().toISOString().slice(0, 10));
-  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: heuteUtcDerSeite,
+  // 16.12., 0:30 Uhr in Berlin (JETZT) plus eine Blitz-Minute: in UTC noch der 15.12.
+  expect(api.posts[0]).toMatchObject({ bereich: 'einmaleins', datum: '2026-12-15',
     offlinePlayed: false, correctCount: 1 });
   const r = rangliste().at(-1);
   expect(param(r, 'zeitraum')).toBe('woche');
@@ -118,7 +129,9 @@ test('Reiter je Bereich: Klasse 1 öffnet die Rangliste im Reiter Plus und sieht
   await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Plus', 'Minus']);
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
   await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
-  await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('plus');
+  // Genau ein Abruf (der Abruf folgt dem Öffnen asynchron), und zwar für Plus.
+  await expect.poll(() => rangliste().length).toBe(1);
+  expect(param(rangliste()[0], 'bereich')).toBe('plus');
 });
 
 // Gegenprobe zum Fix für Klasse 1: ein gemerkter, gültiger Bereich bleibt beim Öffnen über den Knopf erhalten.
@@ -142,7 +155,7 @@ test('Klasse 5: zuletzt gewählter Reiter Minus bleibt beim erneuten Öffnen üb
   await ranglisteUeberKnopf(page);
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
   await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
-  await expect.poll(() => rangliste().length).toBeGreaterThan(ab);
+  await expect.poll(() => rangliste().length).toBe(ab + 1);
   expect(param(rangliste().at(-1), 'bereich')).toBe('minus');
 });
 
@@ -154,7 +167,8 @@ test('Klasse 1 mit Zusatz Einmaleins: die Rangliste öffnet im Reiter Einmaleins
   await ranglisteUeberKnopf(page);
   await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Einmaleins', 'Plus', 'Minus']);
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
-  await expect.poll(() => param(rangliste().at(-1) || ' x', 'bereich')).toBe('einmaleins');
+  await expect.poll(() => rangliste().length).toBe(1);
+  expect(param(rangliste()[0], 'bereich')).toBe('einmaleins');
 });
 
 test('Spalten: richtige Aufgaben zuerst, dann Punkte', async ({ page }) => {
