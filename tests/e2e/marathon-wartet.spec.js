@@ -4,12 +4,15 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
+const { uhrAnhalten, uhrBis } = require('./helfer/uhr-schritte');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
     status: 501, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: '{"error":"nicht gemockt"}',
   }));
+  // Uhr der Seite vor dem ersten Laden (helfer/uhr-schritte.js); sie läuft normal, bis ein Test sie anhält.
+  await page.clock.install();
   await page.goto('/1x1-trainer/');
   await page.evaluate(() => { localStorage.removeItem('henry_einmaleins'); localStorage.removeItem('henry_marathon'); });
   await page.reload();
@@ -72,39 +75,46 @@ test('Marathon-Dialog ohne wartenden Lauf: kein Hinweis', async ({ page }) => {
   await expect(page.locator('#turnier-wartet')).toBeHidden();
 });
 
+const offeneFrage = () => !!(game.active && game.q && !game.answered);
+
 for (const weg of ['spaeter', 'beenden']) {
   test(`Neues Spiel direkt nach ${weg === 'spaeter' ? '„Später“' : '„Runde beenden“'} in der Rückmeldephase: die erste Aufgabe bleibt stehen`, async ({ page }) => {
     await zuModus(page, 'turnier');
     await page.click(LOS);
-    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
-    const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
-    // Falsch antworten (2 s Rückmeldung), sofort weg und gleich ein Training starten.
-    await page.evaluate((w) => {
-      selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans));
-      if (w === 'spaeter') { pauseMarathon(); spaeterMarathon(); } else { quitGame(); }
-      // Blitz: eine zweite nextQuestion zöge sicher eine andere Aufgabe (keine direkte Wiederholung).
-      startGame('blitz');
-    }, weg);
-    expect(idx).toBeGreaterThanOrEqual(0);
-    await expect.poll(() => page.evaluate(() => game.mode === 'blitz' && !!game.q)).toBe(true);
-    const erste = await page.evaluate(() => game.q.display);
-    await page.waitForTimeout(2600);
-    expect(await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }))).toEqual({ display: erste, qCount: 0 });
+    await expect.poll(() => page.evaluate(offeneFrage)).toBe(true);
+    // Uhr anhalten: die 2 s Rückmeldung nach der falschen Antwort laufen erst mit runFor ab, alle Klicks
+    // liegen also sicher in der Rückmeldephase.
+    await uhrAnhalten(page);
+    await page.click('#choice-' + await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans)));
+    expect(await page.evaluate(() => game.answered)).toBe(true);
+    if (weg === 'spaeter') { await page.click('#pause-btn'); await page.click('#spaeter-btn'); }
+    else await page.click('#runde-beenden-btn');
+    await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
+    // Gleich ein Blitz über die Karte. Blitz: eine zweite nextQuestion zöge sicher eine andere Aufgabe
+    // (keine direkte Wiederholung).
+    await zuModus(page, 'blitz');
+    await page.click('#blitz-start-btn');
+    await uhrBis(page, () => game.mode === 'blitz' && !!(game.active && game.q && !game.answered), { schrittMs: 50, maxMs: 1000 });
+    const erste = await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }));
+    expect(erste.qCount).toBe(0);
+    await page.clock.runFor(2600); // länger als die alte Rückmeldephase (2 s)
+    expect(await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }))).toEqual(erste);
   });
 }
 
 test('„Später“ in der Rückmeldephase und sofort „Weiterspielen“: keine Aufgabe wird übersprungen', async ({ page }) => {
   await zuModus(page, 'turnier');
   await page.click(LOS);
-  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
-  await page.evaluate(() => {
-    selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans)); // falsch: 2 s Rückmeldung
-    pauseMarathon(); spaeterMarathon();
-  });
+  await expect.poll(() => page.evaluate(offeneFrage)).toBe(true);
+  await uhrAnhalten(page);
+  await page.click('#choice-' + await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans))); // falsch: 2 s Rückmeldung
+  await page.click('#pause-btn');
+  await page.click('#spaeter-btn');
   await page.click('#marathon-weiter-btn');
-  await expect.poll(() => page.evaluate(() => game.active && !game.answered && !!game.q)).toBe(true);
+  await uhrBis(page, offeneFrage, { schrittMs: 50, maxMs: 3000 });
   const erste = await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }));
-  await page.waitForTimeout(2600);
+  expect(erste.qCount).toBe(1);
+  await page.clock.runFor(2600); // länger als die Rückmeldephase, deren Zeitgeber vor „Später“ lief
   expect(await page.evaluate(() => ({ display: game.q.display, qCount: game.qCount }))).toEqual(erste);
 });
 

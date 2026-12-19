@@ -4,12 +4,15 @@
  */
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
+const { uhrAnhalten, uhrBis } = require('./helfer/uhr-schritte');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
     status: 501, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: '{"error":"nicht gemockt"}',
   }));
+  // Uhr der Seite vor dem ersten Laden (helfer/uhr-schritte.js); sie läuft normal, bis ein Test sie anhält.
+  await page.clock.install();
   await page.goto('/1x1-trainer/');
   await page.evaluate(() => { localStorage.removeItem('henry_einmaleins'); localStorage.removeItem('henry_marathon'); });
   await page.reload();
@@ -74,11 +77,14 @@ test('Fortgesetzter Marathon: „Runde beenden“ gibt die Hälfte der XP aus de
   await starte(page, 'marathon');
   await richtig(page, 2);
   const runde = await page.evaluate(() => game.xpEarned);
+  // Zwei richtige im Marathon: Kombo 1 und 2, je computeAnswerXP (logic.js), zusammen 14 XP.
+  expect(runde).toBe(await page.evaluate(() => computeAnswerXP(1, 'turnier') + computeAnswerXP(2, 'turnier')));
+  expect(runde).toBe(14);
   await page.reload();
   const vorher = await page.evaluate(() => state.xp);
   await page.click('#weiter-btn');
   await page.click('#runde-beenden-btn');
-  expect(await page.evaluate(() => state.xp)).toBe(vorher + Math.floor(runde / 2));
+  expect(await page.evaluate(() => state.xp)).toBe(vorher + 7); // Hälfte von 14 aus dem ganzen Lauf
 });
 
 test('Marathon ohne richtige Antwort: Beenden gibt keine XP und keinen Hinweis', async ({ page }) => {
@@ -104,9 +110,12 @@ test('Letztes Leben verloren, dann sofort „Runde beenden“: volle XP und Erge
   await richtig(page, 3);
   const { vorher, runde } = await page.evaluate(() => ({ vorher: state.xp, runde: game.xpEarned }));
   await page.evaluate(() => { game.lives = 1; renderLives(); });
+  // Uhr anhalten: die 2 s bis zum Ergebnis laufen nicht ab, „Runde beenden“ liegt sicher davor.
+  await uhrAnhalten(page);
   const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
   await page.click('#choice-' + idx);
-  await page.click('#runde-beenden-btn'); // innerhalb der 2 s bis zum Ergebnis
+  await expect(page.locator('#screen-results')).not.toHaveClass(/active/);
+  await page.click('#runde-beenden-btn');
   await expect(page.locator('#screen-results')).toHaveClass(/active/);
   expect(await page.evaluate(() => state.xp)).toBe(vorher + runde);
 });
@@ -114,6 +123,8 @@ test('Letztes Leben verloren, dann sofort „Runde beenden“: volle XP und Erge
 test('Nach dem letzten Leben sofort „Nochmal spielen“: der neue Marathon läuft weiter', async ({ page }) => {
   await starte(page, 'marathon');
   await page.evaluate(() => { game.lives = 1; renderLives(); });
+  // Uhr anhalten: der alte Zeitgeber bis zum Ergebnis (2 s) läuft erst mit runFor unten.
+  await uhrAnhalten(page);
   const idx = await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans));
   await page.click('#choice-' + idx);
   await page.click('#runde-beenden-btn'); // Ergebnis sofort
@@ -121,8 +132,8 @@ test('Nach dem letzten Leben sofort „Nochmal spielen“: der neue Marathon lä
   await page.click('#results-again-btn');
   const start = page.locator(START.marathon);
   if (await start.isVisible()) await start.click();
-  await expect.poll(() => page.evaluate(() => game.mode === 'turnier' && game.active && game.lives === 3)).toBe(true);
-  await page.waitForTimeout(2600); // länger als der alte Timer bis zum Ergebnis
-  expect(await page.evaluate(() => game.active)).toBe(true);
+  await uhrBis(page, () => game.mode === 'turnier' && game.active && game.lives === 3, { schrittMs: 50, maxMs: 1000 });
+  await page.clock.runFor(2600); // länger als der alte Timer bis zum Ergebnis
+  expect(await page.evaluate(() => ({ aktiv: game.active, leben: game.lives }))).toEqual({ aktiv: true, leben: 3 });
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
 });

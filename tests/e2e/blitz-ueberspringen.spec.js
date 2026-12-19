@@ -7,13 +7,17 @@
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
+const { uhrAnhalten } = require('./helfer/uhr-schritte');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ status: 501, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: 'nicht gemockt' }) }));
 });
 
+// Die Uhr der Seite (page.clock) wird vor dem ersten Laden eingesetzt (helfer/uhr-schritte.js) und läuft
+// zunächst normal weiter; Tests mit genauen Zeitpunkten halten sie mit uhrAnhalten an.
 async function vorbereitet(page, { klasse = 5, ueberspringen = 3000, inputMode = 'tap' } = {}) {
+  await page.clock.install();
   await frischerStart(page, { klasse });
   await page.evaluate(([u, m]) => {
     state.blitzConfig.ueberspringen = u;
@@ -29,24 +33,23 @@ async function laeuft(page) {
 const stand = (page) => page.evaluate(() => ({ wrong: game.wrong, correct: game.correct, q: game.q && game.q.display, combo: game.combo }));
 
 test('ohne Antwort: nach der Zeit kommt die Lösung, es zählt als falsch, dann die nächste Aufgabe', async ({ page }) => {
-  await vorbereitet(page);
+  await vorbereitet(page); // überspringen nach 3 s
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
   const vorher = await stand(page);
-  await expect(page.locator('#question-text')).toHaveClass(/loesung/, { timeout: 4500 });
-  expect((await stand(page)).wrong).toBe(1);
-  await expect.poll(() => page.evaluate(() => game.answered), { timeout: 4000 }).toBe(false);
-  const danach = await stand(page);
-  expect(danach.wrong).toBe(1);
-  expect(await page.evaluate(() => game.qCount)).toBe(1);
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0, q: vorher.q });
+  await expect(page.locator('#question-text')).not.toHaveClass(/loesung/);
+  await page.clock.runFor(200); // 3,1 s: übersprungen, die Lösung steht
+  await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+  expect(await stand(page)).toMatchObject({ wrong: 1, correct: 0 });
+  await page.clock.runFor(1600); // Lösung 1,5 s, dann die nächste Aufgabe
+  expect(await page.evaluate(() => ({ answered: game.answered, qCount: game.qCount, wrong: game.wrong })))
+    .toEqual({ answered: false, qCount: 1, wrong: 1 });
   expect(vorher.correct).toBe(0);
 });
 
-// Uhr der Seite anhalten; danach laufen Zeitgeber der App nur noch mit page.clock.runFor().
-async function uhrAnhalten(page) {
-  await page.clock.install();
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
-}
 // Tippt den Knopf mit der richtigen Antwort an (wie das Kind).
 async function richtig(page) {
   const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
@@ -92,18 +95,28 @@ test('„Aus“: die Aufgabe bleibt stehen wie bisher (auch länger als die grö
 
 test('Eintippen: auch hier wird übersprungen, das Feld zeigt falsch', async ({ page }) => {
   await vorbereitet(page, { inputMode: 'type' });
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
-  await expect(page.locator('#type-answer-input')).toHaveClass(/wrong/, { timeout: 4500 });
-  expect((await stand(page)).wrong).toBe(1);
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0 });
+  await expect(page.locator('#type-answer-input')).not.toHaveClass(/wrong/);
+  await page.clock.runFor(200);
+  await expect(page.locator('#type-answer-input')).toHaveClass(/wrong/);
+  expect(await stand(page)).toMatchObject({ wrong: 1 });
 });
 
 test('Plus-Blitz: übersprungen wird auch in Plus und Minus', async ({ page }) => {
   await vorbereitet(page);
+  await uhrAnhalten(page);
   await page.evaluate(() => { oeffnePM('plus'); zeigePMPicker('blitz'); startePM(); });
   await laeuft(page);
-  await expect(page.locator('#question-text')).toHaveClass(/loesung/, { timeout: 4500 });
-  expect((await stand(page)).wrong).toBe(1);
+  expect(await page.evaluate(() => game.bereich)).toBe('plus');
+  await page.clock.runFor(2900);
+  expect(await stand(page)).toMatchObject({ wrong: 0 });
+  await page.clock.runFor(200);
+  await expect(page.locator('#question-text')).toHaveClass(/loesung/);
+  expect(await stand(page)).toMatchObject({ wrong: 1 });
 });
 
 test('Training ist nicht betroffen (auch länger als die größte Stufe, 10 s)', async ({ page }) => {
@@ -139,11 +152,17 @@ test('Klasse 2 ohne eigene Wahl: 8 s', async ({ page }) => {
 test('nur übersprungene Aufgaben: die Runde zählt nicht als gespielt (#50)', async ({ page }) => {
   await vorbereitet(page);
   const vorher = await page.evaluate(() => ({ spiele: state.totalGames, serie: state.streak }));
+  await uhrAnhalten(page);
   await page.evaluate(() => startBlitz());
   await laeuft(page);
-  await expect.poll(() => page.evaluate(() => game.wrong), { timeout: 9000 }).toBeGreaterThanOrEqual(2);
+  // Aufgabe 1 übersprungen bei 3 s, Lösung 1,5 s; Aufgabe 2 ab 4,5 s, übersprungen bei 7,5 s; Aufgabe 3 ab 9 s.
+  await page.clock.runFor(10000);
+  expect(await page.evaluate(() => ({ uebersprungen: game.uebersprungen, wrong: game.wrong, correct: game.correct })))
+    .toEqual({ uebersprungen: 2, wrong: 2, correct: 0 });
+  // Restzeit auf eine Sekunde, dann die letzte Sekunde laufen lassen: reguläres Rundenende.
   await page.evaluate(() => { game.timeLeft = 1; });
-  await expect.poll(() => page.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
+  await page.clock.runFor(1100);
+  expect(await page.evaluate(() => game.active)).toBe(false);
   expect(await page.evaluate(() => ({ spiele: state.totalGames, serie: state.streak }))).toEqual(vorher);
 });
 
@@ -152,12 +171,19 @@ test('Eintippen: wer gerade tippt, wird nicht abgeschnitten (jede Eingabe starte
   // Nur die 10er-Reihe mal, ohne die 0 aus #48 (helfer/ohne-null.js): jedes Ergebnis hat zwei oder
   // drei Stellen, eine Ziffer ist also noch keine fertige Antwort (sonst schickt die App sie sofort ab).
   await ohneNull(page);
+  await uhrAnhalten(page);
   await page.evaluate(() => { state.settings.rechenart = 'mult'; state.blitzConfig = { ...state.blitzConfig, alleReihen: false, reihen: [10], rechenart: 'mult' }; startBlitz(); });
   await laeuft(page);
   const inp = page.locator('#type-answer-input');
-  await page.waitForTimeout(2200); // Überspringen ist hier auf 3 s gestellt (vorbereitet)
-  await page.evaluate(() => { const i = document.getElementById('type-answer-input'); i.value = String(game.q.ans)[0]; i.dispatchEvent(new Event('input', { bubbles: true })); });
-  await page.waitForTimeout(1800); // 4 s nach Start (ohne Neustart wäre bei 3 s übersprungen), 1,8 s nach dem Tippen
-  expect((await stand(page)).wrong).toBe(0);
-  await expect(inp).toHaveClass(/wrong/, { timeout: 3000 }); // ohne weitere Eingabe 3 s nach dem Tippen weiter
+  await expect(inp).toBeFocused();
+  // Überspringen ist hier auf 3 s gestellt (vorbereitet). Erste Ziffer bei 2,2 s, über die Tastatur.
+  await page.clock.runFor(2200);
+  await page.keyboard.type(String(await page.evaluate(() => game.q.ans))[0]);
+  await page.clock.runFor(1800); // 4 s nach Start (ohne Neustart wäre bei 3 s übersprungen), 1,8 s nach dem Tippen
+  expect(await stand(page)).toMatchObject({ wrong: 0 });
+  await page.clock.runFor(1100); // 2,9 s nach dem Tippen: noch nicht
+  expect(await stand(page)).toMatchObject({ wrong: 0 });
+  await page.clock.runFor(200); // 3,1 s nach dem Tippen: übersprungen
+  expect(await stand(page)).toMatchObject({ wrong: 1 });
+  await expect(inp).toHaveClass(/wrong/);
 });

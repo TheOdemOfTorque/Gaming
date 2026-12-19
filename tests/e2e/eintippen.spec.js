@@ -450,9 +450,7 @@ test.describe('F6 Blitz in einer Gruppe', () => {
       const h = document.getElementById(halter), f = document.getElementById(feldId);
       return { vorhanden: !!h, halter: h && h.getAttribute('inputmode'), feld: f.getAttribute('inputmode') };
     }, [HALTER, FELD]);
-    expect(erg.vorhanden).toBe(true);
-    expect(erg.feld).toBeTruthy();
-    expect(erg.halter).toBe(erg.feld);
+    expect(erg).toEqual({ vorhanden: true, halter: 'numeric', feld: 'numeric' });
   });
 
   for (const [inputMode, name] of [['tap', 'Antippen'], ['both', 'Beides']]) {
@@ -471,14 +469,26 @@ test.describe('F6 Blitz in einer Gruppe', () => {
 // ── F6a Duell-Starts ─────────────────────────────────────────────────────────
 
 test.describe('F6a Duell-Starts', () => {
-  // Ruft die Duell-Funktion so auf, wie es der onclick des Knopfs tut, und liest im selben
-  // Seitenaufruf das fokussierte Element. Die Runde beginnt erst nach einem kurzen Timer.
-  function rufeUndFokus(page, weg) {
-    return page.evaluate((w) => {
-      if (w === 'herausfordern') mpPickAndChallenge('Gegner');
-      else mpAcceptChallenge('mock-duell', 7654321, '2026-01-01', 5, null);
-      return document.activeElement ? document.activeElement.id : null;
-    }, weg);
+  // Öffnet die Spielerliste („Herausfordern“) bzw. die Inbox („Annehmen“) mit gemockten Daten und
+  // tippt den echten Knopf an; klickUndFokus liest im selben Seitenaufruf das fokussierte Element.
+  // Die Runde beginnt erst nach einem kurzen Timer.
+  const CORS = { 'access-control-allow-origin': '*' };
+  const json = (body) => (route) => route.fulfill({ contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
+  async function rufeUndFokus(page, weg) {
+    if (weg === 'herausfordern') {
+      await page.route(/\/api\/players(\?|$)/, json({ players: [{ nickname: 'Gegner' }] }));
+      await page.evaluate(() => { showScreen('mp-challenge-send'); mpShowChallengeSend(); });
+      const knopf = page.locator('#challenge-player-list button', { hasText: 'Gegner' });
+      await expect(knopf).toBeVisible();
+      return klickUndFokus(knopf);
+    }
+    await page.route(/\/api\/challenges\/pending$/, json({ challenges: [{ id: 'mock-duell', challenger_nickname: 'Gegner',
+      challenger_score: 5, seed: 7654321, seed_date: '2026-01-01', reihen_config: { alleReihen: true, rechenart: 'mult' } }] }));
+    await page.route(/\/api\/challenges\/outgoing$/, json({ challenges: [] }));
+    await page.evaluate(() => { showScreen('mp-challenge-inbox'); mpShowChallengeInbox(); });
+    const knopf = page.locator('#challenge-inbox-list button', { hasText: 'Annehmen' });
+    await expect(knopf).toBeVisible();
+    return klickUndFokus(knopf);
   }
   // Lässt die laufende Blitz-Runde ablaufen (Restzeit eine Sekunde statt 60).
   async function blitzAblaufen(page) {
@@ -486,8 +496,8 @@ test.describe('F6a Duell-Starts', () => {
     await expect.poll(() => page.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
   }
   const WEGE = [
-    ['herausfordern', 'mpPickAndChallenge („Herausfordern“)'],
-    ['annehmen', 'mpAcceptChallenge („Annehmen“)'],
+    ['herausfordern', 'Knopf „Herausfordern“ in der Spielerliste'],
+    ['annehmen', 'Knopf „Annehmen“ in der Inbox'],
   ];
 
   for (const [weg, name] of WEGE) {
@@ -535,7 +545,7 @@ test.describe('F6a Duell-Starts', () => {
     expect(ersteAufgaben[2]).not.toEqual(ersteAufgaben[0]);
   });
 
-  test('F6a: mpPickAndChallenge fokussiert das Hilfsfeld auch synchron, wenn der Seed schon bekannt ist (kein Netz, nur Timer)', async ({ page }) => {
+  test('F6a: „Herausfordern“ fokussiert das Hilfsfeld auch synchron, wenn der Seed schon bekannt ist (kein Netz, nur Timer)', async ({ page }) => {
     await einstellen(page, 'type');
     await gruppeEinrichten(page, 1234567);
     expect(await rufeUndFokus(page, 'herausfordern')).toBe(HALTER);
@@ -696,8 +706,8 @@ test.describe('A3 Kürzere Eingaben', () => {
     const s = await stand(page);
     expect({ answered: s.answered, wrong: s.wrong, qCount: s.qCount }).toEqual({ answered: true, wrong: 1, qCount: 1 });
     // A5 gilt auch für diesen Weg; seit #44 als ganze Aufgabe. Die Lösung steht während der
-    // Rückmeldephase (4000 ms im Training), 800 ms Wartezeit liegen weit darunter.
-    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
+    // Rückmeldephase (4000 ms im Training); die Zeitgrenze von 3000 ms liegt darunter und lässt Luft für Last.
+    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 3000 });
   });
 
   test('A3: „Bestätigen“ sendet eine zu kurze Eingabe ab', async ({ page }) => {
@@ -707,7 +717,7 @@ test.describe('A3 Kürzere Eingaben', () => {
     await page.click('button:has-text("Bestätigen")');
     const s = await stand(page);
     expect({ answered: s.answered, wrong: s.wrong, qCount: s.qCount }).toEqual({ answered: true, wrong: 1, qCount: 1 });
-    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
+    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 3000 });
   });
 
   test('A3: Der Knopf „Bestätigen“ bleibt im Eintippen-Modus sichtbar', async ({ page }) => {
@@ -748,7 +758,7 @@ test.describe('A4 Genau eine Wertung', () => {
 
 test.describe('A5 Anzeige nach dem Absenden', () => {
   // Nach richtiger Antwort (600 ms Rückmeldephase) liest ein Protokoll in der Seite den Zustand,
-  // nach falscher (4000 ms im Training, rueckmeldeZeit in logic.js) genügen Timeouts von 800 ms.
+  // nach falscher (4000 ms im Training, rueckmeldeZeit in logic.js) genügen Zeitgrenzen von 3000 ms.
   test('A5: Nach richtigem Auto-Absenden bekommt das Feld die Klasse correct', async ({ page }) => {
     await starteEintippen(page, TRAINING);
     const { ans } = await stand(page);
@@ -767,7 +777,7 @@ test.describe('A5 Anzeige nach dem Absenden', () => {
     await starteEintippen(page, TRAINING);
     const { ans } = await stand(page);
     await page.keyboard.type(String(falscherWert(ans)));
-    await expect(feld(page)).toHaveClass(/\bwrong\b/, { timeout: 800 });
+    await expect(feld(page)).toHaveClass(/\bwrong\b/, { timeout: 3000 });
   });
 
   test('A5: Nach falschem Auto-Absenden zeigt das Feld weiter die getippte Zahl', async ({ page }) => {
@@ -785,6 +795,6 @@ test.describe('A5 Anzeige nach dem Absenden', () => {
     await starteEintippen(page, TRAINING);
     const { ans, display } = await stand(page);
     await page.keyboard.type(String(falscherWert(ans)));
-    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 800 });
+    await expect(page.locator('#screen-game')).toContainText(loesung(display, ans), { timeout: 3000 });
   });
 });

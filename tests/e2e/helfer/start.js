@@ -3,9 +3,12 @@
 const { expect } = require('@playwright/test');
 
 // Beantwortet die Klassenfrage, falls sie gerade offen ist.
+// isVisible wartet nicht (eine timeout-Option ignoriert Playwright). Das reicht hier: Nach goto/reload
+// ist das Start-Skript durchgelaufen, und saveName() zeigt die Klassenfrage synchron im Klick
+// (profilFrageOffen in index.html), also ist der Bildschirm beim Abfragen schon gesetzt.
 async function klasseWaehlen(page, klasse = 5) {
   const frage = page.locator('#screen-klasse');
-  if (await frage.isVisible({ timeout: 1500 }).catch(() => false)) {
+  if (await frage.isVisible()) {
     await page.locator(`#screen-klasse .klasse-btn[data-klasse="${klasse}"]`).click();
     await expect(frage).toBeHidden();
   }
@@ -21,7 +24,7 @@ async function frischerStart(page, { klasse = 5, name = 'Test', url = '/1x1-trai
   });
   await page.reload();
   const nameInput = page.locator('#name-input');
-  if (await nameInput.isVisible({ timeout: 1500 }).catch(() => false)) {
+  if (await nameInput.isVisible()) { // ohne Warten, siehe klasseWaehlen
     await nameInput.fill(name);
     await page.click('button:has-text("Los geht")');
   }

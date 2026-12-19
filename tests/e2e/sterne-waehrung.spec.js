@@ -6,6 +6,7 @@
  */
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
+const { uhrAnhalten } = require('./helfer/uhr-schritte');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -13,6 +14,8 @@ test.beforeEach(async ({ page }) => {
     headers: { 'access-control-allow-origin': '*' },
     body: JSON.stringify({ error: 'nicht gemockt' }),
   }));
+  // Uhr der Seite vor dem ersten Laden einsetzen (helfer/uhr-schritte.js); sie läuft, bis vorbereitet sie anhält.
+  await page.clock.install();
   await frischerStart(page);
 });
 
@@ -24,8 +27,7 @@ async function vorbereitet(page, { stars = 0, uebungSek = 0 } = {}) {
     state.settings.inputMode = 'tap';
     saveState();
   }, [stars, uebungSek]);
-  await page.clock.install();
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+  await uhrAnhalten(page);
 }
 async function aufgabeSteht(page) {
   await expect(page.locator('#screen-game')).toHaveClass(/active/);

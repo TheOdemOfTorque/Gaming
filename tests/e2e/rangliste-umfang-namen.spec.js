@@ -75,7 +75,9 @@ test.describe('Rangliste nur mit dem ganzen 1×1', () => {
     await page.evaluate(() => { state.blitzConfig = { ...state.blitzConfig, alleReihen: false, reihen: [1, 10] }; startBlitz(); });
     await blitzZuEnde(page);
     await expect(page.locator('#mp-leaderboard-offline')).toHaveText('In die Rangliste kommen nur Runden mit allen Reihen.');
-    await page.waitForTimeout(300);
+    // Die App meldet eine Runde, bevor sie die Rangliste abruft (Issue #20). Ist der Abruf da, wäre
+    // eine Meldung also schon angekommen.
+    await expect.poll(() => api.ranglisten.length).toBeGreaterThan(0);
     expect(api.posts).toHaveLength(0);
   });
 
@@ -117,7 +119,7 @@ test.describe('Namen anderer Kinder: gekürzt und ohne Code', () => {
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   });
 
-  test('Herausfordern: Namen als Text, Antippen schickt den vollen Namen', async ({ page }) => {
+  test('Herausfordern: Namen als Text, Antippen und Spielen schickt den vollen Namen', async ({ page }) => {
     await appMock(page);
     await eingeloggt(page);
     await page.evaluate(() => showScreen('mp-challenge-send'));
@@ -125,8 +127,16 @@ test.describe('Namen anderer Kinder: gekürzt und ohne Code', () => {
     await expect(knopf).toContainText('Maximiliane-Sophie-…');
     await expect(page.locator('#challenge-player-list img')).toHaveCount(0);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+    // Antippen startet die Blitz-Runde; an ihrem Ende geht die Herausforderung an den Server.
     await page.locator('#challenge-player-list button').first().click();
-    expect(await page.evaluate(() => _outgoingChallengeTarget)).toBe(BOESE);
+    await expect(page.locator('#screen-game')).toHaveClass(/active/);
+    // Ohne richtige Antwort schickt die App keine Herausforderung (shouldSubmitOutgoingChallenge, logic.js).
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    await page.click('#choice-' + await page.evaluate(() => game.q.choices.indexOf(game.q.ans)));
+    await page.evaluate(() => { game.timeLeft = 1; });
+    await expect.poll(() => api.herausforderungen.length, { timeout: 10000 }).toBe(1);
+    expect(api.herausforderungen[0].challengedNickname).toBe(BOESE);
+    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   });
 
   test('offene Herausforderung: Name, Datum und Reihen als Text', async ({ page }) => {
@@ -166,7 +176,7 @@ test.describe('Admin-Seite', () => {
 
   test('Rangliste: Woche und Bereich wählbar, Einträge mit 1×1-Umfang', async ({ page }) => {
     const anfragen = await adminMock(page, [{ nickname: 'Anna', correct_count: 14, score: 140, umfang: 'gross', offline_played: 0 }]);
-    await page.evaluate(() => showTab('tab-leaderboard'));
+    await page.click('.tabs .tab:has-text("Rangliste")');
     await expect.poll(() => anfragen.length).toBeGreaterThan(0);
     expect(anfragen.at(-1).get('zeitraum')).toBe('woche');
     expect(anfragen.at(-1).get('bereich')).toBe('einmaleins');
@@ -182,7 +192,10 @@ test.describe('Admin-Seite', () => {
     await adminMock(page, [{ nickname: BOESE, correct_count: 9, score: 90, umfang: 'klein', offline_played: 0 }]);
     await expect(page.locator('#players-body')).toContainText('<img src=x onerror=…');
     await expect(page.locator('#players-body')).toContainText('Maximiliane-Sophie-…');
-    await page.evaluate(() => showTab('tab-leaderboard'));
+    // Auswertungen (Reihen-Power, aus /api/admin/players/) kommen asynchron nach: erst abwarten, dann
+    // nach eingesetzten Bildern suchen.
+    await expect(page.locator('#reihenpower-container')).toContainText('<img src=x onerror=…');
+    await page.click('.tabs .tab:has-text("Rangliste")');
     await expect(page.locator('#leaderboard-body')).toContainText('<img src=x onerror=…');
     await expect(page.locator('#dashboard img')).toHaveCount(0);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();

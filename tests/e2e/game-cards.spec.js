@@ -54,7 +54,6 @@ async function kartenMasse(page, container) {
     const karten = [...document.querySelectorAll(`${container}.game-card, ${container} .game-card`)];
     return karten.map(k => {
       const sub = k.querySelector('.game-card-sub');
-      const btn = k.querySelector('.spielen-btn');
       const cs = getComputedStyle(sub);
       return {
         game: k.dataset.game || k.id.replace('kachel-', ''),
@@ -65,8 +64,11 @@ async function kartenMasse(page, container) {
         rolle: window.__bildKontrast.inaktivRolle(sub),
         subScrollW: sub.scrollWidth, subClientW: sub.clientWidth,
         kartScrollW: k.scrollWidth, kartClientW: k.clientWidth,
+        // Untertitel-Box innerhalb der Karten-Box (senkrecht abgeschnitten wäre: Unterkante darunter).
+        subUnten: sub.getBoundingClientRect().bottom, kartUnten: k.getBoundingClientRect().bottom,
+        // „Spielen“-Knopf (nur Karten der Spiele-Seite, index.html renderSpieleSeite): ebenfalls innerhalb.
+        btnUnten: k.querySelector('.spielen-btn') ? k.querySelector('.spielen-btn').getBoundingClientRect().bottom : null,
         kartH: k.getBoundingClientRect().height,
-        btnBottom: btn ? btn.getBoundingClientRect().bottom : null,
       };
     });
   }, container);
@@ -88,7 +90,13 @@ function pruefeLesbar(karten, texte, spiele, inaktiv) {
     expect.soft(k.kontrast.kontrast, `${k.game}${k.inaktiv ? ' (inaktiv)' : ''} Kontrast des Untertitels „${k.text}“ (Schwelle ${k.kontrast.grenze}:1, WCAG 1.4.3)`).toBeGreaterThanOrEqual(k.kontrast.grenze);
     expect(k.subScrollW, `${k.game} Untertitel "${k.text}" läuft über`).toBeLessThanOrEqual(k.subClientW);
     expect(k.kartScrollW, `${k.game} Karte läuft über`).toBeLessThanOrEqual(k.kartClientW);
+    // Auch senkrecht nicht abgeschnitten: der Untertitel endet innerhalb der Karte (Zeilenumbruch in
+    // einer zu niedrigen Karte). Gemessen an den Boxen; scrollHeight zählte überstehende Emoji-Glyphen mit.
+    expect(k.subUnten, `${k.game} Untertitel "${k.text}" ragt unten aus der Karte`).toBeLessThanOrEqual(k.kartUnten);
+    if (k.btnUnten !== null) expect(k.btnUnten, `${k.game} „Spielen“-Knopf ragt unten aus der Karte`).toBeLessThanOrEqual(k.kartUnten);
   }
+  // Auf der Spiele-Seite hat jede Karte einen „Spielen“-Knopf: die Knopfprüfung lief dort wirklich.
+  if (spiele.includes('jnr')) expect(karten.every(k => k.btnUnten !== null), '„Spielen“-Knopf in jeder Spielkarte').toBe(true);
 }
 
 const VIEWPORTS = [

@@ -26,6 +26,8 @@ const KACHEL = '#screen-einmaleins .mode-card:has-text("Rekorde")';
 const BLITZ_LISTE = '#blitz-highscores-list';
 const MARATHON_LISTE = '#marathon-highscores-list';
 
+// Vorbedingung für die Listen-Tests: ein beendeter Marathon mit `richtig` Fragen (Spielende direkt
+// über endGame). Den echten Weg bis zum letzten Leben prüft der Test „Ein Marathon bis Game Over …“.
 async function marathonMit(page, richtig) {
   await zuModus(page, 'turnier');
   await page.click('#turnier-modal button:has-text("Los geht")');
@@ -61,7 +63,18 @@ test('Leere Listen: je ein eigener Hinweis', async ({ page }) => {
 });
 
 test('Ein Marathon bis Game Over landet in der Marathon-Liste, nicht in der Blitz-Liste', async ({ page }) => {
-  await marathonMit(page, 3);
+  // Echter Weg: drei richtige Antworten, dann geht das letzte Leben mit einer falschen verloren.
+  await zuModus(page, 'turnier');
+  await page.click('#turnier-modal button:has-text("Los geht")');
+  for (let i = 0; i < 3; i++) {
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    await page.click('#choice-' + await page.evaluate(() => game.q.choices.indexOf(game.q.ans)));
+  }
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  await page.evaluate(() => { game.lives = 1; renderLives(); });
+  await page.click('#choice-' + await page.evaluate(() => game.q.choices.findIndex(c => c !== game.q.ans)));
+  await expect(page.locator('#screen-results')).toHaveClass(/active/);
+  await page.click('#screen-results .zurueck-oben');
   await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(MARATHON_LISTE)).toContainText('3 Fragen geschafft');
@@ -74,8 +87,8 @@ test('Marathon-Liste: höchstens 5 Einträge, bester zuerst', async ({ page }) =
   await page.click(KACHEL);
   const eintraege = page.locator(`${MARATHON_LISTE} > div`);
   await expect(eintraege).toHaveCount(5);
-  await expect(eintraege.first()).toContainText('9 Fragen');
-  await expect(eintraege.last()).toContainText('4 Fragen');
+  // Die besten fünf in absteigender Folge; die 2 fällt heraus.
+  await expect(eintraege).toContainText(['9 Fragen', '8 Fragen', '7 Fragen', '5 Fragen', '4 Fragen']);
   await expect(page.locator(MARATHON_LISTE)).not.toContainText('2 Fragen');
 });
 
@@ -115,11 +128,27 @@ test('Kachel auf der Startseite zeigt beide Bestwerte', async ({ page }) => {
 });
 
 test('„Rekorde zurücksetzen“ leert beide Listen', async ({ page }) => {
+  await page.evaluate(() => {
+    state.highScores.blitzListe = [{ score: 12, reihen: [], alleReihen: true, inputType: 'tap', rechenart: 'mult', datum: '01.12.2026' }];
+    saveState();
+  });
   await marathonMit(page, 5);
-  page.on('dialog', d => d.accept());
-  await page.evaluate(() => resetHighscores());
-  await page.evaluate(() => showScreen('home'));
+  // Vorher stehen beide Einträge in den Listen; sonst bewiese die leere Liste danach nichts.
+  await page.click(KACHEL);
+  await expect(page.locator(BLITZ_LISTE)).toContainText('12');
+  await expect(page.locator(MARATHON_LISTE)).toContainText('5 Fragen');
+  await page.click('#screen-blitz-highscores .zurueck-oben');
+  await expect(page.locator('#screen-einmaleins')).toHaveClass(/active/);
+  // Wie das Kind: zur Startseite, Zahnrad, Knopf in den Einstellungen, Rückfrage bestätigen.
+  const fragen = [];
+  page.on('dialog', d => { fragen.push(d.message()); d.accept(); });
+  await page.click('#screen-einmaleins .zurueck-oben');
+  await page.locator('#screen-home .home-zahnrad').click();
+  await page.locator('#screen-settings button', { hasText: 'Rekorde zurücksetzen' }).click();
+  expect(fragen).toEqual(['Rekorde wirklich zurücksetzen?']);
+  await page.locator('#screen-settings .seiten-kopf .zurueck-oben').click();
   await zuEinmaleins(page);
   await page.click(KACHEL);
   await expect(page.locator(MARATHON_LISTE)).toContainText('Noch keine Marathon-Runde gespielt');
+  await expect(page.locator(BLITZ_LISTE)).toContainText('Noch keine Blitz-Runde gespielt');
 });
