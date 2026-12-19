@@ -92,9 +92,11 @@ test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ pag
   // Lumo öffnen: sobald es geladen ist, kostet das einen Stern (10 Minuten Stern-Zeit)
   await page.locator('#spiele-karten .game-card[data-game="jnr"] button').click();
   await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible();
-  // Im Menü läuft die Stern-Zeit: abwarten, bis die erste Sekunde verbucht ist, damit sich die Anzeige
-  // sicher von den 20:00 vor dem Öffnen unterscheidet.
-  await expect.poll(() => page.evaluate(() => state.gameSecondsLeft)).toBeLessThan(600);
+  // Im Menü läuft die Stern-Zeit: abwarten, bis der Stern eingesetzt und die erste Sekunde verbucht ist,
+  // damit sich die Anzeige sicher von den 20:00 vor dem Öffnen unterscheidet. Vor dem Einsetzen steht
+  // gameSecondsLeft auf 0; „unter 600“ allein wäre dann schon vor dem Einsetzen erfüllt.
+  await expect.poll(() => page.evaluate(() => ({ sterne: state.stars, offen: state.gameSecondsLeft > 0 && state.gameSecondsLeft < 600 })))
+    .toEqual({ sterne: 1, offen: true });
   // ✕ der Trainer-Leiste: im Lumo-Menü schließt es sofort
   await page.locator('#game-overlay-close').click();
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
