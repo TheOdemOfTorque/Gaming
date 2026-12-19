@@ -5,9 +5,11 @@
  * „Aus“ ist das alte Verhalten. Kein echter Netzverkehr.
  */
 const { test, expect } = require('./fixtures');
-const { frischerStart, zuModus } = require('./helfer/start');
+const { frischerStart } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
-const { uhrAnhalten, blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
+const { blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
+// Starts wie das Kind (Karte, Dialog, Start-Knopf); die Uhr hält direkt vor dem Start-Tipp an.
+const { blitzStarten, pmBlitzStarten, trainingStarten } = require('./helfer/runde-starten');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({ status: 501, contentType: 'application/json',
@@ -15,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Die Uhr der Seite (page.clock) wird vor dem ersten Laden eingesetzt (helfer/uhr-schritte.js) und läuft
-// zunächst normal weiter; die Start-Helfer unten halten sie direkt vor dem Start-Tipp an (uhrAnhalten).
+// zunächst normal weiter; die Start-Helfer (helfer/runde-starten.js) halten sie direkt vor dem Start-Tipp an.
 async function vorbereitet(page, { klasse = 5, ueberspringen = 3000, inputMode = 'tap' } = {}) {
   await page.clock.install();
   await frischerStart(page, { klasse });
@@ -25,41 +27,6 @@ async function vorbereitet(page, { klasse = 5, ueberspringen = 3000, inputMode =
     state.settings.inputMode = m;
     saveState();
   }, [ueberspringen, inputMode]);
-}
-async function laeuft(page) {
-  await expect(page.locator('#screen-game')).toHaveClass(/active/);
-  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
-}
-// Starts wie das Kind: Seite, Karte, Dialog, Start-Knopf. Die Uhr läuft, bis der Dialog offen ist,
-// und hält direkt vor dem Start-Tipp an: so zählt die Zeit der ersten Aufgabe genau ab dem Start.
-async function blitzStarten(page, { reihe } = {}) {
-  await zuModus(page, 'blitz');
-  await expect(page.locator('#blitz-modal')).toHaveClass(/active/);
-  if (reihe) {
-    // Eine Reihe antippen: auch bei „Alle Reihen“ ist danach nur diese gewählt.
-    await page.locator('#blitz-reihe-grid').getByRole('button', { name: `${reihe}er`, exact: true }).click();
-    await expect(page.locator('#blitz-start-btn')).toHaveText(`▶ Los geht's! (${reihe}er · ×)`);
-  }
-  await uhrAnhalten(page);
-  await page.locator('#blitz-start-btn').click();
-  await laeuft(page);
-}
-async function pmBlitzStarten(page, bereich) {
-  await page.locator(`#kachel-${bereich}`).click();
-  await page.locator('#screen-pm .mode-card.pm-blitz').click();
-  await expect(page.locator('#pm-modal')).toHaveClass(/active/);
-  await expect(page.locator('#pm-start')).toHaveText('⚡ Blitz starten');
-  await uhrAnhalten(page);
-  await page.locator('#pm-start').click();
-  await laeuft(page);
-}
-async function trainingStarten(page, reihe) {
-  await zuModus(page, 'training');
-  await page.locator(`#reihe-grid .training-reihe-btn[data-reihe="${reihe}"]`).click();
-  await expect(page.locator('#start-training-btn')).toHaveText(`▶ ${reihe}er-Reihe üben!`);
-  await uhrAnhalten(page);
-  await page.locator('#start-training-btn').click();
-  await laeuft(page);
 }
 const stand = (page) => page.evaluate(() => ({ wrong: game.wrong, correct: game.correct, q: game.q && game.q.display, combo: game.combo }));
 
