@@ -46,20 +46,20 @@ describe('zufallsSeed', () => {
 describe('blitzUmfang', () => {
   const klein = { grosses1x1: false }, gross = { grosses1x1: true };
   test('alle Reihen, kleines 1×1: klein', () => {
-    expect(blitzUmfang({ alleReihen: true, reihen: [] }, klein)).toBe('klein');
+    expect(blitzUmfang({ ...klein, alleReihen: true, reihen: [] })).toBe('klein');
   });
   test('alle Reihen, großes 1×1 eingeschaltet: gross', () => {
-    expect(blitzUmfang({ alleReihen: true, reihen: [] }, gross)).toBe('gross');
+    expect(blitzUmfang({ ...gross, alleReihen: true, reihen: [] })).toBe('gross');
   });
   test('leere Auswahl gilt wie alle Reihen', () => {
-    expect(blitzUmfang({ alleReihen: false, reihen: [] }, klein)).toBe('klein');
+    expect(blitzUmfang({ ...klein, alleReihen: false, reihen: [] })).toBe('klein');
   });
   test('einzelne Reihen gewählt: zählt nicht', () => {
-    expect(blitzUmfang({ alleReihen: false, reihen: [1, 10] }, klein)).toBe(null);
-    expect(blitzUmfang({ alleReihen: false, reihen: [2, 5, 10] }, gross)).toBe(null);
+    expect(blitzUmfang({ ...klein, alleReihen: false, reihen: [1, 10] })).toBe(null);
+    expect(blitzUmfang({ ...gross, alleReihen: false, reihen: [2, 5, 10] })).toBe(null);
   });
-  test('ohne Auswahl oder Einstellungen: zählt nicht', () => {
-    expect(blitzUmfang(null, klein)).toBe(null);
+  test('ohne Auswahl: zählt nicht', () => {
+    expect(blitzUmfang(null)).toBe(null);
   });
 });
 
