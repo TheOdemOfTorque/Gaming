@@ -13,7 +13,8 @@
     // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
     // themaAnwenden() übernimmt danach.
     (function () { try {
-      var st = JSON.parse(localStorage.getItem('henry_einmaleins') || '{}');
+      var st = {}; // defekter Spielstand: Thema wie ohne eigene Wahl
+      try { st = JSON.parse(localStorage.getItem('henry_einmaleins')) || {}; } catch (e) {}
       var w = (st.settings || {}).hintergrund, k = (st.profil || {}).klasse;
       var fest = ['sterne', 'tag', 'nacht', 'dino'];
       var h = new Date().getHours();
@@ -765,6 +766,18 @@
     .sternzeit-hinweis { font-size: 0.9rem; color: var(--text); margin-bottom: 12px; align-self: flex-start; }
     /* Klassenfrage und Wechselfrage */
     .frage-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; width: 100%; padding-top: 24px; }
+    #screen-defekt .frage-wrap { background: var(--karte); border-radius: 24px; padding: 20px; gap: 14px; }
+    .defekt-text { color: var(--text2); font-size: 1.1rem; margin: 0; }
+    .defekt-meldung { color: var(--schlecht-text); font-weight: 800; }
+    .defekt-meldung:empty { display: none; }
+    #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
+    #sicherung-zeilen > div + div { margin-top: 8px; }
+    .sicherung-knoepfe { display: flex; gap: 10px; }
+    .sicherung-knoepfe .btn { flex: 1; min-width: 0; }
+    #sicherung-meldung { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 500;
+      width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 18px;
+      background: var(--dialog); color: var(--text); border: 2px solid var(--wahl-rand); font-weight: 800; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+    #sicherung-meldung:empty { display: none; }
     .frage-wrap h1 { font-size: 2rem; font-weight: 900; line-height: 1.15; margin: 0; }
     .klasse-hallo { font-size: 0.95rem; font-weight: 800; color: var(--text2); }
     .klasse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
@@ -899,6 +912,19 @@
     </div>
     <input type="text" class="text-input" id="name-input" placeholder="Dein Name…" maxlength="20" autocomplete="off" style="text-align:center">
     <button class="btn btn-primary" onclick="saveName()">Los geht's! ▶</button>
+    <button class="btn btn-secondary" onclick="waehleSicherung(this)">Ich habe eine Sicherung</button>
+  </div>
+</div>
+
+<!-- DEFEKTER SPIELSTAND: Solange dieser Bildschirm steht, speichert die App nichts (saveState). -->
+<div id="screen-defekt" class="screen">
+  <div class="frage-wrap">
+    <h1>Dein Spielstand lässt sich nicht öffnen</h1>
+    <p class="defekt-text">Hol am besten einen Erwachsenen dazu. Es wird nichts gelöscht.</p>
+    <div class="defekt-meldung" id="defekt-meldung" role="alert"></div>
+    <button class="btn btn-primary" onclick="waehleSicherung(this)">Sicherung holen</button>
+    <button class="btn btn-secondary" onclick="location.reload()">Noch einmal versuchen</button>
+    <button class="btn btn-secondary" onclick="neuAnfangen()">Neu anfangen</button>
   </div>
 </div>
 
@@ -1317,6 +1343,13 @@
   </div>
 
   <div class="settings-section">
+    <div class="settings-section-title">Spielstand</div>
+    <button class="btn btn-secondary" onclick="spielstandSichern(this)">Spielstand sichern</button>
+    <button class="btn btn-secondary mt-8" onclick="waehleSicherung(this)">Spielstand wiederherstellen</button>
+    <div class="settings-hinweis">Für Eltern: Die Sicherung enthält Name und Lernstand. Heb sie auf und gib sie nicht weiter.</div>
+  </div>
+
+  <div class="settings-section">
     <div class="settings-section-title">Zurücksetzen</div>
     <button class="btn btn-danger" onclick="resetHighscores()">🏆 Rekorde zurücksetzen</button>
     <button class="btn btn-danger mt-8" onclick="resetAll()">🗑️ Alle Daten zurücksetzen</button>
@@ -1492,6 +1525,20 @@
     <button class="btn btn-primary" onclick="dismissChangelog()">Verstanden! ⚡</button>
   </div>
 </div>
+
+<!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
+<input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this) schliesseSicherungDialog()">
+  <div class="modal-sheet">
+    <div class="modal-title" id="sicherung-titel"></div>
+    <div id="sicherung-zeilen"></div>
+    <div class="sicherung-knoepfe">
+      <button class="btn btn-secondary" id="sicherung-abbrechen" onclick="schliesseSicherungDialog()">Abbrechen</button>
+      <button class="btn btn-primary" id="sicherung-ja" onclick="sicherungDialogJa()"></button>
+    </div>
+  </div>
+</div>
+<div id="sicherung-meldung" role="alert"></div>
 
 <div class="modal-overlay" id="star-expired-modal">
   <div class="modal-sheet" id="star-expired-sheet" tabindex="-1" style="outline:none">
@@ -1743,6 +1790,7 @@
 <script src="unterstufe-logic.js"></script>
 <script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
+<script src="sicherung-logic.js"></script>
 <script>
 
 const ACHIEVEMENTS = [
@@ -1883,6 +1931,7 @@ async function mpUploadBlitzRunde(payload) {
     saveState();
     return;
   }
+  const token = state.mp.token;
   try {
     const res = await fetch(`${MP_API}/api/blitz-runden`, {
       method: 'POST',
@@ -1892,6 +1941,7 @@ async function mpUploadBlitzRunde(payload) {
     if (res.status >= 400 && res.status < 500) return; // ungültig: nicht endlos nachsenden
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
     state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
     saveState();
   }
@@ -1903,6 +1953,7 @@ async function mpUploadScore(payload) {
     saveState();
     return;
   }
+  const token = state.mp.token;
   try {
     const res = await fetch(`${MP_API}/api/scores`, {
       method: 'POST',
@@ -1912,6 +1963,7 @@ async function mpUploadScore(payload) {
     if (res.status === 409) return;
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
     state.mp.pendingUploads.push({ type: 'scores', payload, createdAt: Date.now() });
     saveState();
   }
@@ -1939,23 +1991,38 @@ async function mpUploadProgress() {
   } catch (e) {}
 }
 
+// Es sendet immer nur ein Lauf, sonst gingen Runden doppelt raus. Steht der gesendete Eintrag danach
+// nicht mehr in der Liste, hat sich das Kind abgemeldet: Der Lauf hört auf und lässt die neue Liste in Ruhe.
+// (state.mp selbst taugt nicht als Merkmal: Jede gespielte Runde ersetzt es durch eine Kopie.)
+const MP_SENDE_LIMIT_MS = 20000;
+let mpSendet = false;
 async function mpSyncPending() {
-  if (!navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
-  const queue = [...state.mp.pendingUploads];
-  for (const upload of queue) {
-    try {
-      const res = await fetch(`${MP_API}/api/${upload.type}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-        body: JSON.stringify(upload.payload),
-      });
+  if (mpSendet || !navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
+  mpSendet = true;
+  try {
+    for (const upload of [...state.mp.pendingUploads]) {
+      const res = await mpSendeRunde(upload, state.mp.token);
+      if (!state.mp.pendingUploads.includes(upload)) return;
       // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich nicht mehr: verwerfen.
       if (res.ok || res.status === 409 || res.status === 400 || res.status === 404) {
-        state.mp.pendingUploads.splice(state.mp.pendingUploads.indexOf(upload), 1);
+        state.mp.pendingUploads = ohneEintrag(state.mp.pendingUploads, upload);
         saveState();
       }
-    } catch (e) { break; }
-  }
+    }
+  } catch (e) { // kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf
+  } finally { mpSendet = false; }
+}
+async function mpSendeRunde(upload, token) {
+  const abbruch = new AbortController();
+  const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
+  try {
+    return await fetch(`${MP_API}/api/${upload.type}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+      body: JSON.stringify(upload.payload),
+      signal: abbruch.signal,
+    });
+  } finally { clearTimeout(limit); }
 }
 
 // ── Multiplayer onboarding UI ─────────────────────────────────────────────────
@@ -2005,6 +2072,7 @@ async function mpJoin() {
     err.style.display = 'block';
     return;
   }
+  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
     const pinHash = await sha256hex(pin);
     const res = await fetch(`${MP_API}/api/players/join`, {
@@ -2013,6 +2081,7 @@ async function mpJoin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
+    if (state !== stand) return;
     if (!res.ok) {
       err.textContent = res.status === 400 && /nickname/.test(data.error || '')
         ? 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.'
@@ -2031,6 +2100,7 @@ async function mpJoin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
+    if (state !== stand) return;
     err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
@@ -2047,6 +2117,7 @@ async function mpLogin() {
     err.style.display = 'block';
     return;
   }
+  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
     const pinHash = await sha256hex(pin);
     const res = await fetch(`${MP_API}/api/players/auth`, {
@@ -2055,6 +2126,7 @@ async function mpLogin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
+    if (state !== stand) return;
     if (!res.ok) {
       err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter)
         : res.status === 401 ? 'Name oder PIN stimmt nicht.' : (data.error || 'Anmelden hat nicht geklappt.');
@@ -2070,6 +2142,7 @@ async function mpLogin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
+    if (state !== stand) return;
     err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
@@ -2209,20 +2282,17 @@ let _challengeConfig = null;         // temporäre Config für laufende Challeng
 
 async function mpCheckPendingChallenges() {
   if (!state.mp.enabled || !state.mp.token || !navigator.onLine) return;
+  const token = state.mp.token;
   try {
     // Parallel: eingehend + ausgehend in einem Schwung holen.
     const [resIn, resOut] = await Promise.all([
       fetch(`${MP_API}/api/challenges/pending`,  { headers: { 'X-Player-Token': state.mp.token } }),
       fetch(`${MP_API}/api/challenges/outgoing`, { headers: { 'X-Player-Token': state.mp.token } }),
     ]);
-    if (resIn.ok) {
-      const data = await resIn.json();
-      _pendingChallenges = data.challenges || [];
-    }
-    if (resOut.ok) {
-      const data = await resOut.json();
-      _outgoingChallenges = data.challenges || [];
-    }
+    const [ein, aus] = await Promise.all([resIn, resOut].map(res => res.ok ? res.json() : null));
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
+    if (ein) _pendingChallenges = ein.challenges || [];
+    if (aus) _outgoingChallenges = aus.challenges || [];
     // Beide UI-Surfaces aktualisieren: Home-Card-Badges UND Gruppe-Screen-Inbox-Button.
     mpUpdateChallengeBadge();
     mpUpdateOutgoingBadge();
@@ -2417,11 +2487,18 @@ async function mpRespondToChallenge(challengeId, score, correctCount) {
 // ─────────────────────────────────────────────────────────────────────────────
 // STATE_VERSION, STATE_MIGRATIONS und migrateState leben in logic.js — siehe
 // dortige Linearisierung (v4→v5 Marathon-Reset, v5→v6 mp-State, v6→v7 rechenart).
+// Ein Spielstand, den die App nicht lesen kann, bleibt unangetastet: Dann ist standDefekt gesetzt,
+// state nur ein leerer Platzhalter, und saveState schreibt nicht, bis neuAnfangen() bestätigt ist.
+const DEFEKT_KOPIE = 'henry_einmaleins_defekt';
+let standDefekt = false;
+let defekterText = null;
 let state = (() => {
-  try {
-    const raw = localStorage.getItem('henry_einmaleins');
-    return migrateState(raw ? JSON.parse(raw) : defaultState());
-  } catch { return defaultState(); }
+  let text = null;
+  try { text = localStorage.getItem('henry_einmaleins'); } catch {}
+  const geladen = ladeSpielstand(text);
+  standDefekt = geladen.defekt;
+  if (standDefekt) defekterText = text;
+  return geladen.state || defaultState();
 })();
 
 let trainedSet = new Set(state.trainedReihen || []);
@@ -2472,11 +2549,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) them
 
 function getName() { return state.name || ''; }
 
-function saveState() {
+// Der Stand, wie er gespeichert und gesichert wird
+function standZumSpeichern() {
   state.trainedReihen = [...trainedSet];
   // URL-Param Dev-Overrides nie in localStorage schreiben — Original-Werte aus Snapshot verwenden
-  const toSave = (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
-  try { localStorage.setItem('henry_einmaleins', JSON.stringify(toSave)); } catch {}
+  return (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
+}
+function saveState() {
+  if (standDefekt) return;
+  try { localStorage.setItem('henry_einmaleins', JSON.stringify(standZumSpeichern())); } catch {}
 }
 
 // ── AUDIO ──────────────────────────────────────────────
@@ -2756,7 +2837,7 @@ function sternDialogAufhoeren() {
 // ── SPIELE-LEISTE (3 Karten) + IFRAME-HOST (Lumo + Knobelwerkstatt) ──────
 // ADR-0001: Same-Origin-iframe, Trainer bleibt einziger Schreiber von
 // henry_einmaleins. GAME_SRC ist relativ zu 1x1-trainer/index.html.
-const GAME_SRC = { jnr: '../jumpnrun/index.html', knobel: '../knobel/index.html' };
+const GAME_SRC = { jnr: '../jumpnrun/index.html', knobel: '../knobel/index.html', jagd: '../zahlenjagd/index.html' };
 let currentGame = null; // 'jnr' | 'knobel' | null — welches Spiel im Overlay läuft
 // Lädt das Spiel so lange nicht (hängendes Netz), schließt der Trainer das Overlay ohne Stern.
 let SPIEL_LADE_TIMEOUT_MS = 8000;
@@ -2867,6 +2948,11 @@ function openGame(gameId) {
       frame.contentWindow.postMessage({
         type: 'jnr:init', jnr: state.jnr, lernstand: computeLernstand(state.questionStats),
       }, location.origin);
+    } else if (gameId === 'jagd') {
+      // Das Spiel behält seine Rekorde selbst (henry_zahlenjagd) und meldet nichts zurück.
+      frame.contentWindow.postMessage({
+        type: 'jagd:init', stufen: inhalte().jagd.stufen, thema: document.documentElement.dataset.thema,
+      }, location.origin);
     }
   };
   frame.src = GAME_SRC[gameId];
@@ -2969,6 +3055,182 @@ function showScreen(name) {
   if (name === 'home' && state.mp && state.mp.enabled) mpCheckPendingChallenges();
 }
 
+// ── DEFEKTER SPIELSTAND ────────────────────────────────
+// Erst den alten Text als Kopie sichern, dann den leeren Stand schreiben. Scheitert eins davon,
+// bleibt der alte Text gespeichert.
+function neuAnfangen() {
+  if (!confirm('Wirklich neu anfangen? Der alte Spielstand bleibt als Kopie auf dem Gerät.')) return;
+  // Ein zweiter Tab hat inzwischen gespeichert: Der neue Text ist nicht der, um den es hier geht.
+  if (localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
+  const meldung = document.getElementById('defekt-meldung');
+  meldung.textContent = '';
+  try {
+    localStorage.setItem(DEFEKT_KOPIE, defekterText);
+    localStorage.setItem('henry_einmaleins', JSON.stringify(state));
+  } catch {
+    meldung.textContent = 'Auf dem Gerät ist kein Platz. Dein Spielstand ist unverändert.';
+    return;
+  }
+  standDefekt = false;
+  showScreen('name');
+}
+
+// ── SPIELSTAND SICHERN UND WIEDERHERSTELLEN ────────────
+// Reine Logik in sicherung-logic.js (SicherungLogic).
+// Spec: Vault dev/gaming/specs/Spielstand sichern und wiederherstellen Design.md
+let _sicherungJa = null;     // was „Ersetzen“, „Holen“ oder „Sichern“ im offenen Dialog macht
+let _sicherungKnopf = null;  // Knopf, der den Ablauf begonnen hat: bekommt den Fokus zurück
+let _sicherungMeldungTimer = null;
+let _teilenOffen = 0;        // offene Teilen-Menüs
+
+function zeigeSicherungMeldung(text) {
+  clearTimeout(_sicherungMeldungTimer);
+  document.getElementById('sicherung-meldung').textContent = text;
+  if (text) _sicherungMeldungTimer = setTimeout(() => zeigeSicherungMeldung(''), 10000);
+}
+// Die Meldung bleibt, bis das Kind weitertippt (oder 10 s).
+document.addEventListener('pointerdown', () => zeigeSicherungMeldung(''), true);
+
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja }) {
+  document.getElementById('sicherung-titel').textContent = titel;
+  document.getElementById('sicherung-zeilen').replaceChildren(...zeilen.map(z => {
+    const div = document.createElement('div');
+    div.textContent = z;
+    return div;
+  }));
+  document.getElementById('sicherung-ja').textContent = knopf;
+  _sicherungJa = ja;
+  document.getElementById('sicherung-dialog').classList.add('active');
+  document.getElementById('sicherung-abbrechen').focus();
+}
+function schliesseSicherungDialog() {
+  _sicherungJa = null;
+  document.getElementById('sicherung-dialog').classList.remove('active');
+  if (_sicherungKnopf) _sicherungKnopf.focus();
+}
+// Doppeltipp: Der zweite findet keine Handlung mehr.
+function sicherungDialogJa() {
+  const ja = _sicherungJa;
+  if (!ja) return;
+  schliesseSicherungDialog();
+  ja();
+}
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('sicherung-dialog').classList.contains('active')) return;
+  if (e.key === 'Escape') { schliesseSicherungDialog(); return; }
+  if (e.key !== 'Tab') return;
+  e.preventDefault(); // nur die zwei Knöpfe des Dialogs
+  const nein = document.getElementById('sicherung-abbrechen');
+  (document.activeElement === nein ? document.getElementById('sicherung-ja') : nein).focus();
+});
+
+function spielstandSichern(knopf) {
+  _sicherungKnopf = knopf;
+  if (!SicherungLogic.istAngemeldet(state)) { sichereJetzt(); return; }
+  oeffneSicherungDialog({
+    titel: 'Für deine Gruppe',
+    zeilen: ['Auf einem neuen Gerät brauchst du Gruppen-Code, Spitzname und PIN. Schreib sie dir auf.',
+      `Gruppen-Code: ${state.mp.groupCode}`, `Spitzname: ${state.mp.nickname}`,
+      'Deine PIN zeigen wir hier nicht. Die kennst nur du.'],
+    knopf: 'Sichern', ja: sichereJetzt,
+  });
+}
+
+// Muss bis navigator.share ohne await laufen: Safari erlaubt das Teilen nur direkt im Antippen.
+function sichereJetzt() {
+  const jetzt = new Date();
+  let datei;
+  try {
+    const s = SicherungLogic.baueSicherung(standZumSpeichern(), k => localStorage.getItem(k), { appVersion: APP_VERSION, jetzt });
+    datei = new File([JSON.stringify(s)], SicherungLogic.dateiname(state.name, jetzt), { type: 'text/plain' });
+  } catch { zeigeSicherungMeldung(SICHERN_FEHLER); return; }
+  let teilbar = false;
+  try { teilbar = matchMedia('(pointer: coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [datei] }); } catch {}
+  if (!teilbar) { sichereAlsDownload(datei); return; }
+  _teilenOffen++;
+  navigator.share({ files: [datei] }).then(() => { _teilenOffen--; zeigeSicherungMeldung('Gesichert.'); }, e => {
+    _teilenOffen--;
+    if (e && e.name === 'AbortError') return;
+    if (e && e.name === 'InvalidStateError' && _teilenOffen) return; // Doppeltipp: Das Menü des ersten ist noch offen
+    sichereAlsDownload(datei);
+  });
+}
+const SICHERN_FEHLER = 'Das Sichern hat nicht geklappt. Versuch es noch einmal.';
+function sichereAlsDownload(datei) {
+  // In der App vom iPhone-Startbildschirm öffnet ein Download eine Seite ohne Rückweg.
+  if (navigator.standalone) { zeigeSicherungMeldung(SICHERN_FEHLER); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(datei);
+  a.download = datei.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  zeigeSicherungMeldung('Gesichert. Die Datei liegt bei deinen Downloads.');
+}
+
+function waehleSicherung(knopf) {
+  _sicherungKnopf = knopf;
+  document.getElementById('sicherung-datei').click();
+}
+async function sicherungGewaehlt(input) {
+  const datei = input.files[0];
+  if (!datei) return;
+  let text = '';
+  // Zu große Dateien gar nicht erst lesen
+  if (datei.size <= SicherungLogic.MAX_BYTES) { try { text = await datei.text(); } catch {} }
+  input.value = ''; // sonst meldet der Browser dieselbe Datei beim nächsten Mal nicht
+  const p = SicherungLogic.pruefeSicherung(text);
+  if (p.fehler) {
+    zeigeSicherungMeldung(p.fehler === 'neuer'
+      ? 'Diese Sicherung kommt aus einer neueren Version. Lade erst die neue Version von Rechenheld. Dein Spielstand ist unverändert.'
+      : 'Das ist keine Sicherung von Rechenheld, oder sie ist beschädigt. Dein Spielstand ist unverändert.');
+    return;
+  }
+  const wer = s => `${s.name}, ${getLevelInfo(s.xp || 0).title}, ${s.xp || 0} XP`; // der Titel beginnt mit dem Symbol
+  const wann = p.erstellt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' +
+    p.erstellt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const ersetzt = !standDefekt && state.name;
+  oeffneSicherungDialog({
+    titel: 'Diesen Spielstand holen?',
+    zeilen: [`Aus der Sicherung vom ${wann} Uhr: ${wer(p.spielstand)}`]
+      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : []),
+    knopf: ersetzt ? 'Ersetzen' : 'Holen', ja: () => holeSicherung(p),
+  });
+}
+
+// Ersetzt alles auf einmal und ohne Neuladen: Das klappt auch ohne Netz.
+function holeSicherung(p) {
+  // Ein zweiter Tab hat inzwischen gespeichert: siehe neuAnfangen()
+  if (standDefekt && localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
+  const gruppe = SicherungLogic.gruppeNachHolen(p, state);
+  const neu = Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION });
+  const ziel = Object.assign(standDefekt ? { [DEFEKT_KOPIE]: defekterText } : {},
+    { henry_einmaleins: JSON.stringify(neu) }, SicherungLogic.plaetze(p));
+  if (!SicherungLogic.schreibeAlles(localStorage, ziel)) {
+    zeigeSicherungMeldung('Auf dem Gerät ist kein Platz. Dein Spielstand ist unverändert.');
+    return;
+  }
+  // Nichts vom alten Stand darf im Speicher bleiben: Es würde beim nächsten Sichern zurückgeschrieben.
+  stoppeWeiterTimer();
+  if (game.timer) clearInterval(game.timer);
+  game = {};
+  state = neu;
+  trainedSet = new Set(state.trainedReihen || []);
+  standDefekt = false;
+  _devMode = false; _devSnapshot = null;
+  if (!state.mp.enabled) {
+    _pendingChallenges = []; _outgoingChallenges = [];
+    // Sonst meldet sich das Kind mit den Angaben des vorigen an.
+    document.querySelectorAll('#mp-form-panel input').forEach(f => { f.value = ''; });
+  }
+  mpUpdateHomeButton(); mpUpdateChallengeBadge(); mpUpdateOutgoingBadge(); mpUpdateStatusPanel();
+  profilAnwenden();
+  _sicherungKnopf = null;
+  if (!profilFrageOffen()) showScreen('home');
+  zeigeSicherungMeldung(`Willkommen zurück, ${state.name}!` + (gruppe.neuAnmelden ? ' Melde dich in deiner Gruppe neu an.' : ''));
+}
+
 // ── NAME SCREEN ────────────────────────────────────────
 function saveName() {
   const input = document.getElementById('name-input');
@@ -3007,11 +3269,11 @@ function populateSettings() {
 // Aufgerufen bei jedem Settings-Open und nach jedem Kauf.
 function updateDiamondShopUI() {
   const count = state.diamonds || 0;
-  const xp    = state.xp || 0;
+  const xp    = zahl(state.xp);
   document.getElementById('diamond-shop-cap-info').textContent = `Maximum: ${DIAMOND_CAP}`;
   // Slots: gefüllte Diamanten + leere Kreise. Macht Cap UND aktueller Stand auf einen Blick lesbar.
   document.getElementById('diamond-shop-slots').textContent =
-    '💎'.repeat(count) + '○'.repeat(Math.max(0, DIAMOND_CAP - count));
+    '💎'.repeat(Math.max(0, zahl(count))) + '○'.repeat(Math.max(0, DIAMOND_CAP - count));
 
   const btn  = document.getElementById('diamond-buy-btn');
   const hint = document.getElementById('diamond-shop-hint');
@@ -3078,7 +3340,7 @@ function renderStepperGrid() {
   const grid = document.getElementById('stepper-grid');
   grid.innerHTML = '';
   for (let i = 1; i <= 20; i++) {
-    const val = state.settings.reiheMax[i] || 20;
+    const val = zahl(state.settings.reiheMax[i]) || 20;
     const cell = document.createElement('div');
     cell.className = 'stepper-cell';
     cell.innerHTML =
@@ -3130,6 +3392,7 @@ function resetAll() {
   state = defaultState();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
+  try { ['henry_zahlenjagd', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}
   saveState();
   themaAnwenden();
   showScreen('name');
@@ -3526,7 +3789,8 @@ const SYMBOLE = {
   knobeln: '<svg class="ico" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="3" width="7" height="6" rx="1.5"/><rect x="4.5" y="9" width="7" height="6" rx="1.5"/><rect x="12.5" y="9" width="7" height="6" rx="1.5"/><rect x="1" y="15" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><rect x="16" y="15" width="7" height="6" rx="1.5"/></svg>',
   spiele: '<svg class="ico" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/></svg>',
   invader: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2 3h4l2-3"/><rect x="5" y="6" width="14" height="10" rx="2.5"/><circle cx="9.5" cy="11" r="1.3"/><circle cx="14.5" cy="11" r="1.3"/><path d="M5 16l-2 4M19 16l2 4M9.5 16v3M14.5 16v3"/></svg>',
-  jnr: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'
+  jnr: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  jagd: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="13.5" r="7.5"/><path d="M8 10.8h4l-2.4 2.4a2 2 0 1 1-1.8 3"/><circle cx="19.5" cy="5" r="2.5"/></svg>'
 };
 // Satz zur Tage-Serie in der XP-Karte der Startseite (Diamanten nur, wenn vorhanden).
 function serieText() {
@@ -3562,6 +3826,7 @@ function renderHubKacheln() {
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
   if (zugang.spielbar) sub.textContent = `${sternZeitMinuten()} min Stern-Zeit`;
+  else if (inhalte().jagd.stufen.length && getGameAccess(state, 'jagd').spielbar) sub.textContent = 'Zahlenjagd geht immer';
   else if (zugang.grund === 'streak') sub.textContent = '🔒 ab 3 Tagen Serie';
   else sub.textContent = '🔒 keine Stern-Zeit';
 }
@@ -3590,7 +3855,8 @@ function renderSpieleSeite() {
   };
   document.getElementById('spiele-karten').innerHTML =
     karte('invader', 'Space Invader', 'Rechnen und schießen', 'enterInvaderScreen()') +
-    karte('jnr', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')");
+    karte('jnr', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')") +
+    (inhalte().jagd.stufen.length ? karte('jagd', 'Zahlenjagd', 'Fang die richtigen Zahlen', "openGame('jagd')") : '');
 }
 
 // ── Einstellungen „Meine Klasse“ ──
@@ -3961,7 +4227,7 @@ function renderBlitzHighscores() {
     return;
   }
   container.innerHTML = list.map((entry, i) => {
-    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + entry.reihen.join(', ');
+    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + htmlSicher([].concat(entry.reihen).join(', '));
     const inputText = entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen';
     const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
     const rText = rLabels[entry.rechenart || 'mult'];
@@ -3972,8 +4238,8 @@ function renderBlitzHighscores() {
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${entry.score} richtig</div>
-        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
+        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${zahl(entry.score)} richtig</div>
+        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${htmlSicher(entry.datum)}</div>
       </div>
     </div>`;
   }).join('');
@@ -3992,14 +4258,14 @@ function renderMarathonHighscores() {
   container.innerHTML = list.map((entry, i) => {
     const teile = [rLabels[entry.rechenart || 'mult']];
     if (entry.inputType) teile.push(entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen');
-    teile.push(entry.datum || 'früher');
+    teile.push(htmlSicher(entry.datum || 'früher'));
     const rank = i < 3 ? medals[i] : `<span style="color:var(--text2);font-size:0.9rem">${i+1}.</span>`;
     const highlight = i === 0 ? 'background:var(--karte2);border-color:var(--linie-stark)' : 'background:var(--karte);border-color:var(--linie)';
     const scoreColor = i === 0 ? '#93c5fd' : i < 3 ? '#e5e7eb' : '#9ca3af';
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor}">${entry.score} Fragen geschafft</div>
+        <div style="font-weight:800;color:${scoreColor}">${zahl(entry.score)} Fragen geschafft</div>
         <div style="font-size:0.72rem;color:var(--text2)">${teile.join(' · ')}</div>
       </div>
     </div>`;
@@ -4046,8 +4312,8 @@ function renderBereichRekorde() {
     const st = state.pm && state.pm[b];
     if (!st || !(st.blitzRekord || st.marathonRekord)) return '';
     const werte = [];
-    if (st.blitzRekord) werte.push(`⚡ Blitz ${st.blitzRekord}`);
-    if (st.marathonRekord) werte.push(`🏃 Marathon ${st.marathonRekord}`);
+    if (st.blitzRekord) werte.push(`⚡ Blitz ${zahl(st.blitzRekord)}`);
+    if (st.marathonRekord) werte.push(`🏃 Marathon ${zahl(st.marathonRekord)}`);
     return `<div class="bereich-rekord" data-bereich="${b}" style="border:1px solid var(--linie);background:var(--karte);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:12px">
       <span style="font-weight:800">${PAKET_BEREICHE[b].name}</span><span>${werte.join(' · ')}</span></div>`;
   }).join('');
@@ -5160,7 +5426,7 @@ function showReiheDetail(reihe) {
   grid.innerHTML = '';
   for (let f = 1; f <= maxF; f++) {
     const qs = state.questionStats[reihe]?.[f];
-    const cc  = qs?.consecutiveCorrect ?? 0;
+    const cc  = Math.max(0, zahl(qs?.consecutiveCorrect));
     const seen = qs && (qs.correct > 0 || qs.wrong > 0);
     let colorClass = 'unseen';
     if (seen) {
@@ -5210,9 +5476,9 @@ function renderStats() {
     const lastAcc = rs.lastAccuracy;
     const lastLine = untrained ? 'noch nicht geübt'
                    : (lastAcc === null || lastAcc === undefined) ? ''
-                   : `Letzte: ${lastAcc}%`;
+                   : `Letzte: ${zahl(lastAcc)}%`;
     const masteryLine = untrained ? '' : `${masteredFactors}/${maxF} sicher`;
-    const übungenLine = !rs.sessions ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
+    const übungenLine = !rs.sessions ? '' : `${zahl(rs.sessions)} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
 
     const card = document.createElement('div');
     card.className = `stats-card ${colorClass}`;
@@ -5826,7 +6092,7 @@ function showHsOverlay(highlightName){
       const tr=document.createElement('tr');
       if(isNew) tr.className='new';
       else tr.style.color=i<3?['#ffd700','#c0c0c0','#cd7f32'][i]:'#bbb';
-      tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${e.name}</td><td class="hs-pts">${e.score.toLocaleString('de')}</td>`;
+      tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${htmlSicher(e.name)}</td><td class="hs-pts">${zahl(e.score).toLocaleString('de')}</td>`;
       tb.appendChild(tr);
     });
   }
@@ -6314,7 +6580,7 @@ window.addEventListener('load', () => {
   }
 
   // URL-Param Overrides (session-only, kein saveState)
-  if (_devEnabled) {
+  if (_devEnabled && !standDefekt) {
     const p = new URLSearchParams(location.search);
     const anyParam = p.has('devStreak') || p.has('devStars') || p.has('devPlaytime');
     if (anyParam) {
@@ -6348,7 +6614,7 @@ window.addEventListener('load', () => {
       .catch(e => console.warn('SW-Registrierung', e));
     // Die eingebetteten Spiele haben eigene SWs (eigene Scopes). Hier mit registrieren,
     // damit sie schon offline gehen, bevor das Kind sie einmal online geöffnet hat.
-    ['../knobel/sw.js', '../jumpnrun/sw.js'].forEach(src => {
+    ['../knobel/sw.js', '../jumpnrun/sw.js', '../zahlenjagd/sw.js'].forEach(src => {
       navigator.serviceWorker.register(src).catch(() => {});
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -6366,7 +6632,9 @@ window.addEventListener('load', () => {
   document.getElementById('settings-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveSettingsName(); });
   document.getElementById('type-answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitTypedAnswer(); });
   document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
-  if (!state.name) {
+  if (standDefekt) {
+    showScreen('defekt');
+  } else if (!state.name) {
     showScreen('name');
   } else if (profilFrageOffen()) {
     // Klassenfrage (#37) oder Wechselfrage im neuen Schuljahr zuerst
@@ -6383,7 +6651,7 @@ window.addEventListener('load', () => {
   // Changelog-Modal nach App-Update (#29). Erste Installation (null) → still auf
   // APP_VERSION setzen, kein Modal. Existierende User mit changelogSeenVersion <
   // APP_VERSION → Modal mit allen neuen Einträgen.
-  showChangelogIfNew();
+  if (!standDefekt) showChangelogIfNew();
 
   // Multiplayer startup
   if (state.mp && state.mp.enabled) {

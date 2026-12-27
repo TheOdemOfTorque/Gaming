@@ -3,11 +3,11 @@ const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { heuteDerSeite, profilDerSeite } = require('./helfer/start');
 const { bildKontrastBereit } = require('./helfer/bild-kontrast');
 
-// Spielkarten (Knobeln auf der Startseite, Space Invader und Lumo auf der Spiele-Seite):
+// Spielkarten (Knobeln auf der Startseite, Space Invader, Lumo und Zahlenjagd auf der Spiele-Seite):
 // Untertitel müssen lesbar sein (mind. 12px und Kontrast nach WCAG 2.2, 1.4.3: 4,5:1, großer
 // Text 3:1, gemessen mit helfer/bild-kontrast.js samt Deckkraft der Karte und aller Vorfahren)
 // und den Text des Zustands zeigen. Sie dürfen bei 320/375/390 px Breite und im Querformat
-// nicht abgeschnitten werden. Die beiden Karten der Spiele-Seite bleiben gleich hoch. Ein
+// nicht abgeschnitten werden. Die Karten der Spiele-Seite bleiben gleich hoch. Ein
 // Seed-State je Untertitel-Variante; mp.enabled bleibt false, sonst würde der
 // Produktionsserver angerufen. Datum und Schuljahr kommen aus der fest gestellten Uhr der Seite.
 
@@ -37,7 +37,7 @@ async function seedState(page, over) {
   const heute = (await heuteDerSeite(page)).toDateString();
   const base = migrateState(defaultState());
   const seeded = Object.assign({}, base, {
-    name: 'TestKind', profil: await profilDerSeite(page, 5), lastPlayDate: heute, changelogSeenVersion: '9.9',
+    name: 'TestKind', profil: await profilDerSeite(page, 4), lastPlayDate: heute, changelogSeenVersion: '9.9',
   }, over);
   if (seeded.lastRoundDate === HEUTE) seeded.lastRoundDate = heute;
   if (seeded.mp.enabled) throw new Error('mp.enabled muss im Test false bleiben');
@@ -116,9 +116,9 @@ for (const vp of VIEWPORTS) {
         await expect(page.locator('#kachel-knobeln.game-card')).toHaveCount(1);
         pruefeLesbar(await kartenMasse(page, '#kachel-knobeln'), texte, ['knobel'], texte.knobel === GESPERRT_KNOBEL ? ['knobel'] : []);
         await page.click('#kachel-spiele');
-        await expect(page.locator('#spiele-karten .game-card')).toHaveCount(2);
+        await expect(page.locator('#spiele-karten .game-card')).toHaveCount(3);
         const karten = await kartenMasse(page, '#spiele-karten');
-        pruefeLesbar(karten, texte, ['invader', 'jnr'], []);
+        pruefeLesbar(karten, { ...texte, jagd: 'Fang die richtigen Zahlen' }, ['invader', 'jnr', 'jagd'], []); // in Klasse 3 und 4 immer offen
         const hoehen = karten.map(k => k.kartH);
         expect(Math.max(...hoehen) - Math.min(...hoehen), 'Kartenhöhen').toBeLessThanOrEqual(1);
       });

@@ -79,6 +79,7 @@ test.describe('with clean state', () => {
         _version: 1, name: 'TestKind', xp: 100,
         settings: { grosses1x1: false, inputMode: 'tap', reiheMax: { 1: 20, 2: 20, 3: 20 } },
         highScores: { turnier: 247, blitz: 30 }, // alter turnier-Wert wird resettet
+        reiheStats: {}, questionStats: {}, // Pflichtteile seit Version 1, sonst gilt der Stand als defekt
       }));
     });
     await page.reload();

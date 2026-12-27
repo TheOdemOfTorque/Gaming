@@ -306,6 +306,30 @@ function migrateState(s) {
   return s;
 }
 
+// Ohne diese Teile bricht der Start oder eine Runde ab; Ersatz wäre verlorener Lernstand.
+var PFLICHT_TEILE = ['settings', 'highScores', 'reiheStats', 'questionStats', 'mp'];
+// Hier fehlt dem Kind nur eine gemerkte Auswahl: Die Vorgabe genügt.
+var AUSWAHL_TEILE = ['blitzConfig', 'trainingConfig', 'turnierConfig'];
+function istObjekt(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+
+// Gespeicherter Text → { defekt, state }. Nichts gespeichert (null, '') ist ein neues Gerät. Einen Text,
+// aus dem kein brauchbarer Spielstand wird, meldet die Funktion als defekt, damit die App ihn nicht überschreibt.
+function ladeSpielstand(text) {
+  if (!text) return { defekt: false, state: defaultState() };
+  try {
+    const roh = JSON.parse(text);
+    if (istObjekt(roh)) {
+      const s = migrateState(roh);
+      if (PFLICHT_TEILE.every(k => istObjekt(s[k]))) {
+        const vorgabe = defaultState();
+        AUSWAHL_TEILE.forEach(k => { if (!istObjekt(s[k])) s[k] = vorgabe[k]; });
+        return { defekt: false, state: s };
+      }
+    }
+  } catch (e) {}
+  return { defekt: true, state: null };
+}
+
 function getLevelInfo(xp) {
   let lvl = 0;
   for (let i = LEVELS.length - 1; i >= 0; i--) { if (xp >= LEVELS[i].xp) { lvl = i; break; } }
@@ -634,6 +658,7 @@ const GAME_RULES = {
   invader: { kostetSternZeit: true,  minStreak: 3 },
   jnr:      { kostetSternZeit: true,  minStreak: 3 },
   knobel:   { kostetSternZeit: false, minStreak: 0, nachRundeHeute: true },
+  jagd:     { kostetSternZeit: false, minStreak: 0 },
 };
 
 // Tests: tests/unit/spiele-zugang.test.js
@@ -766,7 +791,7 @@ function sternZeitEinloesen(state, gameId) {
 
 // Hat das Spiel im (Same-Origin-)iframe seine Skripte geladen? win = frame.contentWindow
 // nach dem load-Event. Eine Netz-Fehlerseite ist fremder Origin: der Zugriff wirft.
-const SPIEL_MERKMAL = { jnr: (w) => !!(w.JNR && w.JNR.host), knobel: (w) => !!w.KnobelLogic };
+const SPIEL_MERKMAL = { jnr: (w) => !!(w.JNR && w.JNR.host), knobel: (w) => !!w.KnobelLogic, jagd: (w) => !!w.JagdLogic };
 function spielGeladen(gameId, win) {
   const merkmal = SPIEL_MERKMAL[gameId];
   if (!merkmal || !win) return false;
@@ -1071,6 +1096,9 @@ function formatOutgoingChallengeRow(challenge, nowSec) {
   };
 }
 
+// Liste ohne genau diesen Eintrag (derselbe, kein gleicher). Steht er nicht darin, bleibt alles stehen.
+function ohneEintrag(liste, eintrag) { return liste.filter(x => x !== eintrag); }
+
 // Liefert neuen State mit zurückgesetztem mp-Feld — restlicher State (xp,
 // streak, stars, name etc.) bleibt unangetastet. Pure: gibt neues Objekt
 // zurück, mutiert nicht.
@@ -1291,7 +1319,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { MARATHON_BEREICHE, ohneEintrag, ladeSpielstand, blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
