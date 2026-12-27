@@ -1,5 +1,5 @@
 // Befunde der UI-Prüfung vom 01.12.2026 (Marcos Freigabe: Punkte 1 bis 5, Trophäe „Alle Reihen“).
-const { alleAufgabenTrainiert, perfekterMarathon, buildChallengePayload,
+const { alleAufgabenTrainiert, perfekterMarathon, blitzRundenCfg,
         defaultSettings } = require('../../1x1-trainer/logic.js');
 
 function stats(reihen, faktoren, wert = { correct: 1, wrong: 0, consecutiveCorrect: 1 }) {
@@ -54,22 +54,17 @@ describe('perfekterMarathon (Trophäe „Perfekter Marathon“: die ersten 10 Au
   });
 });
 
-describe('buildChallengePayload: tatsächlich gespielte Rechenart', () => {
-  const basis = () => ({
-    mp: { lastSeed: 1, lastSeedDate: '2026-12-01' },
-    blitzConfig: { reihen: [], alleReihen: true, rechenart: 'mult' },
-    settings: { ...defaultSettings() },
-  });
+describe('Blitz-Umfang: tatsächlich gespielte Rechenart', () => {
+  const ab3 = { reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rechenart: 'both' };
+  const rechenart = (einstellung, dialog) => blitzRundenCfg(
+    { reihen: [], alleReihen: true, rechenart: dialog }, { ...defaultSettings(), rechenart: einstellung }, ab3).rechenart;
   test('Einstellung „Beides“: Rechenart aus dem Blitz-Dialog', () => {
-    const s = basis(); s.settings.rechenart = 'both'; s.blitzConfig.rechenart = 'gemischt';
-    expect(buildChallengePayload(s, 10, 2, 'Ben').reihenConfig.rechenart).toBe('gemischt');
+    expect(rechenart('both', 'gemischt')).toBe('gemischt');
   });
-  test('Einstellung nur ÷: gesendet wird ÷, nicht die Auswahl im Blitz-Dialog', () => {
-    const s = basis(); s.settings.rechenart = 'div'; s.blitzConfig.rechenart = 'mult';
-    expect(buildChallengePayload(s, 10, 2, 'Ben').reihenConfig.rechenart).toBe('div');
+  test('Einstellung nur ÷: es gilt ÷, nicht die Auswahl im Blitz-Dialog', () => {
+    expect(rechenart('div', 'mult')).toBe('div');
   });
-  test('ohne Einstellungen (alter Stand): Blitz-Dialog', () => {
-    const s = basis(); delete s.settings; s.blitzConfig.rechenart = 'div';
-    expect(buildChallengePayload(s, 10, 2, 'Ben').reihenConfig.rechenart).toBe('div');
+  test('ohne feste Rechenart (alter Stand): Blitz-Dialog', () => {
+    expect(rechenart(undefined, 'div')).toBe('div');
   });
 });

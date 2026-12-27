@@ -466,6 +466,37 @@ test.describe('Lange Aufgaben passen in die Karte', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   }
+  // 57,127 · 1000 bekommt Antworten wie 57127,01. Die Knöpfe wuchsen mit und schoben die Seite bei 320 px nach rechts.
+  for (const [breite, hoehe] of [[320, 568], [375, 667], [568, 320]]) {
+    test(`auch die längsten Antworten passen in die Knöpfe: ${breite} × ${hoehe}`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: hoehe });
+      await frischerStart(page, { klasse: 5 });
+      await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+      await oeffneBereich(page, 'komma');
+      await page.locator('#screen-pm .mode-card.pm-marathon').click();
+      await page.locator('#pm-start').click();
+      await warteAufFrage(page);
+      const zuBreit = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const rng = mulberry32(20261227), fehler = [];
+        const stift = document.createElement('canvas').getContext('2d');
+        stift.font = getComputedStyle(document.querySelector('.choice-btn')).font;
+        const breit = v => stift.measureText(antwortText(v)).width;
+        // Beide Spalten müssen lang sein: die zwei breitesten Antworten stehen nebeneinander.
+        const laenge = q => breit(q.choices[0]) + breit(q.choices[1]);
+        UnterstufeLogic.BEREICHE.forEach(b => UnterstufeLogic.PAKETE_JE_BEREICH[b].forEach(p => {
+          let q = null;
+          for (let i = 0; i < 2000; i++) { const n = UnterstufeLogic.erzeugeAufgabe(b, p, rng); n.choices = [n.ans, ...UnterstufeLogic.ablenker(n, rng)].sort((x, y) => breit(y) - breit(x)); if (!q || laenge(n) > laenge(q)) q = n; }
+          zeigeFrage(q);
+          const knoepfe = [...document.querySelectorAll('.choice-btn')];
+          if (document.documentElement.scrollWidth > innerWidth || knoepfe.some(k => k.scrollWidth > k.clientWidth || k.getBoundingClientRect().right > innerWidth))
+            fehler.push(`${b} ${p}: ${q.choices.map(antwortText).join(' | ')}`);
+        }));
+        return fehler;
+      });
+      expect(zuBreit).toEqual([]);
+    });
+  }
   test('nach dem Drehen passt die Schrift wieder', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await frischerStart(page, { klasse: 5 });
