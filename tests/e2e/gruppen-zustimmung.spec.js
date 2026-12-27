@@ -7,7 +7,7 @@ const { w, neueWelt, START, TAG, h, runde, oeffne, spaeter, zeige, feld, knopf, 
   elternJa, tritt, meldeAn, spieleRunde } = require('./helfer/gruppen');
 
 const PHASE_B = '2027-02-01T06:00:00Z';
-const SPEICHERT = 'In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden, der Duelle und von Spielen wie Space Invader (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN.';
+const SPEICHERT = 'In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden und Duelle (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN. Später kommen Ergebnisse von Spielen wie Space Invader dazu.';
 const SEHEN = 'Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.';
 const LOESCHEN = 'Du kannst alles jederzeit löschen: Gruppe, „Gruppe verlassen“.';
 const ERLAUBE = 'Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.';
