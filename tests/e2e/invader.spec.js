@@ -31,7 +31,9 @@ const einzelschritte = (page) => page.evaluate(() => {
   diveCD = fireCD = 1e9;
 });
 const liste = (page, d) => page.evaluate((d) => JSON.parse(localStorage.getItem('hiscores_' + d) || '[]'), d);
-const stirb = (page, punkte) => page.evaluate((p) => { score = p; lives = 1; player.inv = 0; puShield = 0; onHit(); }, punkte);
+// Die Einblendung „GAME OVER“ dauert 2 s Spielzeit und je Bild höchstens 50 ms. WebKit auf GitHub zeichnet so
+// langsam, dass daraus über 5 s werden, darum kürzt der Test sie ab. Ihre volle Länge läuft in spiele-integration.
+const stirb = (page, punkte) => page.evaluate((p) => { score = p; lives = 1; player.inv = 0; puShield = 0; onHit(); goDelay = 0; }, punkte);
 
 test.describe('Rundenende', () => {
   test('Nach dem letzten Leben kommt gleich die Bestenliste, mit dem Namen aus den Einstellungen', async ({ page }) => {
@@ -126,6 +128,8 @@ test.describe('Rundenende', () => {
     await starte(page);
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('voll', 'QuotaExceededError'); }; });
     await page.evaluate(() => { score = 100; lives = 1; player.inv = 0; player.x = 180; eBullets.push({ x: 180, y: player.y }); });
+    await expect.poll(() => page.evaluate(() => invState)).not.toBe('playing');
+    await page.evaluate(() => { goDelay = 0; });
     await expect(page.locator('#hsOv')).toBeVisible();
   });
 
