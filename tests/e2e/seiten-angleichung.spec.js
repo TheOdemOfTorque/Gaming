@@ -106,7 +106,9 @@ test.describe('Ergebnis', () => {
     await page.locator('#pm-start').click();
     // Antworten 3 und 7 falsch, die übrigen richtig
     for (let i = 0; i < 10; i++) {
-      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+      // Nach einer falschen Antwort steht die Lösung im Training 4 s (rueckmeldeZeit), dazu die Reaktionszeit
+      // des Rechners: 5 s (Standard) sind dafür zu knapp.
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered)), { timeout: 10000 }).toBe(true);
       const richtig = i !== 2 && i !== 6;
       const idx = await page.evaluate((r) => (r ? game.q.choices.indexOf(game.q.ans) : game.q.choices.findIndex((c) => c !== game.q.ans)), richtig);
       await page.locator('#choice-' + idx).click();

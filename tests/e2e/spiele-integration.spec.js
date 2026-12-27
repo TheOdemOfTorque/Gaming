@@ -640,6 +640,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(await page.evaluate(() => invState)).toBe('paused');
     await expect(page.locator('#pauseOv')).toHaveClass(/show/);
     await page.locator('#pauseResume').click();
+    await page.clock.runFor(500); // nächster Takt des Stern-Timers (200 ms)
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 2000 }); // nicht gratis
     expect(await page.evaluate(() => invState)).toBe('paused');
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
@@ -741,12 +742,16 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await zuSpiel(page, 'invader');
     await expect.poll(() => timerLaeuft(page)).toBe(true);
     await inDerLetztenSekunde(page, 999, () => { lives = 1; puShield = 0; onHit(); });
-    await expect(page.locator('#goOv')).toHaveClass(/show/, { timeout: 4000 });
+    // Die Einblendung dauert 2 s Spielzeit. Das Spiel zählt je Bild höchstens 50 ms; zeichnet der
+    // Rechner langsam (WebKit ohne Grafikkarte), dauert sie in echter Zeit länger. Deshalb Uhr der Seite.
+    await page.clock.runFor(2500);
+    await expect(page.locator('#goOv')).toHaveClass(/show/);
     expect(await tr(page)).toMatchObject({ sek: 0, stars: 1, dialog: null, modal: false });
     await page.locator('#goSkip').click();
     await page.clock.runFor(2000);
     expect(await tr(page)).toMatchObject({ dialog: null, modal: false });
     await page.locator('#playAgain').click();
+    await page.clock.runFor(500); // nächster Takt des Stern-Timers (200 ms)
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 2000 }); // nichts gratis
     expect(await page.evaluate(() => invState)).toBe('paused');
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
@@ -933,6 +938,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.locator('#pauseRestart').click(); // „Zum Menü“
     expect(await page.evaluate(() => invState)).toBe('menu');
     await page.evaluate(() => { state.gameSecondsLeft = 2; });
+    await page.clock.runFor(2500); // 2 s Spielzeit und ein Takt, unabhängig vom Tempo des Rechners
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 5000 });
     await expect(page.locator('#star-expired-modal .modal-title')).toHaveText('Deine Spielzeit ist um!');
     // Taste 300 ms Spielzeit halten (die Invader-Schleife liest Tasten je Bild), dann Enter
