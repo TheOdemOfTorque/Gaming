@@ -32,6 +32,12 @@ async function zumLoeschen(page) {
   await expect(loeschDialog(page)).toBeVisible();
   await bereit(loeschDialog(page));
 }
+// Wer selbst gelöscht hat, braucht die Erklärung für gelöschte Kinder (G-21c) nicht.
+async function nurKurzeMeldung(page) {
+  await zeige(page, 'mp-join');
+  await expect(feld(page, 'form-panel')).toBeVisible();
+  await expect(feld(page, 'geloescht')).toBeHidden();
+}
 const frage = n => (n === 1
   ? '1 Ergebnis ist noch nicht in der Gruppe angekommen. Wenn du jetzt gehst, ist es dort weg.'
   : `${n} Ergebnisse sind noch nicht in der Gruppe angekommen. Wenn du jetzt gehst, sind sie dort weg.`) + ' Dein Spielstand auf diesem Gerät bleibt.';
@@ -229,6 +235,20 @@ test.describe('Nur abmelden', () => {
     expect(w.anfragen.filter(a => a.url.endsWith(pfad)).map(a => a.token)).toEqual([w.token.Mia]);
   });
 
+  test('LB5: Eine Runde ist gerade unterwegs: Das Abmelden wartet auf die Antwort, ohne Nachfrage', async ({ page }) => {
+    await oeffne(page);
+    const antworte = halte();
+    await page.evaluate(p => { mpUploadBlitzRunde(p); }, runde(5).payload);
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
+    await page.waitForTimeout(500);
+    expect((await mp(page)).nickname).toBe('Mia');
+    antworte();
+    await abgemeldet(page);
+    await expect(dialog(page)).toBeHidden();
+    expect(w.runden('Mia').map(r => r[1])).toEqual([5]);
+  });
+
   test('LB5: Bricht die Übertragung beim Abmelden ab, zählt das Ergebnis einmal', async ({ page }) => {
     await oeffne(page);
     const antworte = halte();
@@ -342,6 +362,7 @@ test.describe('Alles löschen', () => {
     await endgueltig(page).click();
     await abgemeldet(page);
     await expect(page.getByText(GELOESCHT, { exact: true })).toBeVisible();
+    await nurKurzeMeldung(page);
     await expect(loeschDialog(page)).toBeHidden(); await expect(dialog(page)).toBeHidden();
     expect(bestand()).not.toContain(w.id.Mia);
     expect(gesendet()).toEqual([]);
@@ -351,6 +372,7 @@ test.describe('Alles löschen', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
     expect(await page.evaluate(() => state.xp)).toBe(321);
     expect((await mp(page)).nickname).toBeNull();
+    await nurKurzeMeldung(page);
   });
 
   for (const [was, stoerung, text] of [
@@ -433,6 +455,9 @@ test.describe('Alles löschen', () => {
     await endgueltig(page).click();
     await expect(page.getByText(GELOESCHT, { exact: true })).toBeVisible();
     await abgemeldet(page);
+    await nurKurzeMeldung(page);
+    await page.reload();
+    await nurKurzeMeldung(page);
   });
 
   test('LB9: Abbrechen, Escape und Tippen daneben ändern nichts, das PIN-Feld ist danach leer', async ({ page }) => {
@@ -567,4 +592,19 @@ for (const wer of ['Mia', null]) test(`LB10: „Alle Daten zurücksetzen“ ${we
   expect(texte).toEqual(['Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.' +
     (wer ? '\n\nDeine Daten in der Gruppe bleiben auf dem Server. Lösch sie vorher unter Gruppe, wenn du das willst.' : '')]);
   expect(bestand()).toBe(vorher);
+});
+
+test('G-21c: Eine späte Antwort für die gelöschte Mia meldet Tom nicht ab', async ({ page }) => {
+  await oeffne(page);
+  const antworte = halte();
+  await page.evaluate(p => { mpUploadBlitzRunde(p); mpLogout(); }, runde(5).payload);
+  await page.evaluate(token => { Object.assign(state.mp, { enabled: true, groupCode: 'EINS-0001', nickname: 'Tom', token }); saveState(); }, w.token.Tom);
+  await w.anfrage('POST', '/api/players/loeschen', { pinHash: h('1111') }, { 'X-Player-Token': w.token.Mia });
+  const spaet = page.waitForResponse(r => r.url().endsWith('/blitz-runden') && r.request().method() === 'POST');
+  antworte();
+  expect((await spaet).status()).toBe(404);
+  await page.waitForTimeout(300);
+  expect((await mp(page)).nickname).toBe('Tom');
+  await zeige(page, 'mp-join');
+  await expect(feld(page, 'geloescht')).toBeHidden();
 });
