@@ -15,6 +15,13 @@ async function oeffneAlbum(page) {
   await page.evaluate(() => showScreen('home'));
   await page.locator('#kachel-album').click();
   await expect(page.locator('#screen-album')).toBeVisible();
+  await ausgeruht(page);
+}
+// Neue Ansichten nehmen 350 ms keine Tipps an (Schutz vor Doppeltipps). Mit angehaltener Uhr vergeht diese Zeit nur hier.
+async function ausgeruht(page) {
+  if (await page.locator('.ruht').count()) await page.waitForTimeout(450);
+  if (await page.locator('.ruht').count()) await page.clock.runFor(400);
+  await expect(page.locator('.ruht')).toHaveCount(0);
 }
 const klopfen = page => page.locator('#schluepf-ei').click();
 async function schluepfen(page, id) {
@@ -33,6 +40,7 @@ test('DB1: an drei Tagen dasselbe Paket üben, das Ei öffnen, der Dino bleibt',
     if (i) { await page.clock.fastForward(24 * 3600e3 - 200e3); await page.reload(); }
     await oeffneAlbum(page);
     await ei(page, 'plus:P1').first().click();
+    await ausgeruht(page);
     await page.locator('#ei-ueben').click();
     // zehn verschiedene Aufgaben, jeden Tag andere
     await page.evaluate(tag => { game.sequence.forEach((q, j) => { q.key = `${tag}+${j}`; }); game.q.key = game.sequence[0].key; }, i);
@@ -42,6 +50,7 @@ test('DB1: an drei Tagen dasselbe Paket üben, das Ei öffnen, der Dino bleibt',
   await oeffneAlbum(page);
   await expect(page.locator('#album-naechstes')).toContainText('Ein Dino will raus!');
   await page.locator('#album-naechstes').click();
+  await ausgeruht(page);
   for (const text of ['Tipp auf das Ei!', 'Nochmal!', 'Gleich ist es da!']) {
     await expect(page.locator('#schluepf-titel')).toHaveText(text);
     await klopfen(page);
@@ -86,6 +95,7 @@ test('DB4: schnelle Tipps nach dem dritten lösen keinen Knopf aus', async ({ pa
   await start(page, { faecher: { 'plus:P4': 10 } });
   await oeffneAlbum(page);
   await ei(page, 'plus:P4').first().click();
+  await ausgeruht(page);
   // Erst der Ort, an dem „Kennenlernen“ gleich steht
   const { height, width } = page.viewportSize();
   const b = await page.locator('#schluepf-ei').boundingBox();
@@ -120,7 +130,9 @@ test('DB5, DB6: „Jetzt üben“ übt nur dieses Ei, die gespeicherte Auswahl b
   }
   await uhrAnhalten(page);
   for (const id of ['minus:P5', 'reihe:7']) {
+    await ausgeruht(page);
     await ei(page, id).last().click();
+    await ausgeruht(page);
     await page.locator('#ei-ueben').click();
     await rundeZuEnde(page);
     await page.locator('#results-again-btn').click();
@@ -336,6 +348,7 @@ for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [1280, 800]])
       const fehler = await page.evaluate(async () => {
         // Das Blatt schiebt sich erst herein; Bewegungen ohne Ende (volles Ei wackelt) nicht abwarten
         await Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {})));
+        while (document.querySelector('.ruht')) await new Promise(f => setTimeout(f, 50)); // neue Ansichten nehmen kurz keine Tipps an
         const wurzel = document.querySelector('.modal-overlay.active') || document.querySelector('.screen.active');
         const raus = [];
         if (document.documentElement.scrollWidth > innerWidth) raus.push('Seite breiter als das Bild');
@@ -393,4 +406,66 @@ test('DB17: „Bewegung reduzieren“: keine Animation, Schlüpfen geht trotzdem
     expect(await page.evaluate(() => document.getAnimations().filter(a => a.effect.target.closest('#screen-album, .album-dialog')).length), ansicht).toBe(0);
   });
   expect((await album(page)).faecher['plus:P4'].da).toBeTruthy();
+});
+
+test('Vorlesen hört beim Blättern und beim Schließen auf', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__stopps = 0;
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak() {}, cancel() { window.__stopps++; }, getVoices: () => [], addEventListener() {}, speaking: true } });
+  });
+  await start(page, { faecher: { 'plus:P4': da(), 'plus:P5': da() } });
+  await page.evaluate(() => showScreen('album'));
+  await page.locator('.album-fach[data-ei="plus:P4"]').click();
+  for (const weg of ['Nächster Dino', 'Ins Album']) {
+    await page.locator('#steckbrief-vorlesen').click();
+    const vorher = await page.evaluate(() => window.__stopps);
+    await page.locator('#steckbrief').getByRole('button', { name: weg }).click();
+    expect(await page.evaluate(() => window.__stopps), weg).toBeGreaterThan(vorher);
+  }
+});
+
+test('Doppeltipp trifft nicht den Knopf, der an derselben Stelle neu erscheint', async ({ page }) => {
+  await start(page, { faecher: { 'plus:P4': 3, 'plus:P5': 3, 'plus:P1': da(), 'plus:P2': da() } });
+  await page.evaluate(() => showScreen('album'));
+  const doppelt = async loc => {
+    await loc.scrollIntoViewIfNeeded();
+    const b = await loc.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.click(x, y); await page.waitForTimeout(100); await page.mouse.click(x, y);
+  };
+  for (const id of ['plus:P4', 'plus:P5']) {
+    await ausgeruht(page);
+    await doppelt(page.locator(`.album-fach[data-ei="${id}"]`));
+    await expect(page.locator('#ei-blatt')).toBeVisible();
+    await ausgeruht(page);
+    await page.locator('#ei-blatt').getByRole('button', { name: 'Zurück' }).click();
+  }
+  await page.locator('#album-fragezeichen').click();
+  for (let i = 0; i < 3; i++) await page.locator('#uebungs-ei').click();
+  await page.evaluate(() => document.querySelector('#album-hilfe .modal-sheet').getAnimations().forEach(a => a.finish()));
+  await doppelt(page.locator('#hilfe-weiter'));
+  await expect(page.locator('#hilfe-titel')).toHaveText('Ist das Ei voll, schlüpft ein Dino');
+  await page.waitForTimeout(450);
+  await page.locator('#hilfe-weiter').click();
+  await expect(page.locator('#album-hilfe')).toBeHidden();
+  // Schnelles Blättern bleibt möglich
+  await page.locator('.album-fach[data-ei="plus:P1"]').click();
+  const name = await page.locator('#steckbrief-titel').textContent();
+  await page.waitForTimeout(450);
+  await doppelt(page.getByRole('button', { name: 'Nächster Dino' }));
+  await expect(page.locator('#steckbrief-titel')).toHaveText(name);
+});
+
+test('Fokus: nach der Einführung und nach dem Blättern in einen anderen Bereich bleibt er im Album', async ({ page }) => {
+  await start(page, { eingefuehrt: false, faecher: { 'plus:P10': da(), 'minus:P1': da() } });
+  await page.locator('#kachel-album').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#album-hilfe')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#album-fragezeichen')).toBeFocused();
+  await page.locator('#album-filter button', { hasText: 'Plus' }).click();
+  await page.locator('.album-fach[data-ei="plus:P10"]').click();
+  await page.getByRole('button', { name: 'Nächster Dino' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.album-fach[data-ei="minus:P1"]')).toBeFocused();
 });

@@ -16,6 +16,8 @@ for (const [modus, erwartet] of [['training', 1], ['turnier', 1], ['blitz', 0]])
       if (bereich === 'einmaleins' && modus !== 'training') await page.evaluate(() => { game.q.a = 7; game.q.b = 4; });
       if (bereich === 'einmaleins' && modus === 'training') await page.evaluate(() => { game.q.b = 4; });
       await antworte(page);
+      // Im Blitz speichert die App erst am Ende, deshalb zählt dort der Stand im Speicher der Seite
+      if (modus === 'blitz') expect(await page.evaluate(() => [game.correct, state.album.faecher])).toEqual([1, {}]);
       await neuLaden(page);
       if (modus === 'blitz') { expect((await lies(page)).album.faecher).toEqual({}); continue; }
       expect(await summe(page)).toBe(i + 1);

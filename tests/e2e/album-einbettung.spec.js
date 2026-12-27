@@ -140,6 +140,8 @@ test('DE5: keine Karte nach Blitz, auch keine von vorher', async ({ page }) => {
   await training(page, 'plus', k('P4', 'a'));
   await expect(karte(page)).toBeVisible();
   await page.evaluate(() => startGame('blitz', null, 'plus'));
+  await page.evaluate(() => document.getElementById('choice-' + game.q.choices.indexOf(game.q.ans)).click());
+  expect(await page.evaluate(() => game.correct)).toBe(1);
   await blitzMinuteAblaufen(page);
   await expect(page.locator('#screen-results')).toBeVisible();
   await expect(karte(page)).toBeHidden();
@@ -244,26 +246,38 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) {
   });
 }
 
-test('DE9: das Album ändert XP, Sterne, Serie, Trophäen und Statistik nicht', async ({ page }) => {
+test('DE9: das Album ändert XP, Sterne, Serie, Trophäen, Rekorde und Statistik nicht', async ({ page }) => {
+  test.setTimeout(90000);
   await start(page, { uhr: '2027-01-11T15:00:00' });
   await uhrAnhalten(page);
   const stand = () => page.evaluate(() => { const s = JSON.parse(JSON.stringify(state)); delete s.album; return s; });
   const vorher = await stand();
-  const spieleMit = async faecher => {
-    await page.evaluate(([s, f]) => { state = Object.assign(JSON.parse(JSON.stringify(s)), { album: { eingefuehrt: true, faecher: f } }); trainedSet = new Set(state.trainedReihen); Math.random = () => 0.3; saveState(); }, [vorher, faecher]);
-    await runde(page, 'training', 'einmaleins', 7);
-    await page.evaluate(() => { game.frageMs = 0; });
-    await rundeZuEnde(page, i => i !== 2);
+  // Vergleich mit einer App, in der das Album nichts tut
+  const spieleMit = async (faecher, mitAlbum) => {
+    await page.evaluate(([s, f, mit]) => {
+      window.__antwort = window.__antwort || AlbumLogic.antwort;
+      AlbumLogic.antwort = mit ? window.__antwort : () => {};
+      state = Object.assign(JSON.parse(JSON.stringify(s)), { album: { eingefuehrt: true, faecher: f } });
+      trainedSet = new Set(state.trainedReihen); Math.random = () => 0.3; saveState();
+    }, [vorher, faecher, mitAlbum]);
+    for (const modus of ['training', 'turnier', 'blitz']) {
+      await runde(page, modus, 'einmaleins', 7);
+      if (modus === 'blitz') { await page.evaluate(() => document.getElementById('choice-' + game.q.choices.indexOf(game.q.ans)).click()); await blitzMinuteAblaufen(page); }
+      else await rundeZuEnde(page, i => i !== 2 && i < 8);
+      await expect(page.locator('#screen-results')).toBeVisible();
+    }
     const s = await stand();
-    s.uebungSek = Math.round(s.uebungSek / 5); // Übungszeit läuft in echter Zeit der Testschritte
+    s.uebungSek = Math.round(s.uebungSek / 30); // läuft mit den Schritten der Testuhr
     return s;
   };
-  const leer = await spieleMit({});
-  expect(leer.xp).toBeGreaterThan(vorher.xp);
-  expect(await spieleMit(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['reihe:' + (i + 1), da()])))).toEqual(leer);
+  const ohne = await spieleMit({}, false);
+  expect(ohne.xp).toBeGreaterThan(vorher.xp);
+  expect(await spieleMit({}, true)).toEqual(ohne);
+  expect(await page.evaluate(() => Object.keys(state.album.faecher).length)).toBeGreaterThan(0);
+  expect(await spieleMit(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['reihe:' + (i + 1), da()])), true)).toEqual(ohne);
 });
 
-test('DB19: nichts vom Album geht ins Netz', async ({ page }) => {
+test('DB19: Blitz mit Rangliste, Lernstand und Spielzeit senden nichts vom Album', async ({ page }) => {
   const anfragen = [];
   await start(page, { uhr: true, faecher: { 'plus:P5': da(), 'reihe:7': da(), 'plus:P4': 9 },
     stand: { mp: { enabled: true, groupCode: 'EINS-0001', nickname: 'Mia', token: 'x', pendingUploads: [] } } });
@@ -275,7 +289,7 @@ test('DB19: nichts vom Album geht ins Netz', async ({ page }) => {
   await expect(page.locator('#screen-results')).toBeVisible();
   await page.evaluate(() => { mpUploadProgress(); mpUploadSession('training', 5); mpShowLeaderboard(null, 'plus'); });
   const wege = () => anfragen.map(a => new URL(a.split(' ')[0]).pathname.split('/')[2]);
-  for (const weg of ['scores', 'leaderboard', 'sessions', 'progress']) await expect.poll(wege).toContain(weg);
+  for (const weg of ['blitz-runden', 'leaderboard', 'sessions', 'progress']) await expect.poll(wege).toContain(weg);
   const namen = await page.evaluate(() => Object.values(DINOS.L).flat().map(d => d[0]));
   expect(namen.length).toBeGreaterThanOrEqual(50);
   for (const a of anfragen) {
@@ -283,4 +297,17 @@ test('DB19: nichts vom Album geht ins Netz', async ({ page }) => {
     expect(a).not.toMatch(/album|faecher|dino/i);
     expect(namen.filter(n => a.includes(n))).toEqual([]);
   }
+});
+
+test('Erstes Öffnen über „Ei öffnen“: Danach kommt die Einführung', async ({ page }) => {
+  await start(page, { uhr: true, eingefuehrt: false, faecher: { 'plus:P5': 9 } });
+  await uhrAnhalten(page);
+  await training(page, 'plus', k('P5', 'a'));
+  await page.clock.resume();
+  await page.locator('#ei-oeffnen').click();
+  for (let i = 0; i < 3; i++) await page.locator('#schluepf-ei').click();
+  await page.locator('#schluepf-album').click();
+  await expect(page.locator('#album-hilfe')).toBeVisible();
+  await page.locator('#hilfe-ueberspringen').click();
+  expect((await lies(page)).album.eingefuehrt).toBe(true);
 });

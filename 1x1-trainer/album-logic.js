@@ -172,17 +172,19 @@
     return vorderstes(album, ids.filter(function (id) { return !istDa(album, id); }));
   }
 
-  // Karte nach der Runde. ids: sichtbare Eier. null: Die Runde hat nichts verändert.
-  function karte(album, runde, ids) {
+  // Karte nach der Runde. ids: sichtbare Eier. tag: heute; ein Ei von gestern ist nicht mehr satt (Marathon über Mitternacht).
+  // null: Die Runde hat nichts verändert.
+  function karte(album, runde, ids, tag) {
+    function sattHeute(id) { var f = fachVon(album, id); return f.heute >= JE_TAG && (!tag || f.tag === tag); }
     var veraendert = ids.filter(function (id) { return id in runde.vorher; });
     var ei = vorderstes(album, veraendert);
     if (ei === null) {
-      ei = vorderstes(album, ids.filter(function (id) { return runde.satt[id]; }));
+      ei = vorderstes(album, ids.filter(function (id) { return runde.satt[id] && sattHeute(id); }));
       return ei === null ? null : { ei: ei, art: 'satt', weitere: 0, satt: true };
     }
     var voll = istVoll(album, ei);
     return { ei: ei, art: voll ? 'voll' : risse(punkteVon(album, ei)) > risse(runde.vorher[ei]) ? 'riss' : 'waermer',
-             weitere: veraendert.length - 1, satt: !voll && album.faecher[ei].heute >= JE_TAG };
+             weitere: veraendert.length - 1, satt: !voll && sattHeute(ei) };
   }
 
   var api = { EIER: EIER, EI: EI, VOLL: VOLL, leeresAlbum: leeresAlbum, neueRunde: neueRunde, antwort: antwort, umrechnen: umrechnen,

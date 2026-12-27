@@ -975,6 +975,7 @@
     /* Dialoge */
     .album-dialog .modal-sheet { display: grid; gap: 12px; text-align: center; font-size: 1.1rem; font-weight: 700; line-height: 1.35; }
     .album-dialog [hidden] { display: none; }
+    .ruht * { pointer-events: none !important; }
     .album-dialog h2 { font-size: 1.6rem; font-weight: 900; line-height: 1.15; }
     .album-dialog .album-nestei { width: 120px; margin: 4px auto 10px; }
     .album-dialog .beispiel { margin-top: -8px; font-size: 1.35rem; font-weight: 900; }
@@ -4367,6 +4368,7 @@ function auswahlEi(id) {
 function oeffneAlbum() {
   _albumFilter = 'alle';
   showScreen('album');
+  ruheVorTipps(document.getElementById('screen-album'));
   if (!state.album.eingefuehrt) zeigeAlbumHilfe();
 }
 function renderAlbum() {
@@ -4415,7 +4417,7 @@ document.getElementById('screen-album').addEventListener('click', e => {
 // Karte auf der Ergebnisseite: was die Runde an den Eiern verändert hat. Im Blitz gibt es keine Punkte, also keine Karte.
 const EI_KARTE = { voll: 'Dein Dino will raus!', riss: 'Dein Ei hat einen neuen Riss!', waermer: 'Dein Ei wird wärmer!', satt: 'Dein Ei ruht sich aus' };
 function zeigeEiKarte() {
-  const karte = AlbumLogic.karte(state.album, game.albumRunde, albumIds()), box = document.getElementById('ei-karte');
+  const karte = AlbumLogic.karte(state.album, game.albumRunde, albumIds(), ProfilLogic.ymd(heuteDatum())), box = document.getElementById('ei-karte');
   box.hidden = !karte;
   if (!karte) { box.innerHTML = ''; return; }
   const { ei, art, weitere, satt } = karte;
@@ -4426,6 +4428,13 @@ function zeigeEiKarte() {
 }
 
 // ── Dialoge: Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt ──
+// Ein Doppeltipp soll nicht den Knopf treffen, der gerade an derselben Stelle erschienen ist:
+// Eine neue Ansicht nimmt kurz keine Tipps an. Die Tastatur bleibt frei.
+function ruheVorTipps(el) {
+  el.classList.add('ruht');
+  clearTimeout(el._ruhe);
+  el._ruhe = setTimeout(() => el.classList.remove('ruht'), 350);
+}
 let _albumZurueck = null; // Selektor des Knopfs, der den ersten Dialog geöffnet hat
 function albumDialog(id, fokus) {
   const war = document.activeElement;
@@ -4433,15 +4442,21 @@ function albumDialog(id, fokus) {
   albumDialogeZu();
   const dialog = document.getElementById(id);
   dialog.classList.add('active');
+  ruheVorTipps(dialog);
   dialog.scrollTop = 0;
   const blatt = dialog.querySelector('.modal-sheet');
   if (blatt) blatt.scrollTop = 0;
   dialog.querySelector(fokus).focus({ preventScroll: true });
 }
 function albumDialogeZu() {
+  ruheVorTipps(document.getElementById('screen-album'));
   clearTimeout(_schluepfTimer);
-  if (_vorleseKnopf && _vorleseKnopf.closest('#steckbrief') && window.speechSynthesis) speechSynthesis.cancel();
+  stoppeSteckbriefAnsage();
   document.querySelectorAll('.album-dialog.active').forEach(d => d.classList.remove('active'));
+}
+// Vor dem Ersetzen des Steckbriefs aufrufen: Danach hängt der Knopf der Ansage nicht mehr in der Seite.
+function stoppeSteckbriefAnsage() {
+  if (_vorleseKnopf && _vorleseKnopf.closest('#steckbrief') && window.speechSynthesis) speechSynthesis.cancel();
 }
 function schliesseAlbumDialog() {
   const offen = document.querySelector('.album-dialog.active');
@@ -4450,18 +4465,22 @@ function schliesseAlbumDialog() {
   if (offen.id === 'steckbrief' || (offen.id === 'schluepfen' && AlbumLogic.istDa(state.album, _albumEi))) { insAlbum(); return; }
   albumDialogeZu();
   const ziel = _albumZurueck && document.querySelector(_albumZurueck);
-  if (ziel) ziel.focus({ preventScroll: true });
+  (ziel && ziel.offsetParent ? ziel : document.getElementById('album-fragezeichen')).focus({ preventScroll: true });
 }
 // „Ins Album“: Nach dem Schlüpfen und von der Ergebnisseite beginnt es oben, wo das nächste Ei steht.
 function insAlbum() {
   const geblaettert = seiteAktiv('screen-album') && !_geradeGeschluepft;
   albumDialogeZu();
   _geradeGeschluepft = false;
-  if (geblaettert) document.querySelector(`.album-fach[data-ei="${_albumEi}"]`)?.focus({ preventScroll: true });
-  else {
+  if (geblaettert) {
+    const fach = () => document.querySelector(`.album-fach[data-ei="${_albumEi}"]`);
+    if (!fach()) { _albumFilter = 'alle'; renderAlbum(); } // in einen anderen Bereich geblättert
+    fach().focus({ preventScroll: true });
+  } else {
     _albumFilter = 'alle';
     showScreen('album');
     (document.getElementById('album-naechstes') || document.getElementById('album-fragezeichen')).focus({ preventScroll: true });
+    if (!state.album.eingefuehrt) zeigeAlbumHilfe();
   }
 }
 let _geradeGeschluepft = false;
@@ -4477,7 +4496,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   (e.shiftKey ? knoepfe[knoepfe.length - 1] : knoepfe[0]).focus();
 });
-document.querySelectorAll('.album-dialog:not(#schluepfen)').forEach(d => d.addEventListener('click', e => { if (e.target === d) schliesseAlbumDialog(); }));
+document.querySelectorAll('.album-dialog:not(#schluepfen)').forEach(d => d.addEventListener('click', e => { if (e.target === d && !d.classList.contains('ruht')) schliesseAlbumDialog(); }));
 
 function oeffneEi(id) {
   if (AlbumLogic.istDa(state.album, id)) return zeigeSteckbrief(id);
@@ -4545,6 +4564,7 @@ function wartetAufRuhe() {
 
 // ── Steckbrief ──
 function zeigeSteckbrief(id) {
+  stoppeSteckbriefAnsage();
   _albumEi = id;
   const d = dinoVon(id), l = AlbumLogic.laenge(d[7]), mehrere = AlbumLogic.zuletztGeschluepft(state.album).length > 1;
   document.querySelector('#steckbrief .modal-sheet').innerHTML = `<div class="portrait">${dinoBild(id)}${mehrere
@@ -4561,6 +4581,7 @@ function blaettereDino(schritt) {
   const da = albumIds().filter(id => AlbumLogic.istDa(state.album, id));
   zeigeSteckbrief(da[(da.indexOf(_albumEi) + schritt + da.length) % da.length]);
   document.querySelectorAll('.portrait button')[schritt < 0 ? 0 : 1].focus({ preventScroll: true });
+  document.getElementById('steckbrief').classList.remove('ruht'); // schnelles Blättern ist gewollt
 }
 
 // ── Einführung zum Mitmachen; das Übungs-Ei ändert nichts am Stand ──
@@ -4588,6 +4609,7 @@ function tippeUebungsEi() {
   document.getElementById('hilfe-weiter').focus({ preventScroll: true });
 }
 function albumHilfeEnde() {
+  ruheVorTipps(document.getElementById('album-hilfe'));
   const da = AlbumLogic.zuletztGeschluepft(state.album);
   document.querySelector('#album-hilfe .modal-sheet').innerHTML = `<div class="uebungs-platz"><span class="dino${da.length ? '' : ' umriss'}">${dinoBild(da[0] || albumIds()[0])}</span></div>
     <h2 id="hilfe-titel">Ist das Ei voll, schlüpft ein Dino</h2><p>${da.length

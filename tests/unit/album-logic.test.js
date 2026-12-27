@@ -198,3 +198,15 @@ describe('Anzeige im Album', () => {
     [4.5, 'etwa 4,5 m, wie ein Auto', 'auto', 1], [9, 'etwa 9 m, wie 2 Autos', 'auto', 2], [30, 'etwa 30 m, wie 7 Autos', 'auto', 7],
   ])('Länge %s m', (m, text, art, anzahl) => expect(AL.laenge(m)).toEqual({ text, art, anzahl }));
 });
+
+test('Karte nach Mitternacht: Ein Ei von gestern ist nicht mehr satt', () => {
+  const album = AL.leeresAlbum(), runde = AL.neueRunde(), ids = ['plus:P4'];
+  const gib = (key, tag) => AL.antwort(album, runde, { bereich: 'plus', paket: 'P4', key, ok: true, modus: 'turnier', tag });
+  ['a', 'b', 'c', 'd', 'e'].forEach(key => gib(key, '2027-01-10'));
+  expect(AL.karte(album, runde, ids, '2027-01-10')).toMatchObject({ satt: true });
+  expect(AL.karte(album, runde, ids, '2027-01-11')).toMatchObject({ satt: false });
+  const nurSatt = AL.neueRunde();
+  AL.antwort(album, nurSatt, { bereich: 'plus', paket: 'P4', key: 'f', ok: true, modus: 'turnier', tag: '2027-01-10' });
+  expect(AL.karte(album, nurSatt, ids, '2027-01-10')).toMatchObject({ art: 'satt' });
+  expect(AL.karte(album, nurSatt, ids, '2027-01-11')).toBeNull();
+});
