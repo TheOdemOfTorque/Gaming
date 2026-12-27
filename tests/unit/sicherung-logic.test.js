@@ -31,6 +31,8 @@ describe('Sichern', () => {
   test.each([['Mia', 'Rechenheld-Mia-2026-12-28.txt'], ['Jörg-Uwe 2', 'Rechenheld-Jörg-Uwe2-2026-12-28.txt'],
     ['Jo\u0308rg', 'Rechenheld-Jörg-2026-12-28.txt'], ['🦄/..', 'Rechenheld-2026-12-28.txt'], ['../../x', 'Rechenheld-x-2026-12-28.txt'], ['Ä ß', 'Rechenheld-Äß-2026-12-28.txt']])(
     'S2: Dateiname für %s', (name, erwartet) => { expect(S.dateiname(name, new Date(2026, 11, 28, 23, 30))).toBe(erwartet); });
+  // 0:30 Uhr in Berlin (npm run test:unit stellt die Zeitzone) ist in Weltzeit noch der Vortag.
+  test('S2: Der Dateiname nennt den Tag in Ortszeit', () => { expect(S.dateiname('Mia', new Date(2026, 11, 28, 0, 30))).toBe('Rechenheld-Mia-2026-12-28.txt'); });
 
   test('S3: nichts aus der Gruppe steht in der Datei, auch kein künftiges Feld', () => {
     const mp = {};

@@ -2,6 +2,7 @@
 // Reine Regeln (Aufbau, Ablehnung, Gruppe) prüft tests/unit/sicherung-logic.test.js.
 const { test, expect } = require('./fixtures');
 const fs = require('fs');
+const { uhrAnhalten } = require('./helfer/uhr-schritte');
 const S = require('../../1x1-trainer/sicherung-logic.js');
 const { defaultState } = require('../../1x1-trainer/logic.js');
 const { voll, marathon, speicherVoll } = require('../helfer/sicherung-stand.js');
@@ -215,6 +216,7 @@ test.describe('Wiederherstellen', () => {
     const text = inhalt();
     for (const weg of ['Abbrechen', 'daneben', 'Escape']) {
       await waehle(page, text);
+      await expect(dialog(page)).toBeVisible(); // der Text steht vom letzten Mal schon da
       await expect(dialog(page)).toContainText('Diesen Spielstand holen?');
       const zeilen = page.locator('#sicherung-zeilen > div');
       await expect(zeilen.nth(0)).toHaveText('Aus der Sicherung vom 28.12.2026, 11:00 Uhr: Mia, 🎯 Mathe-Fan, 1450 XP');
@@ -314,12 +316,16 @@ test.describe('Wiederherstellen', () => {
       if (angemeldet) await page.evaluate(p => { state.mp.pendingUploads = p; }, fehlt.pendingUploads);
       const gesendet = [];
       page.on('request', r => { if (r.method() === 'POST') gesendet.push(r.url()); });
-      await waehle(page, inhalt());
+      await waehle(page, inhalt(STAND({ changelogSeenVersion: '2.16' }))); // aus einer älteren App
       await knopf(page, 'Ersetzen').click();
       await expect(meldung(page)).toHaveText('Willkommen zurück, Mia!' + (hinweis ? ' Melde dich in deiner Gruppe neu an.' : ''));
       const mp = await page.evaluate(() => state.mp);
       expect(mp).toEqual(bleibt ? expect.objectContaining({ token: 'GEHEIM-T', nickname: 'Mia7' }) : defaultState().mp);
       if (!bleibt) expect(gesendet).toEqual([]);
+      await expect(page.locator('#changelog-modal')).toBeHidden();
+      await page.reload();
+      await expect(page.locator('#screen-home')).toBeVisible();
+      await page.waitForTimeout(1500); // „Was ist neu?“ geht erst kurz nach dem Start auf
       await expect(page.locator('#changelog-modal')).toBeHidden();
     });
   }
@@ -463,6 +469,17 @@ test.describe('Wiederherstellen', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
     expect(anfragen).toEqual([]);
   });
+});
+
+test('Ohne Tippen verschwindet die Meldung nach 10 Sekunden', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/1x1-trainer/');
+  await uhrAnhalten(page);
+  await page.evaluate(() => zeigeSicherungMeldung('Gesichert.'));
+  await page.clock.runFor(9000);
+  await expect(meldung(page)).toHaveText('Gesichert.');
+  await page.clock.runFor(2000);
+  await expect(meldung(page)).toHaveText('');
 });
 
 test('Die Meldung schluckt keinen Tipp', async ({ page }) => {
