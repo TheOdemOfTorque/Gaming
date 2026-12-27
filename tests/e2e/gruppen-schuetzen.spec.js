@@ -1,4 +1,5 @@
-// Gruppen schützen, Teil 1, App und Admin-Seite (Spec „Gruppen schützen Design“, Testfälle GB1 bis GB12, GB15).
+// Gruppen schützen, Teil 1, App und Admin-Seite (Spec „Gruppen schützen Design“, Testfälle GB1 bis GB12, GB15, GB17 bis GB23).
+// GB13, GB14 und GB16 laufen mit den alten Apps 2.16 und 2.17 und brauchen deren Stände: Sie liegen beim Test Engineer.
 // Hinter der Seite läuft der echte Server-Code mit einer Datenbank im Speicher und gestellter Uhr.
 // Den Server allein prüft tests/unit/gruppen-schuetzen.test.js.
 const crypto = require('crypto');
@@ -130,6 +131,7 @@ test.describe('Beitreten', () => {
     await feld(page, 'login-nick').fill('Blitz');
     await knopf(page, 'Neu beitreten').click();
     await feld(page, 'join-nick').fill('Fuchs');
+    for (const id of ['join-pin', 'login-pin']) await page.evaluate(i => { document.getElementById(i).value = '1234'; }, 'mp-' + id);
     await zeige(page, 'home'); await zeige(page, 'mp-join');
     for (const id of ['join-nick', 'login-nick', 'join-pin', 'login-pin']) await expect(feld(page, id)).toHaveValue('');
   });
@@ -208,7 +210,11 @@ test.describe('Anmeldung', () => {
     });
     await page.evaluate(p => { window.__fertig = mpUploadBlitzRunde(p).then(() => true); }, runde(5).payload);
     await page.evaluate(() => mpCheckPendingChallenges());
-    expect((await mp(page)).token).not.toBe(w.token.Mia);
+    const erste = (await mp(page)).token;
+    expect(erste).not.toBe(w.token.Mia);
+    await spaeter(page, 2); // und noch einmal
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).token).not.toBe(erste);
     auf();
     await page.evaluate(() => window.__fertig);
     expect(await wartet(page)).toEqual([5]);
@@ -264,6 +270,7 @@ test.describe('Anmeldung', () => {
       await tu(page);
       await expect(dialog(page)).toContainText(frage);
       await expect(knopf(page, 'Zurück')).toBeFocused();
+      await expect(knopf(page, 'Zurück')).toHaveClass(/btn-primary/);
       await knopf(page, 'Zurück').click();
       expect(wege()).toBe(0);
       expect(await wartet(page)).toEqual([2, 3]);
@@ -323,16 +330,317 @@ test.describe('Anmeldung', () => {
     }
   });
 
-  test('„Gesehen“ bleibt gemerkt, auch wenn das nächste Laden scheitert', async ({ page }) => {
+  test('Die Absage 503 „anmeldung_abgelaufen“ beendet die Anmeldung, eine andere 503 nicht', async ({ page }) => {
+    await oeffne(page);
+    for (const [antwort, soll] of [[{}, undefined], [{ code: 'wartung' }, undefined], [{ code: 'anmeldung_abgelaufen' }, true]]) {
+      w.stoerung = p => (p.endsWith('/blitz-runden') ? [503, antwort] : undefined);
+      await page.evaluate(p => mpUploadBlitzRunde(p), runde(5).payload);
+      expect((await mp(page)).abgelaufen).toBe(soll);
+    }
+    expect(await wartet(page)).toEqual([5, 5, 5]);
+  });
+
+  for (const verlaengert of [false, true]) test(`„Gesehen“ bleibt gemerkt${verlaengert ? ', wenn sich die Anmeldung dabei verlängert' : ''}, auch wenn das nächste Laden scheitert`, async ({ page }) => {
     const { body } = await w.anfrage('POST', '/api/challenges', { challengedNickname: 'Tom', seed: 1, seedDate: '2027-02-01', score: 90, correctCount: 9 }, { 'X-Player-Token': w.token.Mia });
     await w.anfrage('POST', `/api/challenges/${body.id}/respond`, { score: 10, correctCount: 1 }, { 'X-Player-Token': w.token.Tom });
     await oeffne(page);
     await expect(page.locator('#mp-outgoing-badge')).toHaveText('🏁 1 Ergebnis');
+    if (verlaengert) w.stoerung = p => { if (p.endsWith('/gesehen')) w.stelle(START + 2 * TAG); };
     await zeige(page, 'mp-challenge-outgoing');
     await expect.poll(() => w.zahl('/gesehen')).toBe(1);
     w.stoerung = p => (p.endsWith('/stand') ? [500, {}] : undefined);
     await zeige(page, 'home');
     await expect(page.locator('#mp-outgoing-badge')).toBeHidden();
+  });
+});
+
+// Mias Anmeldung gilt nicht mehr: nach 91 Tagen oder durch eine neue PIN
+const ENDE = {
+  abgelaufen: async page => { await spaeter(page, 91); return '1111'; },
+  'neue PIN': async page => { await w.neuePin('Mia', '5555'); return '5555'; },
+};
+const kinder = () => JSON.stringify(['players', 'blitz_runden', 'direct_challenges'].map(t => w.db.prepare(`SELECT * FROM ${t} ORDER BY id`).all()));
+const DANACH = 2500; // Rangliste oder Anmeldeseite öffnen sich 1,5 s nach der Antwort
+async function rundeOhneAnmeldeseite(page) {
+  await spieleRunde(page);
+  await page.waitForTimeout(DANACH);
+  await expect(page.locator('#screen-results')).toBeVisible();
+}
+
+test.describe('Gruppe verlassen ohne gültige Anmeldung', () => {
+  const verlassen = page => page.getByRole('button', { name: 'Gruppe verlassen', exact: true });
+  for (const [ende, beende] of Object.entries(ENDE)) {
+    test(`GB17: nichts wartet (${ende})`, async ({ page }) => {
+      w.env.PHASE_B_AB = PHASE_B;
+      await oeffne(page);
+      const pin = await beende(page);
+      await page.evaluate(() => mpCheckPendingChallenges());
+      const vorher = kinder();
+      await zeige(page, 'mp-join');
+      await neuAnmeldenStehtDa(page);
+      await verlassen(page).click();
+      await expect(dialog(page)).toContainText('Gruppe verlassen?');
+      await expect(dialog(page)).toContainText('Alles löschen geht erst, wenn du dich wieder angemeldet hast.');
+      expect(await dialog(page).getByRole('button').allTextContents()).toEqual(['Abbrechen', 'Nur abmelden']);
+      await knopf(page, 'Abbrechen').click();
+      await expect(verlassen(page)).toBeFocused();
+      await neuAnmeldenStehtDa(page);
+      expect((await mp(page)).nickname).toBe('Mia');
+      await verlassen(page).click();
+      await knopf(page, 'Nur abmelden').click();
+      await expect(dialog(page)).toBeHidden();
+      await expect(page.getByText(NEU_ANMELDEN)).toBeHidden();
+      await expect(verlassen(page)).toBeHidden();
+      await expect(feld(page, 'login-nick')).toHaveValue('');
+      expect((await mp(page)).nickname).toBeNull();
+      await page.reload();
+      await rundeOhneAnmeldeseite(page);
+      expect(kinder()).toBe(vorher);
+      await zeige(page, 'mp-join');
+      await meldeAn(page, { code: 'EINS-0001', nick: 'Mia', pin });
+      await expect(page.locator('#screen-home')).toBeVisible();
+      expect((await mp(page)).nickname).toBe('Mia');
+    });
+  }
+  for (const [wartend, text] of [
+    [[runde(2)], '1 Ergebnis ist noch nicht in der Gruppe angekommen. Wenn du jetzt gehst, ist es dort weg. Dein Spielstand auf diesem Gerät bleibt.'],
+    [[runde(2), runde(3)], '2 Ergebnisse sind noch nicht in der Gruppe angekommen. Wenn du jetzt gehst, sind sie dort weg. Dein Spielstand auf diesem Gerät bleibt.'],
+  ]) {
+    test(`GB18: wartende Ergebnisse (${wartend.length})`, async ({ page }) => {
+      w.env.PHASE_B_AB = PHASE_B;
+      w.stelle(START + 91 * TAG);
+      await oeffne(page, 'Mia', wartend);
+      await zeige(page, 'mp-join');
+      await neuAnmeldenStehtDa(page);
+      const lernstand = () => page.evaluate(() => { const { mp: _, ...rest } = state; return JSON.stringify(rest); });
+      const vorher = await lernstand(), anfragen = w.anfragen.length, nummern = wartend.map(x => x.payload.correctCount);
+      const bisFrage = async () => {
+        await verlassen(page).click();
+        await knopf(page, 'Nur abmelden').click();
+        await expect(dialog(page)).toContainText(text, { timeout: 1000 });
+        await expect(knopf(page, 'Noch bleiben')).toBeFocused();
+      };
+      await bisFrage();
+      await knopf(page, 'Noch bleiben').click();
+      expect(await wartet(page)).toEqual(nummern);
+      await neuAnmeldenStehtDa(page);
+      await bisFrage();
+      await knopf(page, 'Trotzdem verlassen').click();
+      expect((await mp(page)).nickname).toBeNull();
+      expect(await wartet(page)).toEqual([]);
+      expect(w.anfragen.length).toBe(anfragen);
+      expect(await lernstand()).toBe(vorher);
+      await page.evaluate(() => mpSyncPending());
+      expect(w.anfragen.length).toBe(anfragen);
+    });
+  }
+});
+
+test.describe('Anmeldeseite nach einer Runde', () => {
+  test.use({ timezoneId: 'Europe/Berlin' });
+  for (const [ende, beende] of Object.entries(ENDE)) {
+    test(`GB19: höchstens einmal je Kalendertag (${ende})`, async ({ page }) => {
+      test.setTimeout(90000);
+      w.env.PHASE_B_AB = PHASE_B;
+      await oeffne(page);
+      await beende(page);
+      const n = { runden: 0 };
+      const mit = async () => { await spieleRunde(page); await neuAnmeldenStehtDa(page); n.runden++; };
+      const ohne = async () => { await rundeOhneAnmeldeseite(page); n.runden++; };
+      await mit(); await ohne();
+      await page.reload();
+      await ohne();
+      await zeige(page, 'mp-join');
+      await neuAnmeldenStehtDa(page);
+      // 0:30 Uhr in Berlin ist in Weltzeit noch der Tag davor
+      w.stelle(Math.floor(w.uhr() / TAG) * TAG + TAG - 30 * 60000 - (await page.evaluate(() => -new Date().getTimezoneOffset()) - 60) * 60000);
+      await page.clock.setSystemTime(w.uhr());
+      expect(await page.evaluate(() => new Date().getHours() * 60 + new Date().getMinutes())).toBe(30);
+      await mit(); await ohne();
+      expect((await wartet(page)).length).toBe(n.runden);
+      expect(w.zahl('/blitz-runden')).toBe(0); // die Startseite hat die Absage schon vor der Runde bekommen
+    });
+  }
+
+  test('GB20: Sie öffnet sich nicht über einer anderen Seite, und das zählt nicht', async ({ page }) => {
+    w.env.PHASE_B_AB = PHASE_B;
+    await oeffne(page);
+    await ENDE['neue PIN'](page);
+    await spieleRunde(page);
+    await zeige(page, 'home');
+    await page.waitForTimeout(DANACH);
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await spieleRunde(page);
+    await zeige(page, 'home');
+    await pmBlitzStarten(page, 'plus');
+    await page.clock.resume();
+    await page.waitForTimeout(DANACH);
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.evaluate(() => { game.timeLeft = 1; });
+    await neuAnmeldenStehtDa(page);
+  });
+
+  test('GB21: Nach dem Anmelden beginnt das Zählen von vorn', async ({ page }) => {
+    await oeffne(page);
+    await w.neuePin('Mia', '5555');
+    await spieleRunde(page);
+    await neuAnmeldenStehtDa(page);
+    await feld(page, 'login-pin').fill('5555');
+    await knopf(page, 'Anmelden →').click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    for (let i = 0; i < 2; i++) {
+      await spieleRunde(page);
+      await expect(page.locator('#screen-mp-leaderboard')).toBeVisible();
+    }
+    w.stelle(w.uhr() + 1000);
+    await w.neuePin('Mia', '6666');
+    await spieleRunde(page);
+    await neuAnmeldenStehtDa(page);
+  });
+
+  test('G-16c: Kommt die Absage erst mit der Rangliste, zählt auch das', async ({ page }) => {
+    await oeffne(page);
+    w.stoerung = p => (p.includes('/leaderboard/') ? [401, {}] : undefined);
+    await spieleRunde(page);
+    await neuAnmeldenStehtDa(page);
+    await rundeOhneAnmeldeseite(page);
+  });
+});
+
+for (const width of [320, 390]) {
+  test(`GB22: Hinweis zur vergessenen PIN (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    w.env.PHASE_B_AB = PHASE_B;
+    const hinweis = page.getByText('PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.', { exact: true });
+    const passt = async () => {
+      await expect(hinweis).toBeVisible();
+      const [pin, text] = [await feld(page, 'login-pin').boundingBox(), await hinweis.boundingBox()];
+      expect(text.y).toBeGreaterThanOrEqual(pin.y + pin.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    };
+    await oeffne(page, null);
+    await zeige(page, 'mp-join');
+    await knopf(page, 'Anmelden').click();
+    await passt();
+    await meldeAn(page, { code: 'EINS-0001', nick: 'Mia', pin: '0000' });
+    await expect(feld(page, 'login-error')).toHaveText('Name oder PIN stimmt nicht.');
+    await passt();
+    await meldeAn(page, { pin: '1111' });
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await spaeter(page, 91);
+    await page.evaluate(() => mpCheckPendingChallenges());
+    await zeige(page, 'mp-join');
+    await neuAnmeldenStehtDa(page);
+    await passt();
+  });
+}
+
+test.describe('Wechsel der Anmeldung im falschen Moment', () => {
+  const duell = (von, an) => w.anfrage('POST', '/api/challenges', { challengedNickname: an, seed: 5, seedDate: '2027-02-01', score: 0, correctCount: 0,
+    reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } }, { 'X-Player-Token': w.token[von] });
+  // Spielt die laufende Blitz-Runde zu Ende, mit einer richtigen Aufgabe
+  async function beende(page) {
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
+    await page.evaluate(() => { game.timeLeft = 1; });
+    await expect(page.locator('#screen-results')).toBeVisible();
+  }
+
+  test('Verlängert die Antwort auf ein Duell die Anmeldung, erscheint das Ergebnis trotzdem', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await zeige(page, 'mp-challenge-inbox');
+    await page.getByRole('button', { name: /Annehmen/ }).click();
+    w.stelle(w.uhr() + 2 * TAG);
+    await beende(page);
+    await expect(page.locator('#mp-leaderboard-title')).toHaveText('⚔️ Ergebnis der Herausforderung');
+    expect((await mp(page)).token).not.toBe(w.token.Mia);
+  });
+
+  test('Verlängert das Abschicken eines Duells die Anmeldung, erfährt das Kind, dass es ankam', async ({ page }) => {
+    await oeffne(page);
+    await zeige(page, 'mp-challenge-send');
+    await page.locator('#challenge-player-list [data-nickname="Tom"]').click();
+    w.stelle(w.uhr() + 2 * TAG);
+    await beende(page);
+    await expect(page.locator('#duell-meldung')).toHaveText('✓ Tom wurde herausgefordert!');
+    expect((await mp(page)).token).not.toBe(w.token.Mia);
+  });
+
+  test('Verlängert die Abfrage der Duelle die Anmeldung, zeigt die App sie trotzdem', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    w.stelle(w.uhr() + 2 * TAG);
+    await oeffne(page);
+    await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+    expect((await mp(page)).token).not.toBe(w.token.Mia);
+  });
+
+  for (const [was, vorbereiten] of [
+    ['Verlängerung', () => w.stelle(w.uhr() + 2 * TAG)],
+    ['Absage', () => w.neuePin('Mia', '5555')],
+  ]) {
+    test(`Eine späte ${was} für Mia ändert Toms Anmeldung nicht`, async ({ page }) => {
+      await oeffne(page);
+      await vorbereiten();
+      let auf; const zu = new Promise(r => { auf = r; });
+      await page.route(`${API}/api/challenges/stand`, async route => {
+        if (route.request().headers()['x-player-token'] === w.token.Mia) await zu;
+        return route.fallback();
+      });
+      await page.evaluate(() => { window.__fertig = mpCheckPendingChallenges().then(() => true); mpLogout(); });
+      await zeige(page, 'mp-join');
+      await meldeAn(page, { code: 'EINS-0001', nick: 'Tom', pin: '2222' });
+      await expect(page.locator('#screen-home')).toBeVisible();
+      auf();
+      await page.evaluate(() => window.__fertig);
+      const m = await mp(page);
+      expect([m.nickname, m.token.split(':')[0], m.abgelaufen]).toEqual(['Tom', w.id.Tom, undefined]);
+    });
+  }
+
+  test('Nach dem Wechsel sieht Tom Mias Duelle nicht', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    w.stoerung = p => (p.includes('/challenges/') ? [500, {}] : undefined);
+    await zeige(page, 'mp-join');
+    await neuAnmeldenStehtDa(page);
+    await meldeAn(page, { nick: 'Tom', pin: '2222' });
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await expect(page.locator('#mp-challenge-badge')).toBeHidden();
+  });
+
+  test('Abgelaufen: Die Duell-Plakette führt zur Anmeldung, auch nach einem Neustart ohne Netz', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    await page.locator('#mp-challenge-badge').click();
+    await neuAnmeldenStehtDa(page);
+    for (const seite of ['send', 'outgoing']) {
+      await zeige(page, 'home');
+      await zeige(page, 'mp-challenge-' + seite);
+      await neuAnmeldenStehtDa(page);
+    }
+    w.stoerung = () => 'netz';
+    await page.reload();
+    await zeige(page, 'mp-join');
+    await neuAnmeldenStehtDa(page);
+  });
+
+  test('Fehler des Servers stehen beim Beitreten und Anmelden auf Deutsch da', async ({ page }) => {
+    await oeffne(page, null);
+    await zeige(page, 'mp-join');
+    for (const status of [400, 500, 503]) {
+      w.stoerung = p => (p.includes('/players/') ? [status, { error: 'Server is not set up correctly' }] : undefined);
+      await tritt(page);
+      await expect(feld(page, 'join-error')).toHaveText(NICHT);
+      await meldeAn(page, { code: 'EINS-0001', nick: 'Mia', pin: '1111' });
+      await expect(feld(page, 'login-error')).toHaveText(NICHT);
+    }
   });
 });
 
@@ -435,16 +743,78 @@ test.describe('Admin-Seite', () => {
     await d.getByRole('button', { name: 'Abbrechen' }).click();
   });
 
-  test('GB9: Fehler vom Server und ohne Netz', async ({ page }) => {
+  const FEHLER = 'Das hat nicht geklappt. Versuch es noch einmal.';
+  // Der Server bearbeitet die Anfrage, die Antwort kommt nicht an.
+  const ohneAntwort = page => page.route(`${API}/api/admin/**`, async route => {
+    const r = route.request();
+    if (r.method() !== 'POST') return route.fallback();
+    await w.worker.fetch(new Request(r.url(), { method: 'POST', headers: r.headers(), body: r.postData() }), w.env);
+    return route.abort();
+  }, { times: 2 }); // zuerst die Vorab-Frage des Browsers (OPTIONS)
+  const pinGilt = async (name, pin) => (await w.anfrage('POST', '/api/players/auth', { groupCode: 'EINS-0001', nickname: name, pinHash: h(pin) })).status === 200;
+
+  test('GB23: neue PIN, Fehler vom Server und Antwort verloren', async ({ page }) => {
     await admin(page);
     await reihe(page, 'Tom').getByRole('button', { name: 'Neue PIN' }).click();
-    const d = page.getByRole('dialog');
-    for (const s of [[500, {}], 'netz']) {
-      w.stoerung = p => (p.endsWith('/pin') ? s : undefined);
+    const d = page.getByRole('dialog'), speichern = d.getByRole('button', { name: 'Speichern' });
+    await d.getByLabel('Neue PIN').fill('7777');
+    w.stoerung = p => (p.endsWith('/pin') ? [500, {}] : undefined);
+    await speichern.click();
+    await expect(d.getByRole('alert')).toHaveText(FEHLER);
+    expect(await pinGilt('Tom', '2222')).toBe(true);
+    w.stoerung = null;
+    await ohneAntwort(page);
+    await speichern.click();
+    await expect(d.getByRole('alert')).toHaveText('Es kam keine Antwort. Vielleicht gilt die neue PIN schon. Speichere sie zur Sicherheit noch einmal.');
+    expect(await pinGilt('Tom', '7777')).toBe(true);
+    await page.unroute(`${API}/api/admin/**`);
+    await speichern.click();
+    await expect(d).toContainText('Tom hat jetzt eine neue PIN');
+  });
+
+  for (const [ausgang, tu] of [['scheitert', r => r.abort()], ['gelingt', r => r.fallback()]]) {
+    test(`GB23: Eine späte Antwort zu Mia (${ausgang}) erscheint nicht bei Tom`, async ({ page }) => {
+      await admin(page);
+      let auf; const zu = new Promise(r => { auf = r; });
+      let fertig = 0;
+      await page.route(`${API}/api/admin/players/${w.id.Mia}/pin*`, async route => {
+        if (route.request().method() === 'OPTIONS') return route.fallback();
+        await zu; await tu(route); fertig++;
+      });
+      const d = page.getByRole('dialog');
+      await reihe(page, 'Mia').getByRole('button', { name: 'Neue PIN' }).click();
+      await d.getByLabel('Neue PIN').fill('5555');
+      await d.getByRole('button', { name: 'Speichern' }).click();
+      await d.getByRole('button', { name: 'Abbrechen' }).click();
+      await reihe(page, 'Tom').getByRole('button', { name: 'Neue PIN' }).click();
+      await expect(d.getByLabel('Neue PIN')).toHaveValue('');
+      auf();
+      await expect.poll(() => fertig).toBe(1);
+      await page.waitForTimeout(300); // Frist, in der die Antwort in der Seite ankäme
+      await expect(d).toContainText('Neue PIN für Tom');
+      await expect(d.getByRole('alert')).toBeEmpty();
       await d.getByLabel('Neue PIN').fill('7777');
       await d.getByRole('button', { name: 'Speichern' }).click();
-      await expect(d).toContainText('Das hat nicht geklappt. Die alte PIN gilt weiter.');
-    }
+      await expect(d).toContainText('Tom hat jetzt eine neue PIN');
+    });
+  }
+
+  test('GB23: Beitritt schließen, Fehler vom Server und Antwort verloren', async ({ page }) => {
+    await admin(page);
+    const schalter = page.getByLabel('Beitritt geschlossen');
+    const texte = [];
+    page.on('dialog', d => { texte.push(d.message()); d.accept(); });
+    w.stoerung = p => (p.includes('/beitritt/') ? [500, {}] : undefined);
+    await schalter.click();
+    await expect.poll(() => texte).toEqual([FEHLER]);
+    await expect(schalter).not.toBeChecked();
+    w.stoerung = null;
+    await ohneAntwort(page);
+    await schalter.click();
+    await expect.poll(() => texte.slice(1)).toEqual(['Es kam keine Antwort. Lade die Seite neu, dann siehst du den aktuellen Stand.']);
+    await page.reload();
+    await adminAnmelden(page);
+    await expect(schalter).toBeChecked();
   });
 
   test('GB12: Gruppe anlegen zeigt den erzeugten Code', async ({ page }) => {
@@ -476,10 +846,6 @@ test.describe('Admin-Seite', () => {
       await adminAnmelden(page);
       await expect(schalter).toBeChecked({ checked: zu });
     }
-    w.stoerung = p => (p.includes('/beitritt/') ? 'netz' : undefined);
-    page.on('dialog', d => d.accept());
-    await schalter.click();
-    await expect(schalter).not.toBeChecked();
   });
 
   test('G-14: Die Rangliste kommt in Phase B mit der Admin-PIN', async ({ page }) => {

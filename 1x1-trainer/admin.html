@@ -282,43 +282,49 @@ function zeigePinDialog(titel, fertig) {
 function frageNeuePin(id, nickname) {
   _pinKind = { id, name: nickname };
   zeigePinDialog(`Neue PIN für ${nickname}`, false);
+  document.getElementById('pin-speichern').disabled = false;
   document.getElementById('pin-feld').value = '';
   document.getElementById('pin-dialog').showModal();
   document.getElementById('pin-feld').focus();
 }
+// true: gespeichert, false: Fehler vom Server, null: keine Antwort (dann ist offen, ob er gespeichert hat)
+async function adminSpeichere(pfad, body) {
+  const abbruch = new AbortController();
+  const limit = setTimeout(() => abbruch.abort(), 20000);
+  try {
+    const res = await fetch(`${MP_API}/api/admin/${pfad}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminState.pinHash },
+      body: JSON.stringify(body),
+      signal: abbruch.signal,
+    });
+    return res.ok;
+  } catch (e) { return null; } finally { clearTimeout(limit); }
+}
+const ADMIN_FEHLER = 'Das hat nicht geklappt. Versuch es noch einmal.';
+
 async function speichereNeuePin() {
-  const { id, name } = _pinKind, pin = document.getElementById('pin-feld').value;
+  const kind = _pinKind, pin = document.getElementById('pin-feld').value;
   const knopf = document.getElementById('pin-speichern'), meldung = document.getElementById('pin-meldung');
   if (knopf.hidden || knopf.disabled) return;
   if (!/^\d{4}$/.test(pin)) { meldung.textContent = 'Die PIN hat 4 Ziffern.'; return; }
   knopf.disabled = true;
-  try {
-    const res = await fetch(`${MP_API}/api/admin/players/${id}/pin?group=${adminState.code}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminState.pinHash },
-      body: JSON.stringify({ pinHash: await sha256hex(pin) }),
-    });
-    if (!res.ok) throw new Error(res.status);
-    if (_pinKind.id === id) zeigePinDialog(`${name} hat jetzt eine neue PIN`, true);
-  } catch (e) {
-    meldung.textContent = 'Das hat nicht geklappt. Die alte PIN gilt weiter.';
-  } finally { knopf.disabled = false; }
+  const gespeichert = await adminSpeichere(`players/${kind.id}/pin?group=${adminState.code}`, { pinHash: await sha256hex(pin) });
+  if (_pinKind !== kind) return; // Der Dialog gehört inzwischen zu einem anderen Kind.
+  knopf.disabled = false;
+  if (gespeichert) zeigePinDialog(`${kind.name} hat jetzt eine neue PIN`, true);
+  else meldung.textContent = gespeichert === false ? ADMIN_FEHLER
+    : 'Es kam keine Antwort. Vielleicht gilt die neue PIN schon. Speichere sie zur Sicherheit noch einmal.';
 }
 
 async function schalteBeitritt(schalter) {
   const zu = schalter.checked;
   schalter.disabled = true;
-  try {
-    const res = await fetch(`${MP_API}/api/admin/beitritt/${adminState.code}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminState.pinHash },
-      body: JSON.stringify({ zu }),
-    });
-    if (!res.ok) throw new Error(res.status);
-  } catch (e) {
-    schalter.checked = !zu;
-    alert('Das hat nicht geklappt. Der Beitritt ist wie vorher.');
-  } finally { schalter.disabled = false; }
+  const gespeichert = await adminSpeichere(`beitritt/${adminState.code}`, { zu });
+  schalter.disabled = false;
+  if (gespeichert) return;
+  schalter.checked = !zu;
+  alert(gespeichert === false ? ADMIN_FEHLER : 'Es kam keine Antwort. Lade die Seite neu, dann siehst du den aktuellen Stand.');
 }
 
 async function removePlayer(playerId, nickname) {

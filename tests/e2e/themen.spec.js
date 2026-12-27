@@ -134,7 +134,7 @@ const ERWARTET_AUSGENOMMEN = {
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
-  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
+  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 11, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
   'home (Spiele offen)': 25, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
 });
 
@@ -226,6 +226,11 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
       await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(2);
       await expect(page.locator('#mp-own-rank')).toHaveText('Du bist auf Platz #2');
       await messe('mp-leaderboard', '#screen-mp-leaderboard');
+
+      // Anmeldung abgelaufen: Hinweis, Satz zur vergessenen PIN und „Gruppe verlassen“ gibt es nur hier.
+      await page.evaluate(() => { state.mp.abgelaufen = true; showScreen('mp-join'); });
+      await expect(page.locator('#mp-neu-anmelden')).toBeVisible();
+      await messe('mp-join (abgelaufen)', '#screen-mp-join');
 
       const summe = Object.values(geprueft).reduce((a, b) => a + b, 0);
       test.info().annotations.push({ type: 'Kontrast', description: `${summe} Texte geprüft` });

@@ -1426,9 +1426,11 @@
         <div class="settings-section-title">PIN</div>
         <input type="password" id="mp-login-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
+      <div style="font-size:0.85rem;color:var(--text2);margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
       <div id="mp-login-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
       <button class="btn btn-primary mt-8" onclick="mpLogin(this)">Anmelden →</button>
     </div>
+    <button id="mp-abgelaufen-verlassen" class="btn btn-secondary mt-16" onclick="abgelaufenVerlassen(this)" style="display:none">Gruppe verlassen</button>
   </div>
 
   <div id="mp-group-actions" style="display:none;margin-top:16px">
@@ -1954,7 +1956,17 @@ function anmeldungAbgelaufen(token) {
   if (state.mp.token !== token || state.mp.abgelaufen) return;
   state.mp.abgelaufen = true;
   saveState();
-  if (document.querySelector('.screen.active').id.startsWith('screen-mp-')) showScreen('mp-join');
+  if (_ranglisteRunde) zeigeAnmeldenNachRunde();
+  else if (document.querySelector('.screen.active').id.startsWith('screen-mp-')) showScreen('mp-join');
+}
+
+// Nach einer Runde öffnet sich die Anmeldeseite von selbst höchstens einmal je Kalendertag. Der Tag zählt
+// erst, wenn sie wirklich zu sehen war.
+const anmeldenHeuteGezeigt = () => state.mp.abgelaufen && state.mp.anmeldenGezeigt === lokalesDatum();
+function zeigeAnmeldenNachRunde() {
+  state.mp.anmeldenGezeigt = lokalesDatum();
+  saveState();
+  showScreen('mp-join');
 }
 
 function stelleAn(type, payload) {
@@ -2088,16 +2100,17 @@ function beitrittsFehler(status, data) {
   if (status === 400 && /nickname/.test(data.error || '')) {
     return 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.';
   }
-  return status === 409 ? 'Den Namen gibt es in der Gruppe schon. Nimm einen anderen.'
+  return status === 403 ? data.error // Die Gruppe nimmt niemanden auf
+    : status === 409 ? 'Den Namen gibt es in der Gruppe schon. Nimm einen anderen.'
     : status === 404 ? CODE_UNBEKANNT
     : status === 429 ? 'Gerade wurden zu viele falsche Codes eingetippt. Warte 15 Minuten und versuch es dann noch einmal.'
-    : (data.error || 'Fehler beim Beitreten.'); // etwa: Die Gruppe nimmt niemanden auf
+    : NICHT_GEKLAPPT;
 }
 function anmeldeFehler(status, data) {
   return status === 429 ? sperrHinweis(data.retryAfter)
     : status === 401 ? 'Name oder PIN stimmt nicht.'
     : status === 404 ? CODE_UNBEKANNT
-    : (data.error || 'Anmelden hat nicht geklappt.');
+    : NICHT_GEKLAPPT;
 }
 const mpJoin  = knopf => mpAnmelden('join', 'players/join', beitrittsFehler, knopf);
 const mpLogin = knopf => mpAnmelden('login', 'players/auth', anmeldeFehler, knopf);
@@ -2142,6 +2155,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     }
     Object.assign(state.mp, { enabled: true, groupCode: code, nickname: data.nickname || nick });
     delete state.mp.abgelaufen;
+    delete state.mp.anmeldenGezeigt;
     wechsleAnmeldung(state.mp.token, data.token);
     saveState();
     mpUpdateHomeButton();
@@ -2163,10 +2177,33 @@ function mpLogout() {
   mpUpdateHomeButton();
 }
 
+// Ohne gültige Anmeldung kommt das Kind auch ohne PIN aus der Gruppe. Senden geht hier nicht, also fragt die
+// App bei wartenden Ergebnissen gleich nach.
+function abgelaufenVerlassen(knopf) {
+  _sicherungKnopf = knopf;
+  const abmelden = () => { mpLogout(); showScreen('mp-join'); };
+  oeffneSicherungDialog({
+    titel: 'Gruppe verlassen?',
+    zeilen: ['Deine Ergebnisse bleiben. Mit Code, Spitzname und PIN kommst du wieder rein.',
+      'Alles löschen geht erst, wenn du dich wieder angemeldet hast.'],
+    knopf: 'Nur abmelden',
+    ja: () => {
+      const n = state.mp.pendingUploads.length;
+      if (!n) return abmelden();
+      oeffneSicherungDialog({
+        titel: n === 1 ? '1 Ergebnis ist noch nicht in der Gruppe angekommen.' : `${n} Ergebnisse sind noch nicht in der Gruppe angekommen.`,
+        zeilen: [`Wenn du jetzt gehst, ${n === 1 ? 'ist es' : 'sind sie'} dort weg. Dein Spielstand auf diesem Gerät bleibt.`],
+        knopf: 'Trotzdem verlassen', zurueck: 'Noch bleiben', lieberZurueck: true, ja: abmelden,
+      });
+    },
+  });
+}
+
 function mpUpdateStatusPanel() {
   const loggedIn = state.mp && state.mp.enabled && state.mp.nickname && !state.mp.abgelaufen;
   document.getElementById('mp-neu-anmelden').hidden = !state.mp.abgelaufen;
   document.getElementById('mp-code-hinweis').hidden = !!state.mp.abgelaufen;
+  document.getElementById('mp-abgelaufen-verlassen').style.display = state.mp.abgelaufen ? '' : 'none';
   document.getElementById('mp-status-panel').style.display  = loggedIn ? '' : 'none';
   document.getElementById('mp-form-panel').style.display    = loggedIn ? 'none' : '';
   document.getElementById('mp-group-actions').style.display = loggedIn ? '' : 'none';
@@ -3239,6 +3276,7 @@ window.addEventListener('message', (e) => {
 
 // ── NAVIGATION ─────────────────────────────────────────
 function showScreen(name) {
+  if (state.mp.abgelaufen && name.startsWith('mp-challenge-')) name = 'mp-join'; // Duelle gehen erst nach dem Anmelden
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
@@ -5442,8 +5480,11 @@ function endGame(reason) {
       const zaehlt = rundeBereich !== 'einmaleins' || !!game.umfang;
       const uploadP = zaehlt ? mpUploadBlitzRunde(payload) : Promise.resolve();
       const runde = game;
-      const showLeaderboardAfterUpload = () => uploadP.finally(() => setTimeout(() =>
-        oeffneNachRunde(runde, () => mpShowLeaderboard(runde.correct, rundeBereich, !zaehlt)), 1500));
+      const showLeaderboardAfterUpload = () => uploadP.finally(() => setTimeout(() => {
+        if (anmeldenHeuteGezeigt()) return;
+        oeffneNachRunde(runde, () => (state.mp.abgelaufen ? zeigeAnmeldenNachRunde()
+          : mpShowLeaderboard(runde.correct, rundeBereich, !zaehlt)));
+      }, 1500));
       const activeChallengeId = pmRunde ? null : (state.mp._activeChallengeId || null);
       if (activeChallengeId) {
         if (activeChallengeId === '__challenge__') {
@@ -5471,7 +5512,7 @@ function endGame(reason) {
             if (!antwort.fehler) entferneDuell(activeChallengeId); // nach einem Fehler bleibt es offen
             if (antwort.daten) {
               setTimeout(() => {
-                if (state.mp.token === token) oeffneNachRunde(runde, () => mpShowChallengeResult(antwort.daten), duellEinblendung(antwort.daten));
+                if (nochAngemeldet(token)) oeffneNachRunde(runde, () => mpShowChallengeResult(antwort.daten), duellEinblendung(antwort.daten));
               }, 1500);
               return;
             }

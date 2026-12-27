@@ -398,7 +398,7 @@ test.describe('Wiederherstellen', () => {
     await oeffne(page, { stand: STAND({ name: 'Ben' }) });
     await page.evaluate(() => {
       showScreen('mp-join');
-      for (const art of ['join', 'login']) for (const [f, w] of [['code', 'BENS'], ['pin', '1234']]) document.getElementById(`mp-${art}-${f}`).value = w;
+      for (const art of ['join', 'login']) for (const [f, w] of [['code', 'BENS'], ['nick', 'Ben'], ['pin', '1234']]) document.getElementById(`mp-${art}-${f}`).value = w;
     });
     await einstellungen(page);
     await waehle(page, inhalt());
@@ -406,7 +406,7 @@ test.describe('Wiederherstellen', () => {
     await expect(meldung(page)).toHaveText('Willkommen zurück, Mia!');
     await page.evaluate(() => showScreen('mp-join'));
     const werte = await page.evaluate(() => ['join', 'login'].map(a => ['code', 'nick', 'pin'].map(f => document.getElementById(`mp-${a}-${f}`).value)));
-    expect(werte).toEqual([['', 'Mia', ''], ['', 'Mia', '']]);
+    expect(werte).toEqual([['', '', ''], ['', '', '']]);
   });
 
   test('W10: Tage-Serie nach den normalen Regeln', async ({ page }) => {

@@ -205,7 +205,7 @@ test.describe('Admin-Seite', () => {
     await adminMock(page, []);
     let frage = '';
     page.on('dialog', d => { frage = frage || d.message(); d.accept().catch(() => {}); });
-    await page.locator('#players-body tr').nth(1).locator('button').click();
+    await page.locator('#players-body tr').nth(1).getByRole('button', { name: 'Entfernen' }).click();
     await expect.poll(() => geloescht.length).toBe(1);
     expect(geloescht[0]).toContain('p2');
     expect(frage).toContain(LANG);
