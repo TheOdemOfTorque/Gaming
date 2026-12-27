@@ -72,6 +72,16 @@ describe('Prüfen', () => {
   test.each([[{ version: 2 }, {}], [{}, { _version: STATE_VERSION + 1 }], [{ version: 2 }, { _version: STATE_VERSION + 1, name: undefined }]])(
     'W5 neuere Version %#', (a, s) => { expect(fehler(datei(a, s))).toBe('neuer'); });
 
+  test('W4: unbrauchbare Einträge in den Rekordlisten fallen weg, die übrigen bleiben', () => {
+    const gut = { score: 9, rechenart: 'mult', inputType: 'tap', datum: '01.12.2026' };
+    const liste = [null, gut, 5, 'x', [], {}, { score: 'viele' }];
+    const stand = voll();
+    Object.assign(stand.highScores, { blitzListe: liste, marathonListe: liste });
+    const p = S.pruefeSicherung(JSON.stringify({ ...S.baueSicherung(voll(), () => null, { appVersion: '2.18', jetzt: new Date() }), spielstand: stand }));
+    expect(p.fehler).toBeUndefined();
+    expect([p.spielstand.highScores.blitzListe, p.spielstand.highScores.marathonListe]).toEqual([[gut], [gut]]);
+  });
+
   test('W4: mp aus der Datei wird verworfen, fehlende Vorauswahl ergänzt', () => {
     const p = S.pruefeSicherung(datei({}, { mp: { enabled: true, token: 'fremd' }, blitzConfig: undefined }));
     expect(p.fehler).toBeUndefined();

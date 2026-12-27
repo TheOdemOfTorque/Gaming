@@ -90,6 +90,10 @@
       var neu = T.defaultState();
       var spielstand = ergaenze(geladen.state, neu);
       spielstand.settings = Object.assign({}, neu.settings, spielstand.settings);
+      // Einträge ohne Ergebnis brächten die Rekordanzeige zum Absturz.
+      ['blitzListe', 'marathonListe'].forEach(function (l) {
+        spielstand.highScores[l] = spielstand.highScores[l].filter(function (e) { return istObjekt(e) && Number.isFinite(e.score); });
+      });
       // Ein halbes Zeichen am Ende (Emoji über der Grenze) fällt mit weg.
       spielstand.name = roh.name.trim().slice(0, NAME_MAX).replace(/[\uD800-\uDBFF]$/, '').trim();
       return { spielstand: spielstand, erstellt: erstellt, inGruppe: s.inGruppe === true,

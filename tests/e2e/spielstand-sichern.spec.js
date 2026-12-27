@@ -359,6 +359,35 @@ test.describe('Wiederherstellen', () => {
     await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.map(u => u.payload.score))).toEqual([777]);
   });
 
+  for (const [art, status, body] of [['join', 200, '{"token":"TOMS","nickname":"Tom"}'], ['login', 200, '{"token":"TOMS"}'], ['join', 409, '{"error":"x"}'], ['login', 401, '{"error":"x"}'], ['login', 0, '']]) {
+    test(`W9: späte Antwort auf das Anmelden des vorigen Kindes ändert nichts (${art}, ${status || 'kein Netz'})`, async ({ page }) => {
+      await oeffne(page, { stand: STAND({ name: 'Tom' }) });
+      let wartend;
+      await page.unroute('**/api/**');
+      await page.route('**/api/**', r => { wartend = r; });
+      await page.evaluate(art => {
+        showScreen('mp-join');
+        for (const [f, w] of [['code', 'TOMS'], ['nick', 'Tom'], ['pin', '1234']]) document.getElementById(`mp-${art}-${f}`).value = w;
+        window.__fertig = false;
+        (art === 'join' ? mpJoin() : mpLogin()).then(() => { window.__fertig = true; });
+      }, art);
+      await expect.poll(() => !!wartend).toBe(true);
+      await einstellungen(page);
+      await waehle(page, inhalt());
+      await knopf(page, 'Ersetzen').click();
+      await expect(meldung(page)).toContainText('Willkommen zurück, Mia!');
+      const vorher = await speicher(page);
+      await page.evaluate(() => showScreen('stats'));
+      if (status) await wartend.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
+      else await wartend.abort();
+      await expect.poll(() => page.evaluate(() => window.__fertig)).toBe(true);
+      expect(await page.evaluate(() => state.mp)).toEqual(defaultState().mp);
+      expect(await speicher(page)).toEqual(vorher);
+      await expect(page.locator('#screen-stats')).toHaveClass(/active/);
+      expect(await page.evaluate(art => document.getElementById(`mp-${art}-error`).style.display, art)).toBe('none');
+    });
+  }
+
   test('W9: Das Anmeldeformular zeigt nicht mehr die Angaben des vorigen Kindes', async ({ page }) => {
     await oeffne(page, { stand: STAND({ name: 'Ben' }) });
     await page.evaluate(() => {

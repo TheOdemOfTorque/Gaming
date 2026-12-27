@@ -2071,6 +2071,7 @@ async function mpJoin() {
     err.style.display = 'block';
     return;
   }
+  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
     const pinHash = await sha256hex(pin);
     const res = await fetch(`${MP_API}/api/players/join`, {
@@ -2079,6 +2080,7 @@ async function mpJoin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
+    if (state !== stand) return;
     if (!res.ok) {
       err.textContent = res.status === 400 && /nickname/.test(data.error || '')
         ? 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.'
@@ -2097,6 +2099,7 @@ async function mpJoin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
+    if (state !== stand) return;
     err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
@@ -2113,6 +2116,7 @@ async function mpLogin() {
     err.style.display = 'block';
     return;
   }
+  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
     const pinHash = await sha256hex(pin);
     const res = await fetch(`${MP_API}/api/players/auth`, {
@@ -2121,6 +2125,7 @@ async function mpLogin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
+    if (state !== stand) return;
     if (!res.ok) {
       err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter)
         : res.status === 401 ? 'Name oder PIN stimmt nicht.' : (data.error || 'Anmelden hat nicht geklappt.');
@@ -2136,6 +2141,7 @@ async function mpLogin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
+    if (state !== stand) return;
     err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
