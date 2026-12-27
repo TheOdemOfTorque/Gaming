@@ -68,7 +68,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | Directory | What it is |
 |---|---|
 | `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Zahlenjagd, and opens Knobelwerkstatt. |
-| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls and calculation cages, 5 difficulty levels each, own PWA and service worker. |
+| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |

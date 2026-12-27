@@ -703,11 +703,18 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await frame.locator('#rw-los').click();
     await expect(frame.locator('#hud')).toBeVisible();
     await expect.poll(() => page.evaluate(() => lumoAktiv.aktiv)).toBe(true);
-    await inDerLetztenSekunde(page, 990, () => document.getElementById('game-frame').contentDocument.getElementById('btn-pause').click());
+    // Lumo meldet die Pause per Nachricht. Kommt vorher noch ein Takt, ist die Zeit zu Recht um. Deshalb steht die Uhr,
+    // bis die Nachricht angekommen ist.
+    await uhrAnhalten(page);
+    await page.evaluate(() => {
+      state.gameSecondsLeft = 1; starTimerSammelMs = 990; starTimerLetzterMs = performance.now() - 100;
+      document.getElementById('game-frame').contentDocument.getElementById('btn-pause').click();
+    });
     await expect(frame.locator('#msg-title')).toHaveText('Pause');
     await nachrichtenRuhe(page); // Lumos jnr:aktiv (Pause) ist beim Trainer angekommen
     await page.clock.runFor(2000); // auch ein verspäteter Ablauf käme nicht
     expect(await tr(page)).toMatchObject({ sek: 0, stars: 1, dialog: null, timer: false, modal: false });
+    await page.clock.resume();
     await frame.getByRole('button', { name: 'Weiter' }).click();
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 2000 });
     await expect(frame.locator('#msg-title')).toHaveText('Pause'); // Lumo hält wieder an
@@ -772,20 +779,22 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect.poll(() => timerLaeuft(page)).toBe(true);
     await inDerLetztenSekunde(page, 999, () => { lives = 1; puShield = 0; onHit(); });
     // Die Einblendung dauert 2 s Spielzeit. Das Spiel zählt je Bild höchstens 50 ms; zeichnet der
-    // Rechner langsam (WebKit ohne Grafikkarte), dauert sie in echter Zeit länger. Deshalb Uhr der Seite.
-    await page.clock.runFor(2500);
+    // Rechner langsam (WebKit ohne Grafikkarte), dauert sie in echter Zeit länger. Deshalb Uhr der Seite,
+    // mit einem Bild je 50 ms: runFor zeichnet dreimal so viele und brauchte dort eine halbe Minute.
+    for (let i = 0; i < 50; i++) await page.clock.fastForward(50);
     await expect(page.locator('#goOv')).toHaveClass(/show/);
     expect(await tr(page)).toMatchObject({ sek: 0, stars: 1, dialog: null, modal: false });
     await page.locator('#goSkip').click();
-    await page.clock.runFor(2000);
+    await sternTakte(page, 10);
     expect(await tr(page)).toMatchObject({ dialog: null, modal: false });
     await page.locator('#playAgain').click();
-    await page.clock.runFor(500); // nächster Takt des Stern-Timers (200 ms)
+    await sternTakte(page, 3); // nächster Takt des Stern-Timers (200 ms)
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 2000 }); // nichts gratis
     expect(await page.evaluate(() => invState)).toBe('paused');
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
     expect(await page.evaluate(() => [invState, state.stars])).toEqual(['playing', 0]);
-    await laeuft(page);
+    await sternTakte(page, 7);
+    expect(await sekundenVon(page)).toBeLessThan(600);
   });
 
   // Lumo hat das schon: hier mit echtem Lumo im Trainer belegt. GAME_SRC mit Debug-Parameter, damit
