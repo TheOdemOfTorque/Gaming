@@ -398,6 +398,50 @@ async function rundeOhneAnmeldeseite(page) {
 
 test.describe('Gruppe verlassen ohne gültige Anmeldung', () => {
   const verlassen = page => page.getByRole('button', { name: 'Gruppe verlassen', exact: true });
+
+  test('Ein Doppeltipp auf „Nur abmelden“ beantwortet nicht auch die Rückfrage', async ({ page }) => {
+    w.stoerung = () => 'netz';
+    await oeffne(page, 'Mia', [runde(2), runde(3)]);
+    await page.evaluate(() => { state.mp.abgelaufen = true; saveState(); });
+    await zeige(page, 'mp-join');
+    await verlassen(page).click();
+    await page.clock.pauseAt(w.uhr() + 3600000);
+    const tipp = () => page.evaluate(() => document.getElementById('sicherung-ja').click());
+    await tipp();
+    for (const ms of [0, 200, 200]) { // bis 400 ms nach dem ersten Tipp
+      await page.clock.runFor(ms);
+      await tipp();
+      await expect(dialog(page)).toContainText('2 Ergebnisse sind noch nicht in der Gruppe angekommen.');
+      expect(await wartet(page)).toEqual([2, 3]);
+    }
+    await page.clock.runFor(200);
+    await tipp();
+    await expect(dialog(page)).toBeHidden();
+    expect((await mp(page)).nickname).toBeNull();
+  });
+
+  test('Wer die Gruppe verlässt, während eine Anmeldung läuft, bleibt abgemeldet', async ({ page }) => {
+    await oeffne(page);
+    await page.evaluate(() => { state.mp.abgelaufen = true; saveState(); });
+    await zeige(page, 'mp-join');
+    let weiter; const warte = new Promise(r => { weiter = r; });
+    await page.route(`${API}/api/players/auth`, async route => {
+      if (route.request().method() !== 'OPTIONS') await warte;
+      return route.fallback();
+    });
+    await feld(page, 'login-pin').fill('1111');
+    const antwort = page.waitForResponse(x => x.url().endsWith('/players/auth') && x.request().method() === 'POST');
+    await knopf(page, 'Anmelden →').click();
+    await verlassen(page).click();
+    await knopf(page, 'Nur abmelden').click();
+    expect((await mp(page)).nickname).toBeNull();
+    weiter();
+    await (await antwort).finished();
+    await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+    expect((await mp(page)).nickname).toBeNull();
+    await expect(page.locator('#screen-mp-join')).toBeVisible();
+  });
+
   for (const [ende, beende] of Object.entries(ENDE)) {
     test(`GB17: nichts wartet (${ende})`, async ({ page }) => {
       w.env.PHASE_B_AB = PHASE_B;
@@ -454,6 +498,7 @@ test.describe('Gruppe verlassen ohne gültige Anmeldung', () => {
       expect(await wartet(page)).toEqual(nummern);
       await neuAnmeldenStehtDa(page);
       await bisFrage();
+      await page.clock.runFor(600); // Schutz vor dem Doppeltipp
       await knopf(page, 'Trotzdem verlassen').click();
       expect((await mp(page)).nickname).toBeNull();
       expect(await wartet(page)).toEqual([]);
@@ -843,6 +888,34 @@ test.describe('Admin-Seite', () => {
     await expect.poll(() => texte.slice(1)).toEqual(['Es kam keine Antwort. Lade die Seite neu, dann siehst du den aktuellen Stand.']);
     await page.reload();
     await adminAnmelden(page);
+    await expect(schalter).toBeChecked();
+  });
+
+  test('GB23: Eine späte Absage ändert den Schalter der nächsten Gruppe nicht', async ({ page }) => {
+    await admin(page);
+    const schalter = page.getByLabel('Beitritt geschlossen');
+    const texte = [];
+    page.on('dialog', d => { texte.push(d.message()); d.accept(); });
+    let weiter; const warte = new Promise(r => { weiter = r; });
+    await page.route(`${API}/api/admin/beitritt/**`, async route => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      await warte;
+      return route.fulfill({ status: 500, headers: KOPF, contentType: 'application/json', body: '{}' });
+    });
+    await schalter.click();
+    await knopf(page, 'Abmelden').click();
+    w.db.prepare("UPDATE groups SET beitritt_zu = 0 WHERE id = 'g2'").run();
+    await page.fill('#l-code', 'ZWEI-0002');
+    await page.fill('#l-pin', '9002');
+    await knopf(page, 'Anmelden →').click();
+    await expect(page.locator('#invite-code')).toHaveText('ZWEI-0002');
+    await expect(schalter).toBeEnabled();
+    await page.evaluate(() => { document.querySelector('#dashboard input[type=checkbox]').checked = true; }); // so sähe eine Änderung aus
+    const antwort = page.waitForResponse(x => x.url().includes('/beitritt/') && x.request().method() === 'POST');
+    weiter();
+    await (await antwort).finished();
+    await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+    expect(texte).toEqual([]);
     await expect(schalter).toBeChecked();
   });
 

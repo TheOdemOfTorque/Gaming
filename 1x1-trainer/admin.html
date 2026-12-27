@@ -220,6 +220,7 @@ async function adminLogin() {
     document.getElementById('group-title').textContent     = `${data.name} (${code})`;
     document.getElementById('invite-code').textContent     = code;
     document.getElementById('beitritt-zu').checked         = !!data.beitrittZu;
+    document.getElementById('beitritt-zu').disabled        = false;
     document.getElementById('del-group-name').textContent  = `${data.name} (${code})`;
     _players = data.players || [];
     renderPlayers(_players);
@@ -318,9 +319,10 @@ async function speichereNeuePin() {
 }
 
 async function schalteBeitritt(schalter) {
-  const zu = schalter.checked;
+  const zu = schalter.checked, anmeldung = adminState;
   schalter.disabled = true;
   const gespeichert = await adminSpeichere(`beitritt/${adminState.code}`, { zu });
+  if (adminState !== anmeldung) return; // Der Schalter gehört inzwischen zu einer anderen Gruppe.
   schalter.disabled = false;
   if (gespeichert) return;
   schalter.checked = !zu;

@@ -2139,7 +2139,9 @@ function mpAnmelden(formular, pfad, fehlerText, knopf) {
 }
 
 async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }) {
-  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
+  // Wird inzwischen eine Sicherung geholt oder meldet sich das Kind ab, gilt die Antwort nicht mehr.
+  const stand = state, abmeldungen = _abmeldungen;
+  const veraltet = () => state !== stand || _abmeldungen !== abmeldungen;
   try {
     const res = await mpRuf(pfad, {
       method: 'POST',
@@ -2147,7 +2149,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash: await sha256hex(pin) }),
     });
     const data = await res.json();
-    if (state !== stand) return;
+    if (veraltet()) return;
     if (!res.ok) { melde(fehlerText(res.status, data)); return; }
     if (istAnderesKind(code, nick)) { // Ergebnisse und Duelle gehören dem vorigen
       state.mp = defaultState().mp;
@@ -2163,11 +2165,13 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     showScreen('home');
     mpSyncPending();
   } catch (e) {
-    if (state === stand) melde('Kein Internet? Versuch es nochmal.');
+    if (!veraltet()) melde('Kein Internet? Versuch es nochmal.');
   }
 }
 
+let _abmeldungen = 0;
 function mpLogout() {
+  _abmeldungen++;
   // Pure-Funktion aus logic.js mutiert nicht — daher Object.assign auf das
   // module-globale state-Objekt, damit existierende Referenzen weiter gültig
   // sind.
@@ -3361,12 +3365,16 @@ function schliesseSicherungDialog() {
   document.getElementById('sicherung-dialog').classList.remove('active');
   if (_sicherungKnopf) _sicherungKnopf.focus();
 }
-// Doppeltipp: Der zweite findet keine Handlung mehr.
+// Doppeltipp: Der zweite findet keine Handlung mehr. Stellt die Handlung gleich die nächste Frage, liegt deren
+// Knopf an derselben Stelle: Er gilt erst nach einer kurzen Pause.
+const DOPPELTIPP_MS = 500;
+let _sicherungJaAb = 0;
 function sicherungDialogJa() {
   const ja = _sicherungJa;
-  if (!ja) return;
+  if (!ja || performance.now() < _sicherungJaAb) return;
   schliesseSicherungDialog();
   ja();
+  _sicherungJaAb = _sicherungJa ? performance.now() + DOPPELTIPP_MS : 0;
 }
 document.addEventListener('keydown', e => {
   if (!document.getElementById('sicherung-dialog').classList.contains('active')) return;
