@@ -32,7 +32,7 @@ describe('ladeSpielstand', () => {
     test.each(['fehlt', 'null', 'liste'])('%s: Vorgabe eingesetzt, alles andere bleibt', art => {
       const erg = L.ladeSpielstand(JSON.stringify(varianten(teil)[art]));
       expect(erg.defekt).toBe(false);
-      expect(erg.state).toEqual({ ...stand19(), [teil]: L.defaultState()[teil] });
+      expect(erg.state).toEqual({ ...stand19(), _version: L.STATE_VERSION, [teil]: L.defaultState()[teil] });
     });
   });
 

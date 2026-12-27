@@ -1808,6 +1808,8 @@
 <script src="thema-logic.js"></script>
 <script src="plusminus-logic.js"></script>
 <script src="unterstufe-logic.js"></script>
+<script src="album-logic.js"></script>
+<script src="dinos.js"></script>
 <script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
 <script src="sicherung-logic.js"></script>
@@ -2702,13 +2704,18 @@ function zeigeDuellMeldung(text) {
 const DEFEKT_KOPIE = 'henry_einmaleins_defekt';
 let standDefekt = false;
 let defekterText = null;
+// Kein lesbares Album im Stand (Fassung vor dem Album, alte Sicherung): einmal aus dem Lernstand umrechnen.
+function mitAlbum(s) {
+  s.album = AlbumLogic.ladeAlbum(s.album) || AlbumLogic.umrechnen(s);
+  return s;
+}
 let state = (() => {
   let text = null;
   try { text = localStorage.getItem('henry_einmaleins'); } catch {}
   const geladen = ladeSpielstand(text);
   standDefekt = geladen.defekt;
   if (standDefekt) defekterText = text;
-  return geladen.state || defaultState();
+  return mitAlbum(geladen.state || defaultState());
 })();
 
 let trainedSet = new Set(state.trainedReihen || []);
@@ -3418,7 +3425,7 @@ function holeSicherung(p) {
   // Ein zweiter Tab hat inzwischen gespeichert: siehe neuAnfangen()
   if (standDefekt && localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
   const gruppe = SicherungLogic.gruppeNachHolen(p, state);
-  const neu = Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION });
+  const neu = mitAlbum(Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION }));
   const ziel = Object.assign(standDefekt ? { [DEFEKT_KOPIE]: defekterText } : {},
     { henry_einmaleins: JSON.stringify(neu) }, SicherungLogic.plaetze(p));
   if (!SicherungLogic.schreibeAlles(localStorage, ziel)) {
@@ -3603,7 +3610,7 @@ function resetHighscores() {
 
 function resetAll() {
   if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.')) return;
-  state = defaultState();
+  state = mitAlbum(defaultState());
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
   try { ['henry_zahlenjagd', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}
@@ -4737,7 +4744,7 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
            blitzCfg, umfang: blitzUmfang(blitzCfg),
            score:0, correct:0, wrong:0, combo:0, maxCombo:0,
            lives:3, timeLeft:60, timer:null, xpEarned:0, qCount:0,
-           answered:false, active:true, q:null,
+           answered:false, active:true, q:null, albumRunde: AlbumLogic.neueRunde(),
            rechenart: (() => {
              if (blitzCfg) return blitzCfg.rechenart;
              if (bereich !== 'einmaleins') return bereich;
@@ -4933,6 +4940,7 @@ function setzeMarathonFort(bereich = 'einmaleins') {
   if (!g) { loescheMarathon(bereich); return false; }
   stoppeWeiterTimer();
   game = g;
+  game.albumRunde = AlbumLogic.neueRunde(g.falsch);
   richteSpielAnzeigeEin('turnier', null);
   renderCombo();
   showScreen('game');
@@ -5232,6 +5240,9 @@ function processAnswer(ok, xpX, xpY) {
     const pr = game.perReihe[game.q.a] || (game.perReihe[game.q.a] = { correct: 0, wrong: 0 });
     if (ok) pr.correct++; else pr.wrong++;
   }
+  AlbumLogic.antwort(state.album, game.albumRunde, Object.assign({}, game.q,
+    { bereich: game.bereich, ok, modus: game.mode, tag: ProfilLogic.ymd(heuteDatum()) }));
+  if (game.mode !== 'blitz') saveState(); // Punkte fürs Album überstehen auch ein Neuladen mitten in der Runde
 
   game.qCount++;
   renderCombo();

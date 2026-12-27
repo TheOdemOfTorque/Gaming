@@ -13,6 +13,8 @@ const ASSETS = [
   './thema-logic.js',
   './plusminus-logic.js',
   './unterstufe-logic.js',
+  './album-logic.js',
+  './dinos.js',
   './sicherung-logic.js',
   './fonts/nunito.woff2',
   // Von der Trainer-Seite selbst per <script> geladen (XP-Rechnung der Spiele):

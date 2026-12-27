@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 19;
+var STATE_VERSION = 20;
 // Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
 // zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
 var STERN_UEBUNG_SEK = 1800;
@@ -85,7 +85,8 @@ function defaultState() {
                   options: { steuerung: 'standard', mathe: 'ziel', farbhilfe: true, musik: true },
                   tutorialGesehen: false },
            // v16: Klassenstufen-Profil (#37, profil-logic.js) und Stand der Plus/Minus-Trainer
-           profil: defaultProfil(), pm: defaultPM() };
+           profil: defaultProfil(), pm: defaultPM(),
+           album: null }; // v20: Dino-Sammelalbum
 }
 
 function defaultProfil() {
@@ -289,6 +290,8 @@ var STATE_MIGRATIONS = [
     delete s.sternBasis;
     return s;
   },
+  // v19 → v20: Dino-Sammelalbum. null: Beim Start rechnet die App den Lernstand einmal um (album-logic.js).
+  (s) => { s.album = null; return s; },
 ];
 
 function migrateState(s) {
@@ -1265,6 +1268,7 @@ function marathonSicherung(game, jetzt) {
   s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
   // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
   s.q = game.answered ? null : (game.q || null);
+  s.falsch = game.albumRunde ? game.albumRunde.falsch.slice() : []; // geben in dieser Runde keinen Punkt fürs Album
   // Schon geübte Zeit der offenen Aufgabe (Sterne für Übungszeit): zählt nach dem Fortsetzen weiter.
   s.frageMs = s.q && typeof game.frageMs === 'number' && isFinite(game.frageMs) && game.frageMs > 0 ? game.frageMs : 0;
   return s;
@@ -1300,7 +1304,7 @@ function marathonWiederherstellen(s) {
   }
   const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {}, bereich, pakete,
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
-                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
+                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null, falsch: Array.isArray(s.falsch) ? s.falsch : [],
                  frageMs: q && typeof s.frageMs === 'number' && isFinite(s.frageMs) && s.frageMs > 0 ? s.frageMs : 0,
                  // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
                  // (sonst könnte „Perfekter Marathon“ zu Unrecht kommen).
