@@ -59,7 +59,7 @@ test.describe('Bildschirm', () => {
       await defektBildschirm(page);
       await expect(schirm(page).getByRole('heading')).toHaveText('Dein Spielstand lässt sich nicht öffnen');
       await expect(schirm(page).locator('p')).toHaveText(['Hol am besten einen Erwachsenen dazu. Es wird nichts gelöscht.']);
-      await expect(schirm(page).getByRole('button')).toHaveText(['Noch einmal versuchen', 'Neu anfangen']);
+      await expect(schirm(page).getByRole('button')).toHaveText(['Sicherung holen', 'Noch einmal versuchen', 'Neu anfangen']);
       await expect(page.locator('#screen-name')).toBeHidden();
       await expect(page.locator('.modal-overlay.active, #changelog-modal.active')).toHaveCount(0);
       expect(fehler).toEqual([]);
@@ -137,7 +137,7 @@ test.describe('Bildschirm', () => {
       await page.setViewportSize({ width: breite, height: hoehe });
       await oeffne(page, { [STAND]: 'kaputt' });
       await defektBildschirm(page);
-      for (const name of ['Noch einmal versuchen', 'Neu anfangen']) {
+      for (const name of ['Sicherung holen', 'Noch einmal versuchen', 'Neu anfangen']) {
         await knopf(page, name).scrollIntoViewIfNeeded();
         await expect(knopf(page, name)).toBeInViewport({ ratio: 1 });
         expect((await knopf(page, name).boundingBox()).height).toBeGreaterThanOrEqual(44);

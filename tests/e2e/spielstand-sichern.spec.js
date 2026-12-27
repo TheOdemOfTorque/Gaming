@@ -101,7 +101,8 @@ test.describe('Sichern', () => {
     expect(downloads).toBe(0);
   });
 
-  for (const [was, o] of [['ohne canShare', { finger: true }], ['canShare nein', { finger: true, kann: false }], ['Teilen scheitert', { finger: true, kann: true, fehler: 'NotAllowedError' }]]) {
+  for (const [was, o] of [['ohne canShare', { finger: true }], ['canShare nein', { finger: true, kann: false }], ['Teilen scheitert', { finger: true, kann: true, fehler: 'NotAllowedError' }],
+    ['Teilen im falschen Zustand', { finger: true, kann: true, fehler: 'InvalidStateError' }]]) {
     test(`S5, S6: Finger, ${was}: Download`, async ({ page }) => {
       await teilen(page, o);
       await oeffne(page);
@@ -119,6 +120,28 @@ test.describe('Sichern', () => {
       expect(downloads).toBe(0);
     });
   }
+
+  test('S6: Doppeltipp bei offenem Teilen-Menü: kein zweites Teilen, kein Download', async ({ page }) => {
+    await teilen(page, { finger: true, kann: true });
+    await oeffne(page);
+    await einstellungen(page);
+    let downloads = 0; page.on('download', () => downloads++);
+    await page.evaluate(() => {
+      let offen = false;
+      Object.defineProperty(navigator, 'share', { configurable: true, value: () => {
+        if (offen) return Promise.reject(new DOMException('x', 'InvalidStateError'));
+        offen = true;
+        return new Promise(f => { window.__fertig = f; });
+      } });
+    });
+    await knopf(page, 'Spielstand sichern').click();
+    await knopf(page, 'Spielstand sichern').click();
+    await page.waitForTimeout(200);
+    await expect(meldung(page)).toBeHidden();
+    expect(downloads).toBe(0);
+    await page.evaluate(() => window.__fertig());
+    await expect(meldung(page)).toHaveText('Gesichert.');
+  });
 
   for (const standalone of [false, true]) test(`S6: Teilen abgebrochen, Home-App ${standalone}: keine Meldung`, async ({ page }) => {
     await teilen(page, { finger: true, kann: true, fehler: 'AbortError', standalone });
@@ -161,9 +184,10 @@ test.describe('Wiederherstellen', () => {
     await einstellungen(page);
     const vorher = await speicher(page);
     const { text } = await mitDownload(page, () => knopf(page, 'Spielstand sichern').click());
-    page.once('dialog', d => d.accept());
-    await knopf(page, '🗑️ Alle Daten zurücksetzen').click();
-    await page.reload();
+    // Neues Gerät; die Anzeige-Einstellungen der Spiele bleiben, wie sie auf dem Gerät sind
+    await page.goto('/1x1-trainer/manifest.json');
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (!/_ui$|^sb_/.test(k)) localStorage.removeItem(k); });
+    await page.goto('/1x1-trainer/');
     await waehle(page, text, 'Ich habe eine Sicherung');
     await expect(dialog(page)).not.toContainText('Wird ersetzt');
     await knopf(page, 'Holen').click();
@@ -300,8 +324,58 @@ test.describe('Wiederherstellen', () => {
     });
   }
 
+  test('W9: laufende Anfragen des vorigen Kindes wirken nicht mehr auf den geholten Stand', async ({ page }) => {
+    await oeffne(page, { stand: STAND({ name: 'Ben', mp: { ...MP } }) });
+    const wartend = [];
+    await page.unroute('**/api/**');
+    await page.route('**/api/**', r => { wartend.push(r); });
+    await page.evaluate(() => { mpUploadBlitzRunde({ score: 777 }); mpUploadScore({ score: 778 }); mpCheckPendingChallenges(); });
+    await expect.poll(() => wartend.length).toBe(4);
+    await einstellungen(page);
+    await waehle(page, inhalt());
+    await knopf(page, 'Ersetzen').click();
+    await expect(meldung(page)).toContainText('Willkommen zurück, Mia!');
+    for (const r of wartend) {
+      if (r.request().method() === 'POST') await r.abort();
+      else await r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"challenges":[{"id":"c1","from":"Anna"}]}' });
+    }
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => [state.mp.pendingUploads, _pendingChallenges, _outgoingChallenges])).toEqual([[], [], []]);
+    expect(JSON.parse((await speicher(page)).henry_einmaleins).mp).toEqual(defaultState().mp);
+  });
+
+  test('W9: bleibt die Anmeldung, bleibt auch die Runde, deren Senden scheitert', async ({ page }) => {
+    await oeffne(page, { stand: STAND({ mp: { ...MP } }) });
+    let wartend;
+    await page.unroute('**/api/**');
+    await page.route('**/api/**', r => { if (r.request().method() === 'POST') wartend = r; else r.fulfill({ body: '{}' }); });
+    await page.evaluate(() => { mpUploadBlitzRunde({ score: 777 }); });
+    await expect.poll(() => !!wartend).toBe(true);
+    await einstellungen(page);
+    await waehle(page, inhalt());
+    await knopf(page, 'Ersetzen').click();
+    await expect(meldung(page)).toContainText('Willkommen zurück, Mia!');
+    await wartend.abort();
+    await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.map(u => u.payload.score))).toEqual([777]);
+  });
+
+  test('W9: Das Anmeldeformular zeigt nicht mehr die Angaben des vorigen Kindes', async ({ page }) => {
+    await oeffne(page, { stand: STAND({ name: 'Ben' }) });
+    await page.evaluate(() => {
+      showScreen('mp-join');
+      for (const art of ['join', 'login']) for (const [f, w] of [['code', 'BENS'], ['pin', '1234']]) document.getElementById(`mp-${art}-${f}`).value = w;
+    });
+    await einstellungen(page);
+    await waehle(page, inhalt());
+    await knopf(page, 'Ersetzen').click();
+    await expect(meldung(page)).toHaveText('Willkommen zurück, Mia!');
+    await page.evaluate(() => showScreen('mp-join'));
+    const werte = await page.evaluate(() => ['join', 'login'].map(a => ['code', 'nick', 'pin'].map(f => document.getElementById(`mp-${a}-${f}`).value)));
+    expect(werte).toEqual([['', 'Mia', ''], ['', 'Mia', '']]);
+  });
+
   test('W10: Tage-Serie nach den normalen Regeln', async ({ page }) => {
-    for (const [tag, diamonds, streak] of [[28, 0, 12], [29, 0, 12], [31, 0, 0]]) {
+    for (const [tag, diamonds, streak] of [[28, 0, 12], [29, 0, 12], [30, 0, 0], [30, 1, 12], [31, 0, 0], [31, 2, 12]]) {
       await oeffne(page, { stand: null, zeit: new Date(2026, 11, tag, 11) });
       await waehle(page, inhalt(STAND({ diamonds })), 'Ich habe eine Sicherung');
       await knopf(page, 'Holen').click();
@@ -415,4 +489,11 @@ test('Tastatur: Fokus im Dialog, danach wieder auf dem Knopf', async ({ page, br
   }
   await page.keyboard.press('Escape');
   await expect(knopf(page, 'Spielstand sichern')).toBeFocused();
+
+  await waehle(page, inhalt());
+  await expect(knopf(page, 'Abbrechen')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(knopf(page, 'Ersetzen')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(meldung(page)).toHaveText('Willkommen zurück, Mia!');
 });

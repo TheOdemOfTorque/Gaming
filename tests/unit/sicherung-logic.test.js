@@ -101,6 +101,21 @@ describe('Prüfen', () => {
     expect(pl[marathonSchluessel('minus')]).toBeNull();
   });
 
+  test.each([
+    ['trainedReihen', { trainedReihen: 5 }, p => p.trainedReihen, []],
+    ['settings', { settings: {} }, p => p.settings, defaultState().settings],
+    ['profil fehlt', { profil: undefined }, p => p.profil, defaultState().profil],
+    ['profil.zusatz', { profil: { ...voll().profil, zusatz: 'x' } }, p => p.profil.zusatz, []],
+    ['blitzListe', { highScores: { ...voll().highScores, blitzListe: {} } }, p => p.highScores.blitzListe, []],
+    ['pm', { pm: { plus: null } }, p => p.pm, defaultState().pm],
+    ['achievements', { achievements: null }, p => p.achievements, []],
+    ['diamonds', { diamonds: '3' }, p => p.diamonds, 0],
+  ])('W4: %s mit falscher Art wird ergänzt, damit die App damit startet', (_, stand, lies, erwartet) => {
+    const p = S.pruefeSicherung(datei({}, stand));
+    expect(lies(p.spielstand)).toEqual(erwartet);
+    expect(p.spielstand.xp).toBe(1450);
+  });
+
   test('W12: __proto__ und constructor richten nichts an, der Name wird auf 20 Zeichen gekürzt', () => {
     const text = datei({}, { name: '<img src=x onerror="window.__xss=1">' }).replace('"questionStats":{', '"questionStats":{"__proto__":{"boese":1},"constructor":{"boese":1},');
     const p = S.pruefeSicherung(text);

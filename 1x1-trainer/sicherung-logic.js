@@ -16,6 +16,20 @@
   function lesbar(text) { try { return JSON.parse(text); } catch (e) { return null; } }
   function ganzeZahl(x, ab) { return Number.isInteger(x) && x >= ab; }
 
+  // Listen und Teile, die fehlen, und Felder der falschen Art bekommen den Wert eines neuen Spielstands. Sonst
+  // könnte eine beschädigte Datei angenommen werden, mit der die App nicht mehr startet.
+  function ergaenze(wert, vorgabe) {
+    if (vorgabe === null || (wert === undefined && typeof vorgabe !== 'object')) return wert;
+    if (Array.isArray(vorgabe)) return Array.isArray(wert) ? wert : vorgabe;
+    if (typeof vorgabe !== 'object') return typeof wert === typeof vorgabe ? wert : vorgabe;
+    if (!istObjekt(wert)) return vorgabe;
+    Object.keys(vorgabe).forEach(function (k) {
+      var v = ergaenze(wert[k], vorgabe[k]);
+      if (v !== undefined) wert[k] = v;
+    });
+    return wert;
+  }
+
   // Dieselben Regeln beim Sichern und beim Holen: Ein unbrauchbarer Teil fällt weg, sein Platz ist danach leer.
   function spielTeil(x) { return istObjekt(x) && Object.keys(x).length ? x : null; }
   function bestenliste(x) {
@@ -73,7 +87,9 @@
       if (isNaN(erstellt) || typeof roh.name !== 'string' || !roh.name.trim() || !ganzeZahl(roh.xp, 0) || !ganzeZahl(roh._version, 1)) return KEINE;
       var geladen = T.ladeSpielstand(JSON.stringify(Object.assign({}, roh, { mp: T.defaultState().mp })));
       if (geladen.defekt) return KEINE;
-      var spielstand = geladen.state;
+      var neu = T.defaultState();
+      var spielstand = ergaenze(geladen.state, neu);
+      spielstand.settings = Object.assign({}, neu.settings, spielstand.settings);
       // Ein halbes Zeichen am Ende (Emoji über der Grenze) fällt mit weg.
       spielstand.name = roh.name.trim().slice(0, NAME_MAX).replace(/[\uD800-\uDBFF]$/, '').trim();
       return { spielstand: spielstand, erstellt: erstellt, inGruppe: s.inGruppe === true,

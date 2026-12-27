@@ -1930,6 +1930,7 @@ async function mpUploadBlitzRunde(payload) {
     saveState();
     return;
   }
+  const token = state.mp.token;
   try {
     const res = await fetch(`${MP_API}/api/blitz-runden`, {
       method: 'POST',
@@ -1939,6 +1940,7 @@ async function mpUploadBlitzRunde(payload) {
     if (res.status >= 400 && res.status < 500) return; // ungültig: nicht endlos nachsenden
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
     state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
     saveState();
   }
@@ -1950,6 +1952,7 @@ async function mpUploadScore(payload) {
     saveState();
     return;
   }
+  const token = state.mp.token;
   try {
     const res = await fetch(`${MP_API}/api/scores`, {
       method: 'POST',
@@ -1959,6 +1962,7 @@ async function mpUploadScore(payload) {
     if (res.status === 409) return;
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
     state.mp.pendingUploads.push({ type: 'scores', payload, createdAt: Date.now() });
     saveState();
   }
@@ -2271,20 +2275,17 @@ let _challengeConfig = null;         // temporäre Config für laufende Challeng
 
 async function mpCheckPendingChallenges() {
   if (!state.mp.enabled || !state.mp.token || !navigator.onLine) return;
+  const token = state.mp.token;
   try {
     // Parallel: eingehend + ausgehend in einem Schwung holen.
     const [resIn, resOut] = await Promise.all([
       fetch(`${MP_API}/api/challenges/pending`,  { headers: { 'X-Player-Token': state.mp.token } }),
       fetch(`${MP_API}/api/challenges/outgoing`, { headers: { 'X-Player-Token': state.mp.token } }),
     ]);
-    if (resIn.ok) {
-      const data = await resIn.json();
-      _pendingChallenges = data.challenges || [];
-    }
-    if (resOut.ok) {
-      const data = await resOut.json();
-      _outgoingChallenges = data.challenges || [];
-    }
+    const [ein, aus] = await Promise.all([resIn, resOut].map(res => res.ok ? res.json() : null));
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
+    if (ein) _pendingChallenges = ein.challenges || [];
+    if (aus) _outgoingChallenges = aus.challenges || [];
     // Beide UI-Surfaces aktualisieren: Home-Card-Badges UND Gruppe-Screen-Inbox-Button.
     mpUpdateChallengeBadge();
     mpUpdateOutgoingBadge();
@@ -3073,6 +3074,7 @@ function neuAnfangen() {
 let _sicherungJa = null;     // was „Ersetzen“, „Holen“ oder „Sichern“ im offenen Dialog macht
 let _sicherungKnopf = null;  // Knopf, der den Ablauf begonnen hat: bekommt den Fokus zurück
 let _sicherungMeldungTimer = null;
+let _teilenOffen = 0;        // offene Teilen-Menüs
 
 function zeigeSicherungMeldung(text) {
   clearTimeout(_sicherungMeldungTimer);
@@ -3138,9 +3140,11 @@ function sichereJetzt() {
   let teilbar = false;
   try { teilbar = matchMedia('(pointer: coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [datei] }); } catch {}
   if (!teilbar) { sichereAlsDownload(datei); return; }
-  navigator.share({ files: [datei] }).then(() => zeigeSicherungMeldung('Gesichert.'), e => {
-    // Abgebrochen, oder das Teilen-Menü ist nach einem Doppeltipp schon offen
-    if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) return;
+  _teilenOffen++;
+  navigator.share({ files: [datei] }).then(() => { _teilenOffen--; zeigeSicherungMeldung('Gesichert.'); }, e => {
+    _teilenOffen--;
+    if (e && e.name === 'AbortError') return;
+    if (e && e.name === 'InvalidStateError' && _teilenOffen) return; // Doppeltipp: Das Menü des ersten ist noch offen
     sichereAlsDownload(datei);
   });
 }
@@ -3208,7 +3212,11 @@ function holeSicherung(p) {
   trainedSet = new Set(state.trainedReihen || []);
   standDefekt = false;
   _devMode = false; _devSnapshot = null;
-  if (!state.mp.enabled) { _pendingChallenges = []; _outgoingChallenges = []; }
+  if (!state.mp.enabled) {
+    _pendingChallenges = []; _outgoingChallenges = [];
+    // Sonst meldet sich das Kind mit den Angaben des vorigen an.
+    document.querySelectorAll('#mp-form-panel input').forEach(f => { f.value = ''; });
+  }
   mpUpdateHomeButton(); mpUpdateChallengeBadge(); mpUpdateOutgoingBadge(); mpUpdateStatusPanel();
   profilAnwenden();
   _sicherungKnopf = null;
