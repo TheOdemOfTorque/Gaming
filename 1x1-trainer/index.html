@@ -2017,17 +2017,17 @@ async function mpSyncPending() {
   } finally { mpSendet = false; }
 }
 const mpSendeRunde = (upload, token) => mpSende(upload.type, token, upload.payload);
-// POST an den Server. Ohne Antwort gibt er nach MP_SENDE_LIMIT_MS auf und wirft wie bei fehlendem Netz.
-async function mpSende(pfad, token, body) {
+const mpSende = (pfad, token, body) => mpRuf(pfad, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+  body: body && JSON.stringify(body),
+});
+// Anfrage an den Server. Ohne Antwort gibt sie nach MP_SENDE_LIMIT_MS auf und wirft wie bei fehlendem Netz.
+async function mpRuf(pfad, optionen) {
   const abbruch = new AbortController();
   const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
   try {
-    return await fetch(`${MP_API}/api/${pfad}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-      body: body && JSON.stringify(body),
-      signal: abbruch.signal,
-    });
+    return await fetch(`${MP_API}/api/${pfad}`, { ...optionen, signal: abbruch.signal });
   } finally { clearTimeout(limit); }
 }
 
@@ -2330,7 +2330,7 @@ async function mpCheckPendingChallenges() {
   const token = state.mp.token, nr = ++_standNr;
   let res = null, stand = null;
   try {
-    const hole = pfad => fetch(`${MP_API}/api/challenges/${pfad}`, { headers: { 'X-Player-Token': token } });
+    const hole = pfad => mpRuf(`challenges/${pfad}`, { headers: { 'X-Player-Token': token } });
     res = await hole('stand');
     if (res.ok) stand = await res.json();
     else if (res.status === 404) { // älterer Server ohne Ergebnisse
