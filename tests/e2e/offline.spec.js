@@ -14,9 +14,10 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'Service-Worker-Offli
 // Cache-Namen direkt aus den Service Workern lesen: ein Release-Bump bricht den Test nicht.
 const cacheVon = (rel) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', rel), 'utf8')
   .match(/const CACHE = '([^']+)'/)[1];
-const TRAINER_CACHE = cacheVon('1x1-trainer/sw.js'), KNOBEL_CACHE = cacheVon('knobel/sw.js'), LUMO_CACHE = cacheVon('jumpnrun/sw.js');
+const TRAINER_CACHE = cacheVon('1x1-trainer/sw.js'), KNOBEL_CACHE = cacheVon('knobel/sw.js'), LUMO_CACHE = cacheVon('jumpnrun/sw.js'),
+  JAGD_CACHE = cacheVon('zahlenjagd/sw.js');
 const LUMO_CACHE_NEU = LUMO_CACHE.replace(/\d+$/, (n) => String(Number(n) + 1));
-const CACHES = [TRAINER_CACHE, KNOBEL_CACHE, LUMO_CACHE];
+const CACHES = [TRAINER_CACHE, KNOBEL_CACHE, LUMO_CACHE, JAGD_CACHE];
 
 test.beforeEach(async ({ context }) => {
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
@@ -43,7 +44,7 @@ async function wartenBisAlleSwAktiv(page) {
     (await navigator.serviceWorker.getRegistrations())
       .filter((r) => r.active && r.active.state === 'activated')
       .map((r) => new URL(r.scope).pathname).sort()
-  ), { timeout: 15000 }).toEqual(['/1x1-trainer/', '/jumpnrun/', '/knobel/']);
+  ), { timeout: 15000 }).toEqual(['/1x1-trainer/', '/jumpnrun/', '/knobel/', '/zahlenjagd/']);
   await expect.poll(() => cacheNamen(page), { timeout: 15000 }).toEqual([...CACHES].sort());
 }
 
@@ -106,6 +107,24 @@ test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abg
   await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 });
 
+test('T18: Zahlenjagd startet offline, auch wenn sie nie geöffnet war', async ({ page, context }) => {
+  await page.goto('/1x1-trainer/');
+  await seed(page, { profil: profilFuer(3, aktuellesSchuljahr(await heuteDerSeite(page))) }); // nur in Klasse 3 und 4
+  await wartenBisAlleSwAktiv(page);
+  await offlineOhneHttpCache(context, page);
+  await page.reload();
+  await zuSpiel(page, 'jagd');
+  const spiel = page.frameLocator('#game-frame');
+  await spiel.getByRole('button', { name: /^Stufe 2/ }).click();
+  await spiel.getByRole('button', { name: 'Überspringen' }).click();
+  await spiel.getByRole('button', { name: 'Los', exact: true }).click();
+  await expect(spiel.locator('#feld button[data-zahl]').first()).toBeVisible();
+  expect(await page.evaluate(() => {
+    const w = document.getElementById('game-frame').contentWindow;
+    return [!!w.navigator.serviceWorker.controller, [...w.document.fonts].some(f => f.family.includes('Nunito') && f.status === 'loaded')];
+  })).toEqual([true, true]);
+});
+
 test('M1: fehlt Lumo offline im Cache, kostet das Öffnen keinen Stern', async ({ page, context }) => {
   await seed(page, { stars: 2, gameSecondsLeft: 0 });
   await wartenBisAlleSwAktiv(page);
@@ -148,7 +167,7 @@ test.describe('Update eines Spiels', () => {
 
   test.beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sw-update-'));
-    for (const d of ['1x1-trainer', 'knobel', 'jumpnrun']) fs.cpSync(path.join(ROOT, d), path.join(dir, d), { recursive: true });
+    for (const d of ['1x1-trainer', 'knobel', 'jumpnrun', 'zahlenjagd']) fs.cpSync(path.join(ROOT, d), path.join(dir, d), { recursive: true });
     server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', 'localhost', '--directory', dir], { stdio: 'ignore' });
     for (let i = 0; i < 50; i++) {
       try { if ((await fetch(BASE + '/1x1-trainer/')).ok) return; } catch (e) { /* startet noch */ }
@@ -187,7 +206,7 @@ test.describe('Update eines Spiels', () => {
       const reg = (await navigator.serviceWorker.getRegistrations()).find((r) => new URL(r.scope).pathname === '/jumpnrun/');
       await reg.update();
     });
-    await expect.poll(() => cacheNamen(page), { timeout: 15000 }).toEqual([TRAINER_CACHE, LUMO_CACHE_NEU, KNOBEL_CACHE].sort());
+    await expect.poll(() => cacheNamen(page), { timeout: 15000 }).toEqual([TRAINER_CACHE, LUMO_CACHE_NEU, KNOBEL_CACHE, JAGD_CACHE].sort());
 
     await offlineOhneHttpCache(context, page);
     await page.reload();

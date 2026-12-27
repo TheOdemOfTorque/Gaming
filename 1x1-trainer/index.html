@@ -2756,7 +2756,7 @@ function sternDialogAufhoeren() {
 // ── SPIELE-LEISTE (3 Karten) + IFRAME-HOST (Lumo + Knobelwerkstatt) ──────
 // ADR-0001: Same-Origin-iframe, Trainer bleibt einziger Schreiber von
 // henry_einmaleins. GAME_SRC ist relativ zu 1x1-trainer/index.html.
-const GAME_SRC = { jnr: '../jumpnrun/index.html', knobel: '../knobel/index.html' };
+const GAME_SRC = { jnr: '../jumpnrun/index.html', knobel: '../knobel/index.html', jagd: '../zahlenjagd/index.html' };
 let currentGame = null; // 'jnr' | 'knobel' | null — welches Spiel im Overlay läuft
 // Lädt das Spiel so lange nicht (hängendes Netz), schließt der Trainer das Overlay ohne Stern.
 let SPIEL_LADE_TIMEOUT_MS = 8000;
@@ -2866,6 +2866,11 @@ function openGame(gameId) {
       // lernstand (logic.js) lässt Lumo die schwächsten geübten Reihen empfehlen.
       frame.contentWindow.postMessage({
         type: 'jnr:init', jnr: state.jnr, lernstand: computeLernstand(state.questionStats),
+      }, location.origin);
+    } else if (gameId === 'jagd') {
+      // Das Spiel behält seine Rekorde selbst (henry_zahlenjagd) und meldet nichts zurück.
+      frame.contentWindow.postMessage({
+        type: 'jagd:init', stufen: inhalte().jagd.stufen, thema: document.documentElement.dataset.thema,
       }, location.origin);
     }
   };
@@ -3130,6 +3135,7 @@ function resetAll() {
   state = defaultState();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
+  try { localStorage.removeItem('henry_zahlenjagd'); } catch (e) { /* Speicher gesperrt */ }
   saveState();
   themaAnwenden();
   showScreen('name');
@@ -3526,7 +3532,8 @@ const SYMBOLE = {
   knobeln: '<svg class="ico" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="3" width="7" height="6" rx="1.5"/><rect x="4.5" y="9" width="7" height="6" rx="1.5"/><rect x="12.5" y="9" width="7" height="6" rx="1.5"/><rect x="1" y="15" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><rect x="16" y="15" width="7" height="6" rx="1.5"/></svg>',
   spiele: '<svg class="ico" aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/></svg>',
   invader: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2 3h4l2-3"/><rect x="5" y="6" width="14" height="10" rx="2.5"/><circle cx="9.5" cy="11" r="1.3"/><circle cx="14.5" cy="11" r="1.3"/><path d="M5 16l-2 4M19 16l2 4M9.5 16v3M14.5 16v3"/></svg>',
-  jnr: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'
+  jnr: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  jagd: '<svg class="ico" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="13.5" r="7.5"/><path d="M8 10.8h4l-2.4 2.4a2 2 0 1 1-1.8 3"/><circle cx="19.5" cy="5" r="2.5"/></svg>'
 };
 // Satz zur Tage-Serie in der XP-Karte der Startseite (Diamanten nur, wenn vorhanden).
 function serieText() {
@@ -3562,6 +3569,7 @@ function renderHubKacheln() {
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
   if (zugang.spielbar) sub.textContent = `${sternZeitMinuten()} min Stern-Zeit`;
+  else if (inhalte().jagd.stufen.length && getGameAccess(state, 'jagd').spielbar) sub.textContent = 'Zahlenjagd geht immer';
   else if (zugang.grund === 'streak') sub.textContent = '🔒 ab 3 Tagen Serie';
   else sub.textContent = '🔒 keine Stern-Zeit';
 }
@@ -3590,7 +3598,8 @@ function renderSpieleSeite() {
   };
   document.getElementById('spiele-karten').innerHTML =
     karte('invader', 'Space Invader', 'Rechnen und schießen', 'enterInvaderScreen()') +
-    karte('jnr', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')");
+    karte('jnr', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')") +
+    (inhalte().jagd.stufen.length ? karte('jagd', 'Zahlenjagd', 'Fang die richtigen Zahlen', "openGame('jagd')") : '');
 }
 
 // ── Einstellungen „Meine Klasse“ ──
@@ -6348,7 +6357,7 @@ window.addEventListener('load', () => {
       .catch(e => console.warn('SW-Registrierung', e));
     // Die eingebetteten Spiele haben eigene SWs (eigene Scopes). Hier mit registrieren,
     // damit sie schon offline gehen, bevor das Kind sie einmal online geöffnet hat.
-    ['../knobel/sw.js', '../jumpnrun/sw.js'].forEach(src => {
+    ['../knobel/sw.js', '../jumpnrun/sw.js', '../zahlenjagd/sw.js'].forEach(src => {
       navigator.serviceWorker.register(src).catch(() => {});
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
