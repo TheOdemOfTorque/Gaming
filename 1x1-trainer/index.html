@@ -5373,6 +5373,9 @@ function tickMusic(dt) {
 // ── Input ─────────────────────────────────────────────────────
 const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
+  // Nur im Spiel, und dort nicht, während jemand seinen Namen eintippt. Ein ausgeblendetes Feld behält in Firefox den Fokus.
+  if (!document.getElementById('space-invader').classList.contains('active')) return;
+  if (e.target.matches('input') && e.target.getClientRects().length) return;
   K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();
