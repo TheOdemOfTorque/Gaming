@@ -1074,6 +1074,9 @@ function formatOutgoingChallengeRow(challenge, nowSec) {
 // Liefert neuen State mit zurückgesetztem mp-Feld — restlicher State (xp,
 // streak, stars, name etc.) bleibt unangetastet. Pure: gibt neues Objekt
 // zurück, mutiert nicht.
+// Liste ohne genau diesen Eintrag (derselbe, kein gleicher). Steht er nicht darin, bleibt alles stehen.
+function ohneEintrag(liste, eintrag) { return liste.filter(x => x !== eintrag); }
+
 function mpStateAfterLogout(state) {
   return Object.assign({}, state, { mp: defaultState().mp });
 }
@@ -1291,7 +1294,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { ohneEintrag, blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
