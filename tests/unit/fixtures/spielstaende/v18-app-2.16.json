@@ -1,0 +1,616 @@
+{
+ "_version": 18,
+ "name": "Testkind",
+ "xp": 2864,
+ "achievements": [
+  "first",
+  "freezeused",
+  "level5",
+  "combo5",
+  "games10"
+ ],
+ "totalCorrect": 84,
+ "totalGames": 10,
+ "streak": 2,
+ "lastPlayDate": "Tue Dec 15 2026",
+ "lastRoundDate": null,
+ "highScores": {
+  "blitz": 14,
+  "turnier": 7,
+  "blitzListe": [
+   {
+    "score": 14,
+    "reihen": [],
+    "alleReihen": true,
+    "inputType": "tap",
+    "rechenart": "mult",
+    "datum": "14.12.2026"
+   },
+   {
+    "score": 14,
+    "reihen": [],
+    "alleReihen": true,
+    "inputType": "tap",
+    "rechenart": "mult",
+    "datum": "15.12.2026"
+   }
+  ],
+  "marathonListe": [
+   {
+    "score": 7,
+    "rechenart": "mult",
+    "inputType": "tap",
+    "datum": "14.12.2026"
+   },
+   {
+    "score": 7,
+    "rechenart": "mult",
+    "inputType": "tap",
+    "datum": "15.12.2026"
+   }
+  ],
+  "blitzDiv": 0,
+  "blitzGemischt": 0,
+  "turnierDiv": 0,
+  "turnierGemischt": 0
+ },
+ "blitzConfig": {
+  "reihen": [],
+  "alleReihen": true,
+  "rechenart": "mult",
+  "verdecken": null,
+  "ueberspringen": null
+ },
+ "trainingConfig": {
+  "rechenart": "mult",
+  "reihen": [],
+  "alleReihen": false
+ },
+ "turnierConfig": {
+  "rechenart": "mult"
+ },
+ "trainedReihen": [],
+ "settings": {
+  "grosses1x1": false,
+  "reiheMax": {
+   "1": 20,
+   "2": 20,
+   "3": 20,
+   "4": 20,
+   "5": 20,
+   "6": 20,
+   "7": 20,
+   "8": 20,
+   "9": 20,
+   "10": 20,
+   "11": 20,
+   "12": 20,
+   "13": 20,
+   "14": 20,
+   "15": 20,
+   "16": 20,
+   "17": 20,
+   "18": 20,
+   "19": 20,
+   "20": 20
+  },
+  "inputMode": "tap",
+  "rechenart": "both"
+ },
+ "reiheStats": {
+  "1": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "2": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "3": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "4": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "5": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "6": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "7": {
+   "sessions": 2,
+   "totalCorrect": 10,
+   "totalQuestions": 14,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": 71
+  },
+  "8": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "9": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "10": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "11": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "12": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "13": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "14": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "15": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "16": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "17": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "18": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "19": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  },
+  "20": {
+   "sessions": 0,
+   "totalCorrect": 0,
+   "totalQuestions": 0,
+   "consecutivePerfect": 0,
+   "divConsecutivePerfect": 0,
+   "divCorrect": 0,
+   "divWrong": 0,
+   "lastAccuracy": null
+  }
+ },
+ "streakFreezeUsedDate": null,
+ "streakFreezeTotal": 1,
+ "questionStats": {
+  "7": {
+   "1": {
+    "correct": 2,
+    "wrong": 0,
+    "consecutiveCorrect": 2
+   },
+   "5": {
+    "correct": 0,
+    "wrong": 2,
+    "consecutiveCorrect": 0
+   },
+   "6": {
+    "correct": 0,
+    "wrong": 2,
+    "consecutiveCorrect": 0
+   },
+   "8": {
+    "correct": 2,
+    "wrong": 0,
+    "consecutiveCorrect": 2
+   },
+   "9": {
+    "correct": 4,
+    "wrong": 0,
+    "consecutiveCorrect": 4
+   },
+   "10": {
+    "correct": 2,
+    "wrong": 0,
+    "consecutiveCorrect": 2
+   }
+  }
+ },
+ "stars": 1,
+ "gameSecondsLeft": 420,
+ "diamonds": 2,
+ "mp": {
+  "enabled": false,
+  "groupCode": null,
+  "nickname": null,
+  "pinHash": null,
+  "token": null,
+  "pendingUploads": [],
+  "lastSeedDate": null,
+  "lastSeed": null,
+  "lastChallengeId": null
+ },
+ "changelogSeenVersion": "9.9",
+ "knobel": {
+  "tagesXp": {
+   "datum": null,
+   "xp": 0
+  },
+  "stufe": {
+   "mauer": 1,
+   "kaefige": 1
+  }
+ },
+ "jnr": {
+  "v": 1,
+  "levels": {
+   "1-1": {
+    "stars": 2,
+    "best": 1
+   }
+  },
+  "lastLevel": null,
+  "funkenTotal": 17,
+  "xpAwarded": {},
+  "options": {
+   "steuerung": "standard",
+   "mathe": "ziel",
+   "farbhilfe": true,
+   "musik": true
+  },
+  "tutorialGesehen": false
+ },
+ "profil": {
+  "klasse": 3,
+  "schuljahr": 2026,
+  "gefragtSchuljahr": null,
+  "abgelehnt": 0,
+  "abgelehntAm": null,
+  "zusatz": []
+ },
+ "pm": {
+  "plus": {
+   "stats": {
+    "700+200": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "16+51": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "364+22": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "19+77": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "529+35": {
+     "correct": 1,
+     "wrong": 2,
+     "consecutiveCorrect": 0
+    },
+    "530+40": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "674+98": {
+     "correct": 2,
+     "wrong": 1,
+     "consecutiveCorrect": 2
+    },
+    "47+14": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "510+20": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "600+100": {
+     "correct": 0,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    }
+   },
+   "pakete": null,
+   "klasse": null,
+   "blitzRekord": 0,
+   "marathonRekord": 0
+  },
+  "minus": {
+   "stats": {
+    "115-83": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "386-36": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "111-23": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "200-100": {
+     "correct": 2,
+     "wrong": 0,
+     "consecutiveCorrect": 2
+    },
+    "567-39": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "125-68": {
+     "correct": 0,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    },
+    "46-16": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "83-24": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "53-37": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "800-400": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "900-400": {
+     "correct": 0,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    },
+    "1000-500": {
+     "correct": 1,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    },
+    "700-500": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "1000-100": {
+     "correct": 0,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    },
+    "587-84": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "86-68": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "918-58": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "900-700": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "250-50": {
+     "correct": 0,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    },
+    "625-95": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "796-72": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "902-32": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "500-85": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "110-30": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "190-40": {
+     "correct": 1,
+     "wrong": 0,
+     "consecutiveCorrect": 1
+    },
+    "635-49": {
+     "correct": 0,
+     "wrong": 1,
+     "consecutiveCorrect": 0
+    }
+   },
+   "pakete": null,
+   "klasse": null,
+   "blitzRekord": 11,
+   "marathonRekord": 0
+  },
+  "quadrat": {
+   "stats": {},
+   "pakete": null,
+   "klasse": null,
+   "blitzRekord": 0,
+   "marathonRekord": 0
+  },
+  "komma": {
+   "stats": {},
+   "pakete": null,
+   "klasse": null,
+   "blitzRekord": 0,
+   "marathonRekord": 0
+  },
+  "brueche": {
+   "stats": {},
+   "pakete": null,
+   "klasse": null,
+   "blitzRekord": 0,
+   "marathonRekord": 0
+  },
+  "dezimalbrueche": {
+   "stats": {},
+   "pakete": null,
+   "klasse": null,
+   "blitzRekord": 0,
+   "marathonRekord": 0
+  }
+ }
+}
