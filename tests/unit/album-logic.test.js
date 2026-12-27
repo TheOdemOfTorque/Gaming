@@ -174,3 +174,27 @@ describe('Spielstand', () => {
     expect(L.marathonWiederherstellen(s)).toMatchObject({ falsch: [] });
   });
 });
+
+describe('Anzeige im Album', () => {
+  test('jedes Ei hat einen kurzen Titel und ein Beispiel, Halbieren heißt nicht Verdoppeln', () => {
+    AL.EIER.forEach(e => { expect(e.titel).toMatch(/\S/); expect(e.beispiel).toMatch(/\S/); });
+    expect(['plus:P5', 'minus:P5', 'plus:P7', 'minus:P7', 'reihe:7', 'bruchrechnen:R4'].map(id => AL.EI[id].titel))
+      .toEqual(['Verdoppeln', 'Halbieren', 'Zweistellig plus einstellig', 'Zweistellig minus einstellig', '7er-Reihe', 'Bruch von einer Zahl']);
+    expect(['plus:P4', 'minus:P4', 'reihe:3', 'brueche:B4'].map(id => AL.EI[id].beispiel)).toEqual(['8 + 5', '13 − 6', '3 × 7', '12/18']);
+  });
+
+  test('zuletzt geschlüpft: neuester Tag zuerst, am selben Tag der zuletzt geöffnete, auch nach dem Laden', () => {
+    const voll = Array.from({ length: 10 }, (_, i) => 'x' + i);
+    let album = { eingefuehrt: true, faecher: {} };
+    ['plus:P1', 'plus:P2', 'plus:P3', 'plus:P4'].forEach(id => { album.faecher[id] = { punkte: voll.slice(), tag: null, heute: 0, da: null }; });
+    AL.schluepfen(album, 'plus:P3', '2026-12-28');
+    AL.schluepfen(album, 'plus:P2', '2026-12-27');
+    AL.schluepfen(album, 'plus:P1', '2026-12-28');
+    album = AL.ladeAlbum(JSON.parse(JSON.stringify(album)));
+    expect(AL.zuletztGeschluepft(album)).toEqual(['plus:P1', 'plus:P3', 'plus:P2']);
+  });
+
+  test.each([[1, 'etwa 1 m, mit Schwanz', null, 0], [2, 'etwa 2 m, wie ein Bett', 'bett', 1], [3, 'etwa 3 m, wie 2 Betten', 'bett', 2],
+    [4.5, 'etwa 4,5 m, wie ein Auto', 'auto', 1], [9, 'etwa 9 m, wie 2 Autos', 'auto', 2], [30, 'etwa 30 m, wie 7 Autos', 'auto', 7],
+  ])('Länge %s m', (m, text, art, anzahl) => expect(AL.laenge(m)).toEqual({ text, art, anzahl }));
+});

@@ -218,3 +218,24 @@ test.describe('Update eines Spiels', () => {
     })).toEqual(['Lumo NEU', true, true]);
   });
 });
+
+test('Dino-Album ohne Netz: erstes Öffnen, Üben und Schlüpfen gehen (DB18)', async ({ page, context }) => {
+  await seed(page, { profil: profilFuer(3, aktuellesSchuljahr(new Date())), album: { eingefuehrt: true, faecher: { 'plus:P5': { punkte: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], tag: null, heute: 0, da: null } } } });
+  await wartenBisAlleSwAktiv(page);
+  await offlineOhneHttpCache(context, page);
+  await page.reload();
+  await page.locator('#kachel-album').click();
+  await expect(page.locator('.album-fach')).toHaveCount(30);
+  expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.family.includes('Nunito') && f.status === 'loaded'); })).toBe(true);
+  await page.locator('.album-fach[data-ei="plus:P5"]').click();
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; });
+  await page.locator('#ei-ueben').click();
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && game.pakete[0] === 'P5'))).toBe(true);
+  await page.evaluate(() => document.getElementById('choice-' + game.q.choices.indexOf(game.q.ans)).click());
+  await expect.poll(() => page.evaluate(() => AlbumLogic.istVoll(state.album, 'plus:P5'))).toBe(true);
+  await page.reload();
+  await page.locator('#kachel-album').click();
+  await page.locator('#album-naechstes').click();
+  for (let i = 0; i < 3; i++) await page.locator('#schluepf-ei').click();
+  await expect(page.locator('#schluepf-titel')).toHaveText('Ankylosaurus!');
+});

@@ -9,15 +9,30 @@
 
   var VOLL = 10, JE_TAG = 4;
 
+  // Kurze Titel, damit sie in die Fächer passen. In der Auswahl stehen die längeren aus PAKET_INFO.
+  var ZAHLEN = { P1: 'Bis 10', P2: 'Ergänzen bis 10', P3: 'Bis 20', P4: 'Über die 10', P6: 'Glatte Zehner',
+                 P8: 'Zweistellige Zahlen', P9: 'Hunderter und Zehner', P10: 'Dreistellige Zahlen' };
+  var TITEL = {
+    plus: Object.assign({ P5: 'Verdoppeln', P7: 'Zweistellig plus einstellig' }, ZAHLEN),
+    minus: Object.assign({ P5: 'Halbieren', P7: 'Zweistellig minus einstellig' }, ZAHLEN),
+    komma: { D1: 'Zehntel', D3: 'Hundertstel' },
+  };
+  var BEISPIEL = { B4: '12/18', R1: '2/7 + 3/7', R2: '1/2 + 1/4' };
+
   // zeichnung und nr: Platz des Dinos in DINOS.L
   var EIER = [];
-  function eierFuer(bereich, pakete, zeichnung) {
-    pakete.forEach(function (p, i) { EIER.push({ id: bereich + ':' + p, bereich: bereich, paket: p, zeichnung: zeichnung || bereich, nr: i }); });
+  function eierFuer(bereich, pakete, logik) {
+    pakete.forEach(function (p, i) {
+      var info = logik && logik.PAKET_INFO[p];
+      EIER.push({ id: bereich + ':' + p, bereich: bereich, paket: p, zeichnung: logik ? bereich : 'einmaleins', nr: i,
+                  titel: !logik ? p + 'er-Reihe' : TITEL[bereich] && TITEL[bereich][p] || info.titel,
+                  beispiel: !logik ? p + ' × 7' : BEISPIEL[p] || info.beispiel[bereich] });
+    });
   }
-  eierFuer('plus', PM.PAKETE);
-  eierFuer('minus', PM.PAKETE);
-  eierFuer('reihe', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'einmaleins');
-  US.BEREICHE.forEach(function (b) { eierFuer(b, US.PAKETE_JE_BEREICH[b]); });
+  eierFuer('plus', PM.PAKETE, PM);
+  eierFuer('minus', PM.PAKETE, PM);
+  eierFuer('reihe', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  US.BEREICHE.forEach(function (b) { eierFuer(b, US.PAKETE_JE_BEREICH[b], US); });
   var EI = {};
   EIER.forEach(function (e) { EI[e.id] = e; });
   function gibtEs(id) { return Object.prototype.hasOwnProperty.call(EI, id); }
@@ -127,8 +142,26 @@
 
   function schluepfen(album, id, tag) {
     if (!istVoll(album, id) || istDa(album, id)) return false;
-    album.faecher[id].da = tag;
+    var fach = album.faecher[id];
+    fach.da = tag;
+    // Ans Ende: So steht im Stand auch, welcher Dino am selben Tag später geschlüpft ist.
+    delete album.faecher[id];
+    album.faecher[id] = fach;
     return true;
+  }
+  // Alle geschlüpften, der neueste zuerst
+  function zuletztGeschluepft(album) {
+    return Object.keys(album.faecher).filter(function (id) { return istDa(album, id); }).reverse()
+      .sort(function (a, b) { var x = album.faecher[a].da, y = album.faecher[b].da; return x < y ? 1 : x > y ? -1 : 0; });
+  }
+
+  // Länge eines Dinos im Vergleich: ab 4 m mit Autos (4,5 m), darunter mit Betten (2 m)
+  function laenge(m) {
+    var auto = m >= 4, n = auto ? Math.round(m / 4.5) : Math.round(m / 2);
+    var etwa = 'etwa ' + String(m).replace('.', ',') + ' m, ';
+    if (m === 1) return { text: etwa + 'mit Schwanz', art: null, anzahl: 0 };
+    return { text: etwa + 'wie ' + (n === 1 ? 'ein ' : n + ' ') + (auto ? (n === 1 ? 'Auto' : 'Autos') : (n === 1 ? 'Bett' : 'Betten')),
+             art: auto ? 'auto' : 'bett', anzahl: n };
   }
 
   // Aus ids das Ei mit den meisten Punkten, bei Gleichstand das erste
@@ -154,7 +187,7 @@
 
   var api = { EIER: EIER, EI: EI, VOLL: VOLL, leeresAlbum: leeresAlbum, neueRunde: neueRunde, antwort: antwort, umrechnen: umrechnen,
               ladeAlbum: ladeAlbum, sichtbareEier: sichtbareEier, risse: risse, punkteVon: punkteVon, istVoll: istVoll, istDa: istDa,
-              fachVon: fachVon, schluepfen: schluepfen, naechstesEi: naechstesEi, karte: karte };
+              fachVon: fachVon, schluepfen: schluepfen, zuletztGeschluepft: zuletztGeschluepft, laenge: laenge, naechstesEi: naechstesEi, karte: karte };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AlbumLogic = api;
 })(typeof self !== 'undefined' ? self : this);

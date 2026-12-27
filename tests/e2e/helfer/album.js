@@ -1,6 +1,7 @@
 // Dino-Sammelalbum: Spielstände bauen und Runden spielen (album*.spec.js)
 const { expect } = require('@playwright/test');
 const { frischerStart } = require('./start');
+const { uhrBis } = require('./uhr-schritte');
 
 const BEREICHE = ['quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche', 'einmaleins', 'plus', 'minus'];
 const fach = (n, mehr = {}) => ({ punkte: Array.from({ length: n }, (_, i) => 'x' + i), tag: null, heute: 0, da: null, ...mehr });
@@ -47,7 +48,7 @@ async function rundeZuEnde(page, richtig = () => true) {
   for (let i = 0; !(await page.locator('#screen-results').isVisible()); i++) {
     expect(i).toBeLessThan(40);
     await antworte(page, richtig(i));
-    await page.clock.runFor(6500);
+    await uhrBis(page, () => !game.answered || !game.active);
   }
 }
 
