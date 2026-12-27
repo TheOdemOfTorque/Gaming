@@ -1149,6 +1149,50 @@ function formatOutgoingChallengeRow(challenge, nowSec) {
   };
 }
 
+// ── Duelle: Texte und Regeln (Spec „Duelle rund machen Design“, Abschnitt 5) ──
+function duellAusgangText(result, name) {
+  return result === 'won' ? `🏆 Gewonnen gegen ${name}!`
+    : result === 'tied' ? `🤝 Unentschieden mit ${name}!`
+    : `💪 ${name} war diesmal besser.`;
+}
+
+// Zahlen beider Kinder. Die Punkte stehen nur dabei, wenn sie den Ausgang erklären.
+function duellZahlen(e, name) {
+  const mitPunkten = e.myCorrect === e.theirCorrect && e.myScore !== e.theirScore;
+  const wer = (n, richtig, punkte) => `${n} ${richtig} richtig` + (mitPunkten ? `, ${punkte} Punkte` : '');
+  return { mitPunkten, ich: wer('Du', e.myCorrect, e.myScore), anderes: wer(name, e.theirCorrect, e.theirScore) };
+}
+
+// Eintrag unter „Ergebnisse“ aus GET /api/challenges/stand.
+function duellErgebnisZeilen(e, nowSec) {
+  const name = e.challenged_nickname;
+  const alter = formatChallengeAge(nowSec - e.responded_at);
+  if (e.status === 'declined') return { titel: `${name} möchte gerade nicht spielen.`, zeile: alter };
+  const z = duellZahlen(e, name);
+  return { titel: duellAusgangText(e.result, name), zeile: `${z.ich} · ${z.anderes} · ${alter}` };
+}
+
+// Einblendung für ein angenommenes Duell, wenn das Kind den Ergebnisbildschirm schon verlassen hat.
+function duellEinblendung(e) {
+  const z = duellZahlen(e, e.theirNickname);
+  return `${duellAusgangText(e.result, e.theirNickname)} ${z.ich}${z.mitPunkten ? ' ·' : ','} ${z.anderes}.`;
+}
+
+// Zweite Zeile in der Auswahlliste „Wen willst du herausfordern?“, null ohne offenes Duell.
+// Dieselbe Grenze prüft der Server beim Anlegen (cloudflare/worker.js).
+const DUELLE_OFFEN_MAX = 3;
+const DUELLE_OFFEN_SEK = 7 * 86400;
+function duellAuswahlHinweis(name, eingehend, ausgehend, nowSec) {
+  const eigene = ausgehend.filter(c => c.challenged_nickname === name);
+  if (eigene.filter(c => nowSec - c.created_at < DUELLE_OFFEN_SEK).length >= DUELLE_OFFEN_MAX)
+    return { text: `📤 Warte, bis ${name} gespielt hat`, gesperrt: true };
+  if (eingehend.some(c => c.challenger_nickname === name)) return { text: '📬 wartet auf dich', gesperrt: false };
+  return eigene.length ? { text: '📤 hat noch nicht gespielt', gesperrt: false } : null;
+}
+
+// Pause bis zur nächsten Nachfrage nach dem Stand der Duelle, in Millisekunden.
+function duellStandAbstand(fehler) { return Math.min(2 ** fehler, 10) * 60000; }
+
 // Liste ohne genau diesen Eintrag (derselbe, kein gleicher). Steht er nicht darin, bleibt alles stehen.
 function ohneEintrag(liste, eintrag) { return liste.filter(x => x !== eintrag); }
 
@@ -1378,6 +1422,7 @@ if (typeof module !== 'undefined') {
                      resolveRechenart, shuffle, rnd,
                      compareVersion, changelogSince,
                      formatChallengeAge, formatOutgoingChallengeRow,
+                     duellErgebnisZeilen, duellEinblendung, duellAuswahlHinweis, duellStandAbstand,
                      resetActiveChallengeState, shouldSubmitOutgoingChallenge,
                      formatChallengeResultLabels,
                      STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,

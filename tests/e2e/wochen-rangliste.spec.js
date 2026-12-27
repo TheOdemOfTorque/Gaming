@@ -51,7 +51,7 @@ test.beforeEach(async ({ page }) => {
     if (u.pathname.startsWith('/api/leaderboard/')) {
       return json({ von: '2026-12-14', bis: '2026-12-20', bereich: u.searchParams.get('bereich'), entries: api.eintraege });
     }
-    if (u.pathname === '/api/challenges/pending' || u.pathname === '/api/challenges/outgoing') return json({ challenges: [] });
+    if (u.pathname === '/api/challenges/stand') return json({ eingehend: [], ausgehend: [], ergebnisse: [] });
     if (u.pathname === '/api/sessions' || u.pathname === '/api/progress') return json({ ok: true });
     unmocked.push(`${req.method()} ${u.pathname}`);
     return json({ error: 'nicht gemockt' }, 501);

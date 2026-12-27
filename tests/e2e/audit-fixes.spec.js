@@ -97,11 +97,10 @@ test('2: Blitz ohne neuen Rekord zeigt kein „Neuer Rekord“', async ({ page }
 // ── 3. Challenge-Einladung: „× ÷“ wird angezeigt ───────────────────────────────
 
 test('3: Einladung zu einer gemischten Challenge zeigt „× ÷“', async ({ page }) => {
-  await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [
+  await page.route(`${HOST}/api/challenges/stand`, json({ ausgehend: [], ergebnisse: [], eingehend: [
     { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 1, seed_date: '2026-12-01',
       reihen_config: { alleReihen: true, rechenart: 'gemischt' } },
   ] }));
-  await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [] }));
   await page.evaluate(() => {
     state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [] };
     showScreen('mp-challenge-inbox'); mpShowChallengeInbox();
@@ -143,11 +142,10 @@ test('4: Tippen außerhalb schließt den Antwortart-Dialog wie die anderen Dialo
 
 test('4: Abbrechen bei einer angenommenen Challenge hinterlässt keinen Challenge-Zustand', async ({ page }) => {
   // Eingehende Herausforderung mit eigenen Einstellungen (÷) und festem Seed, angenommen über den Knopf im Posteingang.
-  await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [
+  await page.route(`${HOST}/api/challenges/stand`, json({ ausgehend: [], ergebnisse: [], eingehend: [
     { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 4242, seed_date: '2026-12-01',
       reihen_config: { alleReihen: true, reihen: [], rechenart: 'div' } },
   ] }));
-  await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [] }));
   await page.evaluate(() => {
     state.settings.inputMode = 'both';
     state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [] };

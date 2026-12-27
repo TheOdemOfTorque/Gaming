@@ -57,9 +57,7 @@ test.beforeEach(async ({ page }) => {
     if (p.startsWith('/api/leaderboard/')) {
       return json({ entries: [{ nickname: 'TestUser', score: 10, correct_count: 1 }] });
     }
-    if (p === '/api/challenges/pending' || p === '/api/challenges/outgoing') {
-      return json({ challenges: [] });
-    }
+    if (p === '/api/challenges/stand') return json({ eingehend: [], ausgehend: [], ergebnisse: [] });
     if (p === '/api/sessions' || p === '/api/progress') return json({ ok: true });
     const respond = p.match(/^\/api\/challenges\/([^/]+)\/respond$/);
     if (respond) {
@@ -84,6 +82,7 @@ function mpState(profil, heute) {
   return {
     _version: 7,
     profil,
+    changelogSeenVersion: '999.0', // solange „Was ist neu?“ offen ist, öffnet sich nach der Runde nichts
     name: 'TestUser',
     xp: 0, totalCorrect: 0, totalGames: 0, streak: 0,
     lastPlayDate: null, achievements: [],
