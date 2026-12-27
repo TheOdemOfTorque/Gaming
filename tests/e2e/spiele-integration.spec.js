@@ -303,13 +303,15 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   // weiterspielen“. Lumo pausiert, der Trainer zieht den Stern ab, danach läuft das Spiel weiter.
   test('Timer-Ablauf mit Stern im Level: Stern-Dialog, Lumo pausiert, nach dem Einsetzen geht das Level weiter', async ({ page }) => {
     const base = migrateState(defaultState());
-    await seedState(page, { gameSecondsLeft: 3, stars: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
+    await seedState(page, { gameSecondsLeft: 300, stars: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
     await expect(frame.locator('#hud')).toBeVisible();
+    // Erst im Level knapp werden lassen: Die Zeit läuft schon im Menü, auf langsamen Rechnern war sie vor dem Start um.
+    await page.evaluate(() => { state.gameSecondsLeft = 3; });
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 6000 });
     await expect(page.locator('#star-expired-modal')).toBeVisible(); // liegt über dem Lumo-Overlay
     await expect(page.locator('#star-count-in-modal')).toHaveText('2 Sterne');
