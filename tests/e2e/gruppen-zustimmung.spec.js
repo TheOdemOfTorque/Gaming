@@ -30,11 +30,14 @@ function ohneZustimmung(wer = 'Mia') {
 }
 const pausiert = page => expect.poll(async () => !!(await mp(page)).pause).toBe(true);
 // Mia ist angemeldet, die Pause ist entdeckt, und die Seite war heute schon zu sehen.
+// Solange eine Nachfrage läuft, stellt die App keine zweite.
+const nachfrageFertig = page => expect.poll(() => page.evaluate(() => _fragtPause)).toBe(false);
 async function inPause(page, wartend = []) {
   await oeffne(page);
   ohneZustimmung();
   await page.evaluate(r => { state.mp.pendingUploads = r; saveState(); mpCheckPendingChallenges(); }, wartend);
   await expect(eltern(page)).toBeVisible();
+  await nachfrageFertig(page);
 }
 // Der Server arbeitet, aber die Antwort geht verloren.
 const verliere = pfad => async (p, methode, inhalt) => {
@@ -209,7 +212,7 @@ test.describe('Pause', () => {
     await expect(eltern(page)).toBeVisible();
     await expect.poll(fragen).toBe(++n);
     for (const s of ['mp-challenge-send', 'mp-challenge-inbox', 'mp-challenge-outgoing', 'mp-join']) {
-      await page.waitForTimeout(200);
+      await nachfrageFertig(page);
       await zeige(page, s);
       await expect(eltern(page)).toBeVisible();
       await expect.poll(fragen).toBe(++n);

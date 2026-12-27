@@ -780,8 +780,9 @@
     .eltern-haken { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; font-weight: 700; cursor: pointer; }
     .eltern-haken input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--wahl-rand); }
     #mp-eltern-weiter:disabled { opacity: 0.45; cursor: default; }
-    #mp-eltern-fehler { color: var(--schlecht-text); font-weight: 700; }
-    #mp-eltern-fehler:not(:empty) { margin-bottom: 12px; }
+    /* eigene Fläche: Auf dem Hintergrundbild war die rote Schrift zu schwach */
+    .mp-fehler { background: var(--schlecht-grund); color: var(--schlecht-text); font-size: 0.85rem; font-weight: 700; text-align: center; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .mp-fehler:empty { display: none; }
     #datenschutz-text { max-height: 65vh; max-height: 65dvh; overflow-y: auto; touch-action: pan-y; margin-bottom: 16px; line-height: 1.5; overflow-wrap: anywhere; }
     #datenschutz-text h3 { font-size: 1.05rem; font-weight: 800; margin: 16px 0 6px; }
     #datenschutz-text h3:first-child { margin-top: 0; }
@@ -1421,7 +1422,7 @@
         <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
         <input type="password" id="mp-join-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
-      <div id="mp-join-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
+      <div id="mp-join-error" class="mp-fehler" style="display:none"></div>
       <button class="btn btn-primary mt-8" onclick="mpJoin(this)">Gruppe beitreten ✓</button>
     </div>
 
@@ -1440,7 +1441,7 @@
         <input type="password" id="mp-login-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div style="font-size:0.85rem;color:var(--text2);margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
-      <div id="mp-login-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
+      <div id="mp-login-error" class="mp-fehler" style="display:none"></div>
       <button class="btn btn-primary mt-8" onclick="mpLogin(this)">Anmelden →</button>
     </div>
     <button id="mp-abgelaufen-verlassen" class="btn btn-secondary mt-16" onclick="abgelaufenVerlassen(this)" style="display:none">Gruppe verlassen</button>
@@ -1456,7 +1457,7 @@
     <p>Du kannst alles jederzeit löschen: Gruppe, „Gruppe verlassen“.</p>
     <button class="btn btn-secondary" onclick="oeffneDatenschutz(this)">Datenschutz lesen</button>
     <label class="eltern-haken"><input type="checkbox" id="mp-eltern-ja" onchange="zeigeElternWeiter()"> <span>Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.</span></label>
-    <div id="mp-eltern-fehler" role="alert"></div>
+    <div id="mp-eltern-fehler" class="mp-fehler" role="alert"></div>
     <div class="sicherung-knoepfe">
       <button class="btn btn-secondary" id="mp-eltern-zurueck" onclick="showScreen('home')"></button>
       <button class="btn btn-primary" id="mp-eltern-weiter" onclick="elternWeiter()">Weiter</button>

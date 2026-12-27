@@ -118,9 +118,11 @@ const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
 });
 // Inaktive Bedienelemente nimmt WCAG 1.4.3 aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe
 // nein.“ Ausgenommen bleiben nur Knopfbeschriftungen (Regel in helfer/bild-kontrast.js): die
-// gesperrten „Spielen“-Knöpfe und der Diamant-Kauf ohne genug XP. Titel und Untertitel der
+// gesperrten „Spielen“-Knöpfe, der Diamant-Kauf ohne genug XP und „Weiter“ ohne Zustimmung. Titel und Untertitel der
 // gesperrten Knobel-Kachel sind Hinweistexte und werden auf home gemessen.
 const ERWARTET_AUSGENOMMEN = {
+  // „Weiter“ auf der Elternseite, solange die Häkchen fehlen
+  'mp-join': ['button#mp-eltern-weiter.btn.btn-primary „Weiter“: ausgenommen: inaktiv (WCAG 1.4.3)'],
   spiele: [
     'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
     'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
@@ -133,8 +135,8 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 4, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
-  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 11, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
+  name: 4, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 62 : 61,
+  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 13, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
   'home (Spiele offen)': 25, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
 });
 
