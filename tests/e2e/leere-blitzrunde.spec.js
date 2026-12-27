@@ -3,7 +3,7 @@
  * Kein echter Netzverkehr: alle /api/-Aufrufe sind gemockt (501).
  */
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', route => route.fulfill({
@@ -60,6 +60,6 @@ test('Mit einer (auch falschen) Antwort bleibt alles wie bisher: „Gut geübt�
   await lasseZeitAblaufen(page);
   await expect(page.locator('#results-title')).toContainText('Gut geübt');
   const s = await page.evaluate(() => ({ streak: state.streak, totalGames: state.totalGames }));
-  expect(s.totalGames).toBe(1);
-  expect(s.streak).toBeGreaterThanOrEqual(1);
+  // Frischer Stand ohne gespielten Tag: die Serie beginnt mit 1.
+  expect(s).toEqual({ streak: 1, totalGames: 1 });
 });

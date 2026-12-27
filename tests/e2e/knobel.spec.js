@@ -33,7 +33,8 @@ test.describe('Knobelwerkstatt', () => {
     await expect(page.locator('#tutorial')).toBeVisible();
     await page.locator('#tut-ueberspringen').click();
     await expect(page.locator('#board.mauer')).toBeVisible();
-    expect(await page.locator('#board .stone').count()).toBeGreaterThan(5);
+    // Stufe 1: Mauer mit 3 Steinen unten, also 3 + 2 + 1 = 6 Steine.
+    await expect(page.locator('#board .stone')).toHaveCount(6);
     await expect(page.locator('#pad .key')).toHaveCount(11);
     expect(fehler).toEqual([]);
   });
@@ -119,10 +120,16 @@ test.describe('Knobelwerkstatt', () => {
   });
 
   test('Tipp zeigt eine Rueckmeldung an, die nicht sofort wieder verschwindet', async ({ page }) => {
+    await page.clock.install();
     await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1');
     await expect(page.locator('#board.mauer')).toBeVisible();
+    const text = 'Tipp: Das Feld ist jetzt verraten. Jeder Tipp senkt die XP.';
     await page.locator('#t-hint').click();
-    await expect(page.locator('#status')).toContainText('Tipp');
+    await expect(page.locator('#status')).toHaveText(text);
+    // 5 s Seitenzeit vorspulen (Zeitgeber und Animationsbilder): der Text steht noch.
+    await page.clock.runFor(5000);
+    await expect(page.locator('#status')).toHaveText(text);
+    await expect(page.locator('#status')).toBeVisible();
   });
 
   for (const vp of [{ name: 'iPhone', width: 390, height: 844 }, { name: 'Desktop', width: 1280, height: 800 }]) {
@@ -185,7 +192,9 @@ test.describe('Knobelwerkstatt', () => {
           }
           return null;
         });
-        test.skip(!paar, 'kein angrenzendes Kaefigpaar gleicher Rechenart in diesem Raetsel');
+        // Alle Seeds 1 bis 8 haben ein solches Paar (nachgerechnet am 19.12.2026). Fehlt es, hat sich der
+        // Generator geändert: dann rot statt still übersprungen, und die Seeds neu wählen.
+        expect(paar, 'angrenzendes Kaefigpaar gleicher Rechenart in diesem Raetsel').not.toBeNull();
         const elA = page.locator(`#board [data-r="${paar.a[0]}"][data-c="${paar.a[1]}"]`);
         const elB = page.locator(`#board [data-r="${paar.b[0]}"][data-c="${paar.b[1]}"]`);
         const klasseB = await elB.getAttribute('class');
@@ -336,7 +345,8 @@ test.describe('Knobelwerkstatt', () => {
         }
         return null;
       });
-      test.skip(!plan, 'kein passender Mehrfeld-Kaefig in diesem Raetsel');
+      // Seed 1 hat einen solchen Käfig; fehlt er, hat sich der Generator geändert (rot statt übersprungen).
+      expect(plan, 'passender Mehrfeld-Kaefig in diesem Raetsel').not.toBeNull();
       await page.locator(`#board [data-r="${plan[0].r}"][data-c="${plan[0].c}"]`).click();
       await expect(page.locator('#streifen-gl .slot')).not.toHaveCount(0);
       for (const z of plan) {
@@ -360,7 +370,8 @@ test.describe('Knobelwerkstatt', () => {
         }
         return null;
       });
-      test.skip(!plan, 'kein passender Mehrfeld-Kaefig in diesem Raetsel');
+      // Seed 1 hat einen solchen Käfig; fehlt er, hat sich der Generator geändert (rot statt übersprungen).
+      expect(plan, 'passender Mehrfeld-Kaefig in diesem Raetsel').not.toBeNull();
       for (const z of plan) {
         await page.locator(`#board [data-r="${z.r}"][data-c="${z.c}"]`).click();
         await page.locator(`#pad .key[data-k="${z.wert}"]`).click();
@@ -394,9 +405,16 @@ test.describe('Knobelwerkstatt', () => {
         for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - r; c++)
           if (!L.istFest(modus, puzzle, r, c)) return { r, c };
       });
+      // Ein leerer Stein der untersten Reihe hat keine Quellsteine; markiert ist genau der Ergebnisstein
+      // darüber, in den er eingeht (links von zwei Nachbarn oder, am rechten Rand, der linke darüber).
+      expect(leererQuellstein.r).toBe(0);
       await page.locator(`#board [data-r="${leererQuellstein.r}"][data-c="${leererQuellstein.c}"]`).click();
-      const markierte = await page.locator('#board .quelle').count();
-      expect(markierte).toBeGreaterThanOrEqual(1);
+      const n = await page.evaluate(() => window.__knobel.cur.puzzle.n);
+      const obenC = leererQuellstein.c < n - 1 ? leererQuellstein.c : leererQuellstein.c - 1;
+      const markiert = page.locator('#board .quelle');
+      await expect(markiert).toHaveCount(1);
+      await expect(markiert).toHaveAttribute('data-r', '1');
+      await expect(markiert).toHaveAttribute('data-c', String(obenC));
     });
   });
 
@@ -406,6 +424,10 @@ test.describe('Knobelwerkstatt', () => {
     // Firefox unterstuetzt isMobile-Geraete-Emulation grundsaetzlich nicht
     // (Playwright-Einschraenkung, nichts mit dieser Funktion zu tun).
     test.skip(({ browserName }) => browserName === 'firefox', 'isMobile wird in Firefox nicht unterstuetzt');
+    // Eigenes Gerät per test.use: im Projekt iphone dieselbe Emulation wie in webkit.
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name === 'iphone', 'Gerät im Spec festgelegt, Doppelung zu webkit');
+    });
 
     test('zeigt den Dreh-Hinweis und verdeckt das unspielbare Raetsel (Stufe 5, groesste Mauer)', async ({ page }) => {
       await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=5&seed=1');
@@ -433,6 +455,10 @@ test.describe('Knobelwerkstatt', () => {
     const { defaultBrowserType, ...geraet } = devices['iPad (gen 7) landscape'];
     test.use(geraet);
     test.skip(({ browserName }) => browserName === 'firefox', 'isMobile wird in Firefox nicht unterstuetzt');
+    // Eigenes Gerät per test.use: im Projekt iphone dieselbe Emulation wie in webkit.
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name === 'iphone', 'Gerät im Spec festgelegt, Doppelung zu webkit');
+    });
 
     test('kein Dreh-Hinweis, Rechenkaefige-Zellen bleiben mindestens 44px (Stufe 5, 6x6)', async ({ page }) => {
       await page.goto('/knobel/index.html?debug=1&modus=kaefige&stufe=5&seed=1');

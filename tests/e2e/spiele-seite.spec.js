@@ -1,14 +1,15 @@
 const { test, expect } = require('./fixtures');
-const { profilFuer, frischerStart } = require('./helfer/start');
+const { defaultState } = require('../../1x1-trainer/logic.js');
+const { profilDerSeite, HEUTE, heuteEinsetzen, frischerStart } = require('./helfer/start');
 
 // Eigene Spiele-Seite für Space Invader und Lumo, Knobeln als Kachel (#37, Spec 5.2 und 5.6).
 
-async function stand(page, over) {
+async function stand(page, over, klasse = 3) {
   await page.goto('/1x1-trainer/');
   await page.evaluate(({ over, profil }) => {
     const s = Object.assign(defaultState(), { name: 'Kim', changelogSeenVersion: '9.9', profil }, over);
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { over, profil: profilFuer(3) });
+  }, { over: await heuteEinsetzen(page, over), profil: await profilDerSeite(page, klasse) });
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }
@@ -43,13 +44,13 @@ test('Sperrgrund bei weniger als 3 Tagen Serie, auch auf der Kachel', async ({ p
 test('Knobeln-Kachel: gesperrt ohne Training, sonst öffnet sie die Knobelwerkstatt', async ({ page }) => {
   await stand(page, { lastRoundDate: null });
   await expect(page.locator('#kachel-knobeln .game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-  await stand(page, { lastRoundDate: new Date().toDateString() });
+  await stand(page, { lastRoundDate: HEUTE });
   await page.locator('#kachel-knobeln').click();
   await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 });
 
 test('Knobelwerkstatt bekommt die Inhalte der Klasse', async ({ page }) => {
-  await stand(page, { lastRoundDate: new Date().toDateString(), profil: profilFuer(1) });
+  await stand(page, { lastRoundDate: HEUTE }, 1);
   await page.locator('#kachel-knobeln').click();
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(2);
@@ -76,25 +77,46 @@ test('Space Invader verlassen führt zurück auf die Spiele-Seite', async ({ pag
   await page.locator('#kachel-spiele').click();
   await page.locator('#spiele-karten .game-card[data-game="invader"] button').click();
   await expect(page.locator('#space-invader')).toHaveClass(/active/);
-  await page.evaluate(() => exitInvaderScreen());
+  // Das ✕ oben links, so wie das Kind das Spiel verlässt
+  await page.locator('#invader-exit-btn').click();
   await expect(page.locator('#screen-spiele')).toBeVisible();
-  await expect(page.locator('#spiele-sterne')).toHaveText('1');
+  await expect(page.locator('#spiele-sterne')).toHaveText('1'); // der Start hat einen Stern gekostet
 });
 
 test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ page }) => {
-  await stand(page, { streak: 5, stars: 2 });
+  await stand(page, { streak: 5, stars: 2, jnr: Object.assign(defaultState().jnr, { tutorialGesehen: true }) });
+  await page.setViewportSize({ width: 844, height: 390 }); // Lumo spielt quer
   await page.locator('#kachel-spiele').click();
   await expect(page.locator('#spiele-sterne')).toHaveText('2');
-  await page.evaluate(() => { state.stars = 1; closeGame(); });
+  await expect(page.locator('#spiele-sternzeit')).toHaveText('20:00');
+  // Lumo öffnen: sobald es geladen ist, kostet das einen Stern (10 Minuten Stern-Zeit)
+  await page.locator('#spiele-karten .game-card[data-game="jnr"] button').click();
+  await expect(page.frameLocator('#game-frame').locator('#menu')).toBeVisible();
+  // Im Menü läuft die Stern-Zeit: abwarten, bis der Stern eingesetzt und die erste Sekunde verbucht ist,
+  // damit sich die Anzeige sicher von den 20:00 vor dem Öffnen unterscheidet. Vor dem Einsetzen steht
+  // gameSecondsLeft auf 0; „unter 600“ allein wäre dann schon vor dem Einsetzen erfüllt.
+  await expect.poll(() => page.evaluate(() => ({ sterne: state.stars, offen: state.gameSecondsLeft > 0 && state.gameSecondsLeft < 600 })))
+    .toEqual({ sterne: 1, offen: true });
+  // ✕ der Trainer-Leiste: im Lumo-Menü schließt es sofort
+  await page.locator('#game-overlay-close').click();
+  await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   await expect(page.locator('#screen-spiele')).toBeVisible();
   await expect(page.locator('#spiele-sterne')).toHaveText('1');
+  // Ein Stern (10 Minuten) plus die Restzeit aus dem eingesetzten Stern. Ohne Neuzeichnen stünde hier
+  // weiter 20:00, ohne Stern-Abzug mehr als 20 Minuten.
+  const rest = await page.evaluate(() => state.gameSecondsLeft);
+  expect(rest).toBeGreaterThan(540); // nur wenige Sekunden im Menü
+  const gesamt = 600 + rest;
+  await expect(page.locator('#spiele-sternzeit')).toHaveText(`${Math.floor(gesamt / 60)}:${String(gesamt % 60).padStart(2, '0')}`);
 });
 
 // Review Klein 7: das Klassen-Abzeichen ist per Tastatur erreichbar.
-test('Klassen-Abzeichen ist ein Knopf und öffnet die Einstellungen', async ({ page }) => {
+test('Klassen-Abzeichen ist ein Knopf und öffnet per Tastatur (Enter) die Einstellungen', async ({ page }) => {
   await stand(page, {});
   const badge = page.locator('#home-klasse');
   expect(await badge.evaluate((el) => el.tagName)).toBe('BUTTON');
-  await badge.click();
+  await badge.focus();
+  await expect(badge).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#screen-settings')).toBeVisible();
 });

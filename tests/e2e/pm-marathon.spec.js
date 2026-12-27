@@ -37,15 +37,19 @@ test('Plus-Seite: Marathon-Kachel, Dialog und Spiel mit 3 Leben und Pause', asyn
   await expect(page.locator('#pm-modal-titel')).toHaveText('🏃 Plus-Marathon: welche Aufgaben?');
   await expect(page.locator('#pm-start')).toHaveText('🏃 Marathon starten');
   await expect(page.locator('#pm-verdecken-wrap')).toBeHidden();
+  // Die im Dialog gewählten Aufgabentypen, so wie das Kind sie sieht.
+  const gewaehlt = await page.locator('#pm-modal .paket-btn[aria-pressed="true"]').evaluateAll(bs => bs.map(b => b.dataset.paket));
+  expect(gewaehlt.length).toBeGreaterThan(0);
   await page.locator('#pm-start').click();
   await warteAufFrage(page);
   expect(await page.evaluate(() => ({ mode: game.mode, bereich: game.bereich, lives: game.lives }))).toEqual({ mode: 'turnier', bereich: 'plus', lives: 3 });
   await expect(page.locator('#spiel-kopf')).toHaveText('+ Plus · Marathon');
   await expect(page.locator('#pause-btn')).toBeVisible();
   await expect(page.locator('#game-lives-wrap')).toBeVisible();
-  // Die Aufgaben kommen aus den gewählten Typen
-  const pakete = await page.evaluate(() => game.pakete);
-  expect(pakete).toContain(await page.evaluate(() => game.q.paket));
+  // Das Spiel nimmt genau die gewählten Typen, die Aufgabe stammt aus einem davon.
+  const { pakete, paket } = await page.evaluate(() => ({ pakete: game.pakete, paket: game.q.paket }));
+  expect([...pakete].sort()).toEqual([...gewaehlt].sort());
+  expect(gewaehlt).toContain(paket);
 });
 
 test('Minus-Marathon bis zum letzten Leben: eigener Rekord, Einmaleins-Rekorde unberührt', async ({ page }) => {
@@ -109,8 +113,17 @@ test('Plus-Dialog mit wartendem Lauf: Hinweis und „Weiterspielen“', async ({
 test('Plus-Training und -Blitz zeigen keinen Marathon-Hinweis', async ({ page }) => {
   await pmMarathonStarten(page, 'plus');
   await pauseUndSpaeter(page);
-  await page.locator('#screen-pm .mode-card.pm-training').click();
-  await expect(page.locator('#pm-wartet')).toBeHidden();
+  const abbrechen = page.locator('#pm-modal button', { hasText: 'Abbrechen' });
+  for (const karte of ['pm-training', 'pm-blitz']) {
+    await page.locator(`#screen-pm .mode-card.${karte}`).click();
+    await expect(page.locator('#pm-modal')).toHaveClass(/active/);
+    await expect(page.locator('#pm-wartet')).toBeHidden();
+    await abbrechen.click();
+    await expect(page.locator('#pm-modal')).not.toHaveClass(/active/);
+  }
+  // Gegenprobe: der Marathon-Dialog zeigt den wartenden Lauf.
+  await page.locator('#screen-pm .mode-card.pm-marathon').click();
+  await expect(page.locator('#pm-wartet')).toBeVisible();
 });
 
 test('Eigene Speicherplätze: ein Plus-Marathon lässt den wartenden Einmaleins-Marathon stehen', async ({ page }) => {

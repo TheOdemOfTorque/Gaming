@@ -97,17 +97,35 @@ test.describe('Quadratzahlen', () => {
     await expect(page.locator('#pm-modal .paket-btn[data-paket="Q3"]')).toBeHidden();
     await page.locator('#pm-mehr summary').click();
     await expect(page.locator('#pm-modal .paket-btn[data-paket="Q3"]')).toContainText('Rückwärts');
+    const xpVorher = await page.evaluate(() => state.xp);
     await page.locator('#pm-start').click();
     await warteAufFrage(page);
     await expect(page.locator('#spiel-kopf')).toHaveText('x² Quadratzahlen · Training');
     await expect(page.locator('#question-text')).toHaveText(/^\d+² = \?$/);
-    for (let i = 0; i < 9; i++) await antworte(page, true);
-    await antworte(page, false);
+    // Die angezeigten Aufgaben mitschreiben: daraus ergibt sich die erwartete Statistik.
+    // „n² = ?“ hat den Schlüssel q:n, die Rückwärts-Aufgabe „_² = m“ den Schlüssel w:√m.
+    const erwartet = {};
+    for (let i = 0; i < 10; i++) {
+      await warteAufFrage(page);
+      const text = (await page.locator('#question-text').textContent()).trim();
+      const vor = /^(\d+)² = \?$/.exec(text), rueck = /^[_□]² = (\d+)$/.exec(text);
+      expect(vor || rueck, `angezeigte Aufgabe „${text}“`).toBeTruthy();
+      const key = vor ? 'q:' + vor[1] : 'w:' + Math.round(Math.sqrt(+rueck[1]));
+      const richtig = i < 9;
+      erwartet[key] = erwartet[key] || { correct: 0, wrong: 0 };
+      erwartet[key][richtig ? 'correct' : 'wrong']++;
+      await antworte(page, richtig);
+    }
     await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#res-correct')).toHaveText('9');
     const s = await lies(page, 'henry_einmaleins');
-    expect(Object.keys(s.pm.quadrat.stats).length).toBeGreaterThan(0);
+    // Statistik genau für die gezeigten Aufgaben (frischer Stand), mit richtig und falsch je Aufgabe
+    const stats = Object.fromEntries(Object.entries(s.pm.quadrat.stats).map(([k, v]) => [k, { correct: v.correct, wrong: v.wrong }]));
+    expect(stats).toEqual(erwartet);
     expect(s.pm.quadrat.pakete).toEqual(['Q1', 'Q2']);
-    expect(s.xp).toBeGreaterThan(0);
+    // Gutgeschrieben ist genau, was das Ergebnis anzeigt, und es ist mehr als nichts.
+    expect(s.xp).toBeGreaterThan(xpVorher);
+    await expect(page.locator('#xp-gained')).toHaveText(`+${s.xp - xpVorher} XP`);
   });
 
   test('falsche Antwort zeigt die Lösung in der Aufgabenkarte', async ({ page }) => {
@@ -312,14 +330,30 @@ test.describe('Brüche', () => {
     expect(Object.keys((await lies(page, 'henry_einmaleins')).pm.brueche.stats).length).toBeGreaterThan(0);
   });
 
-  test('Vorlesen spricht Brüche als Wörter', async ({ page }) => {
-    await page.evaluate(() => { window.__gesprochen = []; window.vorlesen = (t) => window.__gesprochen.push(t); });
+  // Die Umwandlung einzelner Texte (z. B. „2/3 = □/12“ → „2 Drittel gleich wie viel Zwölftel“) prüft
+  // der Unit-Test „vorlesText mit Brüchen“. Hier geht es um den Weg des Kindes: echte Aufgabe,
+  // Tipp auf den Lautsprecher-Knopf, gesprochen wird die angezeigte Aufgabe in Worten.
+  test('Vorlesen-Knopf spricht die angezeigte Bruchaufgabe in Worten', async ({ page }) => {
+    // Sprachausgabe des Browsers durch eine Attrappe ersetzen, die den Text mitschreibt.
+    await page.evaluate(() => {
+      window.__gesprochen = [];
+      const attrappe = { speaking: false, pending: false, cancel() {}, getVoices: () => [],
+        speak(u) { window.__gesprochen.push(u.text); if (u.onstart) u.onstart(); if (u.onend) u.onend(); } };
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => attrappe });
+      if (typeof window.SpeechSynthesisUtterance === 'undefined') window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    });
     await oeffneBereich(page, 'brueche');
     await page.locator('#screen-pm .mode-card.pm-training').click();
     await page.locator('#pm-start').click();
     await warteAufFrage(page);
-    await page.evaluate(() => { game.q = Object.assign({}, game.q, { display: '2/3 = □/12' }); frageVorlesen(); });
-    expect(await page.evaluate(() => window.__gesprochen)).toEqual(['2 Drittel gleich wie viel Zwölftel']);
+    const angezeigt = await page.evaluate(() => game.q.display);
+    expect(angezeigt).toMatch(/\d+\/\d+/);
+    await page.locator('#frage-vorlesen').click();
+    const gesprochen = await page.evaluate(() => window.__gesprochen);
+    expect(gesprochen).toEqual([await page.evaluate((d) => UnterstufeLogic.vorlesText(d), angezeigt)]);
+    // in Worten: kein Schrägstrich, kein Kästchen, aber ein Bruchwort (Halb/Halbe oder …tel)
+    expect(gesprochen[0]).not.toMatch(/[\/□]/);
+    expect(gesprochen[0]).toMatch(/Halb|tel\b/);
   });
 
   test('Marathon mit Bruch übersteht das Neuladen', async ({ page }) => {
@@ -405,13 +439,17 @@ test.describe('Lange Aufgaben passen in die Karte', () => {
       await page.locator('#screen-pm .mode-card.pm-marathon').click();
       await page.locator('#pm-start').click();
       await warteAufFrage(page);
-      const zuBreit = await page.evaluate(() => {
+      const { fehler: zuBreit, pakete } = await page.evaluate(() => {
         const qt = document.getElementById('question-text');
         const fehler = [];
+        let pakete = 0;
+        // Fester Zufallsstrom (mulberry32 aus logic.js): jeder Lauf prüft dieselben Aufgaben.
+        const rng = mulberry32(20261217);
         UnterstufeLogic.BEREICHE.forEach((b) => UnterstufeLogic.PAKETE_JE_BEREICH[b].forEach((p) => {
+          pakete++;
           let laengste = null;
           for (let i = 0; i < 300; i++) {
-            const q = UnterstufeLogic.erzeugeAufgabe(b, p);
+            const q = UnterstufeLogic.erzeugeAufgabe(b, p, rng);
             if (!laengste || q.display.length > laengste.display.length) laengste = q;
           }
           const q = Object.assign({}, laengste, { display: laengste.luecke ? laengste.display.replace('_', '□') : laengste.display });
@@ -420,8 +458,10 @@ test.describe('Lange Aufgaben passen in die Karte', () => {
           qt.innerHTML = UnterstufeLogic.bruchHtml(loesungsText(q)); qt.classList.add('loesung'); passeAufgabeEin(qt);
           if (qt.scrollWidth > qt.clientWidth + 1) fehler.push('Lösung ' + loesungsText(q));
         }));
-        return fehler;
+        return { fehler, pakete };
       });
+      expect(pakete).toBe(await page.evaluate(() => UnterstufeLogic.BEREICHE.reduce((n, b) => n + UnterstufeLogic.PAKETE_JE_BEREICH[b].length, 0)));
+      expect(pakete).toBeGreaterThan(10);
       expect(zuBreit).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });

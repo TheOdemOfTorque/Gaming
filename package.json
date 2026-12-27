@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "jest",
-    "test:unit": "jest tests/unit",
+    "test:unit": "TZ=Europe/Berlin jest tests/unit",
     "test:e2e": "playwright test"
   },
   "repository": {
@@ -31,6 +31,7 @@
       "/node_modules/",
       "<rootDir>/tests/e2e/",
       "<rootDir>/.worktrees/"
-    ]
+    ],
+    "globalSetup": "<rootDir>/tests/unit/helfer/zeitzone.js"
   }
 }

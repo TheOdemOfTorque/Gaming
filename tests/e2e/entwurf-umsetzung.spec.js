@@ -1,6 +1,6 @@
 const { test, expect } = require('./fixtures');
 const { defaultState } = require('../../1x1-trainer/logic.js');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite, HEUTE, heuteEinsetzen } = require('./helfer/start');
 
 // Umsetzung der Claude-Design-Entwürfe (#37): Startseite, Spiele-Seite, Spielbildschirm,
 // Klassenfrage und Wechselfrage. Die Tests prüfen Aufbau und Verhalten, nicht Pixel.
@@ -10,7 +10,7 @@ async function stand(page, over = {}) {
   await page.evaluate(({ over, profil }) => {
     const s = Object.assign(defaultState(), { name: 'Henry', changelogSeenVersion: '9.9', profil }, over);
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { over, profil: profilFuer(3) });
+  }, { over: await heuteEinsetzen(page, over), profil: await profilDerSeite(page, 3) });
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }
@@ -34,7 +34,7 @@ test.describe('Schrift und Knöpfe', () => {
     await expect(ja).toBeVisible();
     const st = await ja.evaluate((el) => { const c = getComputedStyle(el); return { bild: c.backgroundImage, farbe: c.backgroundColor }; });
     expect(st.bild).toBe('none');
-    expect(st.farbe).toBe('rgb(108, 99, 255)');
+    expect(st.farbe).toBe('rgb(95, 86, 242)'); // #5f56f2, Lesbarkeit 2.17
   });
 
   test('Vorlesen-Knöpfe zeigen ein Lautsprecher-Symbol statt eines Emojis', async ({ page }) => {
@@ -57,9 +57,12 @@ test.describe('Startseite nach Entwurf', () => {
   });
 
   test('XP-Karte: Titel, XP, Balken und die Tage-Serie in einem Satz', async ({ page }) => {
-    await stand(page, { streak: 12, xp: 500 });
+    // 700 XP: Stufe „Schüler“ beginnt bei 500, die nächste bei 900 (LEVELS in logic.js), also 200 von 400.
+    await stand(page, { streak: 12, xp: 700 });
     const karte = page.locator('#screen-home .level-card');
-    await expect(karte.locator('#level-xp-home')).toContainText('XP');
+    await expect(karte.locator('#level-title-home')).toHaveText('📚 Schüler');
+    await expect(karte.locator('#level-xp-home')).toHaveText('200 / 400 XP');
+    await expect(karte.locator('#xp-fill-home')).toHaveAttribute('style', /width:\s*50%/);
     await expect(karte.locator('#home-serie')).toHaveText('12 Tage hintereinander geübt');
   });
 
@@ -71,7 +74,7 @@ test.describe('Startseite nach Entwurf', () => {
   });
 
   test('Knobeln und Spiele sind je ein ganzer Knopf mit Linien-Symbol', async ({ page }) => {
-    await stand(page, { streak: 5, stars: 2, lastRoundDate: new Date().toDateString() });
+    await stand(page, { streak: 5, stars: 2, lastRoundDate: HEUTE });
     for (const id of ['#kachel-knobeln', '#kachel-spiele']) {
       const k = page.locator(id);
       expect(await k.evaluate((el) => el.tagName)).toBe('BUTTON');
@@ -92,7 +95,7 @@ test.describe('Startseite nach Entwurf', () => {
   });
 
   test('Knobeln frei: Antippen öffnet die Knobelwerkstatt', async ({ page }) => {
-    await stand(page, { lastRoundDate: new Date().toDateString() });
+    await stand(page, { lastRoundDate: HEUTE });
     await page.locator('#kachel-knobeln').click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
   });
@@ -141,7 +144,9 @@ test.describe('Spielbildschirm nach Entwurf', () => {
     expect(farben.ist).toBe(farben.soll); // --plus-text des aktuellen Themas
     const breite = () => page.locator('#spiel-fortschritt-balken').evaluate((el) => el.style.width);
     expect(await breite()).toBe('0%');
-    await page.locator('#choice-0').click();
+    // Richtige Antwort: nach 0,6 s kommt die zweite Aufgabe (eine falsche hielte die Lösung 4 s).
+    const idx = await page.evaluate(() => game.q.choices.indexOf(game.q.ans));
+    await page.locator('#choice-' + idx).click();
     await expect.poll(breite).toBe('10%');
   });
 

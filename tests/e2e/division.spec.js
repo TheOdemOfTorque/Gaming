@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/1x1-trainer/');
@@ -37,6 +37,8 @@ test('Blitz-Picker: Rechenart wird persistent gespeichert', async ({ page }) => 
   await zuModus(page, 'blitz');
   await page.click('#blitz-rechenart-toggle .rechenart-btn[data-r="gemischt"]');
   await page.click('#blitz-modal .btn-secondary');
+  await page.reload(); // gespeichert, nicht nur im laufenden Seitenzustand
+  await expect(page.locator('#screen-home')).toBeVisible();
   await zuModus(page, 'blitz');
   await expect(page.locator('#blitz-rechenart-toggle .rechenart-btn[data-r="gemischt"]')).toHaveClass(/active-blitz/);
 });

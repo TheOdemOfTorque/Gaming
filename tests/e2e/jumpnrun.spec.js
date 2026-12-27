@@ -1,4 +1,6 @@
 const { test, expect } = require('./fixtures');
+const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
+const { uhrAnhalten, uhrBis } = require('./helfer/uhr-schritte');
 
 // iPhone im Querformat (Chromium-Emulation: Touch, Retina, mobile Viewport)
 test.use({
@@ -10,11 +12,20 @@ test.use({
 // Firefox kann isMobile nicht emulieren. Diese Tests laufen in Chromium und WebKit,
 // WebKit ist die Engine aller iPhone-Browser. Blöcke mit isMobile: false laufen auch in Firefox.
 test.skip(({ browserName, isMobile }) => browserName === 'firefox' && isMobile, 'isMobile wird in Firefox nicht unterstützt');
+// Die Datei legt ihr Gerät selbst fest (oben iPhone quer, in einzelnen Blöcken Laptop mit Maus und
+// Tastatur). Im Projekt iphone liefe also dieselbe Emulation wie in webkit noch einmal.
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name === 'iphone', 'Gerät im Spec festgelegt, Doppelung zu webkit');
+});
 
 // Seit Stufe 1-1 "Erste Schritte" gestrichen ist, ist 1-2 "Zahlenwiese" die erste Stufe. jnrReihe=2
 // ueberspringt die Reihenwahl, damit Steuerung, Physik und HUD direkt im Level laufen.
 const URL1 = '/jumpnrun/index.html?jnrLevel=1-2&jnrSeed=1&jnrReihe=2';
 const state = page => page.evaluate(() => window.__jnr.state());
+// Startzustand im Level: Lumo ist gelandet und steht (statt einer festen Wartezeit nach dem Laden)
+const lumoSteht = page => expect.poll(async () => (await state(page)).onGround).toBe(true);
+// Bedingung in Lumos Spielschleife prüfen, Bild für Bild (kurze Zustände wie ein Sprung)
+const bisBild = (page, fn, arg, timeout = 5000) => page.waitForFunction(fn, arg, { timeout, polling: 'raf' });
 // Tutorial schon gesehen (sonst startet der erste Menü-Klick das Mitmach-Tutorial)
 const tutorialGesehen = page => page.addInitScript(() => localStorage.setItem('henry_jnr', JSON.stringify({ tutorialGesehen: true })));
 
@@ -29,15 +40,13 @@ test('Seite lädt, Canvas ist sichtbar und gezeichnet', async ({ page }) => {
   expect(box.width).toBeGreaterThanOrEqual(844 - 1);
   expect(390 - box.height).toBeLessThan(144 / 3);
   // Es müssen mehrere verschiedene Farben im Bild sein (nicht leer)
-  await page.waitForTimeout(300);
-  const colors = await page.evaluate(() => {
+  await expect.poll(() => page.evaluate(() => {
     const c = document.getElementById('c');
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     const set = new Set();
     for (let i = 0; i < d.length; i += 4) set.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
     return set.size;
-  });
-  expect(colors).toBeGreaterThan(8);
+  })).toBeGreaterThan(8);
   expect(errors).toEqual([]);
 });
 
@@ -120,27 +129,31 @@ test('Unbekanntes Level im Debug-Parameter (z. B. die gestrichene 1-1) fällt au
   expect(errors).toEqual([]);
 });
 
+// Angehaltene Uhr: Lumos Schleife läuft nur mit runFor, die Fristen sind Spielzeit, keine Echtzeit.
 test('Tastatur: Pfeil rechts bewegt Lumo, Leertaste lässt ihn springen', async ({ page }) => {
+  await page.clock.install();
   await page.goto(URL1);
-  await page.waitForTimeout(300); // Lumo landet auf dem Boden
+  await lumoSteht(page); // Lumo landet auf dem Boden
+  await uhrAnhalten(page);
   const s0 = await state(page);
-  expect(s0.onGround).toBe(true);
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(500);
-  const s1 = await state(page);
-  expect(s1.x).toBeGreaterThan(s0.x + 20);
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(150);
-  const s2 = await state(page);
-  expect(s2.y).toBeLessThan(s1.y - 4);
-  expect(s2.onGround).toBe(false);
-  await page.keyboard.up('Space');
+  await uhrBis(page, x0 => window.__jnr.state().x > x0 + 20, { arg: s0.x, schrittMs: 50, maxMs: 1500 });
+  // Pfeil loslassen und landen lassen: aufwärts darf danach nur noch die Leertaste bewegen
   await page.keyboard.up('ArrowRight');
+  await uhrBis(page, () => window.__jnr.state().onGround, { schrittMs: 50, maxMs: 1000 });
+  const s1 = await state(page);
+  await page.keyboard.down('Space');
+  // Sprung innerhalb von 500 ms Spielzeit: Lumo steigt (vy < 0) und ist deutlich höher
+  await uhrBis(page, y1 => { const s = window.__jnr.state(); return s.y < y1 - 4 && s.vy < 0 && !s.onGround; },
+    { arg: s1.y, schrittMs: 50, maxMs: 500 });
+  await page.keyboard.up('Space');
 });
 
 test('Touch: rechter Daumen springt, linker läuft (Multitouch über Pointer Events)', async ({ page }) => {
+  await page.clock.install();
   await page.goto(URL1);
-  await page.waitForTimeout(300);
+  await lumoSteht(page);
+  await uhrAnhalten(page);
   const s0 = await state(page);
   // Pointer-Events direkt auslösen (zwei Finger gleichzeitig)
   await page.evaluate(() => {
@@ -153,10 +166,10 @@ test('Touch: rechter Daumen springt, linker läuft (Multitouch über Pointer Eve
     };
     window.__fire();
   });
-  await page.waitForTimeout(200);
-  const s1 = await state(page);
-  expect(s1.x).toBeGreaterThan(s0.x + 5);
-  expect(s1.onGround).toBe(false);
+  // innerhalb von 800 ms Spielzeit: weiter rechts und aufwärts unterwegs (vy < 0, deutlich höher);
+  // Herunterfallen allein erfüllt das nicht
+  await uhrBis(page, ([x0, y0]) => { const s = window.__jnr.state(); return s.x > x0 + 5 && s.y < y0 - 4 && s.vy < 0; },
+    { arg: [s0.x, s0.y], schrittMs: 50, maxMs: 800 });
 });
 
 test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem-spielen-Knopf', async ({ page }) => {
@@ -165,7 +178,7 @@ test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   const hint = page.locator('#portrait-hint');
   await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Dreh dein Handy quer');
+  await expect(hint).toContainText('Dreh dein Gerät quer');
   await expect(hint).toContainText('Querformat');
   await expect(hint.locator('button')).toHaveCount(0);
   await expect(page.locator('#portrait-ok')).toHaveCount(0);
@@ -189,12 +202,13 @@ test('Touch-Gerät im Hochformat: Dreh-Anzeige auch im Menü und in der Reihenwa
 });
 
 test('Direktstart im Hochformat pausiert sofort hinter dem Dreh-Hinweis', async ({ page }) => {
+  await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(URL1);
   await expect(page.locator('#portrait-hint')).toBeVisible();
   const a = await state(page);
   expect(a.mode).toBe('pause');
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300); // rund 18 Bilder Spielzeit
   const b = await state(page);
   expect(b.t).toBe(a.t);
 });
@@ -210,36 +224,37 @@ test('Eingebettetes Spiel erholt sich nach jnr:timeup durch ein erneutes jnr:ini
     document.getElementById('f').contentWindow.postMessage(m, location.origin);
   }, msg);
 
+  const mode = async () => (await frameState()).mode;
   await send({ type: 'jnr:init', level: '1-2', jnr: {} });
-  await page.waitForTimeout(200);
-  expect((await frameState()).mode).toBe('play');
+  await expect.poll(mode).toBe('play');
 
   await send({ type: 'jnr:timeup' });
-  await page.waitForTimeout(100);
-  expect((await frameState()).mode).toBe('ended');
+  await expect.poll(mode).toBe('ended');
 
   await send({ type: 'jnr:init', level: '1-2', jnr: {} });
-  await page.waitForTimeout(200);
-  expect((await frameState()).mode).toBe('play');
+  await expect.poll(mode).toBe('play');
 
   // Trainer mit altem Spielstand schickt die gestrichene Stufe: Menü statt Absturz
   await send({ type: 'jnr:timeup' });
   await send({ type: 'jnr:init', level: '1-1', jnr: { lastLevel: '1-1', levels: { '1-1': { medals: 1 } } } });
-  await page.waitForTimeout(200);
-  expect((await frameState()).mode).toBe('menu');
+  await expect.poll(mode).toBe('menu');
 });
 
 test('Pause stoppt die Simulation', async ({ page }) => {
+  await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
   await page.goto(URL1);
+  await lumoSteht(page);
+  const x0 = (await state(page)).x;
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(200);
+  await bisBild(page, x0 => window.__jnr.state().x > x0, x0); // Lumo läuft
   await page.click('#btn-pause');
   await page.keyboard.up('ArrowRight');
   const a = await state(page);
   expect(a.mode).toBe('pause');
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300); // rund 18 Bilder Spielzeit
   const b = await state(page);
   expect(b.t).toBe(a.t);
+  expect(b.x).toBe(a.x);
 });
 
 test.describe('Lumo: Energie und Leben', () => {
@@ -258,7 +273,7 @@ test.describe('Lumo: Energie und Leben', () => {
 
   test('Sturz kostet ein Leben, HUD zieht nach, Energie wieder voll', async ({ page }) => {
     await page.goto(URL1);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.evaluate(() => { window.__jnr.debugSet({ energie: 1 }); window.__jnr.debugFall(); });
     await expect(page.locator('#leben span.weg')).toHaveCount(1);
     await expect(page.locator('#energie i.leer')).toHaveCount(0);
@@ -268,7 +283,7 @@ test.describe('Lumo: Energie und Leben', () => {
 
   test('alle Leben weg: Game-Over mit Stand, „Nochmal“ startet sofort dieselbe Reihe neu, „Zum Menü“ geht ins Menü', async ({ page }) => {
     await page.goto(URL1);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.evaluate(() => { window.__jnr.debugSet({ leben: 1, funken: 4 }); window.__jnr.debugFall(); });
     await expect(page.locator('#msg')).toBeVisible();
     await expect(page.locator('#msg-title')).toHaveText('Alle Leben verbraucht');
@@ -294,7 +309,7 @@ test.describe('Lumo: Energie und Leben', () => {
   test('Game-Over per Tastatur: Fokus auf „Nochmal“, Esc und Enter spielen sofort nochmal', async ({ page }) => {
     await tutorialGesehen(page);
     await page.goto(URL1);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.evaluate(() => { window.__jnr.debugSet({ leben: 1 }); window.__jnr.debugFall(); });
     await expect(page.locator('#msg-title')).toHaveText('Alle Leben verbraucht');
     await expect(page.getByRole('button', { name: 'Nochmal' })).toBeFocused();
@@ -303,7 +318,7 @@ test.describe('Lumo: Energie und Leben', () => {
     await expect(page.locator('#reihenwahl')).toBeHidden();
     expect(await state(page)).toMatchObject({ mode: 'play', leben: 3, reihe: 2 });
 
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.evaluate(() => { window.__jnr.debugSet({ leben: 1 }); window.__jnr.debugFall(); });
     await expect(page.locator('#msg')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nochmal' })).toBeFocused();
@@ -322,7 +337,7 @@ test.describe('Lumo: Energie und Leben', () => {
   test('Lebensverlust wird per Live-Region angesagt, die Leben/Energie-Box selbst ist nicht live', async ({ page }) => {
     await page.goto(URL1);
     await expect(page.locator('#vital')).not.toHaveAttribute('aria-live', /.*/);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.evaluate(() => window.__jnr.debugFall());
     await expect(page.locator('#vital-live')).toContainText('Noch 2 Leben');
     await expect(page.locator('#leben')).toHaveAttribute('aria-label', 'Leben: 2 von 3');
@@ -366,11 +381,12 @@ test.describe('Lumo: Energie und Leben', () => {
     const fw = () => page.evaluate(fn => document.getElementById('f').contentWindow.__jnr[fn](), 'state');
     await page.waitForFunction(() => document.getElementById('f').contentWindow.__jnr);
     await page.evaluate(() => document.getElementById('f').contentWindow.postMessage({ type: 'jnr:init', level: '1-2', jnr: {} }, location.origin));
-    await page.waitForTimeout(200);
-    expect((await fw()).mode).toBe('play');
+    await expect.poll(async () => (await fw()).mode).toBe('play');
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
-    await page.waitForTimeout(1200);
-    expect((await fw()).mode).toBe('lost');
+    await expect.poll(async () => (await fw()).mode).toBe('lost');
+    // Game-Over-Dialog steht (erscheint 900 ms nach dem Verlust), alle Nachrichten sind angekommen
+    await expect(page.frameLocator('#f').locator('#msg-title')).toHaveText('Alle Leben verbraucht');
+    await nachrichtenRuhe(page);
     const got = await page.evaluate(() => window.__got);
     expect(got.filter(m => m && m.type === 'jnr:result')).toEqual([]);
   });
@@ -514,6 +530,7 @@ const sendTo = (page, m) => page.evaluate(msg => document.getElementById('f').co
 const INIT12 = { type: 'jnr:init', level: '1-2', jnr: { levels: { '1-1': { medals: 2, bestTimeMs: 1, bestFunken: 1 } } }, lernstand: { 7: 0.3, 9: 0.45 } };
 
 test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort dieselbe Reihe, nicht die Empfehlung', async ({ page }) => {
+  await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
   await harness(page);
   await page.goto('/jumpnrun-harness.html');
   const frame = page.frameLocator('#f');
@@ -522,8 +539,11 @@ test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort
   await sendTo(page, INIT12);
   await frame.locator('#rw-grid .rw[data-reihe="4"]').click();
   await expect(frame.locator('#ziel .z-reihe')).toHaveText('4er-Reihe');
-  await page.waitForTimeout(400);
-  expect((await fs()).t).toBeGreaterThan(0);
+  // Uhr anhalten, dann rund 1,5 s Spielzeit: so ist klar zu sehen, dass „Nochmal“ einen neuen Lauf startet.
+  await uhrAnhalten(page);
+  await page.clock.runFor(1500);
+  const tVorher = (await fs()).t;
+  expect(tVorher).toBeGreaterThan(60);
   await frame.locator('#btn-pause').click();
   await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
   await frame.getByRole('button', { name: 'Nochmal' }).click();
@@ -532,7 +552,8 @@ test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort
   await expect(frame.locator('#ziel .z-reihe')).toHaveText('4er-Reihe');
   const s = await fs();
   expect(s).toMatchObject({ mode: 'play', reihe: 4, funken: 0 });
-  expect(s.t).toBeLessThan(30); // neuer Lauf
+  // Neuer Lauf: bei angehaltener Uhr ist seit „Nochmal“ kein Bild gelaufen, die Spielzeit steht auf 0.
+  expect(s.t).toBe(0);
 });
 
 // Lumo direkt vor den Leuchtturm setzen (im Harness-iframe)
@@ -901,8 +922,9 @@ test.describe('Lumo: Rechenwicht', () => {
   test('Draufspringen: Tafel deckt auf, Funke, keine Energie verloren', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
     await page.goto(URLW);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     const i = await page.evaluate(() => { window.__jnr.debugAmWicht(0, 1, -16); return 0; });
     await expect.poll(() => page.evaluate(k => window.__jnr.enemies()[k].state, i)).toBe('aufgedeckt');
     const s = await state(page);
@@ -910,13 +932,16 @@ test.describe('Lumo: Rechenwicht', () => {
     expect(s.energie).toBe(3);
     expect(s.fehltreffer).toBe(0);
     await expect(page.locator('#funken')).toHaveText('✦ 1');
-    await expect.poll(() => page.evaluate(k => window.__jnr.enemies()[k].state, i), { timeout: 4000 }).toBe('weg');
+    // Die richtige Rechnung bleibt 70 Schritte (knapp 1,2 s Spielzeit) stehen. Zeichnet der Rechner langsam
+    // (WebKit ohne Grafikkarte), dauert das in echter Zeit mehrere Sekunden, deshalb die Uhr der Seite.
+    await page.clock.runFor(1300);
+    expect(await page.evaluate(k => window.__jnr.enemies()[k].state, i)).toBe('weg');
     expect(errors).toEqual([]);
   });
 
   test('Von der Seite: 1 Energie weg, Wicht bleibt', async ({ page }) => {
     await page.goto(URLW);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     const i = await page.evaluate(() => { // von der Seite, auf der der Wicht noch Laufstrecke hat (dort liegt nie ein Kristall)
       const e = window.__jnr.enemies()[0];
       window.__jnr.debugAmWicht(0, e.x - e.minX > 20 ? -6 : 8, 4); return 0; });
@@ -933,8 +958,13 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   const tut = page => page.evaluate(() => window.__jnr.state().tutorial);
   const wartenAuf = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 'raf' });
-  async function springen(page, haltenMs = 350) {
-    await page.keyboard.down('Space'); await page.waitForTimeout(haltenMs); await page.keyboard.up('Space');
+  // Voller Sprung: Leertaste halten, bis Lumo abgehoben hat und den Scheitel erreicht (vy >= 0);
+  // danach ändert Halten nichts mehr (nur Loslassen im Steigen kürzt den Sprung). Hebt Lumo nicht ab,
+  // loslassen und den Versuch von bisSchritt wiederholen lassen.
+  async function springen(page) {
+    await page.keyboard.down('Space');
+    await wartenAuf(page, () => { const s = window.__jnr.state(); return !s.onGround && s.vy >= 0; }, undefined, 2000).catch(() => {});
+    await page.keyboard.up('Space');
   }
   // Wiederholt fn, bis der Tutorial-Schritt weiter ist (Fehlversuche kosten im Tutorial nichts)
   async function bisSchritt(page, ziel, versuch, max = 6) {
@@ -957,7 +987,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await expect(page.locator('#tut-text')).toHaveAttribute('aria-live', 'polite');
     await expect(page.locator('#tut-text')).toContainText('Pfeiltaste'); // Laptop: Tasten statt Touch-Knöpfe
     expect(await tut(page)).toMatchObject({ schritt: 'laufen', fertig: false });
-    await page.waitForTimeout(300);
+    await lumoSteht(page);
 
     // 1) laufen
     await page.keyboard.down('ArrowRight');
@@ -991,7 +1021,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
         const gap = e.x - (s.x + 10);
         return e.dir < 0 ? gap <= 52 && gap >= 40 : gap <= 28 && gap >= 8;
       });
-      await springen(page, 500);
+      await springen(page);
     }, 10);
     await expect(page.locator('#tut-text')).toContainText('richtige Rechnung');
 
@@ -1047,7 +1077,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
         const gap = e.x - (s.x + 10);
         return e.dir < 0 ? gap <= 52 && gap >= 40 : gap <= 28 && gap >= 8;
       }, undefined, 15000);
-      await springen(page, 500);
+      await springen(page);
     }, 10);
     await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!', { timeout: 15000 });
     expect((await state(page)).leben).toBe(3);
@@ -1109,7 +1139,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
 
   test('Hilfe aus der Level-Pause hat nur „Verstanden“ (kein Tutorial-Knopf, der das Level verwirft) und führt zur Pause zurück', async ({ page }) => {
     await page.goto(URL1);
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.keyboard.press('Escape');
     await expect(page.locator('#msg-title')).toHaveText('Pause');
     await page.getByRole('button', { name: '? So spielst du' }).click();
@@ -1181,7 +1211,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
 
   test('Schlucht im Tutorial kostet kein Leben', async ({ page }) => {
     await page.goto('/jumpnrun/index.html?jnrTutorial=1');
-    await page.waitForTimeout(200);
+    await lumoSteht(page);
     await page.evaluate(() => window.__jnr.debugFall());
     await expect(page.locator('#tut-text')).toContainText('Schlucht');
     const s = await state(page);
@@ -1254,7 +1284,7 @@ test.describe('jnr:aktiv an den Trainer (Stern-Zeit nur im aktiven Spiel)', () =
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.start('1-2'));
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
     await expect.poll(async () => (await fs(page)).mode).toBe('lost');
-    expect(await letztes(page)).toBe(false);
+    await expect.poll(() => letztes(page)).toBe(false);
 
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.start('1-2'));
     await expect.poll(() => letztes(page)).toBe(true);
@@ -1305,12 +1335,12 @@ test.describe('jnr:aktiv mit Feld zeit (Stern-Zeit auch im Menü)', () => {
     await starte(page);
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
     await expect.poll(async () => (await fs(page)).mode).toBe('lost');
-    expect(await letztes(page)).toBe(false); // Game Over
+    await expect.poll(() => letztes(page)).toBe(false); // Game Over
     await starte(page);
     await expect.poll(() => letztes(page)).toBe(true);
     await page.evaluate(() => { const w = document.getElementById('f').contentWindow; w.__jnr.teleport(w.__jnr.goal().tx, w.__jnr.goal().ty - 1); });
     await expect.poll(async () => (await fs(page)).mode).toBe('won');
-    expect(await letztes(page)).toBe(false); // Gewonnen
+    await expect.poll(() => letztes(page)).toBe(false); // Gewonnen
     await frame.locator('#msg').getByRole('button', { name: 'Zum Menü' }).click();
     await expect.poll(() => letztes(page)).toBe(true);
     await sendTo(page, { type: 'jnr:timeup' });
@@ -1324,7 +1354,7 @@ test.describe('jnr:aktiv mit Feld zeit (Stern-Zeit auch im Menü)', () => {
     await sendTo(page, { type: 'jnr:init', jnr: { tutorialGesehen: true } });
     await expect(frame.locator('#menu')).toBeVisible();
     await sendTo(page, { type: 'jnr:weiter' });
-    await page.waitForTimeout(200);
+    await nachrichtenRuhe(page); // jnr:weiter ist verarbeitet
     expect((await fs(page)).mode).toBe('menu');
     await expect(frame.locator('#menu')).toBeVisible();
     await starte(page);
@@ -1376,11 +1406,12 @@ test.describe('Querformat-Pflicht auf Touch-Geräten', () => {
     // Fokus ins Lumo-iframe, sonst landen die Tasten im Harness.
     await page.evaluate(() => document.getElementById('f').contentWindow.focus());
     expect(await page.evaluate(() => document.getElementById('f').contentDocument.hasFocus())).toBe(true);
+    // Tasten wirken sofort im keydown von Lumo; nachrichtenRuhe fängt zusätzlich eine Meldung an den Harness ab
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(100);
+    await nachrichtenRuhe(page);
     expect((await fs(page)).mode).toBe('pause');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(100);
+    await nachrichtenRuhe(page);
     expect((await fs(page)).mode).toBe('pause');
     // Auch der (verdeckte) Weiter-Knopf setzt das Spiel nicht fort
     await page.evaluate(() => {
@@ -1409,7 +1440,7 @@ test.describe('Querformat-Pflicht auf Touch-Geräten', () => {
     await sendTo(page, { type: 'jnr:init', level: '1-2', jnr: { tutorialGesehen: true } });
     await expect.poll(async () => (await fs(page)).mode).toBe('pause');
     await expect(frame.locator('#portrait-hint')).toBeVisible();
-    await page.waitForTimeout(200);
+    await nachrichtenRuhe(page); // alle Meldungen von Lumo sind beim Harness angekommen
     // Start, Wechsel Menü -> Pause (Feld zeit wechselt) und Antwort auf jnr:init: nie aktiv
     expect(await page.evaluate(() => window.__aktiv.slice())).toEqual([false, false, false]);
     expect(await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.state().pauseTon)).toBe(0);
@@ -1427,7 +1458,7 @@ test.describe('Querformat-Pflicht auf Touch-Geräten', () => {
     await sendTo(page, { type: 'jnr:init', jnr: { tutorialGesehen: true } });
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.startTutorial());
     await expect.poll(async () => (await fs(page)).mode).toBe('pause');
-    await page.waitForTimeout(200);
+    await nachrichtenRuhe(page); // alle Meldungen von Lumo sind beim Harness angekommen
     expect(await page.evaluate(() => window.__aktiv.includes(true))).toBe(false);
     expect(await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.state().pauseTon)).toBe(0);
   });
@@ -1460,8 +1491,7 @@ test.describe('Querformat-Pflicht: Laptop/Desktop bleibt unberührt', () => {
     await expect(page.locator('#portrait-hint')).toBeHidden();
     const a = await state(page);
     expect(a.mode).toBe('play');
-    await page.waitForTimeout(300);
-    expect((await state(page)).t).toBeGreaterThan(a.t);
+    await expect.poll(async () => (await state(page)).t).toBeGreaterThan(a.t); // das Level läuft
   });
 
   test('Menü im Hochformat-Fenster: kein Dreh-Hinweis', async ({ page }) => {

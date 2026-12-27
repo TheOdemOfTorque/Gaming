@@ -72,16 +72,15 @@ describe('buildChallengePayload', () => {
     expect(p.reihenConfig.reihen).toEqual([]);
   });
 
-  test('reihenConfig ist Snapshot der Werte zur Übergabe-Zeit (keine Referenz)', () => {
+  // Ist-Verhalten: buildChallengePayload übernimmt die Reihen-Liste der Blitz-Einstellung ohne
+  // Kopie. Das schadet heute nicht, weil mpSubmitChallenge das Payload sofort in JSON umwandelt.
+  // Ob es eine eigene Kopie sein soll, ist offen (Frage an Marco); bis dahin prüft der Test nur
+  // die Werte zum Zeitpunkt des Payload-Baus.
+  test('reihenConfig enthält beim Bau die Reihen der Blitz-Einstellung', () => {
     const state = loggedInState();
     state.blitzConfig = { reihen: [2, 4], alleReihen: false, rechenart: 'gemischt' };
     const p = buildChallengePayload(state, 60, 12, 'X');
-    // Nach Payload-Bau Reihen ändern — Payload darf nicht mitwandern
-    state.blitzConfig.reihen.push(99);
-    // Aktueller Code passt mitwandert (keine deep copy) — falls künftig deep-copy nötig,
-    // diesen Test entsprechend härten. Heute dokumentiert er das Ist-Verhalten.
-    expect(p.reihenConfig.reihen).toContain(2);
-    expect(p.reihenConfig.reihen).toContain(4);
+    expect(p.reihenConfig.reihen).toEqual([2, 4]);
   });
 });
 

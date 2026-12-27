@@ -33,7 +33,9 @@ describe('assignCrystals', () => {
   test('falsche Zahlen liegen nah an der Reihe (verwechselbar)', () => {
     const r = 7;
     const cr = M.assignCrystals(slots(40), { reihe: r, seed: 9, mode: 'ziel' });
-    cr.filter(c => !c.good).forEach(c => {
+    const falsche = cr.filter(c => !c.good);
+    expect(falsche).toHaveLength(10); // 3 : 1 bei 40 Plätzen, die Schleife prüft also wirklich
+    falsche.forEach(c => {
       const dist = Math.min(c.value % r, r - (c.value % r));
       expect(dist).toBeLessThanOrEqual(2);
     });
@@ -47,7 +49,9 @@ describe('assignCrystals', () => {
   test.each([2, 3, 4, 5, 6, 7, 8, 9, 10])('Reihe %i: falsche Zahlen sind höchstens zweistellig (<= 99)', (r) => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const cr = M.assignCrystals(slots(80), { reihe: r, seed, mode: 'ziel' });
-      cr.filter(c => !c.good).forEach(c => expect(c.value).toBeLessThanOrEqual(99));
+      const falsche = cr.filter(c => !c.good);
+      expect(falsche).toHaveLength(20); // 3 : 1 bei 80 Plätzen
+      falsche.forEach(c => expect(c.value).toBeLessThanOrEqual(99));
     }
   });
 

@@ -47,6 +47,8 @@ async function api(method, path, body, token) {
 let groupCode;
 let adminPinHash;
 let p1Token, p2Token;
+// Alle in diesem Lauf angelegten Gruppen mit Admin-PIN-Hash; afterAll löscht sie samt Spielern.
+const angelegteGruppen = [];
 
 beforeAll(async () => {
   if (!PROD) return;
@@ -62,6 +64,7 @@ beforeAll(async () => {
   });
   expect(r.status).toBe(200);
   expect(r.body.code).toBe(groupCode);
+  angelegteGruppen.push({ code: groupCode, adminPinHash });
 
   // Spieler 1 beitreten
   const j1 = await api('POST', '/api/players/join', {
@@ -81,6 +84,21 @@ beforeAll(async () => {
   });
   expect(j2.status).toBe(200);
   p2Token = j2.body.token;
+}, 15000);
+
+// Aufräumen auf dem echten Server: jede angelegte Gruppe samt Spielern, Runden und Duellen
+// über den Admin-Endpunkt löschen (DELETE /api/admin/group/<code>, Admin-PIN der Gruppe).
+afterAll(async () => {
+  if (!PROD) return;
+  // Erst alle löschen, dann prüfen: ein Fehlschlag lässt die übrigen Gruppen nicht stehen.
+  const ergebnisse = [];
+  for (const g of angelegteGruppen) {
+    const res = await fetch(`${API}/api/admin/group/${g.code}`, {
+      method: 'DELETE', headers: { 'X-Admin-Pin': g.adminPinHash },
+    }).catch(e => ({ status: String(e) }));
+    ergebnisse.push([g.code, res.status]);
+  }
+  expect(ergebnisse).toEqual(angelegteGruppen.map(g => [g.code, 200]));
 }, 15000);
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -173,8 +191,8 @@ beschreibe('Score-Einreichung und Rangliste', () => {
     const today = new Date().toISOString().split('T')[0];
     const r = await api('GET', `/api/leaderboard/${groupCode}?date=${today}`);
     expect(r.status).toBe(200);
-    // könnte schon Einträge von anderen Tests haben — nur Format prüfen
-    expect(Array.isArray(r.body.entries)).toBe(true);
+    // Die Gruppe ist in diesem Lauf neu angelegt, noch hat niemand einen Score gemeldet.
+    expect(r.body.entries).toEqual([]);
   });
 
   test('Score einreichen → erscheint in Rangliste', async () => {
@@ -228,29 +246,31 @@ beschreibe('Score-Einreichung und Rangliste', () => {
   });
 
   test('Rangliste sortiert nach Score absteigend', async () => {
-    // Ben sendet einen Score
-    await api('POST', '/api/scores', {
+    // Ben sendet einen Score; Bens frühere Versuche (über 30000, über 120 Richtige) wurden abgelehnt
+    const submit = await api('POST', '/api/scores', {
       challengeId,
       score: 300,
       correctCount: 18,
       offlinePlayed: false,
     }, p2Token);
+    expect(submit.status).toBe(200);
 
     const lb = await api('GET', `/api/leaderboard/${groupCode}`);
-    const scores = lb.body.entries.map(e => e.score);
-    for (let i = 1; i < scores.length; i++) {
-      expect(scores[i - 1]).toBeGreaterThanOrEqual(scores[i]);
-    }
+    expect(lb.status).toBe(200);
+    // Frische Gruppe: genau Anna (520) und Ben (300), absteigend
+    expect(lb.body.entries.map(e => e.score)).toEqual([520, 300]);
   });
 
   test('Rangliste anderer Gruppe isoliert — keine Kreuzung', async () => {
     const otherCode = randomCode();
-    await api('POST', '/api/groups', {
+    const andere = await api('POST', '/api/groups', {
       name: 'Andere Gruppe',
       groupCode: otherCode,
       adminPinHash: sha256hex('1111'),
       masterPinHash: sha256hex(process.env.MP_MASTER_PIN || ''),
     });
+    expect(andere.status).toBe(200);
+    angelegteGruppen.push({ code: otherCode, adminPinHash: sha256hex('1111') });
     const lb = await api('GET', `/api/leaderboard/${otherCode}`);
     expect(lb.body.entries).toHaveLength(0);
   });
@@ -275,8 +295,11 @@ beschreibe('Direkte Challenges (A fordert B heraus)', () => {
       reihenConfig,
     }, p1Token);
     expect(r.status).toBe(200);
-    expect(r.body.id).toBeTruthy();
-    expect(r.body.status).toBe('pending');
+    // worker.js antwortet mit { id: crypto.randomUUID(), status: 'pending' }
+    expect(r.body).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+      status: 'pending',
+    });
     challengeId = r.body.id;
   });
 
@@ -388,8 +411,15 @@ beschreibe('Admin-Endpunkte', () => {
     const body = await r.json();
     expect(r.status).toBe(200);
     expect(Array.isArray(body.players)).toBe(true);
+    expect(body.players.map(p => p.nickname)).toEqual(['Anna', 'Ben']); // nach Namen sortiert
     const anna = body.players.find(p => p.nickname === 'Anna');
-    expect(anna).toBeTruthy();
-    expect(typeof anna.activeDays30d).toBe('number');
+    // Dieser Lauf meldet weder Sitzungen noch Lernstände: alles leer, aktive Tage genau 0
+    expect(anna).toEqual({
+      id: expect.any(String),
+      nickname: 'Anna',
+      reiheStats: null,
+      sessions7d: [],
+      activeDays30d: 0,
+    });
   });
 });

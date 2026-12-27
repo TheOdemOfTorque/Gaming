@@ -1,6 +1,6 @@
 // Hintergrund-Themen des Trainers (Marco, 08.12.2026): Auto, Tag, Nacht, Dino; dazu Sterne
 // (10.12.2026, Feedback Henry): der dunkle Sternenhimmel von früher, Standard ab Klasse 5.
-// Auto zeigt von 7 bis 19 Uhr den Tageshimmel, sonst die Sterne; fest statt Sonnenuntergang,
+// Auto zeigt von 7 bis 19 Uhr den Tageshimmel, sonst die Nacht; fest statt Sonnenuntergang,
 // damit die App keinen Standort braucht. Tests: tests/unit/thema-logic.test.js
 (function (root) {
   'use strict';

@@ -174,6 +174,7 @@ describe('erzeugeSequenz', () => {
   });
   test('leere Paketliste fällt auf P1 zurück', () => {
     const seq = PM.erzeugeSequenz('minus', [], {}, 5, rngVon(1));
+    expect(seq).toHaveLength(5);
     seq.forEach((q) => expect(q.paket).toBe('P1'));
   });
 });

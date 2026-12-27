@@ -61,18 +61,37 @@ test('Klasse 2, zweites Halbjahr: alle Reihen, nur Mal', async ({ page }) => {
   await expect(page.locator('#blitz-rechenart-wrap')).toBeHidden();
 });
 
-test('Klasse 2 Blitz mit „Alle Reihen“ stellt nur Mal-Aufgaben aus erlaubten Reihen', async ({ page }) => {
+const SEED_KLASSE2 = 10; // Probe 17.12.2026: Gegenproben werden schon bei Aufgabe 1 rot
+test('Klasse 2 Blitz mit „Alle Reihen“ zeigt beim Spielen nur Mal-Aufgaben aus erlaubten Reihen', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-10-01T10:00:00'));
   await frischerStart(page, { klasse: 2 });
-  await page.evaluate(() => { state.settings.inputMode = 'tap'; state.settings.rechenart = 'both'; state.blitzConfig.rechenart = 'div'; state.blitzConfig.alleReihen = true; saveState(); });
+  // Verdecken und Überspringen aus: sonst zeigt die App nach 1 s „🙈“ statt der Aufgabe
+  // und springt nach 8 s weiter, und unter Last liest der Test die verdeckte Aufgabe.
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; state.settings.rechenart = 'both'; state.blitzConfig.rechenart = 'div'; state.blitzConfig.alleReihen = true; state.blitzConfig.verdecken = 0; state.blitzConfig.ueberspringen = 0; saveState(); });
   await page.locator('#kachel-einmaleins').click();
   await page.locator('#screen-einmaleins .mode-card.blitz').click();
+  // Fester Seed: der Startweg ohne Mehrspieler setzt den Zufall nicht zurück, die 15 Aufgaben
+  // sind also in jedem Lauf gleich. Mit diesem Seed werden beide Gegenproben sicher rot
+  // (Klassengrenze aus, Faktoren bis 12).
+  await page.evaluate((seed) => initSeededRNG(seed), SEED_KLASSE2);
   await page.locator('#blitz-start-btn').click();
+  // 15 Aufgaben so spielen, wie das Kind sie sieht: Aufgabentext lesen, richtige Antwort antippen.
+  // Erlaubt ist nur „Reihe × Faktor“ oder seit #48 auch „0 × Reihe“, Faktoren 0 bis 10.
+  const gesehen = [];
   for (let i = 0; i < 15; i++) {
-    const q = await page.evaluate(() => { const q = makeQuestion(); return { a: q.a, rechenart: q.rechenart }; });
-    expect(q.rechenart).toBe('mult');
-    expect([1, 2, 5, 10]).toContain(q.a);
+    await expect(page.locator('#question-progress')).toHaveText(`${i} richtig`);
+    const text = (await page.locator('#question-text').textContent()).trim();
+    gesehen.push(text);
+    const m = /^(\d+) × (\d+) = \?$/.exec(text);
+    expect(m, `Mal-Aufgabe statt „${text}“`).not.toBeNull();
+    const [x, y] = [+m[1], +m[2]];
+    const reihe = x === 0 ? y : x, faktor = x === 0 ? 0 : y;
+    expect([1, 2, 5, 10], `Reihe in „${text}“`).toContain(reihe);
+    expect(faktor, `Faktor in „${text}“`).toBeLessThanOrEqual(10);
+    await page.locator('#choices-grid .choice-btn').filter({ hasText: new RegExp(`^${x * y}$`) }).click();
   }
+  await expect(page.locator('#question-progress')).toHaveText('15 richtig');
+  expect(gesehen).toHaveLength(15);
 });
 
 // Review W2: gespeicherte Auswahl außerhalb der Klasse darf den Start nicht blockieren.

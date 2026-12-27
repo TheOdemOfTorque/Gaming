@@ -18,9 +18,12 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 18;
-// Recalibrated 2026-05-16: 3× alte Werte, damit ein Stern ~25-30 min Spielzeit kostet.
-var STAR_COSTS = [2400, 4200, 6000, 8400];
+var STATE_VERSION = 19;
+// Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
+// zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
+var STERN_UEBUNG_SEK = 1800;
+var STERN_VORRAT_MAX = 3;
+var UEBUNG_MAX_JE_AUFGABE_SEK = 30;
 
 // Diamanten als Streak-Schutz-Currency (#18). Fix-Preis 2000 XP, weiches Cap bei 3
 // — verhindert, dass Henry einen Dauer-Polster anhäuft und Streaks an Bedeutung verlieren.
@@ -36,7 +39,7 @@ var LEVELS = [
   { xp: 2800, title: '⚔️ Rechen-Ritter',      avatar: '⚔️' },
   { xp: 3800, title: '🗡️ Mathe-Krieger',      avatar: '🗡️' },
   { xp: 5000, title: '🏆 Zahlen-Meister',     avatar: '🏆' },
-  { xp: 6500, title: '👑 Einmaleins-Legende', avatar: '👑' },
+  { xp: 6500, title: '👑 Rechen-Legende'   , avatar: '👑' },
 ];
 
 function defaultSettings() {
@@ -69,7 +72,7 @@ function defaultState() {
            trainedReihen: [], settings: defaultSettings(), reiheStats: defaultReiheStats(),
            streakFreezeUsedDate: null, streakFreezeTotal: 0,
            questionStats: {},
-           stars: 0, gameSecondsLeft: 0, diamonds: 0,
+           stars: 0, uebungSek: 0, gameSecondsLeft: 0, diamonds: 0,
            mp: { enabled: false, groupCode: null, nickname: null,
                  pinHash: null, token: null, pendingUploads: [],
                  lastSeedDate: null, lastSeed: null, lastChallengeId: null },
@@ -269,6 +272,23 @@ var STATE_MIGRATIONS = [
     PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
     return s;
   },
+  // v18 → v19: Sterne für Übungszeit statt XP (Marco, 18.12.2026). Vorhandene Sterne bleiben, auch über 3.
+  // Der bisherige Fortschritt (xp - sternBasis) zum Preis des nächsten Sterns wird anteilig zu
+  // Übungssekunden, unter einem ganzen Stern. 2.16 kannte keine sternBasis (Sterne zogen XP ab), dort
+  // ist der Fortschritt xp selbst. Die alten Preise stehen nur noch hier.
+  (s) => {
+    // Kaputte Werte (Bruch, Text, negativ) zählen als ganze Zahl bzw. 0.
+    const zahl = (x) => typeof x === 'number' && isFinite(x) ? x : 0;
+    s.stars = Math.max(0, Math.floor(zahl(s.stars)));
+    if (typeof s.uebungSek !== 'number' || !isFinite(s.uebungSek)) {
+      const altePreise = [2400, 4200, 6000, 8400];
+      const preis = altePreise[Math.min(s.stars, altePreise.length - 1)];
+      const anteil = (zahl(s.xp) - zahl(s.sternBasis)) / preis;
+      s.uebungSek = Math.max(0, Math.min(STERN_UEBUNG_SEK - 1, Math.floor(anteil * STERN_UEBUNG_SEK)));
+    }
+    delete s.sternBasis;
+    return s;
+  },
 ];
 
 function migrateState(s) {
@@ -312,12 +332,50 @@ function getQuestionWeight(questionStats, reihe, factor) {
   return Math.min(4 + qs.wrong * 2, 12);
 }
 
+// Faktoren 0 bis maxF: die 0 gehört seit #48 zu jeder Reihe (Marco, 16.12.2026).
 function pickWeightedFactor(questionStats, reihe, maxF) {
-  const weights = Array.from({length: maxF}, (_, i) => getQuestionWeight(questionStats, reihe, i + 1));
+  const weights = Array.from({length: maxF + 1}, (_, f) => getQuestionWeight(questionStats, reihe, f));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = _rng() * total;
-  for (let i = 0; i < maxF; i++) { r -= weights[i]; if (r <= 0) return i + 1; }
+  for (let f = 0; f <= maxF; f++) { r -= weights[f]; if (r <= 0) return f; }
   return maxF;
+}
+
+// #48: Blitz zieht Faktoren von 0 bis zur Obergrenze; der Marathon nimmt die 0 an die Stelle
+// der (zu leichten) 1 und zieht sonst ab 2 wie bisher.
+function blitzZahl(maxF) { return rnd(0, maxF); }
+function marathonZahl(ober) { const f = rnd(1, ober); return f === 1 ? 0 : f; }
+
+// Einmaleins-Aufgabe mit Anzeige und vier Antworten. Mit 0 (#48): „7 × 0“ oder „0 × 7“ zufällig,
+// geteilt „0 ÷ 7“; die typische Falschantwort (die Reihe selbst) steht immer zur Auswahl.
+// Ohne 0 gleiche Rechnung und gleiche Zufallszüge wie vorher. Achtung: blitzZahl zieht seit 2.17 ab 0,
+// ein Duell zwischen 2.16 und 2.17 bekommt bei gleichem Seed also verschiedene Aufgaben (bis alle aktualisiert sind).
+function baueEinmaleinsFrage(a, b, rechenart) {
+  let ans, display, pool;
+  if (rechenart === 'div') {
+    ans = b;
+    display = `${a * b} ÷ ${a} = ?`;
+    pool = new Set();
+    [-2, -1, 1, 2, 3, 4].forEach(d => { if (b + d > 0) pool.add(b + d); });
+    [1, 2, 3].forEach(d => { pool.add(b + d); if (b - d > 0) pool.add(b - d); });
+  } else {
+    ans = a * b;
+    display = b === 0 && _rng() < 0.5 ? `0 × ${a} = ?` : `${a} × ${b} = ?`;
+    pool = new Set();
+    [[a+1,b],[a-1,b],[a,b+1],[a,b-1],[a+1,b+1],[a-1,b-1],
+     [a+2,b],[a,b+2]].forEach(([x,y])=>{ if(x>0&&y>0) pool.add(x*y); });
+    [1,2,3,5,b,a].forEach(d=>{ if(ans+d>0) pool.add(ans+d); if(ans-d>0) pool.add(ans-d); });
+  }
+  pool.delete(ans);
+  let wrongs;
+  if (b === 0) {
+    pool.delete(a);
+    wrongs = [a, ...shuffle([...pool]).slice(0, 2)];
+  } else {
+    wrongs = shuffle([...pool]).slice(0, 3);
+  }
+  while (wrongs.length < 3) wrongs.push(ans + wrongs.length + 1);
+  return { ans, display, choices: shuffle([ans, ...wrongs]) };
 }
 
 // Generiert die Frage-Sequenz für einen Training-Run.
@@ -346,8 +404,8 @@ function generateTrainingSequence(questionStats, settings, reihen) {
   reihen.forEach((r, idx) => {
     const share = baseShare + (idx < remainder ? 1 : 0);
     const maxF = getMaxFactor(settings, r);
-    const requiredCount = Math.min(maxF, share);
-    const required = shuffle(Array.from({ length: maxF }, (_, i) => i + 1)).slice(0, requiredCount);
+    const requiredCount = Math.min(maxF + 1, share);
+    const required = shuffle(Array.from({ length: maxF + 1 }, (_, f) => f)).slice(0, requiredCount); // 0 bis maxF (#48)
     // Kein Faktor öfter als ⌈share/2⌉-mal, sonst lässt er sich nicht ohne direkte Wiederholung anordnen
     const maxJeFaktor = Math.ceil(share / 2);
     const anzahl = {};
@@ -457,9 +515,37 @@ function computeAnswerXP(combo, mode) {
   return Math.round(baseXP * m);
 }
 
-// XP-Kosten für nächsten Stern; STAR_COSTS-Array wird am letzten Eintrag gecappt.
-function nextStarCost(stars) {
-  return STAR_COSTS[Math.min(stars, STAR_COSTS.length - 1)];
+// Sterne für Übungszeit (Marco, 18.12.2026). XP und Stufe bleiben davon unberührt.
+// uebungZaehlen: die Zeit einer Aufgabe (Anzeige bis Antwort, Überspringen oder Rundenende, ohne Pausen)
+// in Sekunden dazuzählen, höchstens UEBUNG_MAX_JE_AUFGABE_SEK, auf ganze Sekunden gerundet. Der Zähler
+// wächst höchstens bis (STERN_VORRAT_MAX − Sterne) × STERN_UEBUNG_SEK: der Rest einer langen Runde bleibt
+// für die nächsten Sterne, aber Sterne plus Zähler ergeben nie mehr als 3 (kein versteckter Vorrat).
+// Ab STERN_VORRAT_MAX Sternen ruht er; nach dem nächsten eingesetzten Stern sammelt das Kind weiter.
+// Tests: tests/unit/sterne-waehrung.test.js
+function uebungZaehlen(state, sek) {
+  const alt = typeof state.uebungSek === 'number' && isFinite(state.uebungSek) ? Math.max(0, state.uebungSek) : 0;
+  if ((state.stars || 0) >= STERN_VORRAT_MAX) return Object.assign({}, state, { uebungSek: alt });
+  const dazu = typeof sek === 'number' && isFinite(sek) && sek > 0 ? Math.round(Math.min(sek, UEBUNG_MAX_JE_AUFGABE_SEK)) : 0;
+  const deckel = (STERN_VORRAT_MAX - (state.stars || 0)) * STERN_UEBUNG_SEK; // Sterne plus Zähler nie mehr als 3
+  return Object.assign({}, state, { uebungSek: Math.max(alt, Math.min(deckel, alt + dazu)) });
+}
+
+// Am Rundenende: ab STERN_UEBUNG_SEK Übungssekunden ein Stern, der Zähler zieht sie ab. Höchstens ein
+// Stern je Aufruf (je Runde), der Rest bleibt im Zähler; mit vollem Vorrat kein weiterer.
+function sternVerdienen(state) {
+  const sek = state.uebungSek || 0;
+  const sterne = state.stars || 0;
+  if (sterne >= STERN_VORRAT_MAX || sek < STERN_UEBUNG_SEK) return { state: Object.assign({}, state), neu: false };
+  return { state: Object.assign({}, state, { stars: sterne + 1, uebungSek: sek - STERN_UEBUNG_SEK }), neu: true };
+}
+
+// Satz für die Spiele-Seite: wie lange noch üben bis zum nächsten Stern (aufgerundete Minuten).
+function sternFortschrittText(state) {
+  const sterne = state.stars || 0;
+  if (sterne >= STERN_VORRAT_MAX) return `Du hast ${sterne} Sterne. Setz erst einen Stern beim Spielen ein, dann sammelst du weiter.`;
+  const fehlt = STERN_UEBUNG_SEK - (state.uebungSek || 0);
+  if (fehlt <= 0) return 'Nach deiner nächsten Runde gibt es einen Stern.';
+  return `Noch ${Math.ceil(fehlt / 60)} min üben bis zum nächsten Stern.`;
 }
 
 // XP-Kosten für nächsten Diamant. Fix (DIAMOND_PRICE) bis zum weichen Cap;
@@ -493,17 +579,17 @@ function applyDiamondPurchase(state) {
 
 // Berechnet Streak-Schutz nach Datum-Lücke. Pure: input-state nie mutiert.
 //
-// Liefert { state, saved, broken }:
+// Liefert { state, saved, broken, eingesetzt }:
 //   - state: neuer State (lastPlayDate, diamonds, streak ggf. angepasst)
-//   - saved: true wenn ein Diamant eingelöst wurde
-//   - broken: true wenn Streak gebrochen wurde (0 Diamanten + Lücke)
+//   - saved: true wenn Diamanten eingelöst wurden, eingesetzt = ihre Zahl
+//   - broken: true wenn Streak gebrochen wurde (zu wenige Diamanten + Lücke)
 //
 // Logik:
 //   - lastPlayDate ist heute oder gestern → keine Aktion (Streak heil)
 //   - state.streak < 1 oder lastPlayDate fehlt → keine Aktion
-//   - Lücke entdeckt + diamonds >= 1 → 1 Diamant verbrauchen, lastPlayDate=today,
+//   - N verpasste Tage + diamonds >= N → N Diamanten verbrauchen, lastPlayDate=gestern,
 //     streakFreezeUsedDate + streakFreezeTotal aktualisieren
-//   - Lücke entdeckt + diamonds === 0 → streak=0
+//   - N verpasste Tage + diamonds < N → streak=0, Diamanten bleiben
 //
 // Tests: tests/unit/streak-protection.test.js
 function computeStreakProtection(state, todayStr) {
@@ -519,18 +605,21 @@ function computeStreakProtection(state, todayStr) {
   const yesterdayStr = y.toDateString();
   if (state.lastPlayDate === yesterdayStr) return noop;
 
-  // Lücke: heute ≠ gestern relativ zum lastPlayDate.
-  if ((state.diamonds || 0) >= 1) {
+  // Lücke: ein Diamant je verpasstem Kalendertag (Marco, 16.12.2026). Reichen die Diamanten
+  // nicht, bricht die Serie und die Diamanten bleiben. Gerettet wird bis gestern: heute zählt
+  // erst mit einer gespielten Runde, das bloße Öffnen der App ist kein Spieltag.
+  const verpasst = Math.round((new Date(todayStr) - new Date(state.lastPlayDate)) / 86400000) - 1;
+  if (verpasst >= 1 && (state.diamonds || 0) >= verpasst) {
     const next = Object.assign({}, state, {
-      diamonds: state.diamonds - 1,
+      diamonds: state.diamonds - verpasst,
       streakFreezeUsedDate: new Date().toISOString(),
-      streakFreezeTotal: (state.streakFreezeTotal || 0) + 1,
-      lastPlayDate: todayStr,
+      streakFreezeTotal: (state.streakFreezeTotal || 0) + verpasst,
+      lastPlayDate: yesterdayStr,
     });
-    return { state: next, saved: true, broken: false };
+    return { state: next, saved: true, broken: false, eingesetzt: verpasst };
   }
 
-  // 0 Diamanten — Streak bricht.
+  // Zu wenige Diamanten: die Serie bricht, die Diamanten bleiben.
   const next = Object.assign({}, state, { streak: 0 });
   return { state: next, saved: false, broken: true };
 }
@@ -823,6 +912,12 @@ function htmlSicher(text) {
   return String(text ?? '').replace(/[&<>"'`]/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[c]);
 }
+// Zahl aus Serverdaten für HTML: nur endliche Zahlen, sonst 0 (16.12.2026).
+function zahl(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
 // Hinweis bei 429 (zu viele falsche PINs, 16.12.2026); retryAfter in Sekunden.
 function sperrHinweis(retryAfter) {
   const m = Math.ceil(Number(retryAfter) / 60);
@@ -1037,6 +1132,8 @@ function marathonSicherung(game, jetzt) {
   s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
   // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
   s.q = game.answered ? null : (game.q || null);
+  // Schon geübte Zeit der offenen Aufgabe (Sterne für Übungszeit): zählt nach dem Fortsetzen weiter.
+  s.frageMs = s.q && typeof game.frageMs === 'number' && isFinite(game.frageMs) && game.frageMs > 0 ? game.frageMs : 0;
   return s;
 }
 
@@ -1071,6 +1168,7 @@ function marathonWiederherstellen(s) {
   const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {}, bereich, pakete,
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
                  rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
+                 frageMs: q && typeof s.frageMs === 'number' && isFinite(s.frageMs) && s.frageMs > 0 ? s.frageMs : 0,
                  // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
                  // (sonst könnte „Perfekter Marathon“ zu Unrecht kommen).
                  ersterFehlerNach: fehler != null ? fehler : (s.wrong > 0 ? 0 : null) };
@@ -1172,6 +1270,9 @@ var SICHER_AB = 6;
 function reiheFortschritt(questionStats, settings, reihe) {
   const gesamt = getMaxFactor(settings, reihe);
   let sicher = 0, geuebt = false;
+  // Auch eine beantwortete ×0-Aufgabe (#48) macht die Reihe „geübt“; für „sicher“ zählt sie nicht.
+  const nullStat = questionStats && questionStats[reihe] && questionStats[reihe][0];
+  if (nullStat && (nullStat.correct || 0) + (nullStat.wrong || 0) > 0) geuebt = true;
   for (let f = 1; f <= gesamt; f++) {
     const qs = questionStats && questionStats[reihe] && questionStats[reihe][f];
     if (!qs) continue;
@@ -1190,7 +1291,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
@@ -1198,10 +1299,10 @@ if (typeof module !== 'undefined') {
                      formatChallengeAge, formatOutgoingChallengeRow,
                      resetActiveChallengeState, shouldSubmitOutgoingChallenge,
                      formatChallengeResultLabels,
-                     STATE_VERSION, STAR_COSTS, LEVELS,
+                     STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
                      STATE_MIGRATIONS, migrateState, getLevelInfo,
-                     computeAnswerXP, nextStarCost, XP_MODE_MULTIPLIERS,
+                     computeAnswerXP, uebungZaehlen, sternVerdienen, sternFortschrittText, XP_MODE_MULTIPLIERS,
                      nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,
@@ -1213,5 +1314,5 @@ if (typeof module !== 'undefined') {
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
 }

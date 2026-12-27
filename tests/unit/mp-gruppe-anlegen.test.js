@@ -37,6 +37,9 @@ test('Geheimwert fehlt auf dem Server: 403, keine Gruppe', async () => {
 
 test('falsche Master-PIN verrät nicht, ob der Code schon vergeben ist', async () => {
   await anlegen('hash-der-master-pin', 'BELE-0001');
-  const r = await anlegen('falsch', 'BELE-0001');
-  expect(r.status).toBe(403);
+  const belegt = await anlegen('falsch', 'BELE-0001');
+  const frei = await anlegen('falsch', 'FREI-0001');
+  expect(belegt.status).toBe(403);
+  // gleiche Antwort wie bei einem freien Code: Status und Text verraten nichts
+  expect(belegt).toEqual(frei);
 });

@@ -1,4 +1,4 @@
-const { computeAnswerXP, nextStarCost, STAR_COSTS, XP_MODE_MULTIPLIERS } =
+const { computeAnswerXP, XP_MODE_MULTIPLIERS } =
   require('../../1x1-trainer/logic.js');
 
 describe('computeAnswerXP', () => {
@@ -61,32 +61,5 @@ describe('computeAnswerXP', () => {
         expect(computeAnswerXP(c, 'turnier')).toBeGreaterThan(computeAnswerXP(c, 'blitz'));
       });
     });
-  });
-});
-
-describe('nextStarCost', () => {
-  test('Star 0 → STAR_COSTS[0] (2400)', () => {
-    expect(nextStarCost(0)).toBe(STAR_COSTS[0]);
-    expect(STAR_COSTS[0]).toBe(2400);
-  });
-  test('Star 1 → STAR_COSTS[1] (4200)', () => {
-    expect(nextStarCost(1)).toBe(STAR_COSTS[1]);
-    expect(STAR_COSTS[1]).toBe(4200);
-  });
-  test('Star 2 → STAR_COSTS[2] (6000)', () => {
-    expect(nextStarCost(2)).toBe(STAR_COSTS[2]);
-    expect(STAR_COSTS[2]).toBe(6000);
-  });
-  test('Star 3 → STAR_COSTS[3] (8400)', () => {
-    expect(nextStarCost(3)).toBe(STAR_COSTS[3]);
-    expect(STAR_COSTS[3]).toBe(8400);
-  });
-  test('Star 4+ (Cap) → letzter Eintrag', () => {
-    expect(nextStarCost(4)).toBe(8400);
-    expect(nextStarCost(100)).toBe(8400);
-  });
-  test('Cumulative für 4 Stars: 21000 XP gesamt', () => {
-    const total = STAR_COSTS.reduce((s, c) => s + c, 0);
-    expect(total).toBe(21000);
   });
 });

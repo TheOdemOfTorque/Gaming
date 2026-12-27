@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins, profilFuer } = require('./helfer/start');
+const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/1x1-trainer/');
@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
   // If name screen appears, fill it in
   const nameInput = page.locator('#name-input');
-  if (await nameInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+  if (await nameInput.isVisible()) {
     await nameInput.fill('Test');
     await page.click('button:has-text("Los geht")');
     await klasseWaehlen(page);

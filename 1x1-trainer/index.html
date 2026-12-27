@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rechenheld">
   <meta name="theme-color" content="#0d0d2b">
+  <meta name="darkreader-lock"> <!-- Firefox auf iPhone und iPad soll die Seite nicht selbst abdunkeln -->
   <script>
     // Thema schon vor dem ersten Zeichnen setzen, damit tagsüber nicht kurz die Nacht aufblitzt.
     // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
@@ -33,7 +34,7 @@
       --grund: #2b2b7c; --text: #ffffff; --text2: #dcdcfa; --text3: #c9c9ee;
       --karte: #4242a0; --karte2: #3a3a94; --schatten: #1f1f61; --dialog: #2b2b7c; --dialog-hinten: rgba(15,15,50,0.75);
       --linie: rgba(255,255,255,0.14); --linie-stark: rgba(255,255,255,0.3); --flaeche: rgba(255,255,255,0.1); --spur: rgba(255,255,255,0.22);
-      --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #6C63FF; --haupt-schatten: #17174f; --haupt-text: #ffffff;
+      --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #5f56f2; --haupt-schatten: #17174f; --haupt-text: #ffffff;
       --plus: #5ee8b0; --plus-grund: #1f5f86; --plus-text: #5ee8b0;
       --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
@@ -55,10 +56,10 @@
       --wahl: #3d3d8a;
     }
     html[data-thema="tag"], html[data-thema="dino"] {
-      --grund: #d6edff; --text: #2b2b5e; --text2: #4f4f78; --text3: #6a6a90;
+      --grund: #d6edff; --text: #2b2b5e; --text2: #4f4f78; --text3: #5c5c84;
       --karte: #ffffff; --karte2: #f1f7ff; --schatten: #b0d0ec; --dialog: #eef6ff; --dialog-hinten: rgba(43,43,94,0.45);
       --linie: rgba(43,43,94,0.18); --linie-stark: rgba(43,43,94,0.3); --flaeche: rgba(43,43,94,0.06); --spur: rgba(43,43,94,0.18);
-      --wahl: #ece8ff; --wahl-rand: #5443cc; --haupt: #6C63FF; --haupt-schatten: #4536b8; --haupt-text: #ffffff;
+      --wahl: #ece8ff; --wahl-rand: #5443cc; --haupt: #5f56f2; --haupt-schatten: #4536b8; --haupt-text: #ffffff;
       --plus: #1fae78; --plus-grund: #d5f5e6; --plus-text: #0b7350;
       --minus: #ee7a92; --minus-grund: #ffdfe7; --minus-text: #b92a4b;
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
@@ -68,14 +69,14 @@
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #855300; --spiele-grund: #fff4d6;
-      --gut: #1fae78; --gut-grund: #d5f5e6; --gut-text: #0b7350; --gut-voll-text: #ffffff;
+      --gut: #13925f; --gut-grund: #d5f5e6; --gut-text: #0b7350; --gut-voll-text: #ffffff;
       --schlecht: #ee7a92; --schlecht-grund: #ffdfe7; --schlecht-text: #b92a4b;
       --gold: #855300; --gold-grund: #fff4d6;
       --abzeichen: #c4b5fd; --abzeichen-text: #14143a; --xp: #8b7cff;
       color-scheme: light;
     }
     html[data-thema="dino"] {
-      --grund: #e4f5cf; --text: #23402f; --text2: #42604a; --text3: #5c7462;
+      --grund: #e4f5cf; --text: #23402f; --text2: #42604a; --text3: #4a6150;
       --karte2: #f3faea; --schatten: #b4d196; --dialog: #f2fae6;
       --linie: rgba(35,64,47,0.18); --linie-stark: rgba(35,64,47,0.3); --flaeche: rgba(35,64,47,0.06); --spur: rgba(35,64,47,0.18);
       --spiele-text: #7a4d00; --gold: #7a4d00;
@@ -132,7 +133,7 @@
       color: var(--text);
     }
     .btn:active { transform: scale(0.95); }
-    .btn-primary { background: #6C63FF; color: var(--text); box-shadow: none; }
+    .btn-primary { background: #5f56f2; color: var(--text); box-shadow: none; }
     .btn-secondary { background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); }
     .btn-training { background: linear-gradient(135deg, #10B981, #059669); color: var(--text); box-shadow: 0 4px 20px rgba(16,185,129,0.4); }
 
@@ -175,7 +176,7 @@
     .blitz-uhr-einheit { font-size: 0.85rem; font-weight: 700; color: var(--text2); }
     .game-timer.zeit-gruen { color: var(--gut-text); }
     .game-timer.zeit-gelb  { color: var(--gold); }
-    .game-timer.zeit-rot   { color: var(--schlecht-text); font-size: 3.1rem; animation: pulse 0.5s infinite alternate; }
+    .game-timer.zeit-rot   { color: var(--schlecht-text); font-size: 3.1rem; animation: zeit-puls 0.5s infinite alternate; } /* Größe statt Blässe: bleibt lesbar */
     @media (prefers-reduced-motion: reduce) { .game-timer.zeit-rot { animation: none; } }
     /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
     /* In der Aufgabenkarte oben rechts: bleibt mit der Aufgabe sichtbar, auch bei offener Tastatur. */
@@ -193,6 +194,7 @@
     .pause-text { font-size: 0.95rem; color: var(--text2); margin-bottom: 18px; }
     .pause-text:empty { display: none; }
     @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+    @keyframes zeit-puls { from { transform: scale(1); } to { transform: scale(1.12); } }
     .lives-row { display: flex; gap: 4px; }
     .life { font-size: 1.4rem; transition: transform 0.3s, opacity 0.3s; }
     .life.lost { opacity: 0; transform: scale(0); }
@@ -517,11 +519,14 @@
       background: linear-gradient(135deg, rgba(108,99,255,0.18), rgba(157,151,255,0.08));
       border: 1px solid rgba(108,99,255,0.4);
     }
+    /* Gesperrt erkennt man am gestrichelten Rand und am grauen Bild; die Schrift bleibt voll lesbar
+       (Lesbarkeit, Marco 18.12.2026: Untertitel lagen mit Deckkraft 0,55 bei 2,7:1). */
     .game-card.locked {
       background: var(--flaeche);
-      border: 1px solid var(--linie);
-      opacity: 0.55;
+      border: 2px dashed var(--linie-stark, var(--linie));
+      box-shadow: none;
     }
+    .game-card.locked .game-card-icon { opacity: 0.45; filter: grayscale(1); }
     .game-card-icon { font-size: 1.4rem; }
     .game-card-title { font-size: 0.8rem; font-weight: 800; hyphens: auto; } /* 320px: "Knobelwerkstatt" lief sonst aus der Karte */
     .game-card-sub { font-size: 0.75rem; color: var(--text2); line-height: 1.3; overflow-wrap: anywhere; } /* Firefox: Sternreihe ist breiter als die Karte bei 320px */
@@ -772,7 +777,8 @@
     .vorlese-hinweis[hidden] { display: none; }
     .klasse-ferien-hinweis { font-size: 0.85rem; color: var(--text); margin: -4px 0 8px; }
     .klasse-ferien-hinweis[hidden] { display: none; }
-    .settings-hinweis { font-size: 0.85rem; color: var(--text2); margin-top: 8px; }
+    .settings-hinweis { font-size: 0.85rem; color: var(--text2); margin-top: 8px; width: fit-content; max-width: 100%; background: var(--grund); padding: 6px 12px; border-radius: 12px; }
+    #diamond-shop-hint:empty { display: none; }
     .vorlesen-btn { display: inline-flex; align-items: center; gap: 8px; }
     .ico { display: block; flex: none; }
     .schuljahr-zahlen { display: flex; align-items: center; gap: 16px; font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-weight: 900; }
@@ -829,7 +835,8 @@
     .zeile-name { font-size: 1.05rem; font-weight: 900; }
     .zeile-pfeil { font-size: 1.4rem; color: var(--text2); }
     /* Einstellungen: Abschnittstitel ruhig, Auswahl als einzelne Knöpfe */
-    .settings-section-title { font-size: 0.95rem; font-weight: 800; text-transform: none; letter-spacing: 0; color: var(--text2); margin-bottom: 8px; }
+    .settings-section-title { font-size: 0.95rem; font-weight: 800; text-transform: none; letter-spacing: 0; color: var(--text2); margin-bottom: 8px;
+      display: inline-block; background: var(--grund); padding: 3px 12px; border-radius: 999px; margin-left: -4px; } /* Feld: Motiv liegt nicht hinter der Schrift */
     .seg-control { gap: 8px; border: 0; border-radius: 0; overflow: visible; }
     .screen .seg-btn, .modal-overlay .seg-btn { min-height: 44px; border-radius: 14px; border: 2px solid var(--linie); background-color: var(--karte);
       box-shadow: 0 4px 0 var(--schatten); color: var(--text); font-size: 0.9rem; font-weight: 900; padding: 8px 4px; }
@@ -838,10 +845,11 @@
     .klasse-btn { box-shadow: 0 4px 0 var(--schatten); }
     .klasse-btn.selected, .klasse-btn.aktiv, .klasse-btn[aria-pressed="true"] { border: 3px solid var(--wahl-rand); background: var(--wahl); }
     /* Rangliste: ein Reiter je Bereich, waagrecht scrollbar */
-    .rangliste-reiter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; touch-action: pan-x; }
+    .rangliste-reiter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; touch-action: pan-x; max-width: 100%; align-self: stretch; min-width: 0; } /* bleibt im Bild und scrollt selbst (7 Reiter ab Klasse 5) */
     .rangliste-reiter-btn { flex: none; padding: 8px 14px; border-radius: 999px; border: 3px solid transparent; background: var(--karte); color: var(--text); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
     .rangliste-reiter-btn[aria-pressed="true"] { border-color: var(--wahl-rand); background: var(--wahl); }
     .rangliste-umfang { font-size: 0.72rem; font-weight: 600; color: var(--text2); white-space: nowrap; }
+    .rangliste-eigene .rangliste-umfang { color: var(--text); } /* auf --wahl reicht --text2 nachts nicht */
     .screen .settings-row { border-radius: 18px; padding: 14px 16px; }
     /* Ergebnis: große Zahl, Name, XP; Kennzahlen als drei Karten */
     .results-subtitle { align-self: flex-start; font-size: 0.95rem; font-weight: 800; color: var(--einmaleins-text); margin: 0; }
@@ -1052,6 +1060,7 @@
     <div class="sternzeit-rechts"><div class="sternzeit-label">Sterne</div><div class="sternzeit-wert weiss" id="spiele-sterne"></div></div>
   </div>
   <div class="sternzeit-hinweis">Stern-Zeit verdienst du beim Rechnen. Sie läuft nur, solange du spielst.</div>
+  <div class="sternzeit-hinweis" id="spiele-stern-fortschritt"></div>
   <div id="spiele-karten"></div>
 </div>
 
@@ -1218,7 +1227,7 @@
       <button class="seg-btn" data-wahl="nacht" onclick="setzeHintergrund('nacht')">Nacht</button>
       <button class="seg-btn" data-wahl="dino" onclick="setzeHintergrund('dino')">Dino</button>
     </div>
-    <div class="settings-hinweis" id="hintergrund-hinweis">Auto: 7 bis 19 Uhr Himmel, danach Sterne</div>
+    <div class="settings-hinweis" id="hintergrund-hinweis">Auto: 7 bis 19 Uhr Himmel, danach Nacht</div>
   </div>
 
   <div class="settings-section">
@@ -1286,7 +1295,7 @@
 
   <div class="settings-section">
     <div class="settings-section-title">Diamanten</div>
-    <div style="font-size:0.82rem;color:var(--text2);margin-bottom:10px">
+    <div class="settings-hinweis" style="margin-top:0;margin-bottom:10px">
       💎 Diamanten schützen deine Tage-Serie, wenn du mal einen Tag verpasst.
     </div>
     <div style="padding:12px;background:var(--karte);border-radius:10px;margin-bottom:10px">
@@ -1300,7 +1309,7 @@
       </div>
     </div>
     <button class="btn btn-primary" id="diamond-buy-btn" onclick="buyDiamondFromShop()">💎 Diamant kaufen</button>
-    <div id="diamond-shop-hint" style="font-size:0.72rem;color:var(--text2);margin-top:6px;text-align:center"></div>
+    <div id="diamond-shop-hint" class="settings-hinweis" style="font-size:0.72rem;margin:6px auto 0;text-align:center"></div>
   </div>
 
   <div class="settings-section">
@@ -1784,7 +1793,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.16'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.17'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -1792,6 +1801,13 @@ const APP_VERSION = '2.16'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.17', date: '2026-12-19', entries: [
+    '⭐ Sterne gibt es fürs Üben: 30 Minuten, ein Stern. Deine Stufe bleibt.',
+    '0️⃣ Die 0 übt jetzt in jeder Einmaleins-Reihe mit',
+    '💎 Ein Diamant rettet einen verpassten Tag',
+    '👀 Alles besser lesbar, bei Tag und bei Nacht',
+    '🐛 Kleine Fehler behoben',
+  ]},
   { version: '2.16', date: '2026-12-16', entries: [
     '🆕 Klasse 5 und 6: Quadratzahlen, Dezimalzahlen, Brüche und Dezimalbrüche',
     '🆕 Kommazahlen eintippen mit Komma-Taste',
@@ -2120,6 +2136,9 @@ const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
 async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
   showScreen('mp-leaderboard');
   if (bereich) _ranglisteBereich = bereich;
+  // Ohne gewählten Bereich (Knopf „Rangliste anzeigen“): einen Bereich der eigenen Klasse zeigen.
+  // Klasse 1 hat kein Einmaleins und startet deshalb bei Plus.
+  else if (!ranglisteBereiche().includes(_ranglisteBereich)) _ranglisteBereich = ranglisteBereiche()[0] || 'einmaleins';
   document.getElementById('mp-leaderboard-title').textContent = '⚡ Rangliste dieser Woche';
   zeigeRanglisteReiter();
   // Herausforderungen gibt es nur im Einmaleins-Blitz.
@@ -2155,11 +2174,11 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
       const rowStyle = isMe
         ? 'font-weight:700;background:var(--wahl);border-radius:8px'
         : '';
-      return `<tr style="${rowStyle}">
+      return `<tr${isMe ? ' class="rangliste-eigene"' : ''} style="${rowStyle}">
         <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
         <td style="padding:8px">${namensAnzeige(e.nickname)}${umfang}${offBadge}</td>
-        <td style="text-align:right;padding:8px">${e.correct_count}</td>
-        <td style="text-align:right;padding:8px">${e.score}</td>
+        <td style="text-align:right;padding:8px">${zahl(e.correct_count)}</td>
+        <td style="text-align:right;padding:8px">${zahl(e.score)}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Noch keine Einträge diese Woche</td></tr>';
 
@@ -2372,10 +2391,10 @@ function mpShowChallengeResult(result) {
   const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
   tbody.innerHTML = `
     <tr style="font-weight:700;background:var(--wahl)">
-      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${result.myCorrect}</td><td style="text-align:right;padding:8px">${result.myScore}</td>
+      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.myCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.myScore)}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${result.theirCorrect}</td><td style="text-align:right;padding:8px">${result.theirScore}</td>
+      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.theirCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.theirScore)}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
@@ -2444,7 +2463,7 @@ function setzeHintergrund(wahl) {
 function renderHintergrundWahl() {
   const wahl = hintergrundWahl();
   document.querySelectorAll('#hintergrund-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wahl === wahl));
-  const hinweis = { auto: 'Auto: 7 bis 19 Uhr Himmel, danach Sterne', sterne: 'Sterne: der dunkle Sternenhimmel' }[wahl] || '';
+  const hinweis = { auto: 'Auto: 7 bis 19 Uhr Himmel, danach Nacht', sterne: 'Sterne: der dunkle Sternenhimmel' }[wahl] || '';
   const el = document.getElementById('hintergrund-hinweis');
   el.textContent = hinweis; el.hidden = !hinweis;
 }
@@ -3173,7 +3192,7 @@ function vorleseHinweis(knopf, text) {
   h.textContent = text || '';
   h.hidden = !text;
 }
-let _vorleseNr = 0, _vorleseTypVorher;
+let _vorleseNr = 0, _vorleseTypVorher, _vorleseKnopf = null;
 function vorlesen(text, knopf) {
   vorleseHinweis(knopf, '');
   const ss = window.speechSynthesis;
@@ -3181,6 +3200,10 @@ function vorlesen(text, knopf) {
     vorleseHinweis(knopf, 'Vorlesen geht auf diesem Gerät leider nicht.');
     return;
   }
+  // Eine neue Ansage löst die laufende ab: leuchtet noch ein anderer Knopf, geht er aus
+  // (die abgebrochene Ansage fasst ihren Knopf danach nicht mehr an).
+  if (_vorleseKnopf && _vorleseKnopf !== knopf) _vorleseKnopf.classList.remove('spricht');
+  _vorleseKnopf = knopf || null;
   if (knopf) knopf.classList.add('spricht');
   // Safari: 'playback' spielt auch bei Lautlos-Schalter (Standard ist stumm). Nur während des Vorlesens,
   // danach zurück, damit die Klick-Töne lautlos bleiben (Marco, 10.12.2026).
@@ -3194,11 +3217,15 @@ function vorlesen(text, knopf) {
     if (erledigt) return;
     erledigt = true;
     clearTimeout(warte);
-    if (nr === _vorleseNr && _vorleseTypVorher !== undefined) {
+    // Eine abgebrochene ältere Ansage (cancel meldet in Chrome und Firefox „interrupted“) lässt
+    // Knopf, Hinweis und Audio-Sitzung der neuen Ansage in Ruhe.
+    if (nr !== _vorleseNr) return;
+    if (_vorleseTypVorher !== undefined) {
       try { if (sitzung && sitzung.type !== _vorleseTypVorher) sitzung.type = _vorleseTypVorher; } catch (e) {}
       _vorleseTypVorher = undefined;
     }
     if (knopf) knopf.classList.remove('spricht');
+    _vorleseKnopf = null;
     if (hinweis) vorleseHinweis(knopf, hinweis);
   };
   const warte = setTimeout(() => { if (!gestartet) fertig(VORLESE_HINWEIS_STUMM); }, 2500);
@@ -3552,6 +3579,7 @@ function sperrSatz(zugang) {
 function renderSpieleSeite() {
   document.getElementById('spiele-sternzeit').textContent = sternZeitText();
   document.getElementById('spiele-sterne').textContent = String(state.stars || 0);
+  document.getElementById('spiele-stern-fortschritt').textContent = sternFortschrittText(state);
   const karte = (id, titel, text, onClick) => {
     const z = getGameAccess(state, id);
     return `<div class="game-card spiel-karte ${z.spielbar ? 'ready' : 'locked'}" data-game="${id}">
@@ -3630,7 +3658,9 @@ function updateHomeUI() {
       saveState();
       document.getElementById('home-serie').textContent = serieText();
       if (result.saved) {
-        showToast(`💎 Dein Diamant hat deine ${state.streak}-Tage-Serie gerettet!`);
+        showToast(result.eingesetzt > 1
+          ? `💎 ${result.eingesetzt} Diamanten haben deine ${state.streak}-Tage-Serie gerettet!`
+          : `💎 Dein Diamant hat deine ${state.streak}-Tage-Serie gerettet!`);
       }
     }
   }
@@ -4137,7 +4167,7 @@ function makeQuestion() {
     const blitzCfg = blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig);
     ({ a, b } = zieheOhneWiederholung(() => {
       const r = pickBlitzReihe(blitzCfg, getMaxReihe(state.settings)) ?? rnd(1, getMaxReihe(state.settings));
-      return { a: r, b: rnd(1, getMaxFactor(state.settings, r)) };
+      return { a: r, b: blitzZahl(getMaxFactor(state.settings, r)) };
     }, game.q));
   } else { // turnier (Marathon-Modus): unbegrenzte Fragen, sublineare Schwierigkeitskurve
     const max = marathonDifficulty(game.qCount, getMaxReihe(state.settings));
@@ -4145,31 +4175,12 @@ function makeQuestion() {
     const kandidaten = klasseBeschraenktReihen() ? erlaubteReihen().filter(r => r >= 2 && r <= Math.max(2, max)) : null;
     ({ a, b } = zieheOhneWiederholung(() => {
       const r = kandidaten && kandidaten.length ? kandidaten[Math.floor(_rng() * kandidaten.length)] : rnd(2, max);
-      return { a: r, b: rnd(2, Math.max(getMaxFactor(state.settings, r), max)) };
+      return { a: r, b: marathonZahl(Math.max(getMaxFactor(state.settings, r), max)) };
     }, game.q));
   }
 
   const rechenart = resolveRechenart(getActiveRechenartCfg());
-  let ans, display, pool;
-
-  if (rechenart === 'div') {
-    ans = b;
-    display = `${a * b} ÷ ${a} = ?`;
-    pool = new Set();
-    [-2, -1, 1, 2, 3, 4].forEach(d => { if (b + d > 0) pool.add(b + d); });
-    [1, 2, 3].forEach(d => { pool.add(b + d); if (b - d > 0) pool.add(b - d); });
-  } else {
-    ans = a * b;
-    display = `${a} × ${b} = ?`;
-    pool = new Set();
-    [[a+1,b],[a-1,b],[a,b+1],[a,b-1],[a+1,b+1],[a-1,b-1],
-     [a+2,b],[a,b+2]].forEach(([x,y])=>{ if(x>0&&y>0) pool.add(x*y); });
-    [1,2,3,5,b,a].forEach(d=>{ if(ans+d>0) pool.add(ans+d); if(ans-d>0) pool.add(ans-d); });
-  }
-  pool.delete(ans);
-  const wrongs = shuffle([...pool]).slice(0, 3);
-  while (wrongs.length < 3) wrongs.push(ans + wrongs.length + 1);
-  return { a, b, rechenart, ans, display, choices: shuffle([ans, ...wrongs]) };
+  return { a, b, rechenart, ...baueEinmaleinsFrage(a, b, rechenart) };
 }
 
 // ── START GAME ─────────────────────────────────────────
@@ -4481,6 +4492,7 @@ function zeigeRestzeit() {
 function pauseMarathon() {
   if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
   game.pausiert = true;
+  uebungsUhrAnhalten();
   tastaturSchliessen();
   document.getElementById('pause-text').textContent = '';
   document.getElementById('screen-game').classList.add('pausiert');
@@ -4494,6 +4506,7 @@ function weiterMarathon() {
   document.getElementById('screen-game').classList.remove('pausiert');
   if (!game.active) return;
   if (game.frageWartet) { game.frageWartet = false; nextQuestion(); return; }
+  uebungsUhrWeiter();
   // Im Klick-Handler fokussieren: iOS öffnet die Tastatur nur innerhalb der Tipp-Geste. Auch in
   // der Rückmeldephase, sonst käme der Fokus erst aus dem Timer und die Tastatur bliebe zu.
   if (game.inputType === 'type') document.getElementById('type-answer-input').focus();
@@ -4507,6 +4520,7 @@ function nextQuestion() {
 
   game.answered = false;
   game.q = makeQuestion();
+  uebungsUhrNeu(); // nur bei neuer Aufgabe; ein fortgesetzter Marathon bringt frageMs aus der Sicherung mit
   zeigeFrage(game.q);
   if (game.mode === 'turnier') sichereMarathon();
 }
@@ -4580,6 +4594,8 @@ function planeUeberspringen(q) {
     if (!game.active || game.answered || game.pausiert || game.q !== q) return;
     game.answered = true;
     game.uebersprungen = (game.uebersprungen || 0) + 1;
+    // Nur aktive Zeit zählt (Review W1): eine automatisch übersprungene Aufgabe zählt 0 s.
+    game.frageMs = 0; game.frageSeit = null;
     if (game.inputType === 'type') {
       const inp = document.getElementById('type-answer-input');
       game.typedValue = inp.value;
@@ -4664,7 +4680,38 @@ function tastaturSchliessen() {
   document.getElementById('tastatur-halter').blur();
 }
 
+// ── ÜBUNGSZEIT FÜR STERNE (Marco, 18.12.2026) ─────────
+// Je Aufgabe läuft eine Uhr von der Anzeige bis zur Antwort oder zum Rundenende. Marathon-Pausen
+// halten sie an, „Später“ und Neuladen nehmen die Zeit der offenen Aufgabe in der Sicherung mit.
+// Nur aktive Zeit zählt: automatisch übersprungene Aufgaben zählen 0 s, die offene Aufgabe am
+// Rundenende nur, wenn die Runde mindestens eine Antwort hatte (rundeHatAntworten, wie bei #50). Die Sekunden gehen über uebungZaehlen (logic.js, höchstens 30 s je
+// Aufgabe) in state.uebungSek; den Stern gibt es am Rundenende (earnStars).
+function uebungsUhrNeu() {
+  game.frageMs = 0;
+  game.frageSeit = game.pausiert ? null : performance.now();
+}
+function uebungsUhrAnhalten() {
+  if (game.frageSeit == null) return;
+  game.frageMs = (game.frageMs || 0) + (performance.now() - game.frageSeit);
+  game.frageSeit = null;
+}
+function uebungsUhrWeiter() {
+  if (game.active && game.q && !game.answered && game.frageSeit == null) game.frageSeit = performance.now();
+}
+// Zeit der aktuellen Aufgabe verbuchen (einmal je Aufgabe: danach steht die Uhr bei 0 und still).
+function offeneAufgabeVerbuchen() {
+  if (!game.answered && game.q && rundeHatAntworten(game)) aufgabeZeitVerbuchen();
+}
+function aufgabeZeitVerbuchen() {
+  uebungsUhrAnhalten();
+  if (game.frageMs > 0) Object.assign(state, uebungZaehlen(state, game.frageMs / 1000));
+  game.frageMs = 0;
+  // Ein Marathon kann über Tage gehen: die Zeit gleich sichern, nicht erst am Ende.
+  if (game.mode === 'turnier') saveState();
+}
+
 function processAnswer(ok, xpX, xpY) {
+  aufgabeZeitVerbuchen();
   if (ok) {
     playCorrect();
     game.correct++; game.combo++;
@@ -4764,10 +4811,14 @@ function quitGame() {
     const xp = xpBeimBeenden(game.xpEarned);
     if (xp > 0) {
       state.xp += xp;
-      // Zuerst der XP-Hinweis: ein Stern-Hinweis aus earnStars liegt dann obenauf.
       showToast(`+${xp} XP fürs Durchhalten 🌟`);
-      earnStars();
     }
+  }
+  if (game.active) {
+    // Geübte Zeit zählt auch bei „Runde beenden“, die offene Aufgabe mit. Der Stern-Hinweis kommt
+    // nach dem XP-Hinweis und liegt dann obenauf.
+    offeneAufgabeVerbuchen();
+    earnStars();
   }
   if (game.mode === 'turnier') loescheMarathon();
   game.active = false;
@@ -4786,13 +4837,10 @@ function quitGame() {
 
 // ── STAR EARNING ───────────────────────────────────────
 function earnStars() {
-  const cost = nextStarCost(state.stars);
-  if (state.xp >= cost) {
-    state.stars++;
-    state.xp -= cost;
-    showToast('⭐ Neuer Stern! Du hast 10 Minuten Spielzeit verdient!');
-  }
-  // Max 1 star per game session — do not loop
+  // Sterne für Übungszeit, sie kosten keine XP (sternVerdienen in logic.js); höchstens einer je Runde.
+  const { state: next, neu } = sternVerdienen(state);
+  Object.assign(state, next);
+  if (neu) showToast('⭐ Neuer Stern! Du hast 10 Minuten Spielzeit verdient!');
 }
 
 // ── END GAME ───────────────────────────────────────────
@@ -4800,6 +4848,8 @@ function endGame(reason) {
   resetRNG();
   _challengeConfig = null;
   if (!game.active) return;
+  // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
+  offeneAufgabeVerbuchen();
   game.active = false;
   if (game.mode === 'turnier') loescheMarathon();
   tastaturSchliessen();
@@ -5323,6 +5373,9 @@ function tickMusic(dt) {
 // ── Input ─────────────────────────────────────────────────────
 const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
+  // Nur im Spiel, und dort nicht, während jemand seinen Namen eintippt. Ein ausgeblendetes Feld behält in Firefox den Fokus.
+  if (!document.getElementById('space-invader').classList.contains('active')) return;
+  if (e.target.matches('input') && e.target.getClientRects().length) return;
   K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();

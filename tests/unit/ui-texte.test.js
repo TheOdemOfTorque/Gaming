@@ -64,11 +64,11 @@ const DA = [
   'Stufe 5 erreicht',
 ];
 
-describe('Texte im Trainer', () => {
-  test.each(WEG)('nicht mehr da: %s', (text) => {
+describe('Texte im Trainer-Quelltext (index.html)', () => {
+  test.each(WEG)('Quelltext enthält nicht mehr: %s', (text) => {
     expect(html.includes(text)).toBe(false);
   });
-  test.each(DA)('da: %s', (text) => {
+  test.each(DA)('Quelltext enthält: %s', (text) => {
     expect(html.includes(text)).toBe(true);
   });
 });

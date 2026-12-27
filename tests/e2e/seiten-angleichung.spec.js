@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { profilFuer } = require('./helfer/start');
+const { profilDerSeite, heuteDerSeite } = require('./helfer/start');
 
 // Angleichung der übrigen Seiten an die Claude-Design-Entwürfe (Marco, 08.12.2026):
 // Kopf mit Zurück und Titel in einer Zeile, neutrale Modus-Karten mit Strich-Symbolen,
@@ -7,12 +7,12 @@ const { profilFuer } = require('./helfer/start');
 
 async function stand(page, over = {}) {
   await page.goto('/1x1-trainer/');
-  await page.evaluate(({ over, profil }) => {
+  await page.evaluate(({ over, profil, heute }) => {
     const s = migrateState(defaultState());
-    Object.assign(s, { name: 'Henry', changelogSeenVersion: '9.9', lastPlayDate: new Date().toDateString(), profil }, over);
+    Object.assign(s, { name: 'Henry', changelogSeenVersion: '9.9', lastPlayDate: heute, profil }, over);
     s.settings.hintergrund = 'nacht';
     localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-  }, { over, profil: profilFuer(3) });
+  }, { over, profil: await profilDerSeite(page, 3), heute: (await heuteDerSeite(page)).toDateString() });
   await page.reload();
   await expect(page.locator('#screen-home')).toBeVisible();
 }
@@ -95,14 +95,30 @@ test.describe('Einstellungen', () => {
 });
 
 test.describe('Ergebnis', () => {
-  test('zeigt groß „8 von 10“ und die XP', async ({ page }) => {
+  test('nach einer echten Plus-Trainingsrunde (8 richtig, 2 falsch): groß „8 von 10“ und die XP', async ({ page }) => {
     await stand(page);
-    await page.evaluate(() => {
-      showScreen('results');
-      zeigeErgebnisKopf({ richtig: 8, gesamt: 10, xp: 46 });
-    });
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+    const xpVorher = await page.evaluate(() => state.xp);
+    await page.locator('#kachel-plus').click();
+    const erkl = page.locator('#erklaer-modal');
+    if (await erkl.isVisible({ timeout: 1500 }).catch(() => false)) await page.locator('#erklaer-ueberspringen').click();
+    await page.locator('#screen-pm .mode-card.pm-training').click();
+    await page.locator('#pm-start').click();
+    // Antworten 3 und 7 falsch, die übrigen richtig
+    for (let i = 0; i < 10; i++) {
+      // Nach einer falschen Antwort steht die Lösung im Training 4 s (rueckmeldeZeit), dazu die Reaktionszeit
+      // des Rechners: 5 s (Standard) sind dafür zu knapp.
+      await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered)), { timeout: 10000 }).toBe(true);
+      const richtig = i !== 2 && i !== 6;
+      const idx = await page.evaluate((r) => (r ? game.q.choices.indexOf(game.q.ans) : game.q.choices.findIndex((c) => c !== game.q.ans)), richtig);
+      await page.locator('#choice-' + idx).click();
+    }
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#results-zahl')).toHaveText('8 von 10');
-    await expect(page.locator('#xp-gained')).toHaveText('+46 XP');
+    expect(await page.locator('#results-zahl').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(48);
+    const xpNachher = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).xp);
+    expect(xpNachher).toBeGreaterThan(xpVorher);
+    await expect(page.locator('#xp-gained')).toHaveText(`+${xpNachher - xpVorher} XP`);
   });
 });
 

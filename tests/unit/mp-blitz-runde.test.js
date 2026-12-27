@@ -22,13 +22,23 @@ describe('buildBlitzRundePayload', () => {
 });
 
 describe('zufallsSeed', () => {
-  test('ganze Zahl größer 0, aus der Zufallsquelle', () => {
+  test('ganze Zahl von 1 bis 2147483646, aus der Zufallsquelle', () => {
     expect(zufallsSeed(() => 0)).toBe(1);
-    expect(zufallsSeed(() => 0.5)).toBeGreaterThan(1);
-    expect(Number.isInteger(zufallsSeed())).toBe(true);
+    expect(zufallsSeed(() => 0.5)).toBe(1073741824);
+    expect(zufallsSeed(() => 0.9999999999)).toBe(2147483646);
   });
-  test('zwei Aufrufe ergeben fast immer verschiedene Seeds', () => {
-    expect(zufallsSeed()).not.toBe(zufallsSeed());
+  test('verschiedene Zufallswerte ergeben verschiedene Seeds', () => {
+    expect(zufallsSeed(() => 0.25)).toBe(536870912);
+    expect(zufallsSeed(() => 0.75)).toBe(1610612735);
+  });
+  test('ohne Argument: Math.random als Zufallsquelle', () => {
+    const spion = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      expect(zufallsSeed()).toBe(1073741824);
+      expect(spion).toHaveBeenCalledTimes(1);
+    } finally {
+      spion.mockRestore();
+    }
   });
 });
 

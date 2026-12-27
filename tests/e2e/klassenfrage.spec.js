@@ -1,5 +1,5 @@
 const { test, expect } = require('./fixtures');
-const { frischerStart, profilFuer } = require('./helfer/start');
+const { frischerStart, profilDerSeite } = require('./helfer/start');
 
 // Klassenfrage beim ersten Start und Startseite je Klasse (#37, Spec Abschnitte 5.2 und 5.3).
 
@@ -70,12 +70,16 @@ test.describe('Klassenfrage', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   });
 
-  test('Vorlesen-Knopf ruft speechSynthesis auf', async ({ page }) => {
+  // Attrappe der Sprachausgabe: prüft, dass die App den Fragetext übergibt, nicht ob Ton kommt.
+  test('Vorlesen-Knopf übergibt die Klassenfrage an speechSynthesis.speak (Attrappe, kein echter Ton)', async ({ page }) => {
     await page.addInitScript(() => {
       window.__gesprochen = [];
       Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u) => window.__gesprochen.push(u.text), cancel: () => {} } });
       Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, writable: true, value: function (t) { this.text = t; } });
     });
+    // Feste Seitenzeit im Oktober: die Frage lautet dann immer gleich. Die Fassung für Juli und August
+    // („nach den Ferien“) prüft der Block „Klassenwahl im Juli“.
+    await page.clock.setFixedTime(new Date('2026-10-01T10:00:00'));
     await page.goto('/1x1-trainer/');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
@@ -83,6 +87,8 @@ test.describe('Klassenfrage', () => {
     await page.click('button:has-text("Los geht")');
     await page.locator('#screen-klasse .vorlesen-btn').click();
     await expect.poll(() => page.evaluate(() => window.__gesprochen.length)).toBe(1);
+    // Gelesen wird genau der sichtbare Titel.
+    await expect(page.locator('#klasse-titel')).toHaveText('In welche Klasse gehst du?');
     expect(await page.evaluate(() => window.__gesprochen)).toEqual(['In welche Klasse gehst du?']);
   });
 
@@ -91,7 +97,7 @@ test.describe('Klassenfrage', () => {
     await page.evaluate((profil) => {
       const s = defaultState(); s.name = 'Ole'; s.profil = profil;
       localStorage.setItem('henry_einmaleins', JSON.stringify(s));
-    }, profilFuer(2));
+    }, await profilDerSeite(page, 2));
     await page.reload();
     await expect(page.locator('#screen-home')).toBeVisible();
     await expect(page.locator('#home-klasse')).toHaveText('Klasse 2');

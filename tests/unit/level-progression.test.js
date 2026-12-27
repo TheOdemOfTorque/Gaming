@@ -1,4 +1,4 @@
-const { getLevelInfo, LEVELS, STAR_COSTS } = require('../../1x1-trainer/logic.js');
+const { getLevelInfo, LEVELS } = require('../../1x1-trainer/logic.js');
 
 describe('LEVELS', () => {
   test('10 Level, aufsteigend nach xp sortiert', () => {
@@ -10,15 +10,6 @@ describe('LEVELS', () => {
 
   test('LEVELS[0].xp === 0', () => {
     expect(LEVELS[0].xp).toBe(0);
-  });
-});
-
-describe('STAR_COSTS', () => {
-  test('4 Werte aufsteigend', () => {
-    expect(STAR_COSTS).toHaveLength(4);
-    for (let i = 1; i < STAR_COSTS.length; i++) {
-      expect(STAR_COSTS[i]).toBeGreaterThan(STAR_COSTS[i-1]);
-    }
   });
 });
 

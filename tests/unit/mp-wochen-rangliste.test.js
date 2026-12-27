@@ -39,8 +39,19 @@ describe('POST /api/blitz-runden', () => {
     expect((await runde('Anna', 'einmaleins', '2026-12-08', 8)).status).toBe(200);
     expect((await runde('Anna', 'einmaleins', '2026-12-08', 12)).status).toBe(200);
     expect((await runde('Anna', 'einmaleins', '2026-12-08', 9)).status).toBe(200);
+    const zeilen = db.prepare(`SELECT r.correct_count AS n FROM blitz_runden r JOIN players p ON p.id = r.player_id
+      WHERE p.nickname = 'Anna' AND r.datum = '2026-12-08' ORDER BY r.submitted_at, r.rowid`).all();
+    expect(zeilen.map(z => z.n)).toEqual([8, 12, 9]);
     const r = await liste('&bereich=einmaleins&date=2026-12-08');
     expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 12]]);
+  });
+
+  // Der Server muss den Bereich vor der App kennen, sonst gehen deren Runden mit 400 verloren.
+  test('Bruchrechnen wird schon angenommen, unbekannte Bereiche weiter nicht', async () => {
+    expect((await runde('Anna', 'bruchrechnen', '2026-12-08', 6)).status).toBe(200);
+    expect((await runde('Anna', 'quatsch', '2026-12-08', 6)).status).toBe(400);
+    const r = await liste('&bereich=bruchrechnen&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 6]]);
   });
 
   test('ohne Anmeldung: 401', async () => {
@@ -133,11 +144,23 @@ describe('Wochen-Rangliste je Bereich', () => {
   });
 
   test('ohne date gilt die aktuelle Woche', async () => {
-    const heute = new Date().toISOString().slice(0, 10);
-    await runde('Ben', 'einmaleins', heute, 4);
-    const r = await liste('');
-    expect(r.body.entries.map(e => e.nickname)).toEqual(['Ben']);
-    expect(r.body.von <= heute && heute <= r.body.bis).toBe(true);
+    // Feste Uhr: Mittwoch, 16.12.2026; nur Date wird ersetzt, damit die Datenbank-Aufrufe normal laufen.
+    jest.useFakeTimers({
+      now: new Date('2026-12-16T10:00:00Z'),
+      doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
+        'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval',
+        'setTimeout', 'clearTimeout'],
+    });
+    try {
+      await runde('Ben', 'einmaleins', '2026-12-16', 4);
+      await runde('Anna', 'einmaleins', '2026-12-13', 9); // Sonntag der Vorwoche: zählt nicht
+      const r = await liste('');
+      expect(r.body.entries.map(e => e.nickname)).toEqual(['Ben']);
+      expect(r.body.von).toBe('2026-12-14');
+      expect(r.body.bis).toBe('2026-12-20');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('ungültiges Datum oder unbekannter Bereich: 400', async () => {

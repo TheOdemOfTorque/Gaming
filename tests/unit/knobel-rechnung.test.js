@@ -133,9 +133,11 @@ describe('rechnungFuer: Zahlenmauer-Steine', () => {
   });
 
   test('doppelte Zahl aendert die Rechnung selbst nicht (Satz kommt separat)', () => {
-    const ohneDublette = K.rechnungFuer({ op: '×', ziel: 8 }, [4, 1, null]);
-    const mitDublette = K.rechnungFuer({ op: '×', ziel: 8 }, [4, 1, null]);
-    expect(mitDublette).toEqual(ohneDublette);
+    // 4 × 4 = 16 mit derselben Zahl zweimal wird gerechnet wie 2 × 8 = 16: kein eigenes Feld, keine Wertung
+    const ohneDublette = K.rechnungFuer({ op: '×', ziel: 16 }, [2, 8]);
+    const mitDublette = K.rechnungFuer({ op: '×', ziel: 16 }, [4, 4]);
+    expect(mitDublette).toEqual({ ...ohneDublette, glieder: [4, 4] });
+    expect(mitDublette).toMatchObject({ computed: 16, vollstaendig: true, erfuellt: true });
   });
 });
 
