@@ -1954,23 +1954,38 @@ async function mpUploadProgress() {
   } catch (e) {}
 }
 
+// Es sendet immer nur ein Lauf, sonst gingen Runden doppelt raus. Steht der gesendete Eintrag danach
+// nicht mehr in der Liste, hat sich das Kind abgemeldet: Der Lauf hört auf und lässt die neue Liste in Ruhe.
+// (state.mp selbst taugt nicht als Merkmal: Jede gespielte Runde ersetzt es durch eine Kopie.)
+const MP_SENDE_LIMIT_MS = 20000;
+let mpSendet = false;
 async function mpSyncPending() {
-  if (!navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
-  const queue = [...state.mp.pendingUploads];
-  for (const upload of queue) {
-    try {
-      const res = await fetch(`${MP_API}/api/${upload.type}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-        body: JSON.stringify(upload.payload),
-      });
+  if (mpSendet || !navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
+  mpSendet = true;
+  try {
+    for (const upload of [...state.mp.pendingUploads]) {
+      const res = await mpSendeRunde(upload, state.mp.token);
+      if (!state.mp.pendingUploads.includes(upload)) return;
       // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich nicht mehr: verwerfen.
       if (res.ok || res.status === 409 || res.status === 400 || res.status === 404) {
-        state.mp.pendingUploads.splice(state.mp.pendingUploads.indexOf(upload), 1);
+        state.mp.pendingUploads = ohneEintrag(state.mp.pendingUploads, upload);
         saveState();
       }
-    } catch (e) { break; }
-  }
+    }
+  } catch (e) { // kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf
+  } finally { mpSendet = false; }
+}
+async function mpSendeRunde(upload, token) {
+  const abbruch = new AbortController();
+  const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
+  try {
+    return await fetch(`${MP_API}/api/${upload.type}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+      body: JSON.stringify(upload.payload),
+      signal: abbruch.signal,
+    });
+  } finally { clearTimeout(limit); }
 }
 
 // ── Multiplayer onboarding UI ─────────────────────────────────────────────────
