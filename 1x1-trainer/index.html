@@ -2858,8 +2858,9 @@ function openGame(gameId) {
       }
     }
     if (gameId === 'knobel') {
+      // Empfohlene Stufe und Ton führt die Knobelwerkstatt selbst, von hier aus würden sie überschrieben.
       frame.contentWindow.postMessage({
-        type: 'knobel:init', tagesXp: state.knobel.tagesXp, stufe: state.knobel.stufe, stumm: false,
+        type: 'knobel:init', tagesXp: state.knobel.tagesXp,
         inhalte: inhalte().knobel,
       }, location.origin);
     } else if (gameId === 'jnr') {
@@ -3130,6 +3131,7 @@ function resetAll() {
   state = defaultState();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
+  try { ['henry_knobel', 'henry_knobel_ui'].forEach(k => localStorage.removeItem(k)); } catch {}
   saveState();
   themaAnwenden();
   showScreen('name');
