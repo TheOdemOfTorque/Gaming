@@ -250,6 +250,7 @@ test.describe('Anmeldung', () => {
     await page.evaluate(() => mpCheckPendingChallenges());
     await zeige(page, 'mp-join');
     await meldeAn(page, { nick: 'Tom', pin: '2222' });
+    await knopf(page, 'Trotzdem anmelden').click(); // Sie zählt zu den wartenden (G-16a).
     await expect(page.locator('#screen-home')).toBeVisible();
     auf();
     await page.evaluate(() => window.__fertig);
