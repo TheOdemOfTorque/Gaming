@@ -9,7 +9,8 @@
   "scripts": {
     "test": "jest",
     "test:unit": "TZ=Europe/Berlin jest tests/unit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:release": "jest --config '{\"testMatch\":[\"<rootDir>/tests/release/*.test.js\"]}'"
   },
   "repository": {
     "type": "git",
@@ -30,6 +31,7 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "<rootDir>/tests/e2e/",
+      "<rootDir>/tests/release/",
       "<rootDir>/.worktrees/"
     ],
     "globalSetup": "<rootDir>/tests/unit/helfer/zeitzone.js"

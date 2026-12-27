@@ -772,6 +772,21 @@
     #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
     #sicherung-zeilen > div + div { margin-top: 8px; }
     .modal-overlay.frisch button { pointer-events: none; } /* gegenDoppeltipp */
+    #mp-eltern { margin-bottom: 16px; padding: 18px; line-height: 1.5; }
+    #mp-eltern h2 { font-size: 1.3rem; font-weight: 900; line-height: 1.2; margin: 0 0 12px; }
+    #mp-eltern p { margin: 0 0 12px; }
+    #mp-eltern-pause { font-weight: 700; }
+    #mp-eltern-pause:empty { display: none; }
+    .eltern-haken { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; font-weight: 700; cursor: pointer; }
+    .eltern-haken input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--wahl-rand); }
+    #mp-eltern-weiter:disabled { opacity: 0.45; cursor: default; }
+    #mp-eltern-fehler { color: var(--schlecht-text); font-weight: 700; }
+    #mp-eltern-fehler:not(:empty) { margin-bottom: 12px; }
+    #datenschutz-text { max-height: 65vh; max-height: 65dvh; overflow-y: auto; touch-action: pan-y; margin-bottom: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+    #datenschutz-text h3 { font-size: 1.05rem; font-weight: 800; margin: 16px 0 6px; }
+    #datenschutz-text h3:first-child { margin-top: 0; }
+    #datenschutz-text p { margin: 0 0 10px; }
+    #datenschutz-text ul { margin: 0 0 10px; padding-left: 20px; }
     .verlassen-text { margin: 8px 0 16px; line-height: 1.45; }
     #loeschen-fehler { color: var(--schlecht-text); text-align: center; min-height: 1.45em; margin-bottom: 10px; line-height: 1.45; }
     .sicherung-knoepfe { display: flex; gap: 10px; }
@@ -1359,6 +1374,10 @@
   </div>
 
   <div class="settings-section">
+    <button class="btn btn-secondary" onclick="oeffneDatenschutz(this)">Datenschutz</button>
+  </div>
+
+  <div class="settings-section">
     <div class="settings-section-title">Zurücksetzen</div>
     <button class="btn btn-danger" onclick="resetHighscores()">🏆 Rekorde zurücksetzen</button>
     <button class="btn btn-danger mt-8" onclick="resetAll()">🗑️ Alle Daten zurücksetzen</button>
@@ -1372,16 +1391,6 @@
   <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
   <div class="settings-header">
     <h1 style="font-size:1.8rem;font-weight:900">👥 Gruppe</h1>
-  </div>
-
-  <!-- Status: bereits eingeloggt -->
-  <div id="mp-status-panel" style="display:none">
-    <div class="card" style="text-align:center;padding:20px">
-      <div style="font-size:2.5rem">👤</div>
-      <div style="font-size:1.1rem;font-weight:700;margin-top:8px" id="mp-status-name"></div>
-      <div style="font-size:0.8rem;color:var(--text2);margin-top:4px" id="mp-status-group"></div>
-    </div>
-    <button class="btn btn-danger mt-16" onclick="gruppeVerlassen(this)">Gruppe verlassen</button>
   </div>
 
   <!-- Tab: beitreten / einloggen -->
@@ -1401,7 +1410,7 @@
     <div id="mp-panel-join">
       <div class="settings-section">
         <div class="settings-section-title">Gruppen-Code</div>
-        <input type="text" id="mp-join-code" class="text-input" placeholder="z.B. IGEL-3B" autocomplete="off" style="text-transform:uppercase">
+        <input type="text" id="mp-join-code" class="text-input" placeholder="z.B. IGEL-7KM4XP" autocomplete="off" style="text-transform:uppercase">
       </div>
       <div class="settings-section">
         <div class="settings-section-title">Dein Spitzname</div>
@@ -1410,7 +1419,7 @@
       </div>
       <div class="settings-section">
         <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
-        <input type="password" id="mp-join-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
+        <input type="password" id="mp-join-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div id="mp-join-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
       <button class="btn btn-primary mt-8" onclick="mpJoin(this)">Gruppe beitreten ✓</button>
@@ -1420,7 +1429,7 @@
     <div id="mp-panel-login" style="display:none">
       <div class="settings-section">
         <div class="settings-section-title">Gruppen-Code</div>
-        <input type="text" id="mp-login-code" class="text-input" placeholder="z.B. IGEL-3B" autocomplete="off" style="text-transform:uppercase">
+        <input type="text" id="mp-login-code" class="text-input" placeholder="z.B. IGEL-7KM4XP" autocomplete="off" style="text-transform:uppercase">
       </div>
       <div class="settings-section">
         <div class="settings-section-title">Spitzname</div>
@@ -1428,13 +1437,41 @@
       </div>
       <div class="settings-section">
         <div class="settings-section-title">PIN</div>
-        <input type="password" id="mp-login-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
+        <input type="password" id="mp-login-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div style="font-size:0.85rem;color:var(--text2);margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
       <div id="mp-login-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
       <button class="btn btn-primary mt-8" onclick="mpLogin(this)">Anmelden →</button>
     </div>
     <button id="mp-abgelaufen-verlassen" class="btn btn-secondary mt-16" onclick="abgelaufenVerlassen(this)" style="display:none">Gruppe verlassen</button>
+  </div>
+
+  <!-- Für Eltern: vor dem Beitritt und in der Pause. Ändert sich der Text wesentlich, braucht er eine neue
+       Textfassung (ELTERN_FASSUNG hier, TEXTFASSUNGEN in cloudflare/worker.js). -->
+  <div id="mp-eltern" class="card" role="region" aria-labelledby="mp-eltern-titel" style="display:none">
+    <h2 id="mp-eltern-titel"></h2>
+    <p id="mp-eltern-pause"></p>
+    <p>In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden und Duelle (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN.</p>
+    <p>Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.</p>
+    <p>Du kannst alles jederzeit löschen: Gruppe, „Gruppe verlassen“.</p>
+    <button class="btn btn-secondary" onclick="oeffneDatenschutz(this)">Datenschutz lesen</button>
+    <label class="eltern-haken"><input type="checkbox" id="mp-eltern-ja" onchange="zeigeElternWeiter()"> <span>Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.</span></label>
+    <div id="mp-eltern-fehler" role="alert"></div>
+    <div class="sicherung-knoepfe">
+      <button class="btn btn-secondary" id="mp-eltern-zurueck" onclick="showScreen('home')"></button>
+      <button class="btn btn-primary" id="mp-eltern-weiter" onclick="elternWeiter()">Weiter</button>
+    </div>
+  </div>
+
+  <!-- Status: bereits eingeloggt -->
+  <div id="mp-status-panel" style="display:none">
+    <div class="card" style="text-align:center;padding:20px">
+      <div style="font-size:2.5rem">👤</div>
+      <div style="font-size:1.1rem;font-weight:700;margin-top:8px" id="mp-status-name"></div>
+      <div style="font-size:0.8rem;color:var(--text2);margin-top:4px" id="mp-status-group"></div>
+    </div>
+    <button class="btn btn-danger mt-16" onclick="gruppeVerlassen(this)">Gruppe verlassen</button>
+    <button class="btn btn-secondary mt-8" id="mp-datenschutz" onclick="oeffneDatenschutz(this)">Datenschutz</button>
   </div>
 
   <div id="mp-group-actions" style="display:none;margin-top:16px">
@@ -1580,6 +1617,36 @@
       <button class="btn btn-secondary" id="loeschen-abbrechen" onclick="schliesseLoeschen()">Abbrechen</button>
       <button class="btn btn-danger" id="loeschen-ja" onclick="allesLoeschen()">Endgültig löschen</button>
     </div>
+  </div>
+</div>
+
+<!-- DATENSCHUTZ. Solange hier „[OFFEN“ steht, lässt tests/release/datenschutz.test.js kein Release zu. -->
+<div class="modal-overlay" id="datenschutz-dialog" role="dialog" aria-modal="true" aria-labelledby="datenschutz-titel" onclick="if (tippDaneben(event)) schliesseDatenschutz()">
+  <div class="modal-sheet">
+    <div class="modal-title" id="datenschutz-titel">Datenschutz</div>
+    <div id="datenschutz-text" tabindex="0">
+      <h3>Nur auf dem Gerät</h3>
+      <p>Name, Klasse, Lernstand, XP, Rekorde, Sterne und Einstellungen liegen auf diesem Gerät. Ohne Gruppe schickt die App nichts davon ins Internet.</p>
+      <h3>Auf dem Server, wenn dein Kind in einer Gruppe ist</h3>
+      <ul>
+        <li><strong>Spitzname, Prüfwert der PIN und deine Zustimmung</strong> (Zeitpunkt und Textfassung): bis das Kind gelöscht wird. Die PIN selbst speichert der Server nicht.</li>
+        <li><strong>Ergebnisse der Blitz-Runden und Duelle</strong>, auch wann ein Duell-Ergebnis angesehen wurde: 12 Monate.</li>
+        <li><strong>Spielzeiten:</strong> 90 Tage.</li>
+        <li><strong>Lernstand im Einmaleins:</strong> nur der neueste.</li>
+      </ul>
+      <p>Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.</p>
+      <h3>Falsche PINs und Codes</h3>
+      <p>Tippt jemand eine falsche PIN oder einen falschen Gruppen-Code ein, zählt der Server das kurz zusammen mit der Internet-Adresse. So kann niemand PINs durchprobieren. Spätestens eine Stunde nach Ablauf der Sperre ist der Zähler weg.</p>
+      <h3>Löschen und Zustimmung zurücknehmen</h3>
+      <p>Tippe auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Damit sind alle Daten deines Kindes auf dem Server gelöscht, und deine Zustimmung ist zurückgenommen. Der Spielstand auf dem Gerät bleibt.</p>
+      <p>Ohne Zustimmung macht die Gruppe Pause. Fehlt sie ein Jahr lang, löscht der Server die Daten des Kindes.</p>
+      <p>Aus der Sicherung des Anbieters lassen sich gelöschte Daten noch [OFFEN: 7 oder 30, je nach Cloudflare-Tarif] Tage zurückholen. Das lässt sich nicht abschalten.</p>
+      <h3>Beteiligte Dienste</h3>
+      <p>Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare, die Datenbank liegt in [OFFEN: Region]. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
+      <h3>Wer verantwortlich ist</h3>
+      <p>[OFFEN: Verantwortlicher]<br>[OFFEN: Kontakt]</p>
+    </div>
+    <button class="btn btn-primary" id="datenschutz-zu" onclick="schliesseDatenschutz()">Schließen</button>
   </div>
 </div>
 
@@ -1979,25 +2046,53 @@ function wechsleAnmeldung(alt, neu) {
   if (alt && alt !== neu) _folgeAnmeldung.set(alt, neu);
   state.mp.token = neu;
 }
-const kannSenden = () => navigator.onLine && state.mp.token && !state.mp.abgelaufen;
+// Bis zum nächsten Anmelden (abgelaufen) oder bis zur Zustimmung der Eltern (pause) geht nichts mehr raus.
+const gruppeGesperrt = () => !!(state.mp.abgelaufen || state.mp.pause);
+const kannSenden = () => navigator.onLine && state.mp.token && !gruppeGesperrt();
 
-// Die Anmeldung gilt nicht mehr (90 Tage ohne Nutzung oder neue PIN): Bis zum nächsten Anmelden geht nichts
-// mehr raus, Ergebnisse warten. Wer gerade auf einer Gruppen-Seite ist, kann sich gleich anmelden.
+// Die Anmeldung gilt nicht mehr (90 Tage ohne Nutzung oder neue PIN), Ergebnisse warten.
 function anmeldungAbgelaufen(token) {
   if (state.mp.token !== token || state.mp.abgelaufen) return;
+  delete state.mp.pause;
   state.mp.abgelaufen = true;
+  zeigeSperre();
+}
+// Die Zustimmung der Eltern fehlt. tag: An diesem Tag („2028-02-01“) löscht der Server das Kind.
+function zustimmungFehlt(token, tag) {
+  if (state.mp.token !== token) return;
+  const bekannt = !!state.mp.pause;
+  state.mp.pause = { tag };
+  if (!bekannt) return zeigeSperre();
   saveState();
-  if (_ranglisteRunde) zeigeAnmeldenNachRunde();
+  zeigeEltern();
+}
+// Wer gerade auf einer Gruppen-Seite ist, sieht gleich, was zu tun ist.
+function zeigeSperre() {
+  saveState();
+  if (_ranglisteRunde) oeffneSperreNachRunde();
   else if (document.querySelector('.screen.active').id.startsWith('screen-mp-')) showScreen('mp-join');
+  else zeigePauseVonSelbst();
 }
 
-// Nach einer Runde öffnet sich die Anmeldeseite von selbst höchstens einmal je Kalendertag. Der Tag zählt
-// erst, wenn sie wirklich zu sehen war.
-const anmeldenHeuteGezeigt = () => state.mp.abgelaufen && state.mp.anmeldenGezeigt === lokalesDatum();
-function zeigeAnmeldenNachRunde() {
+// Von selbst öffnet sich die Seite höchstens einmal je Kalendertag. Der Tag zählt erst, wenn sie wirklich zu
+// sehen war.
+const sperreHeuteGezeigt = () => gruppeGesperrt() && state.mp.anmeldenGezeigt === lokalesDatum();
+function merkeSperreGezeigt() {
   state.mp.anmeldenGezeigt = lokalesDatum();
   saveState();
+}
+function oeffneSperreNachRunde() {
+  merkeSperreGezeigt();
   showScreen('mp-join');
+}
+function zeigePauseVonSelbst() {
+  if (state.mp.pause && !sperreHeuteGezeigt() && seiteAktiv('screen-home') && !currentGame && !dialogOffen()) showScreen('mp-join');
+}
+// In der Pause fragt die App nichts ab. Erst wenn der Löschtag da ist, sieht sie nach, ob es das Kind noch gibt.
+function pruefeLoeschtag() {
+  if (state.mp.pause && state.mp.pause.tag <= lokalesDatum() && navigator.onLine) {
+    mpRuf('challenges/stand', {}, state.mp.token).catch(() => {});
+  }
 }
 
 function stelleAn(type, payload) {
@@ -2025,7 +2120,10 @@ async function uebertrage(type, payload, erledigt, spaeter = payload) {
 
 // Jede Blitz-Runde an /api/blitz-runden; ohne Netz wartet sie in pendingUploads.
 // 400 bis 499 heißt ungültig: nicht endlos nachsenden. Bei 401 ist nur die Anmeldung abgelaufen.
-function mpUploadBlitzRunde(payload) {
+// Mit der Kennung zählt der Server dieselbe Runde nur einmal, auch wenn sie nach einer verlorenen Antwort
+// noch einmal kommt.
+function mpUploadBlitzRunde(runde) {
+  const payload = { ...runde, kennung: rundenKennung() };
   return uebertrage('blitz-runden', payload,
     status => status >= 400 && status < 500 && status !== 401, { ...payload, offlinePlayed: true });
 }
@@ -2058,7 +2156,7 @@ async function sendeWartende() {
   try {
     for (const upload of [...state.mp.pendingUploads]) {
       const res = await mpSendeRunde(upload, state.mp.token);
-      if (!state.mp.pendingUploads.includes(upload) || state.mp.abgelaufen) return;
+      if (!state.mp.pendingUploads.includes(upload) || gruppeGesperrt()) return;
       // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich nicht mehr: verwerfen.
       if (res.ok || res.status === 409 || res.status === 400 || res.status === 404) {
         state.mp.pendingUploads = ohneEintrag(state.mp.pendingUploads, upload);
@@ -2067,7 +2165,7 @@ async function sendeWartende() {
     }
   } catch (e) { /* kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf */ }
 }
-const mpSendeRunde = (upload, token) => mpSende(upload.type, token, upload.payload);
+const mpSendeRunde = (upload, token) => mpSende(upload.type, token, mitKennung(upload));
 const mpSende = (pfad, token, body) => mpRuf(pfad, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -2088,11 +2186,13 @@ async function mpRuf(pfad, optionen, token) {
 async function pruefeAnmeldung(res, token) {
   const neu = res.headers.get('X-Neue-Anmeldung');
   if (neu && state.mp.token === token) { wechsleAnmeldung(token, neu); saveState(); }
+  if (res.status === 401) return anmeldungAbgelaufen(token);
+  if (res.status !== 503 && res.status !== 404) return;
+  const { code, loeschtag } = await res.clone().json().catch(() => ({}));
   // Blitz-Runden bekommen 503 statt 401, weil App 2.16 und 2.17 sie bei 401 verwerfen.
-  const abgelaufen = res.status === 401 ||
-    (res.status === 503 && (await res.clone().json().catch(() => ({}))).code === 'anmeldung_abgelaufen');
-  if (abgelaufen) anmeldungAbgelaufen(token);
-  if (res.status === 404 && (await res.clone().json().catch(() => ({}))).code === 'kind_geloescht') kindGeloescht(token);
+  if (code === 'anmeldung_abgelaufen') anmeldungAbgelaufen(token);
+  if (code === 'zustimmung_fehlt') zustimmungFehlt(token, loeschtag);
+  if (code === 'kind_geloescht') kindGeloescht(token);
 }
 // Das Kind gibt es auf dem Server nicht mehr, etwa weil es sich auf einem anderen Gerät gelöscht hat.
 function kindGeloescht(token) {
@@ -2111,15 +2211,77 @@ function mpFormularVorbereiten() {
   const setze = (id, wert) => { document.getElementById(id).value = wert; };
   ['mp-join-nick', 'mp-join-pin', 'mp-login-nick', 'mp-login-pin'].forEach(id => setze(id, ''));
   ['mp-join-error', 'mp-login-error'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  elternZuruecksetzen();
   if (!state.mp.abgelaufen) return;
   setze('mp-login-code', state.mp.groupCode);
   setze('mp-login-nick', state.mp.nickname);
   mpShowTab('login');
 }
 
+// Seite „Für Eltern“: vor dem Beitritt und solange die Gruppe Pause macht.
+const ELTERN_FASSUNG = 'eltern-1';
+let _tab = 'join';
+let _elternJa = false;      // Zustimmung für den Beitritt, der gerade ausgefüllt wird
+let _stimmtZu = false;      // Die Zustimmung wird gerade eingetragen.
+const elternHaken = () => document.getElementById('mp-eltern-ja');
+function elternZuruecksetzen() {
+  _elternJa = false;
+  elternHaken().checked = false;
+  document.getElementById('mp-eltern-fehler').textContent = '';
+  zeigeEltern();
+}
+function zeigeElternWeiter() {
+  document.getElementById('mp-eltern-weiter').disabled = !elternHaken().checked || _stimmtZu;
+}
+function zeigeEltern() {
+  const { pause } = state.mp;
+  const vorBeitritt = !pause && _tab === 'join' && !_elternJa && !istInGruppe();
+  document.getElementById('mp-eltern').style.display = pause || vorBeitritt ? '' : 'none';
+  document.getElementById('mp-panel-join').style.display = _tab === 'join' && !vorBeitritt ? '' : 'none';
+  document.getElementById('mp-eltern-titel').textContent = pause ? 'Neu: Deine Eltern müssen zustimmen' : 'Hol bitte einen Erwachsenen dazu';
+  document.getElementById('mp-eltern-pause').textContent = pause
+    ? 'Bis dahin macht die Gruppe für dich Pause. Üben und spielen kannst du weiter. Deine Ergebnisse warten hier. Zeig diese Seite deinen Eltern.'
+      + (pause.tag ? ` Ohne Zustimmung werden die Daten in der Gruppe am ${pause.tag.split('-').reverse().join('.')} gelöscht.` : '')
+    : '';
+  document.getElementById('mp-eltern-zurueck').textContent = pause ? 'Später' : 'Zurück';
+  zeigeElternWeiter();
+}
+function elternWeiter() {
+  if (!elternHaken().checked || _stimmtZu) return;
+  if (state.mp.pause) return stimmeZu();
+  _elternJa = true;
+  zeigeEltern();
+  window.scrollTo(0, 0);
+  document.getElementById('mp-join-code').focus();
+}
+async function stimmeZu() {
+  const token = state.mp.token;
+  const melde = text => { document.getElementById('mp-eltern-fehler').textContent = text; };
+  melde('');
+  _stimmtZu = true;
+  zeigeElternWeiter();
+  let fehler = 'Kein Internet? Versuch es nochmal.';
+  try {
+    const res = await mpSende('players/zustimmung', token, { fassung: ELTERN_FASSUNG });
+    // 404 von einem Server vor diesem Release: Er kennt keine Pause, die Gruppe geht dort so weiter.
+    fehler = res.ok || res.status === 404 ? '' : NICHT_GEKLAPPT;
+  } catch (e) { /* keine Antwort */ }
+  _stimmtZu = false;
+  zeigeElternWeiter();
+  // Abgemeldet, gelöscht oder Anmeldung abgelaufen: Das hat pruefeAnmeldung schon gezeigt.
+  if (!nochAngemeldet(token) || !state.mp.pause) return;
+  if (fehler) return melde(fehler);
+  delete state.mp.pause;
+  delete state.mp.anmeldenGezeigt;
+  saveState();
+  if (seiteAktiv('screen-mp-join')) showScreen('mp-join');
+  mpSyncPending();
+}
+
 function mpShowTab(tab) {
   const isJoin = tab === 'join';
-  document.getElementById('mp-panel-join').style.display  = isJoin ? '' : 'none';
+  _tab = tab;
+  elternZuruecksetzen();
   document.getElementById('mp-panel-login').style.display = isJoin ? 'none' : '';
   document.getElementById('mp-tab-join').style.background  = isJoin ? 'var(--wahl)' : 'var(--karte)';
   document.getElementById('mp-tab-join').style.color       = isJoin ? 'var(--text)' : 'var(--text2)';
@@ -2191,7 +2353,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     const res = await mpRuf(pfad, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash: await sha256hex(pin) }),
+      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash: await sha256hex(pin), zustimmung: _elternJa ? ELTERN_FASSUNG : undefined }),
     });
     const data = await res.json();
     if (veraltet()) return;
@@ -2202,6 +2364,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     }
     Object.assign(state.mp, { enabled: true, groupCode: code, nickname: data.nickname || nick });
     delete state.mp.abgelaufen;
+    delete state.mp.pause;
     delete state.mp.anmeldenGezeigt;
     delete state.mp.geloescht;
     wechsleAnmeldung(state.mp.token, data.token);
@@ -2354,15 +2517,27 @@ async function allesLoeschen() {
   }
 }
 
+// Texte zum Datenschutz über der Seite, die offen ist: So bleibt ein Häkchen dort stehen.
+function oeffneDatenschutz(knopf) {
+  _sicherungKnopf = knopf;
+  document.getElementById('datenschutz-dialog').classList.add('active');
+  document.getElementById('datenschutz-text').scrollTop = 0;
+  gegenDoppeltipp('datenschutz-dialog');
+  document.getElementById('datenschutz-zu').focus();
+}
+const schliesseDatenschutz = () => schliesseDialog('datenschutz-dialog');
+
+const istInGruppe = () => !!(state.mp.enabled && state.mp.nickname && !state.mp.abgelaufen);
 function mpUpdateStatusPanel() {
-  const loggedIn = state.mp && state.mp.enabled && state.mp.nickname && !state.mp.abgelaufen;
+  const loggedIn = istInGruppe();
+  zeigeEltern();
   document.getElementById('mp-neu-anmelden').hidden = !state.mp.abgelaufen;
   document.getElementById('mp-geloescht').hidden = !state.mp.geloescht;
   document.getElementById('mp-code-hinweis').hidden = !!state.mp.abgelaufen;
   document.getElementById('mp-abgelaufen-verlassen').style.display = state.mp.abgelaufen ? '' : 'none';
   document.getElementById('mp-status-panel').style.display  = loggedIn ? '' : 'none';
   document.getElementById('mp-form-panel').style.display    = loggedIn ? 'none' : '';
-  document.getElementById('mp-group-actions').style.display = loggedIn ? '' : 'none';
+  document.getElementById('mp-group-actions').style.display = loggedIn && !state.mp.pause ? '' : 'none';
   if (loggedIn) {
     document.getElementById('mp-status-name').textContent  = state.mp.nickname;
     document.getElementById('mp-status-group').textContent = `Gruppe: ${state.mp.groupCode}`;
@@ -2408,7 +2583,7 @@ function ranglisteNochmal() {
 const NUR_ALLE_REIHEN = 'In die Rangliste kommen nur Runden mit allen Reihen.';
 const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
 async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
-  if (state.mp.abgelaufen) { showScreen('mp-join'); return; }
+  if (gruppeGesperrt()) { showScreen('mp-join'); return; }
   showScreen('mp-leaderboard');
   if (bereich) _ranglisteBereich = bereich;
   // Ohne gewählten Bereich (Knopf „Rangliste anzeigen“): einen Bereich der eigenen Klasse zeigen.
@@ -2522,7 +2697,7 @@ function duelleVergessen() {
 
 // Holt eingehende, ausgehende und beendete Duelle. true: Der Stand ist jetzt aktuell.
 async function mpCheckPendingChallenges() {
-  if (!state.mp.enabled || !state.mp.token || state.mp.abgelaufen) return false;
+  if (!state.mp.enabled || !state.mp.token || gruppeGesperrt()) return false;
   planeStand(); // auch ohne Netz oder falls die Antwort ausbleibt
   if (!navigator.onLine) return false;
   const token = state.mp.token, nr = ++_standNr;
@@ -3432,7 +3607,7 @@ window.addEventListener('message', (e) => {
 
 // ── NAVIGATION ─────────────────────────────────────────
 function showScreen(name) {
-  if (state.mp.abgelaufen && name.startsWith('mp-challenge-')) name = 'mp-join'; // Duelle gehen erst nach dem Anmelden
+  if (gruppeGesperrt() && name.startsWith('mp-challenge-')) name = 'mp-join'; // Duelle gehen erst nach Anmelden oder Zustimmung
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
@@ -3446,7 +3621,11 @@ function showScreen(name) {
   if (name === 'stats')            renderStats();
   if (name === 'blitz-highscores') renderBlitzHighscores();
   if (name !== 'mp-leaderboard') { _ranglisteRunde = null; zeigeDuellMeldung(''); }
-  if (name === 'mp-join')           { mpFormularVorbereiten(); mpUpdateStatusPanel(); }
+  if (name === 'mp-join') {
+    mpFormularVorbereiten();
+    mpUpdateStatusPanel();
+    if (state.mp.pause) { merkeSperreGezeigt(); pruefeLoeschtag(); }
+  }
   if (name === 'mp-challenge-send')   mpShowChallengeSend();
   if (name === 'mp-challenge-inbox')  mpShowChallengeInbox();
   if (name === 'mp-challenge-outgoing') mpShowOutgoingChallenges();
@@ -3544,7 +3723,7 @@ function sicherungDialogJa() {
 document.addEventListener('keydown', e => {
   const offen = document.querySelector('.modal-overlay.active');
   const schliesse = offen && { 'sicherung-dialog': schliesseSicherungDialog, 'verlassen-dialog': schliesseVerlassen,
-    'loeschen-dialog': schliesseLoeschen }[offen.id];
+    'loeschen-dialog': schliesseLoeschen, 'datenschutz-dialog': schliesseDatenschutz }[offen.id];
   if (!schliesse) return;
   if (e.key === 'Escape') { schliesse(); return; }
   if (e.key !== 'Tab') return;
@@ -5660,10 +5839,10 @@ function endGame(reason) {
       const uploadP = zaehlt ? mpUploadBlitzRunde(payload) : Promise.resolve();
       const runde = game;
       const showLeaderboardAfterUpload = () => uploadP.finally(() => setTimeout(() => {
-        if (anmeldenHeuteGezeigt()) return;
+        if (sperreHeuteGezeigt()) return;
         // Inzwischen abgemeldet. Hat es der Server gelöscht, erklärt das die Gruppen-Seite.
         if (!state.mp.nickname && !state.mp.geloescht) return;
-        oeffneNachRunde(runde, () => (state.mp.geloescht ? showScreen('mp-join') : state.mp.abgelaufen ? zeigeAnmeldenNachRunde()
+        oeffneNachRunde(runde, () => (state.mp.geloescht ? showScreen('mp-join') : gruppeGesperrt() ? oeffneSperreNachRunde()
           : mpShowLeaderboard(runde.correct, rundeBereich, !zaehlt)));
       }, 1500));
       const activeChallengeId = pmRunde ? null : (state.mp._activeChallengeId || null);
@@ -7086,6 +7265,8 @@ window.addEventListener('load', () => {
   // Multiplayer startup
   if (state.mp && state.mp.enabled) {
     mpSyncPending();
+    pruefeLoeschtag();
+    zeigePauseVonSelbst();
   }
 
   // Tab-Focus-Refresh: wenn die App vom Hintergrund zurück sichtbar wird, frisch
@@ -7096,6 +7277,7 @@ window.addEventListener('load', () => {
       mpSyncPending();
       mpCheckPendingChallenges();
       mpMeldeGesehen();
+      zeigePauseVonSelbst();
     }
   });
 });

@@ -48,7 +48,7 @@ dialog input { width: 100%; }
   <div class="card">
     <h2>Anmelden</h2>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
-      <input id="l-code" type="text" placeholder="Gruppen-Code (z.B. IGEL-3B)" style="text-transform:uppercase" autocomplete="off">
+      <input id="l-code" type="text" placeholder="Gruppen-Code (z.B. IGEL-7KM4XP)" style="text-transform:uppercase" autocomplete="off">
       <input id="l-pin" type="password" inputmode="numeric" placeholder="Admin-PIN (4 Ziffern)" maxlength="4">
       <button onclick="adminLogin()">Anmelden →</button>
       <div id="error"></div>
@@ -69,6 +69,15 @@ dialog input { width: 100%; }
       <strong id="create-code"></strong>
     </div>
   </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Anstehendes Löschen</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+      <input id="loesch-master" type="password" placeholder="Master-PIN (nur Marco)" aria-label="Master-PIN" autocomplete="off">
+      <button id="loesch-fragen" onclick="zeigeLoeschungen()">Alle Gruppen prüfen</button>
+      <div id="loesch-liste" role="status" style="font-size:0.9em"></div>
+    </div>
+  </div>
 </div>
 
 <!-- Dashboard -->
@@ -77,6 +86,8 @@ dialog input { width: 100%; }
     <span id="group-title" style="font-size:1.2em;color:#ffd700;font-weight:700"></span>
     <button class="secondary" onclick="adminLogout()">Abmelden</button>
   </div>
+
+  <div id="loesch-hinweis" class="card" role="status" style="margin-bottom:16px;border:1px solid #ffd700" hidden></div>
 
   <div class="tabs">
     <button class="tab active" onclick="showTab('tab-players')">👥 Spieler</button>
@@ -178,7 +189,7 @@ dialog input { width: 100%; }
 
 <p class="privacy-note">
   ⚠️ Hinweis: Nickname und Lernfortschritt eines Kindes sind in der EU personenbezogene Daten.
-  Für die Nutzung in Gruppen wird Eltern-Einverständnis empfohlen, bevor Daten gespeichert werden.
+  Vor dem Beitritt zu einer Gruppe müssen die Eltern in der App zustimmen.
 </p>
 
 <script src="logic.js"></script>
@@ -222,6 +233,13 @@ async function adminLogin() {
     document.getElementById('beitritt-zu').checked         = !!data.beitrittZu;
     document.getElementById('beitritt-zu').disabled        = false;
     document.getElementById('del-group-name').textContent  = `${data.name} (${code})`;
+    const { loeschung } = data; // erst ab 30 Tagen vorher
+    document.getElementById('loesch-hinweis').hidden = !loeschung;
+    if (loeschung) {
+      document.getElementById('loesch-hinweis').textContent = `Am ${deutschesDatum(loeschung.tag)} `
+        + (loeschung.anzahl === 1 ? 'wird 1 Kind' : `werden ${loeschung.anzahl} Kinder`)
+        + ' dieser Gruppe gelöscht, weil die Zustimmung der Eltern fehlt.';
+    }
     _players = data.players || [];
     renderPlayers(_players);
     loadLeaderboard();
@@ -229,6 +247,30 @@ async function adminLogin() {
   } catch (e) {
     err.textContent = 'Netzwerkfehler — prüfe Verbindung und API-URL.';
   }
+}
+
+const deutschesDatum = tag => tag.split('-').reverse().join('.');
+
+// Für den Betreiber: Kinder ohne Zustimmung, die in den nächsten 30 Tagen gelöscht werden, in allen Gruppen
+async function zeigeLoeschungen() {
+  const liste = document.getElementById('loesch-liste');
+  liste.textContent = '';
+  try {
+    const res = await fetch(`${MP_API}/api/admin/loeschungen`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ masterPinHash: await sha256hex(document.getElementById('loesch-master').value) }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      liste.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : 'Das hat nicht geklappt. Versuch es noch einmal.';
+      return;
+    }
+    if (!data.gruppen.length) { liste.textContent = 'In den nächsten 30 Tagen wird kein Kind gelöscht.'; return; }
+    liste.textContent = `Am ${deutschesDatum(data.tag)} werden Kinder gelöscht, weil die Zustimmung der Eltern fehlt:`;
+    const ul = liste.appendChild(document.createElement('ul'));
+    for (const g of data.gruppen) ul.appendChild(document.createElement('li')).textContent = `${g.name} (${g.code}): ${g.anzahl}`;
+  } catch (e) { liste.textContent = 'Netzwerkfehler. Prüfe die Verbindung.'; }
 }
 
 function adminLogout() {

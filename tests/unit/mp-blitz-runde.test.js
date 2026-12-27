@@ -88,3 +88,23 @@ describe('htmlSicher', () => {
     expect(htmlSicher(undefined)).toBe('');
   });
 });
+
+describe('Kennung einer Blitz-Runde', () => {
+  const { rundenKennung, mitKennung } = require('../../1x1-trainer/logic.js');
+  test('jede Runde bekommt eine eigene', () => {
+    expect(rundenKennung()).toMatch(/^[0-9a-f]{32}$/);
+    expect(rundenKennung()).not.toBe(rundenKennung());
+  });
+  test('Runden aus älteren Apps bekommen bei jedem Versuch dieselbe', () => {
+    const alt = (createdAt, mehr) => ({ type: 'blitz-runden', createdAt, payload: { bereich: 'dezimalbrueche', datum: '2026-12-14', score: 30000, correctCount: 120, ...mehr } });
+    const k = u => mitKennung(u).kennung;
+    expect(k(alt(1797000000000))).toBe(k(alt(1797000000000)));
+    expect(k(alt(1797000000000))).not.toBe(k(alt(1797000000001)));
+    expect(k(alt(1797000000000)).length).toBeLessThanOrEqual(64);
+    expect(k(alt(1, { kennung: 'da' }))).toBe('da');
+  });
+  test('andere Ergebnisse bleiben, wie sie sind', () => {
+    const payload = { challengeId: 'c', score: 1, correctCount: 1 };
+    expect(mitKennung({ type: 'scores', payload })).toBe(payload);
+  });
+});

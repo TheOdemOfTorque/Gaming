@@ -7,7 +7,8 @@ const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { STAND_2_17 } = require('../unit/helfer/worker-d1');
 const { pmBlitzStarten } = require('./helfer/runde-starten');
 const { uhrAnhalten } = require('./helfer/uhr-schritte');
-const { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog } = require('./helfer/gruppen');
+const { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
+  elternJa, tritt, meldeAn, spieleRunde } = require('./helfer/gruppen');
 
 const PHASE_B = '2027-02-01T06:00:00Z';
 const NEU_ANMELDEN = 'Melde dich noch einmal in deiner Gruppe an. Deine Ergebnisse warten hier.';
@@ -27,31 +28,6 @@ async function neuAnmeldenStehtDa(page, name = 'Mia') {
   await expect(feld(page, 'login-pin')).toHaveValue('');
   await expect(feld(page, 'code-hinweis')).toBeHidden();
 }
-async function meldeAn(page, { code, nick, pin }) {
-  await knopf(page, 'Anmelden').click();
-  if (code) await feld(page, 'login-code').fill(code);
-  if (nick) await feld(page, 'login-nick').fill(nick);
-  await feld(page, 'login-pin').fill(pin);
-  await knopf(page, 'Anmelden →').click();
-}
-async function tritt(page, { code = 'EINS-0001', nick = 'Lia', pin = '1111' } = {}) {
-  await knopf(page, 'Neu beitreten').click();
-  await feld(page, 'join-code').fill(code);
-  await feld(page, 'join-nick').fill(nick);
-  await feld(page, 'join-pin').fill(pin);
-  await knopf(page, 'Gruppe beitreten ✓').click();
-}
-// Eine Blitz-Runde in Plus mit einer richtigen Aufgabe, bis zum Bildschirm danach
-async function spieleRunde(page) {
-  await zeige(page, 'home');
-  await pmBlitzStarten(page, 'plus');
-  await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
-  await page.evaluate(() => { game.timeLeft = 1; });
-  await page.clock.runFor(1000);
-  await expect(page.locator('#screen-results')).toBeVisible();
-  await page.clock.resume();
-}
-
 test.describe('Beitreten', () => {
   test('GB1: Der Spitzname ist leer, auch wenn die App den Namen kennt', async ({ page }) => {
     await oeffne(page, null);
@@ -60,11 +36,13 @@ test.describe('Beitreten', () => {
       await expect(feld(page, id)).toHaveValue('');
       await expect(feld(page, id)).toHaveAttribute('placeholder', 'z.B. Blitzfuchs');
     }
+    await elternJa(page);
     await expect(page.getByText('Denk dir einen Namen aus. Nimm nicht deinen echten.', { exact: true })).toBeVisible();
     await knopf(page, 'Anmelden').click();
     await expect(feld(page, 'login-nick')).toHaveValue('');
     await feld(page, 'login-nick').fill('Blitz');
     await knopf(page, 'Neu beitreten').click();
+    await elternJa(page);
     await feld(page, 'join-nick').fill('Fuchs');
     for (const id of ['join-pin', 'login-pin']) await page.evaluate(i => { document.getElementById(i).value = '1234'; }, 'mp-' + id);
     await zeige(page, 'home'); await zeige(page, 'mp-join');

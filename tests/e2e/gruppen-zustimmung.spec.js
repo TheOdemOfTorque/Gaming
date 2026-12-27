@@ -1,0 +1,436 @@
+// Gruppen schützen, Teil 3, App: Seite „Für Eltern“, Pause ohne Zustimmung, Datenschutz (Spec „Gruppen schützen
+// Design“, Testfälle ZB1 bis ZB14). ZB7 und ZB8 laufen mit den alten Apps 2.16 und 2.17 und brauchen deren Stände:
+// Sie liegen beim Test Engineer. Den Server prüft tests/unit/gruppen-zustimmung.test.js.
+const { test, expect } = require('./fixtures');
+const { ladeWorker, STAND_2_17 } = require('../unit/helfer/worker-d1');
+const { w, neueWelt, START, TAG, h, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
+  elternJa, tritt, meldeAn, spieleRunde } = require('./helfer/gruppen');
+
+const PHASE_B = '2027-02-01T06:00:00Z';
+const SPEICHERT = 'In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden und Duelle (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN.';
+const SEHEN = 'Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.';
+const LOESCHEN = 'Du kannst alles jederzeit löschen: Gruppe, „Gruppe verlassen“.';
+const ERLAUBE = 'Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.';
+const PAUSE = 'Bis dahin macht die Gruppe für dich Pause. Üben und spielen kannst du weiter. Deine Ergebnisse warten hier. Zeig diese Seite deinen Eltern.';
+const GELOESCHT = 'Deine Daten in der Gruppe sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.';
+
+// Der Service Worker würde Anfragen an page.route vorbei schicken.
+test.use({ serviceWorkers: 'block' });
+test.beforeEach(() => neueWelt());
+
+const eltern = page => page.locator('#mp-eltern'), haken = page => page.locator('#mp-eltern-ja');
+const weiter = page => eltern(page).getByRole('button', { name: 'Weiter', exact: true });
+const spaeterKnopf = page => eltern(page).getByRole('button', { name: 'Später', exact: true });
+const zurueckInApp = page => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+const zugestimmt = wer => w.db.prepare('SELECT zustimmung_at FROM players WHERE id = ?').get(w.id[wer]).zustimmung_at !== null;
+const lauf = () => w.worker.scheduled({ cron: '43 2 * * *' }, w.env);
+function ohneZustimmung(wer = 'Mia') {
+  w.env.PHASE_B_AB = PHASE_B;
+  w.db.prepare('UPDATE players SET zustimmung_at = NULL, zustimmung_fassung = NULL WHERE id = ?').run(w.id[wer]);
+}
+const pausiert = page => expect.poll(async () => !!(await mp(page)).pause).toBe(true);
+// Mia ist angemeldet, die Pause ist entdeckt, und die Seite war heute schon zu sehen.
+async function inPause(page, wartend = []) {
+  await oeffne(page);
+  ohneZustimmung();
+  await page.evaluate(r => { state.mp.pendingUploads = r; saveState(); mpCheckPendingChallenges(); }, wartend);
+  await expect(eltern(page)).toBeVisible();
+}
+// Der Server arbeitet, aber die Antwort geht verloren.
+const verliere = pfad => async (p, methode, inhalt) => {
+  if (p !== pfad) return undefined;
+  await w.anfrage(methode, p, JSON.parse(inhalt), { 'X-Player-Token': w.anfragen.at(-1).token });
+  return 'netz';
+};
+
+test.describe('Neu beitreten', () => {
+  test('ZB1: Zuerst kommt die Seite „Für Eltern“, ohne Häkchen geht es nicht weiter', async ({ page }) => {
+    await oeffne(page, null);
+    await zeige(page, 'mp-join');
+    await knopf(page, 'Neu beitreten').click();
+    await expect(page.locator('#mp-eltern-titel')).toHaveText('Hol bitte einen Erwachsenen dazu');
+    for (const text of [SPEICHERT, SEHEN, LOESCHEN]) await expect(eltern(page).getByText(text, { exact: true })).toBeVisible();
+    await expect(eltern(page).getByLabel(ERLAUBE)).not.toBeChecked();
+    await expect(eltern(page)).not.toContainText('Ohne Zustimmung');
+    await expect(feld(page, 'panel-join')).toBeHidden();
+    await expect(weiter(page)).toBeDisabled();
+    await haken(page).check();
+    await expect(weiter(page)).toBeEnabled();
+    await eltern(page).getByRole('button', { name: 'Zurück', exact: true }).click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await zeige(page, 'mp-join');
+    await expect(haken(page)).not.toBeChecked();
+    await expect(weiter(page)).toBeDisabled();
+    expect(w.anfragen).toEqual([]);
+    // Nur mit der Tastatur
+    await haken(page).focus();
+    await page.keyboard.press('Space');
+    await weiter(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(feld(page, 'panel-join')).toBeVisible();
+    await expect(eltern(page)).toBeHidden();
+    await expect(feld(page, 'join-code')).toBeFocused();
+    expect(w.anfragen).toEqual([]);
+  });
+
+  test('G-2: Nach dem Beitritt steht die Zustimmung auf dem Server', async ({ page }) => {
+    w.env.PHASE_B_AB = PHASE_B;
+    await oeffne(page, null);
+    await zeige(page, 'mp-join');
+    await tritt(page);
+    await expect(page.locator('#screen-home')).toBeVisible();
+    expect({ ...w.db.prepare("SELECT zustimmung_at, zustimmung_fassung FROM players WHERE nickname = 'Lia'").get() })
+      .toEqual({ zustimmung_at: START / 1000, zustimmung_fassung: 'eltern-1' });
+  });
+
+  test('G-19a: Beispiele in den leeren Feldern', async ({ page }) => {
+    await oeffne(page, null);
+    for (const f of ['join', 'login']) {
+      await expect(feld(page, f + '-code')).toHaveAttribute('placeholder', 'z.B. IGEL-7KM4XP');
+      await expect(feld(page, f + '-pin')).toHaveAttribute('placeholder', '4 Ziffern');
+    }
+  });
+
+  test('Die Seite passt auf 320 px und ins Querformat', async ({ page }) => {
+    await oeffne(page, null);
+    for (const [width, height] of [[320, 568], [390, 700], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      await zeige(page, 'mp-join');
+      await weiter(page).scrollIntoViewIfNeeded();
+      await expect(weiter(page)).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      const b = await haken(page).boundingBox();
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
+    }
+  });
+});
+
+test.describe('Pause', () => {
+  test('ZB2, ZB9: Die Gruppen-Seite zeigt die Seite für Eltern mit Löschtag, danach ist alles wieder da', async ({ page }) => {
+    w.db.prepare(`INSERT INTO direct_challenges (id, group_id, challenger_id, challenged_id, seed, seed_date, challenger_score, challenger_correct, created_at)
+      VALUES ('d1', 'g1', ?, ?, 1, '2027-02-01', 1, 1, ?)`).run(w.id.Tom, w.id.Mia, START / 1000);
+    await inPause(page, [runde(1), runde(2)]);
+    await expect(page.locator('#mp-eltern-titel')).toHaveText('Neu: Deine Eltern müssen zustimmen');
+    await expect(page.locator('#mp-eltern-pause')).toHaveText(PAUSE + ' Ohne Zustimmung werden die Daten in der Gruppe am 01.02.2028 gelöscht.');
+    for (const text of [SPEICHERT, SEHEN, LOESCHEN]) await expect(eltern(page).getByText(text, { exact: true })).toBeVisible();
+    await expect(page.locator('#mp-group-actions')).toBeHidden();
+    await expect(weiter(page)).toBeDisabled();
+    expect(await wartet(page)).toEqual([1, 2]);
+
+    await elternJa(page);
+    await expect(eltern(page)).toBeHidden();
+    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    await expect(page.locator('#mp-status-name')).toHaveText('Mia');
+    await expect(page.locator('#mp-inbox-btn')).toContainText('(1)');
+    await expect.poll(() => w.runden('Mia')).toEqual([['2027-01-21', 1], ['2027-01-22', 2]]);
+    await expect.poll(() => wartet(page)).toEqual([]);
+    expect(zugestimmt('Mia')).toBe(true);
+    expect(w.zahl('/players/zustimmung')).toBe(1);
+  });
+
+  for (const timezoneId of ['Pacific/Kiritimati', 'Pacific/Honolulu']) {
+    test.describe(timezoneId, () => {
+      test.use({ timezoneId });
+      test('ZB9: Der Tag kommt fertig vom Server', async ({ page }) => {
+        await inPause(page);
+        await expect(page.locator('#mp-eltern-pause')).toContainText('am 01.02.2028 gelöscht.');
+      });
+    });
+  }
+
+  test.describe('Deutsche Zeit', () => {
+  test.use({ timezoneId: 'Europe/Berlin' });
+  test('ZB3: Von selbst kommt die Seite höchstens einmal je Kalendertag, auf der Gruppen-Seite immer', async ({ page }) => {
+    w.stelle(Date.UTC(2027, 1, 1, 21, 30)); // 22:30 Uhr in Deutschland
+    await inPause(page);
+    await spaeterKnopf(page).click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    for (let i = 0; i < 3; i++) {
+      await page.reload();
+      await expect(page.locator('#screen-home')).toBeVisible();
+      await zurueckInApp(page);
+      await page.waitForTimeout(200);
+      await expect(page.locator('#screen-home')).toBeVisible();
+    }
+    await zeige(page, 'mp-join');
+    await expect(eltern(page)).toBeVisible();
+    await spaeterKnopf(page).click();
+    // 0:30 Uhr am nächsten Tag: Rückkehr in die App
+    w.stelle(Date.UTC(2027, 1, 1, 23, 30)); await page.clock.setSystemTime(w.uhr());
+    await zurueckInApp(page);
+    await expect(eltern(page)).toBeVisible();
+    await spaeterKnopf(page).click();
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await page.waitForTimeout(200);
+    await expect(page.locator('#screen-home')).toBeVisible();
+    // Neustart am übernächsten Tag
+    await spaeter(page, 1);
+    await page.reload();
+    await expect(eltern(page)).toBeVisible();
+  });
+  });
+
+  test('Während einer Runde oder über einem Dialog öffnet sich nichts', async ({ page }) => {
+    await oeffne(page);
+    ohneZustimmung();
+    await page.evaluate(() => { document.getElementById('changelog-modal').classList.add('active'); mpCheckPendingChallenges(); });
+    await pausiert(page);
+    await page.waitForTimeout(200);
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await page.evaluate(() => dismissChangelog());
+    await zurueckInApp(page);
+    await expect(eltern(page)).toBeVisible();
+  });
+
+  test('ZB5: Nach der ersten Antwort geht nichts mehr raus', async ({ page }) => {
+    await inPause(page, [runde(1)]);
+    const vorher = w.anfragen.length;
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await zurueckInApp(page);
+    await spieleRunde(page);
+    await page.waitForTimeout(1700);
+    await expect(page.locator('#screen-results')).toBeVisible(); // Die Seite war heute schon da.
+    await page.evaluate(() => { mpUploadProgress(); mpUploadSession('training', 5); mpShowLeaderboard(null, 'plus'); });
+    await expect(eltern(page)).toBeVisible();
+    for (const s of ['mp-challenge-send', 'mp-challenge-inbox', 'mp-challenge-outgoing']) {
+      await zeige(page, s);
+      await expect(eltern(page)).toBeVisible();
+    }
+    await page.clock.fastForward(3600000);
+    expect(w.anfragen.length).toBe(vorher);
+    expect(await wartet(page)).toEqual([1, 1]);
+    expect(w.runden('Mia')).toEqual([]);
+  });
+
+  test('Entdeckt die App die Pause nach einer Runde, kommt die Seite nach dem Ergebnis', async ({ page }) => {
+    await oeffne(page);
+    ohneZustimmung();
+    w.stoerung = p => (p.endsWith('/stand') ? 'netz' : undefined);
+    await spieleRunde(page);
+    await expect(eltern(page)).toBeVisible();
+    expect(await wartet(page)).toEqual([1]);
+  });
+
+  test('ZB4: Vier Runden aus der Pause kommen genau einmal an, auch bei Abbruch und verlorener Antwort', async ({ page }) => {
+    await inPause(page, [runde(1), runde(2)]);
+    await spieleRunde(page);
+    await spaeter(page, 1);
+    await spieleRunde(page);
+    await expect.poll(async () => (await wartet(page)).length).toBe(4);
+    await zeige(page, 'mp-join');
+    // Die zweite Runde kommt an, aber die Antwort geht verloren.
+    let nr = 0;
+    const verloren = verliere('/api/blitz-runden');
+    w.stoerung = (...a) => (a[0] === '/api/blitz-runden' && ++nr >= 2 ? verloren(...a) : undefined);
+    await elternJa(page);
+    await expect.poll(() => w.runden('Mia').length).toBe(2);
+    await expect.poll(() => wartet(page)).toEqual([2, 1, 1]);
+    // Neustart und Rückkehr gleichzeitig; das Netz bricht nach der nächsten Runde ab.
+    nr = 0;
+    w.stoerung = p => (p === '/api/blitz-runden' && ++nr >= 2 ? 'netz' : undefined);
+    await page.reload();
+    await zurueckInApp(page); await zurueckInApp(page);
+    await expect.poll(() => wartet(page)).toEqual([1, 1]);
+    w.stoerung = null;
+    await zurueckInApp(page); await zurueckInApp(page);
+    await expect.poll(() => wartet(page)).toEqual([]);
+    expect(w.runden('Mia')).toEqual([['2027-01-21', 1], ['2027-01-22', 2], ['2027-02-01', 1], ['2027-02-02', 1]]);
+    const kennungen = w.db.prepare('SELECT kennung FROM blitz_runden').all().map(z => z.kennung);
+    expect(new Set(kennungen).size).toBe(4);
+    expect(kennungen.every(k => typeof k === 'string' && k.length <= 64)).toBe(true);
+  });
+
+  test('ZB6: „Nur abmelden“ fragt in der Pause sofort, ohne eine Anfrage', async ({ page }) => {
+    await inPause(page, [runde(1), runde(2)]);
+    const vorher = w.anfragen.length;
+    await page.locator('#mp-status-panel').getByRole('button', { name: 'Gruppe verlassen', exact: true }).click();
+    await expect(page.locator('#verlassen-dialog')).not.toHaveClass(/frisch/);
+    await page.locator('#verlassen-abmelden').click();
+    await expect(dialog(page)).toContainText('2 Ergebnisse sind noch nicht in der Gruppe angekommen.');
+    expect(w.anfragen.length).toBe(vorher);
+    // ZB13: Danach meldet sich Tom an. Mias Runden gehen nicht unter seinem Namen raus.
+    await expect(dialog(page)).not.toHaveClass(/frisch/);
+    await page.waitForTimeout(600);
+    await dialog(page).getByRole('button', { name: 'Trotzdem verlassen', exact: true }).click();
+    await expect(feld(page, 'form-panel')).toBeVisible();
+    ohneZustimmung('Tom');
+    await meldeAn(page, { code: 'EINS-0001', nick: 'Tom', pin: '2222' });
+    await expect(eltern(page)).toBeVisible();
+    await expect(page.locator('#mp-status-name')).toHaveText('Tom');
+    await elternJa(page);
+    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    expect([zugestimmt('Tom'), zugestimmt('Mia')]).toEqual([true, false]);
+    expect([w.runden('Tom'), w.runden('Mia')]).toEqual([[], []]);
+  });
+
+  test('Löschen geht auch in der Pause', async ({ page }) => {
+    await inPause(page, [runde(1)]);
+    await page.locator('#mp-status-panel').getByRole('button', { name: 'Gruppe verlassen', exact: true }).click();
+    await expect(page.locator('#verlassen-dialog')).not.toHaveClass(/frisch/);
+    await page.locator('#verlassen-loeschen').click();
+    await page.locator('#loeschen-pin').fill('1111');
+    await expect(page.locator('#loeschen-dialog')).not.toHaveClass(/frisch/);
+    await page.locator('#loeschen-ja').click();
+    await expect(page.locator('#sicherung-meldung')).toHaveText('Deine Daten in der Gruppe sind gelöscht.');
+    expect(w.db.prepare('SELECT 1 FROM players WHERE id = ?').get(w.id.Mia)).toBeUndefined();
+    expect((await mp(page)).pause).toBeUndefined();
+  });
+
+  test('Zustimmen ohne Netz oder bei einem Fehler: Meldung, die Pause bleibt, der zweite Versuch gelingt', async ({ page }) => {
+    await inPause(page);
+    const fehler = page.locator('#mp-eltern-fehler');
+    w.stoerung = () => 'netz';
+    await elternJa(page);
+    await expect(fehler).toHaveText('Kein Internet? Versuch es nochmal.');
+    w.stoerung = () => [500, { error: 'x' }];
+    await weiter(page).click();
+    await expect(fehler).toHaveText('Das hat nicht geklappt. Versuch es später nochmal.');
+    expect(!!(await mp(page)).pause).toBe(true);
+    // Doppeltipp: nur eine Anfrage
+    let auf; const zu = new Promise(r => { auf = r; });
+    w.stoerung = p => (p.endsWith('/zustimmung') ? zu : undefined);
+    const vorher = w.zahl('/players/zustimmung');
+    await weiter(page).click();
+    await expect(weiter(page)).toBeDisabled();
+    await page.evaluate(() => elternWeiter());
+    auf(undefined);
+    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    expect(w.zahl('/players/zustimmung')).toBe(vorher + 1);
+  });
+
+  test('ZB14: Nach 4 Monaten geht die Antwort auf die Zustimmung verloren: einmal neu anmelden, alles kommt an', async ({ page }) => {
+    await inPause(page, [runde(1), runde(2)]);
+    await spaeter(page, 120);
+    await zeige(page, 'mp-join');
+    w.stoerung = verliere('/api/players/zustimmung');
+    await elternJa(page);
+    await expect(page.locator('#mp-eltern-fehler')).toHaveText('Kein Internet? Versuch es nochmal.');
+    expect(zugestimmt('Mia')).toBe(true);
+    w.stoerung = null;
+    await weiter(page).click();
+    await expect(page.locator('#mp-neu-anmelden')).toBeVisible();
+    await expect(eltern(page)).toBeHidden();
+    await expect(feld(page, 'login-code')).toHaveValue('EINS-0001');
+    await expect(feld(page, 'login-nick')).toHaveValue('Mia');
+    await meldeAn(page, { pin: '1111' });
+    await expect.poll(() => w.runden('Mia').map(z => z[1])).toEqual([1, 2]);
+    await expect.poll(() => wartet(page)).toEqual([]);
+  });
+
+  test('ZB14: Nach 4 Monaten mit Zustimmung geht es ohne PIN weiter, auch später', async ({ page }) => {
+    await inPause(page, [runde(1)]);
+    await spaeter(page, 120);
+    await zeige(page, 'mp-join');
+    await elternJa(page);
+    await expect.poll(() => w.runden('Mia').length).toBe(1);
+    await spaeter(page, 80);
+    await zeige(page, 'home');
+    await zeige(page, 'mp-join');
+    await expect(page.locator('#mp-status-name')).toBeVisible();
+    await expect(page.locator('#mp-neu-anmelden')).toBeHidden();
+  });
+
+  test('ZB10: Nach 12 Monaten ist das Kind gelöscht und erfährt es, bis zur nächsten Anmeldung', async ({ page }) => {
+    await inPause(page, [runde(1)]);
+    await lauf();
+    const vorher = await page.evaluate(() => JSON.stringify([state.xp, state.reiheStats, state.highScores]));
+    await spaeter(page, 366);
+    await lauf();
+    await zeige(page, 'home');
+    await zeige(page, 'mp-join');
+    await expect(page.getByText(GELOESCHT, { exact: true })).toBeVisible();
+    const stand = await mp(page);
+    expect([stand.nickname, stand.pendingUploads, stand.pause]).toEqual([null, [], undefined]);
+    expect(await page.evaluate(() => JSON.stringify([state.xp, state.reiheStats, state.highScores]))).toBe(vorher);
+    await page.reload();
+    await zeige(page, 'mp-join');
+    await expect(page.locator('#mp-geloescht')).toBeVisible();
+    await meldeAn(page, { code: 'EINS-0001', nick: 'Tom', pin: '2222' });
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await zeige(page, 'mp-join');
+    await expect(page.locator('#mp-geloescht')).toBeHidden();
+  });
+
+  test('ZB12: Gegen den Server von 2.17 geht der Beitritt, danach kommt die Seite noch einmal', async ({ page }) => {
+    const neu = w.worker;
+    w.worker = ladeWorker(STAND_2_17);
+    await oeffne(page, null);
+    await zeige(page, 'mp-join');
+    await tritt(page);
+    await expect(page.locator('#screen-home')).toBeVisible();
+    w.id.Lia = w.db.prepare("SELECT id FROM players WHERE nickname = 'Lia'").get().id;
+    expect(zugestimmt('Lia')).toBe(false);
+    w.worker = neu; w.env.PHASE_B_AB = PHASE_B;
+    await zeige(page, 'mp-join');
+    await expect(page.locator('#mp-eltern-titel')).toHaveText('Neu: Deine Eltern müssen zustimmen');
+    expect(w.zahl('/players/zustimmung')).toBe(0);
+    // Der alte Server kennt die Zustimmung nicht: Die Gruppe geht trotzdem weiter.
+    w.worker = ladeWorker(STAND_2_17);
+    await elternJa(page);
+    await expect(page.locator('#mp-group-actions')).toBeVisible();
+  });
+});
+
+test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', async ({ page, context }) => {
+  await oeffne(page, null);
+  await context.setOffline(true);
+  const seite = page.locator('#datenschutz-dialog');
+  const lies = async bereich => {
+    await bereich.getByRole('button', { name: /^Datenschutz( lesen)?$/ }).click();
+    await expect(seite).toBeVisible();
+    for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare']) await expect(seite).toContainText(text);
+    await expect(seite).not.toHaveClass(/frisch/);
+    await seite.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect(seite).toBeHidden();
+  };
+  await zeige(page, 'settings');
+  await lies(page.locator('#screen-settings'));
+  await zeige(page, 'mp-join');
+  await haken(page).check();
+  await lies(eltern(page));
+  await expect(haken(page)).toBeChecked(); // Lesen setzt nichts zurück.
+  await page.evaluate(() => { Object.assign(state.mp, { enabled: true, groupCode: 'EINS-0001', nickname: 'Mia', token: 'x' }); });
+  await zeige(page, 'mp-join');
+  await lies(page.locator('#screen-mp-join'));
+  await page.keyboard.press('Escape');
+});
+
+test.describe('Admin-Seite', () => {
+  test('G-21h: Hinweis mit Tag und Zahl ab 30 Tagen vorher, für den Betreiber über alle Gruppen', async ({ page }) => {
+    const { verbinde } = require('./helfer/gruppen');
+    await verbinde(page);
+    ohneZustimmung();
+    await lauf();
+    const anmeldenAdmin = async () => {
+      await page.goto('/1x1-trainer/admin.html');
+      await page.fill('#l-code', 'EINS-0001'); await page.fill('#l-pin', '9001');
+      await page.getByRole('button', { name: /Einloggen|Anmelden/ }).first().click();
+      await expect(page.locator('#dashboard')).toBeVisible();
+    };
+    const alle = async (pin = 'master') => {
+      await page.goto('/1x1-trainer/admin.html');
+      await page.fill('#loesch-master', pin);
+      await page.locator('#loesch-fragen').click();
+    };
+    const hinweis = page.locator('#loesch-hinweis'), liste = page.locator('#loesch-liste');
+    await anmeldenAdmin();
+    await expect(hinweis).toBeHidden();
+    await alle();
+    await expect(liste).toHaveText('In den nächsten 30 Tagen wird kein Kind gelöscht.');
+    w.stelle(Date.UTC(2028, 0, 5, 10));
+    await anmeldenAdmin();
+    await expect(hinweis).toHaveText('Am 01.02.2028 wird 1 Kind dieser Gruppe gelöscht, weil die Zustimmung der Eltern fehlt.');
+    ohneZustimmung('Tom');
+    await anmeldenAdmin();
+    await expect(hinweis).toHaveText('Am 01.02.2028 werden 2 Kinder dieser Gruppe gelöscht, weil die Zustimmung der Eltern fehlt.');
+    ohneZustimmung('Mia2');
+    w.db.exec("UPDATE groups SET name = '<b>Fuchs</b>' WHERE id = 'g2'");
+    await alle();
+    await expect(liste).toContainText('Am 01.02.2028 werden Kinder gelöscht, weil die Zustimmung der Eltern fehlt:');
+    await expect(liste.locator('li')).toHaveText(['Gruppe g1 (EINS-0001): 2', '<b>Fuchs</b> (ZWEI-0002): 1']);
+    await alle('falsch');
+    await expect(liste).toHaveText('Master-PIN falsch.');
+  });
+});
