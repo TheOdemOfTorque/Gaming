@@ -165,9 +165,18 @@ test.describe('Ablauf und Eingabe', () => {
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
   });
 
-  test('Der Ton ist gleich beim Öffnen des Spiels bereit', async ({ page }) => {
+  // iOS gibt Ton nur frei, wenn die App ihn während einer Berührung anfordert. Geprüft wird das Anfordern im
+  // Klick, nicht der Zustand 'running': Firefox auf GitHub bleibt bei 'suspended'.
+  test('Der Ton wird schon beim Antippen der Spielkarte angefordert', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__tonBei = [];
+      const Echt = window.AudioContext;
+      window.AudioContext = class extends Echt {
+        constructor(...a) { super(...a); window.__tonBei.push(window.event && window.event.type); }
+      };
+    });
     await starte(page);
-    await expect.poll(() => page.evaluate(() => audioCtx && audioCtx.state)).toBe('running');
+    expect(await page.evaluate(() => window.__tonBei)).toEqual(['click']);
   });
 
   test('In der Pause schweigt die Musik', async ({ page }) => {
