@@ -1319,7 +1319,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { ohneEintrag, ladeSpielstand, blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { MARATHON_BEREICHE, ohneEintrag, ladeSpielstand, blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
