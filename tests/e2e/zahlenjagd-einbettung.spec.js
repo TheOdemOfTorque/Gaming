@@ -49,7 +49,8 @@ test.describe('T16: Karte und Stufen je Klasse', () => {
 
 test.describe('Kachel „Spiele“ auf der Startseite', () => {
   const sub = async (page, klasse, stand) => {
-    await frischerStart(page, { klasse });
+    await frischerStart(page, { klasse: klasse || 5 });
+    if (!klasse) await page.evaluate(() => { state.profil.klasse = null; });
     await page.evaluate(s => { Object.assign(state, s); updateHomeUI(); }, stand);
     return page.locator('#kachel-spiele-sub').innerText();
   };
