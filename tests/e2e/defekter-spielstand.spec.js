@@ -18,7 +18,8 @@ const MARATHON = JSON.stringify(L.marathonSicherung({
 // Alles, was neben dem Spielstand liegt. Der Plus-Marathon ist unbrauchbar: Auch den räumt der Bildschirm nicht weg.
 const DANEBEN = {
   henry_marathon: MARATHON, henry_marathon_plus: 'auch kaputt',
-  henry_knobel: '{"stufe":3}', hiscores_0: '[{"name":"AAA","score":900}]',
+  henry_knobel: '{"stufe":3}',
+  ...Object.fromEntries([0, 1, 2, 3, 4].map(d => ['hiscores_' + d, `[{"name":"AAA","score":${900 + d}}]`])),
 };
 
 const speicher = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
@@ -146,6 +147,7 @@ test.describe('Bildschirm', () => {
     });
   }
 
+  // Der Start ganz ohne Netz läuft über den Service Worker (offline.spec.js); hier zählt, dass nichts nach außen geht.
   test('KB12: keine Anfrage ins Internet', async ({ page }) => {
     const fremd = [];
     page.on('request', r => { if (new URL(r.url()).hostname !== 'localhost') fremd.push(r.url()); });
@@ -168,6 +170,7 @@ test.describe('Neu anfangen', () => {
   });
 
   test('KB5: Kopie gleicht dem alten Text, das Kind spielt neu, der Marathon wartet', async ({ page }) => {
+    // Ohne den unbrauchbaren Plus-Marathon: Den räumt die Startseite weg, wie bei jedem Start (K8).
     const { henry_marathon_plus, ...daneben } = DANEBEN;
     rueckfrage(page, true);
     await page.clock.install({ time: new Date('2026-12-28T12:00:00') });
@@ -224,6 +227,20 @@ test.describe('Neu anfangen', () => {
     const s = await speicher(page);
     expect(s[KOPIE]).toBe('Stand B');
     expect(Object.keys(s).sort()).toEqual([STAND, KOPIE].sort());
+  });
+
+  // Zweiter offener Tab: Dort hat das Kind schon neu angefangen und gespielt.
+  test('K3: hat sich der Speicher inzwischen geändert, lädt die App neu und schreibt nichts', async ({ page }) => {
+    const heil = JSON.stringify({ ...stand19(), changelogSeenVersion: '999.0', profil: profilFuer(5, 2099) });
+    rueckfrage(page, true);
+    await oeffne(page, { [STAND]: 'kaputt' });
+    await defektBildschirm(page);
+    await page.evaluate(w => Object.entries(w).forEach(([k, v]) => localStorage.setItem(k, v)), { [STAND]: heil, [KOPIE]: 'kaputt' });
+    await knopf(page, 'Neu anfangen').click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    const s = await speicher(page);
+    expect(s[KOPIE]).toBe('kaputt');
+    expect([JSON.parse(s[STAND]).name, JSON.parse(s[STAND]).xp]).toEqual(['Testkind', 120]);
   });
 
   test('KB8: „Alle Daten zurücksetzen“ löscht auch die Kopie', async ({ page }) => {

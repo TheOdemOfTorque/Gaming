@@ -19,6 +19,11 @@ describe('ladeSpielstand', () => {
       expect(L.ladeSpielstand(text)).toEqual({ defekt: false, state: migriert(text) });
     });
 
+  test.each([...Array(13).keys(), 99])('K6: ein vollständiger Stand der Version %i startet', version => {
+    const s = { ...stand19(), _version: version };
+    expect(L.ladeSpielstand(JSON.stringify(s))).toEqual({ defekt: false, state: migriert(JSON.stringify(s)) });
+  });
+
   test.each(['name', 'xp', 'profil', 'pm', 'knobel', 'jnr'])('KU5: ohne %s ist der Stand (Version 19) nicht defekt', teil => {
     expect(L.ladeSpielstand(JSON.stringify(varianten(teil).fehlt)).defekt).toBe(false);
   });
