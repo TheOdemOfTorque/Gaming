@@ -4366,6 +4366,9 @@ function passeAnTastaturAn() {
 function passeRundeEin() {
   const sg = document.getElementById('screen-game'), seite = document.documentElement;
   const aktiv = sg.classList.contains('active');
+  // Während der Lösung bleibt alles, wie es ist: Das Zwanzigerfeld schiebt auf kleinen Geräten für ein paar Sekunden
+  // nur „Runde beenden“ aus dem Bild. Die nächste Aufgabe misst neu (zeigeFrage).
+  if (aktiv && seite.classList.contains('in-runde') && game.active && game.answered) return;
   seite.classList.toggle('in-runde', aktiv);
   const oben = sg.getBoundingClientRect().top;
   const unten = Math.max(...[...sg.children].map(el => el.getBoundingClientRect().bottom)) - oben;
@@ -4375,9 +4378,7 @@ function passeRundeEin() {
   if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
   seite.classList.toggle('runde-fest', fest);
 }
-// Eine neue Aufgabe kann die Höhe ändern. Während der Lösung bleibt alles, wie es ist: Das Zwanzigerfeld schiebt
-// auf kleinen Geräten für ein paar Sekunden nur „Runde beenden“ aus dem Bild.
-const rundeBeobachter = new ResizeObserver(() => { if (!(game.active && game.answered)) passeRundeEin(); });
+const rundeBeobachter = new ResizeObserver(passeRundeEin);
 [...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
 window.addEventListener('resize', passeRundeEin);
 // Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
@@ -4602,6 +4603,7 @@ function zeigeFrage(q) {
     });
   }
   renderCombo();
+  passeRundeEin();
 }
 
 // #47: Im Blitz die Aufgabe nach der eingestellten Zeit verdecken. Antworten geht weiter;

@@ -81,10 +81,23 @@ for (const modus of ['blitz', 'training', 'turnier']) {
     await page.evaluate(() => { selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans)); });
     await expect(page.locator('#zwanzigerfeld')).toBeVisible();
     await page.waitForTimeout(100); // die Höhe ist gemessen
-    expect(await amFinger(page)).toEqual(FEST);
+    // Safari meldet Größenänderungen auch verspätet und beim Ein- und Ausblenden seiner Leisten.
+    await page.evaluate(() => { window.dispatchEvent(new Event('resize')); });
+    const lage = await page.evaluate(() => JSON.stringify({ innerHeight, knopf: document.getElementById('runde-beenden-btn').getBoundingClientRect().bottom, beantwortet: game.answered, aktiv: game.active }));
+    expect(await amFinger(page), lage).toEqual(FEST);
     expect(await rolle(page)).toBe(0);
   });
 }
+
+test('Wird das Bild während der Lösung zu klein, ist die nächste Aufgabe wieder verschiebbar', async ({ page }) => {
+  await start(page, 390, 659);
+  await runde(page, 'blitz', 'plus', 'tap');
+  await expect.poll(() => amFinger(page)).toEqual(FEST);
+  await page.evaluate(() => { selectAnswer(game.q.choices.indexOf(game.q.ans)); });
+  await page.setViewportSize({ width: 320, height: 440 });
+  await expect.poll(() => page.evaluate(() => game.answered)).toBe(false);
+  await expect.poll(() => amFinger(page)).toEqual(['auto', 'auto', 'auto']);
+});
 
 test('Beim allerersten Laden kommt kein Banner „Neue Version“', async ({ page }) => {
   await page.route('**/api/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
