@@ -52,35 +52,14 @@ describe('buildScorePayload', () => {
 });
 
 describe('buildChallengePayload', () => {
-  test('vollständiges Blitz-Config-Payload mit Reihen + Rechenart', () => {
-    const state = loggedInState();
-    state.blitzConfig = { reihen: [3, 7], alleReihen: false, rechenart: 'div' };
-    const p = buildChallengePayload(state, 75, 14, 'E2E-Ben');
-    expect(p.challengedNickname).toBe('E2E-Ben');
-    expect(p.seed).toBe(42424242);
-    expect(p.seedDate).toBe('2026-05-17');
-    expect(p.score).toBe(75);
-    expect(p.correctCount).toBe(14);
-    expect(p.reihenConfig).toEqual({ reihen: [3, 7], alleReihen: false, rechenart: 'div' });
-  });
-
-  test('alleReihen=true wird mit-übertragen — Challengee soll selbe Reihen-Auswahl', () => {
+  test('vollständiges Payload mit dem Umfang der gespielten Runde, nicht der gespeicherten Auswahl', () => {
     const state = loggedInState();
     state.blitzConfig = { reihen: [], alleReihen: true, rechenart: 'mult' };
-    const p = buildChallengePayload(state, 100, 20, 'E2E-Anna');
-    expect(p.reihenConfig.alleReihen).toBe(true);
-    expect(p.reihenConfig.reihen).toEqual([]);
-  });
-
-  // Ist-Verhalten: buildChallengePayload übernimmt die Reihen-Liste der Blitz-Einstellung ohne
-  // Kopie. Das schadet heute nicht, weil mpSubmitChallenge das Payload sofort in JSON umwandelt.
-  // Ob es eine eigene Kopie sein soll, ist offen (Frage an Marco); bis dahin prüft der Test nur
-  // die Werte zum Zeitpunkt des Payload-Baus.
-  test('reihenConfig enthält beim Bau die Reihen der Blitz-Einstellung', () => {
-    const state = loggedInState();
-    state.blitzConfig = { reihen: [2, 4], alleReihen: false, rechenart: 'gemischt' };
-    const p = buildChallengePayload(state, 60, 12, 'X');
-    expect(p.reihenConfig.reihen).toEqual([2, 4]);
+    const gespielt = { reihen: [7, 3], alleReihen: false, rechenart: 'div', grosses1x1: false };
+    expect(buildChallengePayload(state, 75, 14, 'E2E-Ben', gespielt)).toEqual({
+      challengedNickname: 'E2E-Ben', seed: 42424242, seedDate: '2026-05-17', score: 75, correctCount: 14,
+      reihenConfig: { reihen: [7, 3], alleReihen: false, rechenart: 'div', grosses1x1: false },
+    });
   });
 });
 

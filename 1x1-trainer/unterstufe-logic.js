@@ -1,4 +1,4 @@
-// Klasse 5 und 6 (Gymnasium): Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche.
+// Klasse 5 und 6 (Gymnasium): Quadratzahlen, Dezimalzahlen, Brüche, Bruchrechnen, Dezimalbrüche.
 // Gleiche Schnittstelle wie PlusMinusLogic, damit der Trainer je Bereich umschaltet.
 // Spec: Vault dev/gaming/specs/Klasse 5 und 6 Quadratzahlen, Dezimalzahlen und Brüche Design.md
 // Tests: tests/unit/unterstufe-logic.test.js. Im Browser als UnterstufeLogic, in Jest per require.
@@ -9,6 +9,7 @@
     quadrat: ['Q1', 'Q2', 'Q3', 'Q4'],
     komma: ['D1', 'D2', 'D3', 'D4', 'D5'],
     brueche: ['B1', 'B2', 'B3', 'B4'],
+    bruchrechnen: ['R1', 'R2', 'R4'],
     dezimalbrueche: ['U1', 'U2', 'U3', 'U4'],
   };
   var BEREICHE = Object.keys(PAKETE_JE_BEREICH);
@@ -26,6 +27,9 @@
     B2: { titel: 'Kürzen',          beispiel: { brueche: '12/18 = □/3' } },
     B3: { titel: 'Nenner gesucht',  beispiel: { brueche: '3/4 = 15/□' } },
     B4: { titel: 'Ganz kürzen',     beispiel: { brueche: '12/18 ganz kürzen mit □' } },
+    R1: { titel: 'Gleicher Nenner',          beispiel: { bruchrechnen: '2/7 + 3/7 = □/7' } },
+    R2: { titel: 'Ein Nenner passt schon',   beispiel: { bruchrechnen: '1/2 + 1/4 = □/4' } },
+    R4: { titel: 'Bruch von einer Zahl',     beispiel: { bruchrechnen: '3/4 von 20' } },
     U1: { titel: 'Zehntel und Hundertstel', beispiel: { dezimalbrueche: '7/10 = 0,7' } },
     U2: { titel: 'Wichtige Brüche',         beispiel: { dezimalbrueche: '3/4 = 0,75' } },
     U3: { titel: 'Kommazahl als Bruch',     beispiel: { dezimalbrueche: '0,75 = □/4' } },
@@ -232,6 +236,102 @@
     return { fest: fest.filter(function (x) { return x > 0; }), kandidaten: kandidaten };
   }
 
+  // ── Bruchrechnen ──
+  // Schlüssel br:<art>:…  z: gleicher Nenner, Zähler gesucht   n: gleicher Nenner, Nenner gesucht
+  // e: ein Nenner ist ein Vielfaches des anderen, Zähler gesucht   v: Bruch von einer Zahl (br:v:3/4:20)
+  var RECHEN_PAKET = { z: 'R1', n: 'R1', e: 'R2', v: 'R4' };
+  function echterBruch(z, n, max) { return n >= 2 && n <= max && z >= 1 && z < n; }
+  function rechenPasst(art, z1, n1, op, z2, n2) {
+    if (!echterBruch(z1, n1, 12) || !echterBruch(z2, n2, 12)) return false;
+    if (art === 'e') {
+      var k = Math.min(n1, n2), g = Math.max(n1, n2);
+      if (k === g || g % k !== 0 || ggT(z1, n1) !== 1 || ggT(z2, n2) !== 1) return false;
+    } else if (n1 !== n2 || n1 < 3) return false;
+    // Summe höchstens 1, Differenz über 0
+    return op === '+' ? z1 * n2 + z2 * n1 <= n1 * n2 : z1 * n2 > z2 * n1;
+  }
+  function rechenAufgabe(art, z1, n1, op, z2, n2) {
+    var g = Math.max(n1, n2), x = z1 * g / n1, y = z2 * g / n2, e = op === '+' ? x + y : x - y;
+    return { bereich: 'bruchrechnen', art: art, op: op, z1: z1, n1: n1, z2: z2, n2: n2, a: z1, b: z2,
+             ans: art === 'n' ? g : e, luecke: true, key: 'br:' + art + ':' + z1 + '/' + n1 + op + z2 + '/' + n2,
+             display: z1 + '/' + n1 + ' ' + OP_ZEICHEN[op] + ' ' + z2 + '/' + n2 + ' = ' + (art === 'n' ? e + '/_' : '_/' + g) };
+  }
+  function vonPasst(z, n, x) { return echterBruch(z, n, 12) && ggT(z, n) === 1 && x % n === 0 && x >= 2 * n && x <= 10 * n && x <= 100; }
+  function vonAufgabe(z, n, x) {
+    return { bereich: 'bruchrechnen', art: 'v', op: 'von', z1: z, n1: n, zahl: x, a: z, b: x, ans: x / n * z, luecke: false,
+             key: 'br:v:' + z + '/' + n + ':' + x, display: z + '/' + n + ' von ' + x + ' = ?' };
+  }
+  // Alle möglichen R2- und R4-Aufgaben, damit die Anteile stimmen und nichts ausgewürfelt werden muss.
+  // Plus steht je Bruchpaar einmal in der Liste (kleiner Nenner vorn), getauscht wird beim Erzeugen.
+  var R2_PLUS = [], R2_MINUS = [], R4_STAMM = [], R4_REST = [];
+  (function () {
+    for (var n1 = 2; n1 <= 12; n1++) for (var z1 = 1; z1 < n1; z1++) {
+      for (var n2 = 2; n2 <= 12; n2++) for (var z2 = 1; z2 < n2; z2++) {
+        if (n1 < n2 && rechenPasst('e', z1, n1, '+', z2, n2)) R2_PLUS.push([z1, n1, z2, n2]);
+        if (rechenPasst('e', z1, n1, '-', z2, n2)) R2_MINUS.push([z1, n1, z2, n2]);
+      }
+      for (var f = 2; f <= 10; f++) if (vonPasst(z1, n1, n1 * f)) (z1 === 1 ? R4_STAMM : R4_REST).push([z1, n1, n1 * f]);
+    }
+  })();
+  var ERZEUGER_RECHNEN = {
+    R1: function (rng) {
+      var n = zahl(rng, 3, 12), art = rng() < 0.5 ? 'z' : 'n', a, b;
+      if (rng() < 0.5) {
+        do { a = zahl(rng, 1, n - 1); b = zahl(rng, 1, n - 1); } while (a + b > n);
+        return rechenAufgabe(art, a, n, '+', b, n);
+      }
+      do { a = zahl(rng, 2, n - 1); b = zahl(rng, 1, n - 1); } while (b >= a);
+      return rechenAufgabe(art, a, n, '-', b, n);
+    },
+    R2: function (rng) {
+      var p;
+      if (rng() < 0.5) {
+        p = waehle(R2_PLUS, rng);
+        return rng() < 0.5 ? rechenAufgabe('e', p[0], p[1], '+', p[2], p[3]) : rechenAufgabe('e', p[2], p[3], '+', p[0], p[1]);
+      }
+      p = waehle(R2_MINUS, rng);
+      return rechenAufgabe('e', p[0], p[1], '-', p[2], p[3]);
+    },
+    // Zähler 1 verlangt nur einen Schritt: jede fünfte Aufgabe.
+    R4: function (rng) { var p = waehle(rng() < 0.2 ? R4_STAMM : R4_REST, rng); return vonAufgabe(p[0], p[1], p[2]); },
+  };
+  function ausSchluesselRechnen(key, pakete) {
+    var m = /^br:([zne]):(\d+)\/(\d+)([-+])(\d+)\/(\d+)$/.exec(key), v = /^br:v:(\d+)\/(\d+):(\d+)$/.exec(key), q = null;
+    if (m && rechenPasst(m[1], +m[2], +m[3], m[4], +m[5], +m[6])) q = rechenAufgabe(m[1], +m[2], +m[3], m[4], +m[5], +m[6]);
+    else if (v && vonPasst(+v[1], +v[2], +v[3])) q = vonAufgabe(+v[1], +v[2], +v[3]);
+    // Andere Schreibweisen derselben Aufgabe (führende Null) zählen nicht.
+    if (!q || q.key !== key || pakete.indexOf(RECHEN_PAKET[q.art]) === -1) return null;
+    q.paket = RECHEN_PAKET[q.art];
+    return q;
+  }
+  // Typische Fehler: Nenner addieren, falsche Rechenart, ohne Erweitern rechnen, nur einen der zwei Schritte bei „von“.
+  function rechenFehler(q) {
+    var ans = q.ans, fest, nah = [ans + 1, ans - 1, ans + 2, ans - 2];
+    if (q.art === 'v') {
+      var teil = q.zahl / q.n1;
+      fest = q.z1 > 1 ? teil : q.zahl - ans;
+      nah.push(ans + teil, ans - teil);
+    } else if (q.art === 'n') fest = q.n1 + q.n2;
+    else {
+      var plus = q.art === 'z' ? q.op === '-' : q.op === '+';
+      fest = plus ? q.z1 + q.z2 : Math.abs(q.z1 - q.z2);
+    }
+    return { fest: [fest], kandidaten: nah };
+  }
+  // Der Weg zur Lösung als Text, nach einem Fehler gezeigt. Nur das Bruchrechnen hat einen, sonst null.
+  function rechenweg(q) {
+    if (!q || q.bereich !== 'bruchrechnen') return null;
+    if (q.art === 'v') {
+      var teil = q.zahl / q.n1;
+      return q.zahl + ' : ' + q.n1 + ' = ' + teil + (q.z1 > 1 ? ', dann ' + teil + ' · ' + q.z1 + ' = ' + q.ans : '');
+    }
+    var g = Math.max(q.n1, q.n2), x = q.z1 * g / q.n1, y = q.z2 * g / q.n2, op = ' ' + OP_ZEICHEN[q.op] + ' ';
+    var e = q.op === '+' ? x + y : x - y;
+    if (q.art !== 'e') return x + op + y + ' = ' + e + ', der Nenner ' + g + ' bleibt gleich';
+    var erweitert = q.n1 < g ? q.z1 + '/' + q.n1 + ' = ' + x + '/' + g : q.z2 + '/' + q.n2 + ' = ' + y + '/' + g;
+    return erweitert + ', also ' + x + '/' + g + op + y + '/' + g + ' = ' + e + '/' + g;
+  }
+
   // Brüche gestapelt anzeigen (Spec 5.4). Alles andere wird maskiert; gespeichert wird nur der Text.
   function maskiere(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function bruchHtml(text) {
@@ -436,6 +536,11 @@
       ausSchluessel: ausSchluesselBruch,
       fehler: bruchFehler,
     },
+    bruchrechnen: {
+      erzeuger: ERZEUGER_RECHNEN,
+      ausSchluessel: ausSchluesselRechnen,
+      fehler: rechenFehler,
+    },
     komma: {
       erzeuger: ERZEUGER_KOMMA,
       ausSchluessel: ausSchluesselKomma,
@@ -477,6 +582,10 @@
       satz: 'Beim Erweitern nimmst du Zähler und Nenner mit derselben Zahl mal, beim Kürzen teilst du beide durch dieselbe Zahl. Der Bruch bleibt gleich viel wert. Ganz kürzen heißt: mit der größten Zahl kürzen, durch die beide teilbar sind.',
       beispiel: { display: '1/2 = □/4', ans: 2, choices: [2, 3, 4, 1], weg: 'Der Nenner wird mal 2 genommen (2 · 2 = 4), also auch der Zähler: 1 · 2 = 2.' },
     },
+    bruchrechnen: {
+      satz: 'Bei gleichem Nenner rechnest du nur mit den Zählern, der Nenner bleibt: 2/7 + 3/7 = 5/7. Passt ein Nenner noch nicht, erweitere erst: 1/2 + 1/4 = 2/4 + 1/4 = 3/4. Ein Bruch von einer Zahl: erst durch den Nenner teilen, dann mal den Zähler nehmen. 3/4 von 20 sind 15, denn 20 : 4 = 5 und 5 · 3 = 15.',
+      beispiel: { display: '1/2 + 1/4 = □/4', ans: 3, choices: [3, 2, 1, 4], weg: '1/2 = 2/4, also 2/4 + 1/4 = 3/4' },
+    },
     quadrat: {
       satz: 'Eine Quadratzahl ist eine Zahl mal sich selbst: 7² = 7 · 7 = 49.',
       beispiel: { display: '6² = ?', ans: 36, choices: [12, 36, 30, 49], weg: '6² = 6 · 6 = 36' },
@@ -492,6 +601,7 @@
     erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker, gewicht: gewicht, ausSchluessel: ausSchluessel,
     erzeugeSequenz: erzeugeSequenz, formatZahl: formatZahl, parseZahl: parseZahl, zahlGleich: zahlGleich,
     sollAutoAbsendenKomma: sollAutoAbsendenKomma, vorlesText: vorlesText, bruchHtml: bruchHtml,
+    rechenweg: rechenweg,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.UnterstufeLogic = api;

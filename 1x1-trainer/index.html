@@ -13,7 +13,8 @@
     // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
     // themaAnwenden() übernimmt danach.
     (function () { try {
-      var st = JSON.parse(localStorage.getItem('henry_einmaleins') || '{}');
+      var st = {}; // defekter Spielstand: Thema wie ohne eigene Wahl
+      try { st = JSON.parse(localStorage.getItem('henry_einmaleins')) || {}; } catch (e) {}
       var w = (st.settings || {}).hintergrund, k = (st.profil || {}).klasse;
       var fest = ['sterne', 'tag', 'nacht', 'dino'];
       var h = new Date().getHours();
@@ -40,6 +41,7 @@
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
       --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
       --brueche: #ff9ad0; --brueche-grund: #5a2347; --brueche-text: #ff9ad0;
+      --bruchrechnen: #5eead4; --bruchrechnen-grund: #134e4a; --bruchrechnen-text: #5eead4;
       --dezimalbrueche: #c8e86a; --dezimalbrueche-grund: #36451a; --dezimalbrueche-text: #c8e86a;
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
@@ -65,6 +67,7 @@
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
       --komma: #3b82f6; --komma-grund: #dbeafe; --komma-text: #1d4ed8;
       --brueche: #e64a9a; --brueche-grund: #fce7f3; --brueche-text: #a3165f;
+      --bruchrechnen: #14b8a6; --bruchrechnen-grund: #ccfbf1; --bruchrechnen-text: #115e59;
       --dezimalbrueche: #84cc16; --dezimalbrueche-grund: #ecfccb; --dezimalbrueche-text: #3f6212;
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
@@ -227,7 +230,7 @@
     .choice-btn {
       padding: 22px 10px; background: var(--flaeche);
       border: 2px solid var(--linie); border-radius: 18px;
-      font-size: 1.8rem; font-weight: 800; color: var(--text); cursor: pointer;
+      font-size: min(1.8rem, 7.6vw); font-weight: 800; color: var(--text); cursor: pointer;
       transition: transform 0.1s; -webkit-appearance: none;
     }
     .choice-btn:active { transform: scale(0.93); }
@@ -604,6 +607,21 @@
     #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
     #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 4px; padding: 6px; }
 
+    /* ── Runde steht fest (Marco 27.12.2026): Kein Verrutschen bei einem Wisch aus Versehen. passeRundeEin setzt
+       „fest“ nur, wenn alles ins Bild passt. Das Banner „Neue Version“ wartet, bis die Runde vorbei ist. ── */
+    html.runde-fest { overflow: hidden; overscroll-behavior: none; }
+    html.runde-fest, html.runde-fest body { touch-action: pinch-zoom; }
+    html.in-runde #update-banner { display: none !important; }
+    /* Kleine Handys (iPhone SE in Safari: 375 × 553): enger, damit auch dort alles ins Bild passt. */
+    @media (orientation: portrait) and (max-height: 640px) {
+      #screen-game.active { padding-top: max(8px, env(safe-area-inset-top)); }
+      #screen-game .game-topbar { margin: 0; }
+      #screen-game .combo-badge { min-height: 20px; margin-bottom: 0; }
+      #screen-game .question-card { padding-top: 14px; padding-bottom: 12px; margin: 4px 0; }
+      #screen-game .feedback-text { min-height: 24px; margin-top: 4px; }
+      #screen-game #runde-beenden-btn { margin-top: 4px; padding: 8px; }
+    }
+
     /* ── Querformat (Handy quer): Aufgabe links, Antworten rechts ── */
     @media (orientation: landscape) and (max-height: 500px) {
       #screen-game.active {
@@ -692,6 +710,7 @@
     .k-quadrat, #screen-pm[data-bereich="quadrat"], #screen-game[data-bereich="quadrat"], #erklaer-modal[data-bereich="quadrat"] { --farbe: var(--quadrat); --farbe-grund: var(--quadrat-grund); --farbe-text: var(--quadrat-text); }
     .k-dezimalbrueche, #screen-pm[data-bereich="dezimalbrueche"], #screen-game[data-bereich="dezimalbrueche"], #erklaer-modal[data-bereich="dezimalbrueche"] { --farbe: var(--dezimalbrueche); --farbe-grund: var(--dezimalbrueche-grund); --farbe-text: var(--dezimalbrueche-text); }
     .k-brueche, #screen-pm[data-bereich="brueche"], #screen-game[data-bereich="brueche"], #erklaer-modal[data-bereich="brueche"] { --farbe: var(--brueche); --farbe-grund: var(--brueche-grund); --farbe-text: var(--brueche-text); }
+    .k-bruchrechnen, #screen-pm[data-bereich="bruchrechnen"], #screen-game[data-bereich="bruchrechnen"], #erklaer-modal[data-bereich="bruchrechnen"] { --farbe: var(--bruchrechnen); --farbe-grund: var(--bruchrechnen-grund); --farbe-text: var(--bruchrechnen-text); }
     /* Brüche gestapelt (Spec 5.4): passt in die feste Zeilenhöhe der Aufgabenkarte. */
     .bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.46em; line-height: 1; margin: 0 0.1em; }
     .bruch .z { border-bottom: 0.12em solid currentColor; padding: 0 0.15em 0.03em; }
@@ -699,11 +718,14 @@
     .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
     .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
-    .hub-unterstufe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+    .hub-unterstufe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
     .rechen-kachel.klein .rechen-zeichen { font-size: 52px; line-height: 1.1; }
-    /* „½ = 0,5“ ist breiter als die anderen Zeichen: kleiner, gleiche Zeilenhöhe, kein Umbruch. */
+    /* Fünf Kacheln in zwei Spalten: die letzte geht über beide, damit keine Lücke bleibt. */
+    .hub-unterstufe .rechen-kachel:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    /* „½ = 0,5“ und „¼ + ½“ sind breiter als die anderen Zeichen: kleiner, gleiche Zeilenhöhe, kein Umbruch. */
+    .rechen-kachel.klein.k-bruchrechnen .rechen-zeichen,
     .rechen-kachel.klein.k-dezimalbrueche .rechen-zeichen { font-size: 36px; line-height: 1.6; white-space: nowrap; }
     .pm-hilfe { margin-left: auto; width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--karte); color: var(--farbe-text); font-family: inherit; font-size: 1.4rem; font-weight: 900; cursor: pointer; flex: none; box-shadow: 0 3px 0 var(--schatten); }
     .pm-hilfe[hidden] { display: none; }
@@ -765,6 +787,18 @@
     .sternzeit-hinweis { font-size: 0.9rem; color: var(--text); margin-bottom: 12px; align-self: flex-start; }
     /* Klassenfrage und Wechselfrage */
     .frage-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; width: 100%; padding-top: 24px; }
+    #screen-defekt .frage-wrap { background: var(--karte); border-radius: 24px; padding: 20px; gap: 14px; }
+    .defekt-text { color: var(--text2); font-size: 1.1rem; margin: 0; }
+    .defekt-meldung { color: var(--schlecht-text); font-weight: 800; }
+    .defekt-meldung:empty { display: none; }
+    #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
+    #sicherung-zeilen > div + div { margin-top: 8px; }
+    .sicherung-knoepfe { display: flex; gap: 10px; }
+    .sicherung-knoepfe .btn { flex: 1; min-width: 0; }
+    #sicherung-meldung { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 500;
+      width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 18px;
+      background: var(--dialog); color: var(--text); border: 2px solid var(--wahl-rand); font-weight: 800; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+    #sicherung-meldung:empty { display: none; }
     .frage-wrap h1 { font-size: 2rem; font-weight: 900; line-height: 1.15; margin: 0; }
     .klasse-hallo { font-size: 0.95rem; font-weight: 800; color: var(--text2); }
     .klasse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
@@ -805,7 +839,10 @@
     .zf-punkt.weg::after { content: ''; position: absolute; left: -2px; right: -2px; top: 6px; height: 2px; background: var(--minus); transform: rotate(-45deg); }
     .zf-luecke { width: 8px; }
     .zf-weg { font-size: 0.95rem; font-weight: 800; color: var(--text); }
+    .zf-weg .bruch { font-size: 0.85em; }
     #frage-vorlesen { margin-top: 6px; padding: 6px 14px; font-size: 0.85rem; }
+    /* Kleines Handy mit Tastatur: Der Rechenweg bekommt den Platz des Vorlesen-Knopfs. */
+    @media (max-height: 600px) { #screen-game.tastatur-offen.mit-rechenweg #frage-vorlesen { display: none; } }
   
     /* ── ANGLEICHUNG AN DIE ENTWÜRFE (Marco, 08.12.2026) ──
        Kopf: Zurück und Titel in einer Zeile. Modi neutral (Karte ohne Rand, Strich-Symbol in Schriftfarbe);
@@ -899,6 +936,19 @@
     </div>
     <input type="text" class="text-input" id="name-input" placeholder="Dein Name…" maxlength="20" autocomplete="off" style="text-align:center">
     <button class="btn btn-primary" onclick="saveName()">Los geht's! ▶</button>
+    <button class="btn btn-secondary" onclick="waehleSicherung(this)">Ich habe eine Sicherung</button>
+  </div>
+</div>
+
+<!-- DEFEKTER SPIELSTAND: Solange dieser Bildschirm steht, speichert die App nichts (saveState). -->
+<div id="screen-defekt" class="screen">
+  <div class="frage-wrap">
+    <h1>Dein Spielstand lässt sich nicht öffnen</h1>
+    <p class="defekt-text">Hol am besten einen Erwachsenen dazu. Es wird nichts gelöscht.</p>
+    <div class="defekt-meldung" id="defekt-meldung" role="alert"></div>
+    <button class="btn btn-primary" onclick="waehleSicherung(this)">Sicherung holen</button>
+    <button class="btn btn-secondary" onclick="location.reload()">Noch einmal versuchen</button>
+    <button class="btn btn-secondary" onclick="neuAnfangen()">Neu anfangen</button>
   </div>
 </div>
 
@@ -966,6 +1016,7 @@
     <button class="rechen-kachel klein k-quadrat" id="kachel-quadrat" onclick="oeffnePM('quadrat')"><span class="rechen-zeichen" aria-hidden="true">x²</span><span class="rechen-wort">Quadratzahlen</span></button>
     <button class="rechen-kachel klein k-komma" id="kachel-komma" onclick="oeffnePM('komma')"><span class="rechen-zeichen" aria-hidden="true">0,5</span><span class="rechen-wort">Dezimalzahlen</span></button>
     <button class="rechen-kachel klein k-brueche" id="kachel-brueche" onclick="oeffnePM('brueche')"><span class="rechen-zeichen" aria-hidden="true">¾</span><span class="rechen-wort">Brüche</span></button>
+    <button class="rechen-kachel klein k-bruchrechnen" id="kachel-bruchrechnen" onclick="oeffnePM('bruchrechnen')"><span class="rechen-zeichen" aria-hidden="true">¼ + ½</span><span class="rechen-wort">Bruchrechnen</span></button>
     <button class="rechen-kachel klein k-dezimalbrueche" id="kachel-dezimalbrueche" onclick="oeffnePM('dezimalbrueche')"><span class="rechen-zeichen" aria-hidden="true">½ = 0,5</span><span class="rechen-wort">Dezimalbrüche</span></button>
   </div>
   <div class="hub-zwei">
@@ -1238,6 +1289,7 @@
       <button class="seg-btn" data-ms="1000" onclick="selectBlitzVerdecken(1000)">1 s</button>
       <button class="seg-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
     </div>
+    <div class="settings-hinweis" id="verdecken-bruchrechnen" hidden>Im Bruchrechnen: aus</div>
     <div class="settings-section-title">Blitz: Aufgabe überspringen</div>
     <div class="seg-control" id="ueberspringen-seg">
       <button class="seg-btn" data-ms="0" onclick="selectBlitzUeberspringen(0)">Aus</button>
@@ -1246,6 +1298,7 @@
       <button class="seg-btn" data-ms="8000" onclick="selectBlitzUeberspringen(8000)">8 s</button>
       <button class="seg-btn" data-ms="10000" onclick="selectBlitzUeberspringen(10000)">10 s</button>
     </div>
+    <div class="settings-hinweis" id="ueberspringen-bruchrechnen" hidden>Im Bruchrechnen: 10 s</div>
     <div class="settings-hinweis" id="verdecken-hinweis">Im Blitz siehst du die Aufgabe nur kurz. Ohne eigene Wahl: 1 s, in Klasse 1: 2 s.</div>
   </div>
 
@@ -1314,6 +1367,13 @@
 
   <div class="settings-section">
     <button class="btn btn-secondary" onclick="replayChangelog()">📰 Was ist neu?</button>
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-section-title">Spielstand</div>
+    <button class="btn btn-secondary" onclick="spielstandSichern(this)">Spielstand sichern</button>
+    <button class="btn btn-secondary mt-8" onclick="waehleSicherung(this)">Spielstand wiederherstellen</button>
+    <div class="settings-hinweis">Für Eltern: Die Sicherung enthält Name und Lernstand. Heb sie auf und gib sie nicht weiter.</div>
   </div>
 
   <div class="settings-section">
@@ -1463,7 +1523,7 @@
   <div class="modal-sheet" style="max-width:320px">
     <div class="modal-title" style="color:var(--gold)">🛠 Dev-Modus</div>
     <div style="font-size:0.75rem;color:var(--text2);text-align:center;margin-bottom:14px">Nur für Tests — kein echter Fortschritt</div>
-    <button class="btn btn-primary mt-8" onclick="devSetStreak(3)">🔥 Streak = 3 (Invader freischalten)</button>
+    <button class="btn btn-primary mt-8" onclick="devSetStreak(3)">🔥 Streak = 3 (Spiele freischalten)</button>
     <button class="btn btn-primary mt-8" onclick="devAddStreakDay()">📅 +1 Streak-Tag simulieren</button>
     <button class="btn btn-primary mt-8" onclick="devAddStar()">⭐ Stern hinzufügen</button>
     <button class="btn btn-primary mt-8" onclick="devAddPlaytime()">⏱ +10 min Spielzeit</button>
@@ -1492,6 +1552,20 @@
     <button class="btn btn-primary" onclick="dismissChangelog()">Verstanden! ⚡</button>
   </div>
 </div>
+
+<!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
+<input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this) schliesseSicherungDialog()">
+  <div class="modal-sheet">
+    <div class="modal-title" id="sicherung-titel"></div>
+    <div id="sicherung-zeilen"></div>
+    <div class="sicherung-knoepfe">
+      <button class="btn btn-secondary" id="sicherung-abbrechen" onclick="schliesseSicherungDialog()">Abbrechen</button>
+      <button class="btn btn-primary" id="sicherung-ja" onclick="sicherungDialogJa()"></button>
+    </div>
+  </div>
+</div>
+<div id="sicherung-meldung" role="alert"></div>
 
 <div class="modal-overlay" id="star-expired-modal">
   <div class="modal-sheet" id="star-expired-sheet" tabindex="-1" style="outline:none">
@@ -1743,6 +1817,7 @@
 <script src="unterstufe-logic.js"></script>
 <script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
+<script src="sicherung-logic.js"></script>
 <script>
 
 const ACHIEVEMENTS = [
@@ -1883,6 +1958,7 @@ async function mpUploadBlitzRunde(payload) {
     saveState();
     return;
   }
+  const token = state.mp.token;
   try {
     const res = await fetch(`${MP_API}/api/blitz-runden`, {
       method: 'POST',
@@ -1892,6 +1968,7 @@ async function mpUploadBlitzRunde(payload) {
     if (res.status >= 400 && res.status < 500) return; // ungültig: nicht endlos nachsenden
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
     state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
     saveState();
   }
@@ -1903,6 +1980,7 @@ async function mpUploadScore(payload) {
     saveState();
     return;
   }
+  const token = state.mp.token;
   try {
     const res = await fetch(`${MP_API}/api/scores`, {
       method: 'POST',
@@ -1912,6 +1990,7 @@ async function mpUploadScore(payload) {
     if (res.status === 409) return;
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
     state.mp.pendingUploads.push({ type: 'scores', payload, createdAt: Date.now() });
     saveState();
   }
@@ -1939,23 +2018,38 @@ async function mpUploadProgress() {
   } catch (e) {}
 }
 
+// Es sendet immer nur ein Lauf, sonst gingen Runden doppelt raus. Steht der gesendete Eintrag danach
+// nicht mehr in der Liste, hat sich das Kind abgemeldet: Der Lauf hört auf und lässt die neue Liste in Ruhe.
+// (state.mp selbst taugt nicht als Merkmal: Jede gespielte Runde ersetzt es durch eine Kopie.)
+const MP_SENDE_LIMIT_MS = 20000;
+let mpSendet = false;
 async function mpSyncPending() {
-  if (!navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
-  const queue = [...state.mp.pendingUploads];
-  for (const upload of queue) {
-    try {
-      const res = await fetch(`${MP_API}/api/${upload.type}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-        body: JSON.stringify(upload.payload),
-      });
+  if (mpSendet || !navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
+  mpSendet = true;
+  try {
+    for (const upload of [...state.mp.pendingUploads]) {
+      const res = await mpSendeRunde(upload, state.mp.token);
+      if (!state.mp.pendingUploads.includes(upload)) return;
       // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich nicht mehr: verwerfen.
       if (res.ok || res.status === 409 || res.status === 400 || res.status === 404) {
-        state.mp.pendingUploads.splice(state.mp.pendingUploads.indexOf(upload), 1);
+        state.mp.pendingUploads = ohneEintrag(state.mp.pendingUploads, upload);
         saveState();
       }
-    } catch (e) { break; }
-  }
+    }
+  } catch (e) { // kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf
+  } finally { mpSendet = false; }
+}
+async function mpSendeRunde(upload, token) {
+  const abbruch = new AbortController();
+  const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
+  try {
+    return await fetch(`${MP_API}/api/${upload.type}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+      body: JSON.stringify(upload.payload),
+      signal: abbruch.signal,
+    });
+  } finally { clearTimeout(limit); }
 }
 
 // ── Multiplayer onboarding UI ─────────────────────────────────────────────────
@@ -2005,6 +2099,7 @@ async function mpJoin() {
     err.style.display = 'block';
     return;
   }
+  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
     const pinHash = await sha256hex(pin);
     const res = await fetch(`${MP_API}/api/players/join`, {
@@ -2013,6 +2108,7 @@ async function mpJoin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
+    if (state !== stand) return;
     if (!res.ok) {
       err.textContent = res.status === 400 && /nickname/.test(data.error || '')
         ? 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.'
@@ -2031,6 +2127,7 @@ async function mpJoin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
+    if (state !== stand) return;
     err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
@@ -2047,6 +2144,7 @@ async function mpLogin() {
     err.style.display = 'block';
     return;
   }
+  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
     const pinHash = await sha256hex(pin);
     const res = await fetch(`${MP_API}/api/players/auth`, {
@@ -2055,6 +2153,7 @@ async function mpLogin() {
       body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
     });
     const data = await res.json();
+    if (state !== stand) return;
     if (!res.ok) {
       err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter)
         : res.status === 401 ? 'Name oder PIN stimmt nicht.' : (data.error || 'Anmelden hat nicht geklappt.');
@@ -2070,6 +2169,7 @@ async function mpLogin() {
     mpUpdateStatusPanel();
     showScreen('home');
   } catch (e) {
+    if (state !== stand) return;
     err.textContent = 'Kein Internet? Versuch es nochmal.';
     err.style.display = 'block';
   }
@@ -2209,20 +2309,17 @@ let _challengeConfig = null;         // temporäre Config für laufende Challeng
 
 async function mpCheckPendingChallenges() {
   if (!state.mp.enabled || !state.mp.token || !navigator.onLine) return;
+  const token = state.mp.token;
   try {
     // Parallel: eingehend + ausgehend in einem Schwung holen.
     const [resIn, resOut] = await Promise.all([
       fetch(`${MP_API}/api/challenges/pending`,  { headers: { 'X-Player-Token': state.mp.token } }),
       fetch(`${MP_API}/api/challenges/outgoing`, { headers: { 'X-Player-Token': state.mp.token } }),
     ]);
-    if (resIn.ok) {
-      const data = await resIn.json();
-      _pendingChallenges = data.challenges || [];
-    }
-    if (resOut.ok) {
-      const data = await resOut.json();
-      _outgoingChallenges = data.challenges || [];
-    }
+    const [ein, aus] = await Promise.all([resIn, resOut].map(res => res.ok ? res.json() : null));
+    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
+    if (ein) _pendingChallenges = ein.challenges || [];
+    if (aus) _outgoingChallenges = aus.challenges || [];
     // Beide UI-Surfaces aktualisieren: Home-Card-Badges UND Gruppe-Screen-Inbox-Button.
     mpUpdateChallengeBadge();
     mpUpdateOutgoingBadge();
@@ -2312,7 +2409,7 @@ async function mpPickAndChallenge(nickname) {
   setTimeout(() => startBlitz('__challenge__'), 100);
 }
 
-async function mpSubmitChallenge(score, correctCount) {
+async function mpSubmitChallenge(score, correctCount, rundenCfg) {
   if (!_outgoingChallengeTarget || !state.mp.lastSeed) return;
   const nickname = _outgoingChallengeTarget;
   _outgoingChallengeTarget = null;
@@ -2320,7 +2417,7 @@ async function mpSubmitChallenge(score, correctCount) {
     const res = await fetch(`${MP_API}/api/challenges`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-      body: JSON.stringify(buildChallengePayload(state, score, correctCount, nickname)),
+      body: JSON.stringify(buildChallengePayload(state, score, correctCount, nickname, rundenCfg)),
     });
     const data = await res.json();
     if (res.ok) {
@@ -2342,12 +2439,11 @@ async function mpShowChallengeInbox() {
   const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
   list.innerHTML = _pendingChallenges.map((c, i) => {
     const cfg = c.reihen_config || { alleReihen: true, rechenart: 'mult' };
-    const reihenText = cfg.alleReihen ? 'alle Reihen' : `Reihen: ${(cfg.reihen||[]).map(Number).filter(Number.isFinite).join(', ')}`;
     const opText = rechenartLabel[cfg.rechenart] || '×';
     return `<div class="card" style="padding:16px">
       <div style="font-weight:700;font-size:1rem">⚔️ ${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</div>
       <div style="font-size:0.82rem;color:var(--text2);margin-top:4px">
-        ${htmlSicher(c.challenger_score)} Punkte · ${opText} · ${reihenText} · ${htmlSicher(c.seed_date)}
+        ${htmlSicher(c.challenger_score)} Punkte · ${opText} · ${duellUmfangText(cfg)} · ${htmlSicher(c.seed_date)}
       </div>
       <button class="btn btn-primary mt-8" onclick="mpAcceptChallenge(_pendingChallenges[${i}].id, _pendingChallenges[${i}].seed, _pendingChallenges[${i}].seed_date, _pendingChallenges[${i}].challenger_score, _pendingChallenges[${i}].reihen_config)">
         Annehmen &amp; spielen ⚡
@@ -2363,12 +2459,8 @@ async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihen
   // Das Spiel läuft mit dem Seed des Duells.
   state.mp.lastSeed = seed;
   state.mp.lastSeedDate = seedDate;
-  // Challenger's config nur für diese Runde verwenden — state.blitzConfig bleibt unberührt
-  _challengeConfig = reihenConfig ? {
-    alleReihen: reihenConfig.alleReihen ?? true,
-    reihen:     reihenConfig.reihen    ?? [],
-    rechenart:  reihenConfig.rechenart ?? 'mult',
-  } : null;
+  // Umfang des herausfordernden Kindes, nur für diese Runde: state.blitzConfig und state.settings bleiben unberührt
+  _challengeConfig = duellRundenCfg(reihenConfig, state.settings);
   saveState();
   initSeededRNG(seed);
   showScreen('home');
@@ -2417,11 +2509,18 @@ async function mpRespondToChallenge(challengeId, score, correctCount) {
 // ─────────────────────────────────────────────────────────────────────────────
 // STATE_VERSION, STATE_MIGRATIONS und migrateState leben in logic.js — siehe
 // dortige Linearisierung (v4→v5 Marathon-Reset, v5→v6 mp-State, v6→v7 rechenart).
+// Ein Spielstand, den die App nicht lesen kann, bleibt unangetastet: Dann ist standDefekt gesetzt,
+// state nur ein leerer Platzhalter, und saveState schreibt nicht, bis neuAnfangen() bestätigt ist.
+const DEFEKT_KOPIE = 'henry_einmaleins_defekt';
+let standDefekt = false;
+let defekterText = null;
 let state = (() => {
-  try {
-    const raw = localStorage.getItem('henry_einmaleins');
-    return migrateState(raw ? JSON.parse(raw) : defaultState());
-  } catch { return defaultState(); }
+  let text = null;
+  try { text = localStorage.getItem('henry_einmaleins'); } catch {}
+  const geladen = ladeSpielstand(text);
+  standDefekt = geladen.defekt;
+  if (standDefekt) defekterText = text;
+  return geladen.state || defaultState();
 })();
 
 let trainedSet = new Set(state.trainedReihen || []);
@@ -2472,11 +2571,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) them
 
 function getName() { return state.name || ''; }
 
-function saveState() {
+// Der Stand, wie er gespeichert und gesichert wird
+function standZumSpeichern() {
   state.trainedReihen = [...trainedSet];
   // URL-Param Dev-Overrides nie in localStorage schreiben — Original-Werte aus Snapshot verwenden
-  const toSave = (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
-  try { localStorage.setItem('henry_einmaleins', JSON.stringify(toSave)); } catch {}
+  return (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
+}
+function saveState() {
+  if (standDefekt) return;
+  try { localStorage.setItem('henry_einmaleins', JSON.stringify(standZumSpeichern())); } catch {}
 }
 
 // ── AUDIO ──────────────────────────────────────────────
@@ -2858,8 +2961,9 @@ function openGame(gameId) {
       }
     }
     if (gameId === 'knobel') {
+      // Empfohlene Stufe und Ton führt die Knobelwerkstatt selbst, von hier aus würden sie überschrieben.
       frame.contentWindow.postMessage({
-        type: 'knobel:init', tagesXp: state.knobel.tagesXp, stufe: state.knobel.stufe, stumm: false,
+        type: 'knobel:init', tagesXp: state.knobel.tagesXp,
         inhalte: inhalte().knobel,
       }, location.origin);
     } else if (gameId === 'jnr') {
@@ -2957,6 +3061,7 @@ function showScreen(name) {
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
   passeAnTastaturAn();
+  passeRundeEin();
   if (name === 'home' || name === 'einmaleins') updateHomeUI();
   if (name === 'spiele')           renderSpieleSeite();
   if (name === 'trophies')         renderTrophies();
@@ -2972,6 +3077,182 @@ function showScreen(name) {
   // fehlte beim ersten Fetch). Refresh bei jedem Home-Visit härtet gegen das + macht
   // Cross-Tab-Updates schneller sichtbar.
   if (name === 'home' && state.mp && state.mp.enabled) mpCheckPendingChallenges();
+}
+
+// ── DEFEKTER SPIELSTAND ────────────────────────────────
+// Erst den alten Text als Kopie sichern, dann den leeren Stand schreiben. Scheitert eins davon,
+// bleibt der alte Text gespeichert.
+function neuAnfangen() {
+  if (!confirm('Wirklich neu anfangen? Der alte Spielstand bleibt als Kopie auf dem Gerät.')) return;
+  // Ein zweiter Tab hat inzwischen gespeichert: Der neue Text ist nicht der, um den es hier geht.
+  if (localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
+  const meldung = document.getElementById('defekt-meldung');
+  meldung.textContent = '';
+  try {
+    localStorage.setItem(DEFEKT_KOPIE, defekterText);
+    localStorage.setItem('henry_einmaleins', JSON.stringify(state));
+  } catch {
+    meldung.textContent = 'Auf dem Gerät ist kein Platz. Dein Spielstand ist unverändert.';
+    return;
+  }
+  standDefekt = false;
+  showScreen('name');
+}
+
+// ── SPIELSTAND SICHERN UND WIEDERHERSTELLEN ────────────
+// Reine Logik in sicherung-logic.js (SicherungLogic).
+// Spec: Vault dev/gaming/specs/Spielstand sichern und wiederherstellen Design.md
+let _sicherungJa = null;     // was „Ersetzen“, „Holen“ oder „Sichern“ im offenen Dialog macht
+let _sicherungKnopf = null;  // Knopf, der den Ablauf begonnen hat: bekommt den Fokus zurück
+let _sicherungMeldungTimer = null;
+let _teilenOffen = 0;        // offene Teilen-Menüs
+
+function zeigeSicherungMeldung(text) {
+  clearTimeout(_sicherungMeldungTimer);
+  document.getElementById('sicherung-meldung').textContent = text;
+  if (text) _sicherungMeldungTimer = setTimeout(() => zeigeSicherungMeldung(''), 10000);
+}
+// Die Meldung bleibt, bis das Kind weitertippt (oder 10 s).
+document.addEventListener('pointerdown', () => zeigeSicherungMeldung(''), true);
+
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja }) {
+  document.getElementById('sicherung-titel').textContent = titel;
+  document.getElementById('sicherung-zeilen').replaceChildren(...zeilen.map(z => {
+    const div = document.createElement('div');
+    div.textContent = z;
+    return div;
+  }));
+  document.getElementById('sicherung-ja').textContent = knopf;
+  _sicherungJa = ja;
+  document.getElementById('sicherung-dialog').classList.add('active');
+  document.getElementById('sicherung-abbrechen').focus();
+}
+function schliesseSicherungDialog() {
+  _sicherungJa = null;
+  document.getElementById('sicherung-dialog').classList.remove('active');
+  if (_sicherungKnopf) _sicherungKnopf.focus();
+}
+// Doppeltipp: Der zweite findet keine Handlung mehr.
+function sicherungDialogJa() {
+  const ja = _sicherungJa;
+  if (!ja) return;
+  schliesseSicherungDialog();
+  ja();
+}
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('sicherung-dialog').classList.contains('active')) return;
+  if (e.key === 'Escape') { schliesseSicherungDialog(); return; }
+  if (e.key !== 'Tab') return;
+  e.preventDefault(); // nur die zwei Knöpfe des Dialogs
+  const nein = document.getElementById('sicherung-abbrechen');
+  (document.activeElement === nein ? document.getElementById('sicherung-ja') : nein).focus();
+});
+
+function spielstandSichern(knopf) {
+  _sicherungKnopf = knopf;
+  if (!SicherungLogic.istAngemeldet(state)) { sichereJetzt(); return; }
+  oeffneSicherungDialog({
+    titel: 'Für deine Gruppe',
+    zeilen: ['Auf einem neuen Gerät brauchst du Gruppen-Code, Spitzname und PIN. Schreib sie dir auf.',
+      `Gruppen-Code: ${state.mp.groupCode}`, `Spitzname: ${state.mp.nickname}`,
+      'Deine PIN zeigen wir hier nicht. Die kennst nur du.'],
+    knopf: 'Sichern', ja: sichereJetzt,
+  });
+}
+
+// Muss bis navigator.share ohne await laufen: Safari erlaubt das Teilen nur direkt im Antippen.
+function sichereJetzt() {
+  const jetzt = new Date();
+  let datei;
+  try {
+    const s = SicherungLogic.baueSicherung(standZumSpeichern(), k => localStorage.getItem(k), { appVersion: APP_VERSION, jetzt });
+    datei = new File([JSON.stringify(s)], SicherungLogic.dateiname(state.name, jetzt), { type: 'text/plain' });
+  } catch { zeigeSicherungMeldung(SICHERN_FEHLER); return; }
+  let teilbar = false;
+  try { teilbar = matchMedia('(pointer: coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [datei] }); } catch {}
+  if (!teilbar) { sichereAlsDownload(datei); return; }
+  _teilenOffen++;
+  navigator.share({ files: [datei] }).then(() => { _teilenOffen--; zeigeSicherungMeldung('Gesichert.'); }, e => {
+    _teilenOffen--;
+    if (e && e.name === 'AbortError') return;
+    if (e && e.name === 'InvalidStateError' && _teilenOffen) return; // Doppeltipp: Das Menü des ersten ist noch offen
+    sichereAlsDownload(datei);
+  });
+}
+const SICHERN_FEHLER = 'Das Sichern hat nicht geklappt. Versuch es noch einmal.';
+function sichereAlsDownload(datei) {
+  // In der App vom iPhone-Startbildschirm öffnet ein Download eine Seite ohne Rückweg.
+  if (navigator.standalone) { zeigeSicherungMeldung(SICHERN_FEHLER); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(datei);
+  a.download = datei.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  zeigeSicherungMeldung('Gesichert. Die Datei liegt bei deinen Downloads.');
+}
+
+function waehleSicherung(knopf) {
+  _sicherungKnopf = knopf;
+  document.getElementById('sicherung-datei').click();
+}
+async function sicherungGewaehlt(input) {
+  const datei = input.files[0];
+  if (!datei) return;
+  let text = '';
+  // Zu große Dateien gar nicht erst lesen
+  if (datei.size <= SicherungLogic.MAX_BYTES) { try { text = await datei.text(); } catch {} }
+  input.value = ''; // sonst meldet der Browser dieselbe Datei beim nächsten Mal nicht
+  const p = SicherungLogic.pruefeSicherung(text);
+  if (p.fehler) {
+    zeigeSicherungMeldung(p.fehler === 'neuer'
+      ? 'Diese Sicherung kommt aus einer neueren Version. Lade erst die neue Version von Rechenheld. Dein Spielstand ist unverändert.'
+      : 'Das ist keine Sicherung von Rechenheld, oder sie ist beschädigt. Dein Spielstand ist unverändert.');
+    return;
+  }
+  const wer = s => `${s.name}, ${getLevelInfo(s.xp || 0).title}, ${s.xp || 0} XP`; // der Titel beginnt mit dem Symbol
+  const wann = p.erstellt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' +
+    p.erstellt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const ersetzt = !standDefekt && state.name;
+  oeffneSicherungDialog({
+    titel: 'Diesen Spielstand holen?',
+    zeilen: [`Aus der Sicherung vom ${wann} Uhr: ${wer(p.spielstand)}`]
+      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : []),
+    knopf: ersetzt ? 'Ersetzen' : 'Holen', ja: () => holeSicherung(p),
+  });
+}
+
+// Ersetzt alles auf einmal und ohne Neuladen: Das klappt auch ohne Netz.
+function holeSicherung(p) {
+  // Ein zweiter Tab hat inzwischen gespeichert: siehe neuAnfangen()
+  if (standDefekt && localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
+  const gruppe = SicherungLogic.gruppeNachHolen(p, state);
+  const neu = Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION });
+  const ziel = Object.assign(standDefekt ? { [DEFEKT_KOPIE]: defekterText } : {},
+    { henry_einmaleins: JSON.stringify(neu) }, SicherungLogic.plaetze(p));
+  if (!SicherungLogic.schreibeAlles(localStorage, ziel)) {
+    zeigeSicherungMeldung('Auf dem Gerät ist kein Platz. Dein Spielstand ist unverändert.');
+    return;
+  }
+  // Nichts vom alten Stand darf im Speicher bleiben: Es würde beim nächsten Sichern zurückgeschrieben.
+  stoppeWeiterTimer();
+  if (game.timer) clearInterval(game.timer);
+  game = {};
+  state = neu;
+  trainedSet = new Set(state.trainedReihen || []);
+  standDefekt = false;
+  _devMode = false; _devSnapshot = null;
+  if (!state.mp.enabled) {
+    _pendingChallenges = []; _outgoingChallenges = [];
+    // Sonst meldet sich das Kind mit den Angaben des vorigen an.
+    document.querySelectorAll('#mp-form-panel input').forEach(f => { f.value = ''; });
+  }
+  mpUpdateHomeButton(); mpUpdateChallengeBadge(); mpUpdateOutgoingBadge(); mpUpdateStatusPanel();
+  profilAnwenden();
+  _sicherungKnopf = null;
+  if (!profilFrageOffen()) showScreen('home');
+  zeigeSicherungMeldung(`Willkommen zurück, ${state.name}!` + (gruppe.neuAnmelden ? ' Melde dich in deiner Gruppe neu an.' : ''));
 }
 
 // ── NAME SCREEN ────────────────────────────────────────
@@ -3012,11 +3293,11 @@ function populateSettings() {
 // Aufgerufen bei jedem Settings-Open und nach jedem Kauf.
 function updateDiamondShopUI() {
   const count = state.diamonds || 0;
-  const xp    = state.xp || 0;
+  const xp    = zahl(state.xp);
   document.getElementById('diamond-shop-cap-info').textContent = `Maximum: ${DIAMOND_CAP}`;
   // Slots: gefüllte Diamanten + leere Kreise. Macht Cap UND aktueller Stand auf einen Blick lesbar.
   document.getElementById('diamond-shop-slots').textContent =
-    '💎'.repeat(count) + '○'.repeat(Math.max(0, DIAMOND_CAP - count));
+    '💎'.repeat(Math.max(0, zahl(count))) + '○'.repeat(Math.max(0, DIAMOND_CAP - count));
 
   const btn  = document.getElementById('diamond-buy-btn');
   const hint = document.getElementById('diamond-shop-hint');
@@ -3083,7 +3364,7 @@ function renderStepperGrid() {
   const grid = document.getElementById('stepper-grid');
   grid.innerHTML = '';
   for (let i = 1; i <= 20; i++) {
-    const val = state.settings.reiheMax[i] || 20;
+    const val = zahl(state.settings.reiheMax[i]) || 20;
     const cell = document.createElement('div');
     cell.className = 'stepper-cell';
     cell.innerHTML =
@@ -3135,7 +3416,7 @@ function resetAll() {
   state = defaultState();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
-  try { localStorage.removeItem('henry_zahlenjagd'); } catch (e) { /* Speicher gesperrt */ }
+  try { ['henry_zahlenjagd', 'henry_knobel', 'henry_knobel_ui', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}
   saveState();
   themaAnwenden();
   showScreen('name');
@@ -3158,6 +3439,7 @@ const PAKET_BEREICHE = {
   quadrat: { name: 'Quadratzahlen', zeichen: 'x²', logik: UnterstufeLogic },
   komma:   { name: 'Dezimalzahlen', zeichen: '0,5', logik: UnterstufeLogic, kommaEingabe: true },
   brueche: { name: 'Brüche', zeichen: '¾', logik: UnterstufeLogic },
+  bruchrechnen: { name: 'Bruchrechnen', zeichen: '¼ + ½', logik: UnterstufeLogic },
   dezimalbrueche: { name: 'Dezimalbrüche', zeichen: '½ = 0,5', logik: UnterstufeLogic, kommaEingabe: true },
 };
 // Antworten mit Komma (Klasse 5 und 6): Anzeige, Eingabefeld mit Komma-Taste, Vergleich mit Toleranz.
@@ -3337,13 +3619,6 @@ function erlaubteReihen() {
   return basis;
 }
 function klasseBeschraenktReihen() { return inhalte().einmaleins.reihen.length < 10; }
-// Blitz-Auswahl auf die erlaubten Reihen der Klasse begrenzen (Duelle behalten ihre Vorgabe).
-function blitzCfgFuerKlasse(cfg) {
-  if (cfg !== state.blitzConfig || !klasseBeschraenktReihen()) return cfg;
-  const erlaubt = erlaubteReihen();
-  const gewaehlt = (cfg.alleReihen ? [] : cfg.reihen).filter(r => erlaubt.includes(r));
-  return Object.assign({}, cfg, { alleReihen: false, reihen: gewaehlt.length ? gewaehlt : erlaubt });
-}
 
 // ── Plus und Minus ──
 const PM_NAMEN = {}, PM_ZEICHEN = {};
@@ -3507,6 +3782,10 @@ function pmStatistik(q, ok) {
 function zeigeZwanzigerfeld(q) {
   const el = document.getElementById('zwanzigerfeld');
   const zf = q && istPM() && logikFuer(game.bereich).zwanzigerfeld ? logikFuer(game.bereich).zwanzigerfeld(q) : null;
+  // Bruchrechnen: statt der Punkte der Rechenweg. Im Blitz nicht, dort läuft die Uhr weiter.
+  const rechenweg = q && istPM() && game.mode !== 'blitz' && logikFuer(game.bereich).rechenweg ? logikFuer(game.bereich).rechenweg(q) : null;
+  document.getElementById('screen-game').classList.toggle('mit-rechenweg', !!rechenweg);
+  if (rechenweg) { el.innerHTML = `<div class="zf-weg">${UnterstufeLogic.bruchHtml(rechenweg)}</div>`; el.hidden = false; return; }
   if (!zf) { el.hidden = true; el.innerHTML = ''; return; }
   const punkte = [];
   for (let i = 0; i < 20; i++) {
@@ -3879,20 +4158,23 @@ function showBlitzPicker() {
 }
 
 // #47: Stufe für „Aufgabe verdecken“ markieren und wählen.
-// Eine Einstellung für jeden Blitz (Einmaleins, Plus, Minus); ohne eigene Wahl 1 s, in Klasse 1 2 s.
-function blitzVerdeckZeit() { return verdeckZeit(state.blitzConfig, state.profil && state.profil.klasse); }
+// Eine Einstellung für jeden Blitz; ohne eigene Wahl 1 s, in Klasse 1 2 s, im Bruchrechnen gar nicht.
+function blitzVerdeckZeit(bereich) { return verdeckZeit(state.blitzConfig, state.profil && state.profil.klasse, bereich); }
+// Einstellungen: Ist das Bruchrechnen sichtbar und nichts gewählt, steht dessen Standard darunter.
+function zeigeBruchrechnenZusatz(id, gewaehlt) { document.getElementById(id).hidden = gewaehlt || !inhalte().bruchrechnen.sichtbar.length; }
 function zeigeBlitzVerdecken() {
-  const ms = blitzVerdeckZeit();
-  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn, #pm-verdecken-toggle .rechenart-btn').forEach(b => {
-    b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms);
-  });
+  const ms = blitzVerdeckZeit(), imDialog = blitzVerdeckZeit(_pmBereich);
+  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn').forEach(b => b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms));
+  document.querySelectorAll('#pm-verdecken-toggle .rechenart-btn').forEach(b => b.classList.toggle('active-blitz', Number(b.dataset.ms) === imDialog));
+  zeigeBruchrechnenZusatz('verdecken-bruchrechnen', VERDECK_STUFEN.includes(state.blitzConfig.verdecken));
   document.querySelectorAll('#verdecken-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
 }
 
 // Blitz: Aufgabe nach x s ohne Antwort überspringen (Henry, 14.12.2026).
-function blitzUeberspringZeit() { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse); }
+function blitzUeberspringZeit(bereich) { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse, bereich); }
 function zeigeBlitzUeberspringen() {
   const ms = blitzUeberspringZeit();
+  zeigeBruchrechnenZusatz('ueberspringen-bruchrechnen', UEBERSPRING_STUFEN.includes(state.blitzConfig.ueberspringen));
   document.querySelectorAll('#ueberspringen-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
 }
 function selectBlitzUeberspringen(ms) {
@@ -3970,7 +4252,7 @@ function renderBlitzHighscores() {
     return;
   }
   container.innerHTML = list.map((entry, i) => {
-    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + entry.reihen.join(', ');
+    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + htmlSicher([].concat(entry.reihen).join(', '));
     const inputText = entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen';
     const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
     const rText = rLabels[entry.rechenart || 'mult'];
@@ -3981,8 +4263,8 @@ function renderBlitzHighscores() {
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${entry.score} richtig</div>
-        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
+        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${zahl(entry.score)} richtig</div>
+        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${htmlSicher(entry.datum)}</div>
       </div>
     </div>`;
   }).join('');
@@ -4001,14 +4283,14 @@ function renderMarathonHighscores() {
   container.innerHTML = list.map((entry, i) => {
     const teile = [rLabels[entry.rechenart || 'mult']];
     if (entry.inputType) teile.push(entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen');
-    teile.push(entry.datum || 'früher');
+    teile.push(htmlSicher(entry.datum || 'früher'));
     const rank = i < 3 ? medals[i] : `<span style="color:var(--text2);font-size:0.9rem">${i+1}.</span>`;
     const highlight = i === 0 ? 'background:var(--karte2);border-color:var(--linie-stark)' : 'background:var(--karte);border-color:var(--linie)';
     const scoreColor = i === 0 ? '#93c5fd' : i < 3 ? '#e5e7eb' : '#9ca3af';
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor}">${entry.score} Fragen geschafft</div>
+        <div style="font-weight:800;color:${scoreColor}">${zahl(entry.score)} Fragen geschafft</div>
         <div style="font-size:0.72rem;color:var(--text2)">${teile.join(' · ')}</div>
       </div>
     </div>`;
@@ -4055,8 +4337,8 @@ function renderBereichRekorde() {
     const st = state.pm && state.pm[b];
     if (!st || !(st.blitzRekord || st.marathonRekord)) return '';
     const werte = [];
-    if (st.blitzRekord) werte.push(`⚡ Blitz ${st.blitzRekord}`);
-    if (st.marathonRekord) werte.push(`🏃 Marathon ${st.marathonRekord}`);
+    if (st.blitzRekord) werte.push(`⚡ Blitz ${zahl(st.blitzRekord)}`);
+    if (st.marathonRekord) werte.push(`🏃 Marathon ${zahl(st.marathonRekord)}`);
     return `<div class="bereich-rekord" data-bereich="${b}" style="border:1px solid var(--linie);background:var(--karte);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:12px">
       <span style="font-weight:800">${PAKET_BEREICHE[b].name}</span><span>${werte.join(' · ')}</span></div>`;
   }).join('');
@@ -4077,7 +4359,8 @@ function zurueckNachRunde() {
 
 async function startBlitz(challengeId = null) {
   const cfg = state.blitzConfig;
-  if (!cfg.alleReihen && cfg.reihen.length === 0) cfg.alleReihen = true;
+  // Ein angenommenes Duell bringt seinen Umfang mit und lässt die eigene Auswahl in Ruhe.
+  if (!_challengeConfig && !cfg.alleReihen && cfg.reihen.length === 0) cfg.alleReihen = true;
   saveState();
   closeBlitzModal();
   tastaturVorhalten();
@@ -4156,11 +4439,9 @@ function areAllQuestionsMastered(reihe) {
 }
 
 function getActiveRechenartCfg() {
-  // _challengeConfig geht vor globaler Einstellung — Fairness im Duell
-  if (game.mode === 'blitz' && _challengeConfig) return _challengeConfig;
+  if (game.mode === 'blitz') return game.blitzCfg;
   const global = globaleRechenart();
   if (global !== 'both') return { rechenart: global };
-  if (game.mode === 'blitz')   return state.blitzConfig;
   if (game.mode === 'turnier') return state.turnierConfig;
   return state.trainingConfig;
 }
@@ -4173,10 +4454,10 @@ function makeQuestion() {
     a = pair.a; b = pair.b;
   } else if (game.mode === 'blitz') {
     // Nie dieselbe Aufgabe direkt hintereinander (game.q ist noch die vorige Frage)
-    const blitzCfg = blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig);
+    const cfg = game.blitzCfg;
     ({ a, b } = zieheOhneWiederholung(() => {
-      const r = pickBlitzReihe(blitzCfg, getMaxReihe(state.settings)) ?? rnd(1, getMaxReihe(state.settings));
-      return { a: r, b: blitzZahl(getMaxFactor(state.settings, r)) };
+      const r = pickBlitzReihe(cfg, getMaxReihe(cfg)) ?? rnd(1, getMaxReihe(cfg));
+      return { a: r, b: blitzZahl(getMaxFactor(cfg, r)) };
     }, game.q));
   } else { // turnier (Marathon-Modus): unbegrenzte Fragen, sublineare Schwierigkeitskurve
     const max = marathonDifficulty(game.qCount, getMaxReihe(state.settings));
@@ -4259,20 +4540,20 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   // reiheStats-Updates am Ende, weil game.correct/wrong nur Scalars sind.
   const perReihe = {};
   if (!pm && mode === 'training' && Array.isArray(reihen)) reihen.forEach(r => { perReihe[r] = { correct: 0, wrong: 0 }; });
+  // Blitz: Umfang dieser Runde, einmal festgelegt. Im angenommenen Duell der des herausfordernden Kindes.
+  const blitzCfg = !pm && mode === 'blitz'
+    ? _challengeConfig ?? blitzRundenCfg(state.blitzConfig, state.settings, inhalte().einmaleins) : null;
   game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ausGruppe: !!state.mp._activeChallengeId,
-           umfang: !pm && mode === 'blitz' ? blitzUmfang(blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig), state.settings) : null,
+           blitzCfg, umfang: blitzUmfang(blitzCfg),
            score:0, correct:0, wrong:0, combo:0, maxCombo:0,
            lives:3, timeLeft:60, timer:null, xpEarned:0, qCount:0,
            answered:false, active:true, q:null,
            rechenart: (() => {
-             // _challengeConfig geht vor globaler Einstellung — Fairness im Duell
-             if (!pm && mode === 'blitz' && _challengeConfig) return _challengeConfig.rechenart || 'mult';
+             if (blitzCfg) return blitzCfg.rechenart;
              if (bereich !== 'einmaleins') return bereich;
              const global = globaleRechenart();
              if (global !== 'both') return global;
-             return (mode === 'blitz' ? state.blitzConfig
-                   : mode === 'turnier' ? state.turnierConfig
-                   : state.trainingConfig).rechenart || 'mult';
+             return (mode === 'turnier' ? state.turnierConfig : state.trainingConfig).rechenart || 'mult';
            })() };
 
   richteSpielAnzeigeEin(mode, reihen);
@@ -4349,12 +4630,32 @@ function passeAnTastaturAn() {
                    (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
   const vorher = sg.classList.contains('tastatur-offen');
   sg.classList.toggle('tastatur-offen', offen);
-  if (vorher !== offen) passeAufgabeEin(document.getElementById('question-text'));
+  if (vorher !== offen) { passeAufgabeEin(document.getElementById('question-text')); passeRundeEin(); }
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
   }
 }
+// Passt die laufende Runde ganz ins Bild, steht die Seite fest. Sonst (sehr kleines Fenster) bleibt sie scrollbar,
+// damit alle Knöpfe erreichbar sind.
+function passeRundeEin() {
+  const sg = document.getElementById('screen-game'), seite = document.documentElement;
+  const aktiv = sg.classList.contains('active');
+  // Während der Lösung bleibt alles, wie es ist: Das Zwanzigerfeld schiebt auf kleinen Geräten für ein paar Sekunden
+  // nur „Runde beenden“ aus dem Bild. Die nächste Aufgabe misst neu (zeigeFrage).
+  if (aktiv && seite.classList.contains('in-runde') && game.active && game.answered) return;
+  seite.classList.toggle('in-runde', aktiv);
+  const oben = sg.getBoundingClientRect().top;
+  const unten = Math.max(...[...sg.children].map(el => el.getBoundingClientRect().bottom)) - oben;
+  // Über der Tastatur liegt der Spielbildschirm schon fest (passeAnTastaturAn).
+  const tastatur = sg.classList.contains('tastatur-offen');
+  const fest = aktiv && (tastatur || unten + 8 <= window.innerHeight);
+  if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
+  seite.classList.toggle('runde-fest', fest);
+}
+const rundeBeobachter = new ResizeObserver(passeRundeEin);
+[...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
+window.addEventListener('resize', passeRundeEin);
 // Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
 window.addEventListener('resize', () => {
   if (document.getElementById('screen-game').classList.contains('active')) passeAufgabeEin(document.getElementById('question-text'));
@@ -4577,13 +4878,14 @@ function zeigeFrage(q) {
     });
   }
   renderCombo();
+  passeRundeEin();
 }
 
 // #47: Im Blitz die Aufgabe nach der eingestellten Zeit verdecken. Antworten geht weiter;
 // ist sie bis dahin schon beantwortet oder eine andere Aufgabe dran, entfällt das Verdecken.
 function planeVerdecken(q) {
   if (game.verdeckTimer) { clearTimeout(game.verdeckTimer); game.verdeckTimer = null; }
-  const ms = game.mode === 'blitz' ? blitzVerdeckZeit() : 0;
+  const ms = game.mode === 'blitz' ? blitzVerdeckZeit(game.bereich) : 0;
   if (!ms) return;
   game.verdeckTimer = setTimeout(fuerRunde(() => {
     game.verdeckTimer = null;
@@ -4596,7 +4898,7 @@ function planeVerdecken(q) {
 // Blitz: ohne Antwort nach der eingestellten Zeit weiter. Zählt wie falsch (Lösung kurz, Serie bricht).
 function planeUeberspringen(q) {
   if (game.ueberspringTimer) { clearTimeout(game.ueberspringTimer); game.ueberspringTimer = null; }
-  const ms = game.mode === 'blitz' ? blitzUeberspringZeit() : 0;
+  const ms = game.mode === 'blitz' ? blitzUeberspringZeit(game.bereich) : 0;
   if (!ms) return;
   game.ueberspringTimer = setTimeout(fuerRunde(() => {
     game.ueberspringTimer = null;
@@ -4772,7 +5074,7 @@ function processAnswer(ok, xpX, xpY) {
     game.weiterTimer = setTimeout(()=>endGame('no-lives'), 2000); return; // gemerkt: stoppeWeiterTimer
   }
   // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
-  game.weiterTimer = setTimeout(nextQuestion, rueckmeldeZeit(ok, game.mode));
+  game.weiterTimer = setTimeout(nextQuestion, rueckmeldeZeit(ok, game.mode, game.bereich));
 }
 
 // Bindet einen verspäteten Schritt nach dem Rundenende (Rangliste, Duell-Ergebnis) an die
@@ -4855,6 +5157,7 @@ function earnStars() {
 // ── END GAME ───────────────────────────────────────────
 function endGame(reason) {
   resetRNG();
+  const auswahl = _challengeConfig ?? state.blitzConfig; // für die Rekordliste: im Duell dessen Umfang
   _challengeConfig = null;
   if (!game.active) return;
   // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
@@ -4899,8 +5202,8 @@ function endGame(reason) {
     if (game.correct > 0) {
       const entry = {
         score: game.correct,
-        reihen: state.blitzConfig.alleReihen ? [] : state.blitzConfig.reihen.slice().sort((a,b)=>a-b),
-        alleReihen: state.blitzConfig.alleReihen || !state.blitzConfig.reihen.length,
+        reihen: auswahl.alleReihen ? [] : auswahl.reihen.slice().sort((a,b)=>a-b),
+        alleReihen: auswahl.alleReihen || !auswahl.reihen.length,
         inputType: game.inputType,
         rechenart: game.rechenart,
         datum: new Date().toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'})
@@ -4987,7 +5290,7 @@ function endGame(reason) {
           // Ausgehende Challenge — nur senden wenn echtes Spielergebnis vorliegt
           // (verhindert Tab-im-Hintergrund-0-Punkte-Send, Bug 3 Marco-Report).
           if (shouldSubmitOutgoingChallenge(game)) {
-            mpSubmitChallenge(game.score, game.correct);
+            mpSubmitChallenge(game.score, game.correct, game.blitzCfg);
           } else {
             _outgoingChallengeTarget = null;
           }
@@ -5169,7 +5472,7 @@ function showReiheDetail(reihe) {
   grid.innerHTML = '';
   for (let f = 1; f <= maxF; f++) {
     const qs = state.questionStats[reihe]?.[f];
-    const cc  = qs?.consecutiveCorrect ?? 0;
+    const cc  = Math.max(0, zahl(qs?.consecutiveCorrect));
     const seen = qs && (qs.correct > 0 || qs.wrong > 0);
     let colorClass = 'unseen';
     if (seen) {
@@ -5219,9 +5522,9 @@ function renderStats() {
     const lastAcc = rs.lastAccuracy;
     const lastLine = untrained ? 'noch nicht geübt'
                    : (lastAcc === null || lastAcc === undefined) ? ''
-                   : `Letzte: ${lastAcc}%`;
+                   : `Letzte: ${zahl(lastAcc)}%`;
     const masteryLine = untrained ? '' : `${masteredFactors}/${maxF} sicher`;
-    const übungenLine = !rs.sessions ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
+    const übungenLine = !rs.sessions ? '' : `${zahl(rs.sessions)} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
 
     const card = document.createElement('div');
     card.className = `stats-card ${colorClass}`;
@@ -5835,7 +6138,7 @@ function showHsOverlay(highlightName){
       const tr=document.createElement('tr');
       if(isNew) tr.className='new';
       else tr.style.color=i<3?['#ffd700','#c0c0c0','#cd7f32'][i]:'#bbb';
-      tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${e.name}</td><td class="hs-pts">${e.score.toLocaleString('de')}</td>`;
+      tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${htmlSicher(e.name)}</td><td class="hs-pts">${zahl(e.score).toLocaleString('de')}</td>`;
       tb.appendChild(tr);
     });
   }
@@ -6204,28 +6507,30 @@ let _devSnapshot = null;  // Original-State-Felder vor URL-Param-Override (für 
 let _devEnabled = false; // wird beim Load gesetzt
 let _devPressTimer = null;
 function closeDevPanel() { document.getElementById('dev-panel-modal').classList.remove('active'); }
+// Auch die Spiele-Seite neu zeichnen: Das Menü lässt sich dort genauso öffnen.
+function devFertig() { saveState(); updateHomeUI(); renderSpieleSeite(); closeDevPanel(); }
 function devSetStreak(n) {
   state.streak = n;
   state.lastPlayDate = new Date().toDateString();
   if (state.stars <= 0 && state.gameSecondsLeft <= 0) state.stars = 1;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devAddStreakDay() {
   state.streak++;
   const d = new Date(); d.setDate(d.getDate() - 1);
   state.lastPlayDate = d.toDateString();
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devAddStar() {
-  state.stars++; saveState(); updateHomeUI(); closeDevPanel();
+  state.stars++; devFertig();
 }
 function devAddPlaytime() {
   state.gameSecondsLeft = (state.gameSecondsLeft || 0) + 600;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devResetStreak() {
   state.streak = 0; state.lastPlayDate = null; state.stars = 0; state.gameSecondsLeft = 0;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 
 // ── CHANGELOG-MODAL (#29) ──────────────────────────────
@@ -6323,7 +6628,7 @@ window.addEventListener('load', () => {
   }
 
   // URL-Param Overrides (session-only, kein saveState)
-  if (_devEnabled) {
+  if (_devEnabled && !standDefekt) {
     const p = new URLSearchParams(location.search);
     const anyParam = p.has('devStreak') || p.has('devStars') || p.has('devPlaytime');
     if (anyParam) {
@@ -6360,7 +6665,11 @@ window.addEventListener('load', () => {
     ['../knobel/sw.js', '../jumpnrun/sw.js', '../zahlenjagd/sw.js'].forEach(src => {
       navigator.serviceWorker.register(src).catch(() => {});
     });
+    // Beim allerersten Laden übernimmt der Service Worker die Seite auch. Das ist keine neue Version.
+    let installiert = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!installiert) { installiert = true; return; }
+      if (document.getElementById('update-banner')) return;
       const banner = document.createElement('div');
       banner.id = 'update-banner';
       banner.innerHTML = '🆕 Neue Version verfügbar! &nbsp;<button onclick="location.reload()" style="background:#fff;color:#1a1a2e;border:none;border-radius:12px;padding:6px 14px;font-weight:800;font-size:0.85rem;cursor:pointer">Jetzt laden</button>';
@@ -6375,7 +6684,9 @@ window.addEventListener('load', () => {
   document.getElementById('settings-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveSettingsName(); });
   document.getElementById('type-answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitTypedAnswer(); });
   document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
-  if (!state.name) {
+  if (standDefekt) {
+    showScreen('defekt');
+  } else if (!state.name) {
     showScreen('name');
   } else if (profilFrageOffen()) {
     // Klassenfrage (#37) oder Wechselfrage im neuen Schuljahr zuerst
@@ -6392,7 +6703,7 @@ window.addEventListener('load', () => {
   // Changelog-Modal nach App-Update (#29). Erste Installation (null) → still auf
   // APP_VERSION setzen, kein Modal. Existierende User mit changelogSeenVersion <
   // APP_VERSION → Modal mit allen neuen Einträgen.
-  showChangelogIfNew();
+  if (!standDefekt) showChangelogIfNew();
 
   // Multiplayer startup
   if (state.mp && state.mp.enabled) {
