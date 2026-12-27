@@ -318,6 +318,17 @@ test('Tutorial über „?“ lässt das laufende Rätsel unverändert, „Übers
   expect(await speicher(page)).toBe(vorher);
 });
 
+test('Wer das Tutorial über „?“ mittendrin mit „Menü“ verlässt, behält das laufende Rätsel', async ({ page }) => {
+  await auf(page, P52);
+  await rechne(page, '6 + 7');
+  const vorher = await speicher(page);
+  await page.locator('#zl-hilfe').click();
+  await rechne(page, '3 × 4');
+  await expect(page.locator('#zl-weg li').first()).toHaveText('3 × 4 = 12');
+  await page.locator('#zl-menue').click();
+  expect(await speicher(page)).toBe(vorher);
+});
+
 test.describe('Sichtbarkeit', () => {
   const kachel = page => page.locator('.mode[data-modus="ziel"]');
   const basis = { plusStufen: [1, 2, 3, 4, 5], mal: false, kaefige: [1, 2, 3] };
