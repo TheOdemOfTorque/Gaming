@@ -158,6 +158,8 @@
       plus: pm,
       minus: { voreingestellt: pm.voreingestellt.slice(), sichtbar: pm.sichtbar.slice() },
       knobel: knobel,
+      // Zahlenjagd: Reihen ab Klasse 3, Teilbarkeitsregeln (Stufe 4) ab Klasse 5
+      jagd: { stufen: k < 3 ? [] : k < 5 ? [1, 2, 3] : [1, 2, 3, 4] },
     };
     Object.keys(UNTERSTUFE).forEach(function (b) { ergebnis[b] = unterstufeFuer(b, k, zusatz); });
     return ergebnis;

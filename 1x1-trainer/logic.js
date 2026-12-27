@@ -634,6 +634,7 @@ const GAME_RULES = {
   invader: { kostetSternZeit: true,  minStreak: 3 },
   jnr:      { kostetSternZeit: true,  minStreak: 3 },
   knobel:   { kostetSternZeit: false, minStreak: 0, nachRundeHeute: true },
+  jagd:     { kostetSternZeit: false, minStreak: 0 },
 };
 
 // Tests: tests/unit/spiele-zugang.test.js
@@ -766,7 +767,7 @@ function sternZeitEinloesen(state, gameId) {
 
 // Hat das Spiel im (Same-Origin-)iframe seine Skripte geladen? win = frame.contentWindow
 // nach dem load-Event. Eine Netz-Fehlerseite ist fremder Origin: der Zugriff wirft.
-const SPIEL_MERKMAL = { jnr: (w) => !!(w.JNR && w.JNR.host), knobel: (w) => !!w.KnobelLogic };
+const SPIEL_MERKMAL = { jnr: (w) => !!(w.JNR && w.JNR.host), knobel: (w) => !!w.KnobelLogic, jagd: (w) => !!w.JagdLogic };
 function spielGeladen(gameId, win) {
   const merkmal = SPIEL_MERKMAL[gameId];
   if (!merkmal || !win) return false;

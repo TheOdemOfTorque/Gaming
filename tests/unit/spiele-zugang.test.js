@@ -1,4 +1,4 @@
-const { GAME_RULES, getGameAccess, tickStarTime } = require('../../1x1-trainer/logic.js');
+const { GAME_RULES, getGameAccess, spielGeladen, tickStarTime } = require('../../1x1-trainer/logic.js');
 
 function baseState(over) {
   return Object.assign({ streak: 0, stars: 0, gameSecondsLeft: 0 }, over);
@@ -12,6 +12,16 @@ describe('GAME_RULES', () => {
 
   test('knobel kostet keine Stern-Zeit, hat keine Streak-Sperre, braucht aber eine Runde am selben Tag', () => {
     expect(GAME_RULES.knobel).toEqual({ kostetSternZeit: false, minStreak: 0, nachRundeHeute: true });
+  });
+
+  test('Zahlenjagd ist immer offen: ohne Sterne, ohne Streak, ohne Training', () => {
+    expect(GAME_RULES.jagd).toEqual({ kostetSternZeit: false, minStreak: 0 });
+    expect(getGameAccess(baseState(), 'jagd').spielbar).toBe(true);
+  });
+
+  test('Zahlenjagd gilt erst als geladen, wenn ihre Logik da ist', () => {
+    expect(spielGeladen('jagd', { JagdLogic: {} })).toBe(true);
+    expect(spielGeladen('jagd', {})).toBe(false);
   });
 });
 

@@ -239,6 +239,17 @@ describe('Klassenwahl im Juli zählt fürs neue Schuljahr', () => {
 });
 
 // Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, Abschnitt 4.5).
+describe('inhalteFuer: Stufen der Zahlenjagd', () => {
+  const H1 = d('2026-10-01');
+  const mit = (klasse, zusatz = []) => ({ ...P.klasseSetzen(P.neuesProfil(), klasse, d('2026-09-01')), zusatz });
+  test.each([[1, []], [2, []], [3, [1, 2, 3]], [4, [1, 2, 3]], [5, [1, 2, 3, 4]]])('Klasse %i', (k, stufen) => {
+    expect(P.inhalteFuer(mit(k), H1).jagd).toEqual({ stufen });
+  });
+  test('ohne Klasse alle vier Stufen', () => {
+    expect(P.inhalteFuer(P.neuesProfil(), H1).jagd).toEqual({ stufen: [1, 2, 3, 4] });
+  });
+});
+
 describe('inhalteFuer: Bereiche für Klasse 5 und 6', () => {
   const mit = (klasse, zusatz = []) => ({ ...P.klasseSetzen(P.neuesProfil(), klasse, d('2026-09-01')), zusatz });
   const H1 = d('2026-10-01');
