@@ -771,6 +771,8 @@
     .defekt-meldung:empty { display: none; }
     #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
     #sicherung-zeilen > div + div { margin-top: 8px; }
+    .verlassen-text { margin: 8px 0 16px; line-height: 1.45; }
+    #loeschen-fehler { color: var(--schlecht-text); text-align: center; min-height: 1.45em; margin-bottom: 10px; line-height: 1.45; }
     .sicherung-knoepfe { display: flex; gap: 10px; }
     .sicherung-knoepfe .btn { flex: 1; min-width: 0; }
     #sicherung-meldung { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 500;
@@ -1378,12 +1380,13 @@
       <div style="font-size:1.1rem;font-weight:700;margin-top:8px" id="mp-status-name"></div>
       <div style="font-size:0.8rem;color:var(--text2);margin-top:4px" id="mp-status-group"></div>
     </div>
-    <button class="btn btn-danger mt-16" onclick="mpLogout()">Gruppe verlassen</button>
+    <button class="btn btn-danger mt-16" onclick="gruppeVerlassen(this)">Gruppe verlassen</button>
   </div>
 
   <!-- Tab: beitreten / einloggen -->
   <div id="mp-form-panel">
     <div id="mp-neu-anmelden" role="status" style="background:var(--wahl);border-radius:12px;padding:14px 16px;margin-bottom:16px;line-height:1.5" hidden>Melde dich noch einmal in deiner Gruppe an. Deine Ergebnisse warten hier.</div>
+    <div id="mp-geloescht" role="status" style="background:var(--wahl);border-radius:12px;padding:14px 16px;margin-bottom:16px;line-height:1.5" hidden>Deine Daten in der Gruppe sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.</div>
     <!-- Hinweis: Gruppen-Codes kommen von Erwachsenen, kein Self-Service. Siehe Issue #27. -->
     <div id="mp-code-hinweis" style="background:var(--karte);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
       <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.
@@ -1540,7 +1543,7 @@
 
 <!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
 <input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
-<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this) schliesseSicherungDialog()">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this && !doppeltipp()) schliesseSicherungDialog()">
   <div class="modal-sheet">
     <div class="modal-title" id="sicherung-titel"></div>
     <div id="sicherung-zeilen"></div>
@@ -1551,6 +1554,33 @@
   </div>
 </div>
 <div id="sicherung-meldung" role="alert"></div>
+
+<!-- GRUPPE VERLASSEN -->
+<div class="modal-overlay" id="verlassen-dialog" role="dialog" aria-modal="true" aria-labelledby="verlassen-titel" onclick="if (event.target === this) schliesseVerlassen()">
+  <div class="modal-sheet">
+    <div class="modal-title" id="verlassen-titel">Gruppe verlassen?</div>
+    <button class="btn btn-primary mt-16" id="verlassen-abmelden" onclick="nurAbmelden()">Nur abmelden</button>
+    <div class="verlassen-text" id="verlassen-text" role="status"></div>
+    <button class="btn btn-danger" id="verlassen-loeschen" onclick="oeffneLoeschen()">Abmelden und alles löschen</button>
+    <div class="verlassen-text">Hol dafür einen Erwachsenen dazu.</div>
+    <button class="btn btn-secondary" id="verlassen-abbrechen" onclick="schliesseVerlassen()">Abbrechen</button>
+  </div>
+</div>
+<div class="modal-overlay" id="loeschen-dialog" role="dialog" aria-modal="true" aria-labelledby="loeschen-titel" onclick="if (event.target === this) schliesseLoeschen()">
+  <div class="modal-sheet">
+    <div class="modal-title" id="loeschen-titel">Alles aus der Gruppe löschen?</div>
+    <div class="verlassen-text">Weg sind dann: Spitzname, Ergebnisse, Duelle, Lernstand und Spielzeiten auf dem Server. Das lässt sich nicht rückgängig machen.</div>
+    <div class="verlassen-text">Dein Spielstand auf diesem Gerät bleibt.</div>
+    <label for="loeschen-pin" style="font-weight:700">PIN</label>
+    <input type="password" id="loeschen-pin" class="text-input mt-8" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" aria-describedby="loeschen-hinweis loeschen-fehler">
+    <div class="verlassen-text" id="loeschen-hinweis">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
+    <div id="loeschen-fehler" role="alert"></div>
+    <div class="sicherung-knoepfe">
+      <button class="btn btn-secondary" id="loeschen-abbrechen" onclick="schliesseLoeschen()">Abbrechen</button>
+      <button class="btn btn-danger" id="loeschen-ja" onclick="allesLoeschen()">Endgültig löschen</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-overlay" id="star-expired-modal">
   <div class="modal-sheet" id="star-expired-sheet" tabindex="-1" style="outline:none">
@@ -1974,30 +2004,32 @@ function stelleAn(type, payload) {
   saveState();
 }
 
-// Jede Blitz-Runde an /api/blitz-runden; ohne Netz wartet sie in pendingUploads.
-async function mpUploadBlitzRunde(payload) {
-  const spaeter = { ...payload, offlinePlayed: true };
-  if (!kannSenden()) return stelleAn('blitz-runden', spaeter);
-  const token = state.mp.token;
-  try {
-    const res = await mpSende('blitz-runden', token, payload);
-    if (res.status >= 400 && res.status < 500 && res.status !== 401) return; // ungültig: nicht endlos nachsenden
-    if (!res.ok) throw new Error(await res.text());
-  } catch (e) {
-    if (nochAngemeldet(token)) stelleAn('blitz-runden', spaeter); // sonst ein anderes Kind oder abgemeldet
-  }
+// Ergebnisse, die gerade übertragen werden. Bis zur Antwort stehen sie nicht in pendingUploads.
+const _unterwegs = new Set();
+// erledigt(status): Bei diesen Fehlern wird das Ergebnis verworfen. spaeter: was sonst wartet
+async function uebertrage(type, payload, erledigt, spaeter = payload) {
+  if (!kannSenden()) return stelleAn(type, spaeter);
+  const token = state.mp.token, eintrag = { token };
+  _unterwegs.add(eintrag);
+  eintrag.lauf = (async () => {
+    try {
+      const res = await mpSende(type, token, payload);
+      if (!res.ok && !erledigt(res.status)) throw new Error(await res.text());
+    } catch (e) {
+      if (nochAngemeldet(token)) stelleAn(type, spaeter); // sonst ein anderes Kind oder abgemeldet
+    } finally { _unterwegs.delete(eintrag); }
+  })();
+  return eintrag.lauf;
 }
 
-async function mpUploadScore(payload) {
-  if (!kannSenden()) return stelleAn('scores', payload);
-  const token = state.mp.token;
-  try {
-    const res = await mpSende('scores', token, payload);
-    if (res.status === 409) return;
-    if (!res.ok) throw new Error(await res.text());
-  } catch (e) {
-    if (nochAngemeldet(token)) stelleAn('scores', payload);
-  }
+// Jede Blitz-Runde an /api/blitz-runden; ohne Netz wartet sie in pendingUploads.
+// 400 bis 499 heißt ungültig: nicht endlos nachsenden. Bei 401 ist nur die Anmeldung abgelaufen.
+function mpUploadBlitzRunde(payload) {
+  return uebertrage('blitz-runden', payload,
+    status => status >= 400 && status < 500 && status !== 401, { ...payload, offlinePlayed: true });
+}
+function mpUploadScore(payload) {
+  return uebertrage('scores', payload, status => status === 409);
 }
 
 async function mpUploadSession(gameMode, durationS) {
@@ -2014,10 +2046,14 @@ async function mpUploadProgress() {
 // nicht mehr in der Liste, hat sich das Kind abgemeldet: Der Lauf hört auf und lässt die neue Liste in Ruhe.
 // (state.mp selbst taugt nicht als Merkmal: Jede gespielte Runde ersetzt es durch eine Kopie.)
 const MP_SENDE_LIMIT_MS = 20000;
-let mpSendet = false;
-async function mpSyncPending() {
-  if (mpSendet || !kannSenden() || !state.mp.pendingUploads.length) return;
-  mpSendet = true;
+let _sendelauf = null;
+function mpSyncPending() {
+  if (!_sendelauf && kannSenden() && state.mp.pendingUploads.length) {
+    _sendelauf = sendeWartende().finally(() => { _sendelauf = null; });
+  }
+  return _sendelauf;
+}
+async function sendeWartende() {
   try {
     for (const upload of [...state.mp.pendingUploads]) {
       const res = await mpSendeRunde(upload, state.mp.token);
@@ -2028,8 +2064,7 @@ async function mpSyncPending() {
         saveState();
       }
     }
-  } catch (e) { // kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf
-  } finally { mpSendet = false; }
+  } catch (e) { /* kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf */ }
 }
 const mpSendeRunde = (upload, token) => mpSende(upload.type, token, upload.payload);
 const mpSende = (pfad, token, body) => mpRuf(pfad, {
@@ -2056,6 +2091,15 @@ async function pruefeAnmeldung(res, token) {
   const abgelaufen = res.status === 401 ||
     (res.status === 503 && (await res.clone().json().catch(() => ({}))).code === 'anmeldung_abgelaufen');
   if (abgelaufen) anmeldungAbgelaufen(token);
+  if (res.status === 404 && (await res.clone().json().catch(() => ({}))).code === 'kind_geloescht') kindGeloescht(token);
+}
+// Das Kind gibt es auf dem Server nicht mehr, etwa weil es sich auf einem anderen Gerät gelöscht hat.
+function kindGeloescht(token) {
+  if (!nochAngemeldet(token)) return;
+  mpLogout();
+  state.mp.geloescht = true;
+  saveState();
+  if (document.querySelector('.screen.active').id.startsWith('screen-mp-')) showScreen('mp-join');
 }
 
 // ── Multiplayer onboarding UI ─────────────────────────────────────────────────
@@ -2158,6 +2202,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     Object.assign(state.mp, { enabled: true, groupCode: code, nickname: data.nickname || nick });
     delete state.mp.abgelaufen;
     delete state.mp.anmeldenGezeigt;
+    delete state.mp.geloescht;
     wechsleAnmeldung(state.mp.token, data.token);
     saveState();
     mpUpdateHomeButton();
@@ -2185,27 +2230,120 @@ function mpLogout() {
 // App bei wartenden Ergebnissen gleich nach.
 function abgelaufenVerlassen(knopf) {
   _sicherungKnopf = knopf;
-  const abmelden = () => { mpLogout(); showScreen('mp-join'); };
   oeffneSicherungDialog({
     titel: 'Gruppe verlassen?',
-    zeilen: ['Deine Ergebnisse bleiben. Mit Code, Spitzname und PIN kommst du wieder rein.',
+    zeilen: [VERLASSEN_TEXT,
       'Alles löschen geht erst, wenn du dich wieder angemeldet hast.'],
-    knopf: 'Nur abmelden',
-    ja: () => {
-      const n = state.mp.pendingUploads.length;
-      if (!n) return abmelden();
-      oeffneSicherungDialog({
-        titel: n === 1 ? '1 Ergebnis ist noch nicht in der Gruppe angekommen.' : `${n} Ergebnisse sind noch nicht in der Gruppe angekommen.`,
-        zeilen: [`Wenn du jetzt gehst, ${n === 1 ? 'ist es' : 'sind sie'} dort weg. Dein Spielstand auf diesem Gerät bleibt.`],
-        knopf: 'Trotzdem verlassen', zurueck: 'Noch bleiben', lieberZurueck: true, ja: abmelden,
-      });
-    },
+    knopf: 'Nur abmelden', ja: abmeldenOderFragen,
   });
+}
+
+// Ergebnisse, die noch nicht angekommen sind, auch solche, die gerade übertragen werden
+const nichtAngekommen = () => state.mp.pendingUploads.length + [..._unterwegs].filter(u => nochAngemeldet(u.token)).length;
+function abmeldenOderFragen() {
+  const abmelden = () => { mpLogout(); showScreen('mp-join'); };
+  const n = nichtAngekommen();
+  if (!n) return abmelden();
+  oeffneSicherungDialog({
+    titel: n === 1 ? '1 Ergebnis ist noch nicht in der Gruppe angekommen.' : `${n} Ergebnisse sind noch nicht in der Gruppe angekommen.`,
+    zeilen: [`Wenn du jetzt gehst, ${n === 1 ? 'ist es' : 'sind sie'} dort weg. Dein Spielstand auf diesem Gerät bleibt.`],
+    knopf: 'Trotzdem verlassen', zurueck: 'Noch bleiben', lieberZurueck: true, ja: abmelden,
+  });
+  sperreDoppeltipp();
+}
+
+const VERLASSEN_TEXT = 'Deine Ergebnisse bleiben. Mit Code, Spitzname und PIN kommst du wieder rein.';
+const ABMELDEN_WARTEN_MS = 5000;
+let _verlaesst = null; // läuft „Nur abmelden“ gerade?
+function zeigeVerlassen(sendet) {
+  document.getElementById('verlassen-text').textContent = sendet ? 'Deine Ergebnisse werden noch geschickt …' : VERLASSEN_TEXT;
+  for (const id of ['verlassen-abmelden', 'verlassen-loeschen']) document.getElementById(id).disabled = sendet;
+}
+function gruppeVerlassen(knopf) {
+  _sicherungKnopf = knopf;
+  zeigeVerlassen(false);
+  document.getElementById('verlassen-dialog').classList.add('active');
+  document.getElementById('verlassen-abbrechen').focus();
+}
+function schliesseVerlassen() {
+  _verlaesst = null; // Was noch gesendet wird, kommt trotzdem an.
+  schliesseDialog('verlassen-dialog');
+}
+// Schickt vorher, was noch wartet. Das Kind wartet darauf höchstens 5 Sekunden.
+async function nurAbmelden() {
+  if (_verlaesst) return;
+  const lauf = _verlaesst = {};
+  if (nichtAngekommen() && kannSenden()) {
+    zeigeVerlassen(true);
+    let limit;
+    await Promise.race([sendeAlles(), new Promise(r => { limit = setTimeout(r, ABMELDEN_WARTEN_MS); })]);
+    clearTimeout(limit);
+  }
+  if (_verlaesst !== lauf) return; // abgebrochen
+  schliesseVerlassen();
+  if (state.mp.nickname) abmeldenOderFragen();
+}
+async function sendeAlles() {
+  await Promise.all([..._unterwegs].map(u => u.lauf));
+  await _sendelauf; // Ein Lauf von vorher kennt die neuesten Ergebnisse vielleicht noch nicht.
+  await mpSyncPending();
+}
+
+// Während der Server löscht, bleibt der Dialog offen: Abbrechen ließe sich das nicht mehr.
+let _loescht = false;
+function loeschenSperren(sperren) {
+  _loescht = sperren;
+  for (const id of ['loeschen-pin', 'loeschen-abbrechen', 'loeschen-ja']) document.getElementById(id).disabled = sperren;
+}
+function oeffneLoeschen() {
+  schliesseVerlassen();
+  document.getElementById('loeschen-pin').value = '';
+  document.getElementById('loeschen-fehler').textContent = '';
+  document.getElementById('loeschen-dialog').classList.add('active');
+  document.getElementById('loeschen-pin').focus();
+}
+function schliesseLoeschen() {
+  if (_loescht) return;
+  document.getElementById('loeschen-pin').value = '';
+  schliesseDialog('loeschen-dialog');
+}
+async function allesLoeschen() {
+  if (_loescht) return;
+  const pin = document.getElementById('loeschen-pin').value.trim();
+  const melde = text => { document.getElementById('loeschen-fehler').textContent = text; };
+  melde('');
+  if (!/^\d{4}$/.test(pin)) return melde('Die PIN hat 4 Ziffern.');
+  if (!navigator.onLine) return melde('Dafür brauchst du Internet. Es ist noch nichts gelöscht.');
+  const token = state.mp.token;
+  loeschenSperren(true);
+  let status = 0, daten = {};
+  try {
+    const res = await mpSende('players/loeschen', token, { pinHash: await sha256hex(pin) });
+    status = res.status;
+    daten = await res.json();
+  } catch (e) { /* keine Antwort: Ob gelöscht ist, zeigt der nächste Versuch */ }
+  loeschenSperren(false);
+  // „kind_geloescht“: Es gibt das Kind schon nicht mehr. Ein 404 allein kommt auch von einem alten Server.
+  if (status === 200 || daten.code === 'kind_geloescht') {
+    if (nochAngemeldet(token)) mpLogout();
+    schliesseLoeschen();
+    delete state.mp.geloescht; // Das sagt schon die Meldung.
+    saveState();
+    showScreen('mp-join');
+    zeigeSicherungMeldung('Deine Daten in der Gruppe sind gelöscht.');
+  } else if (!nochAngemeldet(token) || state.mp.abgelaufen) schliesseLoeschen();
+  else {
+    melde(daten.code === 'pin_falsch' ? 'Die PIN stimmt nicht. Es ist noch nichts gelöscht.'
+      : status === 429 ? sperrHinweis(daten.retryAfter)
+      : 'Das hat nicht geklappt. Versuch es noch einmal.');
+    document.getElementById('loeschen-pin').focus();
+  }
 }
 
 function mpUpdateStatusPanel() {
   const loggedIn = state.mp && state.mp.enabled && state.mp.nickname && !state.mp.abgelaufen;
   document.getElementById('mp-neu-anmelden').hidden = !state.mp.abgelaufen;
+  document.getElementById('mp-geloescht').hidden = !state.mp.geloescht;
   document.getElementById('mp-code-hinweis').hidden = !!state.mp.abgelaufen;
   document.getElementById('mp-abgelaufen-verlassen').style.display = state.mp.abgelaufen ? '' : 'none';
   document.getElementById('mp-status-panel').style.display  = loggedIn ? '' : 'none';
@@ -3360,29 +3498,39 @@ function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zurueck = 'Abbrechen'
   document.getElementById('sicherung-dialog').classList.add('active');
   document.getElementById('sicherung-abbrechen').focus();
 }
+function schliesseDialog(id) {
+  document.getElementById(id).classList.remove('active');
+  if (_sicherungKnopf) _sicherungKnopf.focus();
+}
 function schliesseSicherungDialog() {
   _sicherungJa = null;
-  document.getElementById('sicherung-dialog').classList.remove('active');
-  if (_sicherungKnopf) _sicherungKnopf.focus();
+  schliesseDialog('sicherung-dialog');
 }
 // Doppeltipp: Der zweite findet keine Handlung mehr. Stellt die Handlung gleich die nächste Frage, liegt deren
 // Knopf an derselben Stelle: Er gilt erst nach einer kurzen Pause.
 const DOPPELTIPP_MS = 500;
 let _sicherungJaAb = 0;
+const sperreDoppeltipp = () => { _sicherungJaAb = performance.now() + DOPPELTIPP_MS; };
+const doppeltipp = () => performance.now() < _sicherungJaAb;
 function sicherungDialogJa() {
   const ja = _sicherungJa;
-  if (!ja || performance.now() < _sicherungJaAb) return;
+  if (!ja || doppeltipp()) return;
   schliesseSicherungDialog();
   ja();
-  _sicherungJaAb = _sicherungJa ? performance.now() + DOPPELTIPP_MS : 0;
+  if (_sicherungJa) sperreDoppeltipp();
 }
 document.addEventListener('keydown', e => {
-  if (!document.getElementById('sicherung-dialog').classList.contains('active')) return;
-  if (e.key === 'Escape') { schliesseSicherungDialog(); return; }
+  const offen = document.querySelector('.modal-overlay.active');
+  const schliesse = offen && { 'sicherung-dialog': schliesseSicherungDialog, 'verlassen-dialog': schliesseVerlassen,
+    'loeschen-dialog': schliesseLoeschen }[offen.id];
+  if (!schliesse) return;
+  if (e.key === 'Escape') { schliesse(); return; }
   if (e.key !== 'Tab') return;
-  e.preventDefault(); // nur die zwei Knöpfe des Dialogs
-  const nein = document.getElementById('sicherung-abbrechen');
-  (document.activeElement === nein ? document.getElementById('sicherung-ja') : nein).focus();
+  e.preventDefault(); // nur Felder und Knöpfe des Dialogs
+  const ziele = [...offen.querySelectorAll('input:enabled, button:enabled')];
+  if (!ziele.length) return;
+  const i = ziele.indexOf(document.activeElement);
+  ziele[(i + (e.shiftKey ? -1 : 1) + ziele.length) % ziele.length].focus();
 });
 
 function spielstandSichern(knopf) {
@@ -3649,7 +3797,8 @@ function resetHighscores() {
 }
 
 function resetAll() {
-  if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.')) return;
+  if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.' + (state.mp.enabled && state.mp.nickname
+    ? '\n\nDeine Daten in der Gruppe bleiben auf dem Server. Lösch sie vorher unter Gruppe, wenn du das willst.' : ''))) return;
   state = defaultState();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
