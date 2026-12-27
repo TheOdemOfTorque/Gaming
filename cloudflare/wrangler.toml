@@ -6,6 +6,8 @@ compatibility_date = "2024-09-23"
 # PIN_SECRET verrechnet die PIN-Prüfwerte. Geht es verloren, gilt keine PIN mehr.
 [vars]
 # Beginn von Phase B, z.B. "2027-02-01T06:00:00Z". Leer: Phase A, ältere Apps laufen ohne Einschränkung.
+# Nur hier eintragen (Commit, dann deploy), nie im Dashboard: `wrangler deploy` überschreibt den Wert dort jedes Mal.
+# Das Datum ist nicht geheim.
 PHASE_B_AB = ""
 
 [[d1_databases]]
