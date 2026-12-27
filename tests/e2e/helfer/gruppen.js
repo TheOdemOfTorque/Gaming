@@ -26,7 +26,7 @@ async function neueWelt(ordner) {
   for (const name of Object.keys(w)) delete w[name];
   const k = Object.assign(w, { ...u, token: {}, id: {}, anfragen: [], stoerung: null, stelle: ms => { jetzt = ms; }, uhr: () => jetzt });
   for (const [nickname, groupCode, pin] of [['Mia', 'EINS-0001', '1111'], ['Tom', 'EINS-0001', '2222'], ['Mia', 'ZWEI-0002', '3333']]) {
-    const { body } = await u.anfrage('POST', '/api/players/join', { groupCode, nickname, pinHash: h(pin) });
+    const { body } = await u.anfrage('POST', '/api/players/join', { groupCode, nickname, pinHash: h(pin), zustimmung: 'eltern-1' });
     const wer = nickname + (groupCode === 'ZWEI-0002' ? '2' : '');
     k.token[wer] = body.token; k.id[wer] = body.id;
   }
