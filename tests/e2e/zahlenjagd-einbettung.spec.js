@@ -64,7 +64,7 @@ test.describe('Kachel „Spiele“ auf der Startseite', () => {
     await page.evaluate(() => { GAME_RULES.jagd.nachRundeHeute = true; state.lastRoundDate = null; updateHomeUI(); });
     await expect(page.locator('#kachel-spiele-sub')).toHaveText('🔒 ab 3 Tagen Serie');
   });
-  for (const klasse of [1, 2, 5]) test(`Klasse ${klasse}: wie bisher`, async ({ page }) => {
+  for (const klasse of [1, 2, 5, null]) test(`Klasse ${klasse || 'nicht gewählt'}: wie bisher`, async ({ page }) => {
     expect(await sub(page, klasse, OHNE_SERIE)).toBe('🔒 ab 3 Tagen Serie');
     expect(await sub(page, klasse, OHNE_STERNE)).toBe('🔒 keine Stern-Zeit');
   });
