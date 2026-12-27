@@ -178,7 +178,7 @@ test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   const hint = page.locator('#portrait-hint');
   await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Dreh dein Handy quer');
+  await expect(hint).toContainText('Dreh dein Gerät quer');
   await expect(hint).toContainText('Querformat');
   await expect(hint.locator('button')).toHaveCount(0);
   await expect(page.locator('#portrait-ok')).toHaveCount(0);
@@ -598,6 +598,7 @@ test('Nächstes Level: 1-2 -> 1-3 -> 2-1 mit vorgewählter zuletzt gespielter Re
   const rw = () => page.evaluate(() => document.getElementById('f').contentWindow.__jnr.reihenwahl());
   await expect(frame.locator('#menu')).toBeVisible();
   await sendTo(page, INIT12);
+  await expect(frame.locator('#reihenwahl')).toBeVisible(); // postMessage kommt erst nach dem Senden an
   expect(await rw()).toMatchObject({ level: '1-2', sel: 7, empfohlen: [7, 9] }); // Empfehlung aus dem Lernstand
   await frame.locator('#rw-grid .rw[data-reihe="4"]').click();
   await zumZiel(page);

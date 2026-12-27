@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rechenheld">
   <meta name="theme-color" content="#0d0d2b">
+  <meta name="darkreader-lock"> <!-- Firefox auf iPhone und iPad soll die Seite nicht selbst abdunkeln -->
   <script>
     // Thema schon vor dem ersten Zeichnen setzen, damit tagsüber nicht kurz die Nacht aufblitzt.
     // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
@@ -25,8 +26,10 @@
     } catch (e) {} })();
   </script>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <title>🌟 Rechenheld</title>
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Rechenheld</title>
   <style>
     /* ── THEMEN (Marco, 08.12.2026): Nacht, Tag, Dino. Farben aus den Claude-Design-Entwürfen. ──
        Bereichsfarben: --x Rand/Akzent, --x-grund Kachelfläche, --x-text Schrift und Zeichen. */
@@ -229,7 +232,7 @@
     .choice-btn {
       padding: 22px 10px; background: var(--flaeche);
       border: 2px solid var(--linie); border-radius: 18px;
-      font-size: 1.8rem; font-weight: 800; color: var(--text); cursor: pointer;
+      font-size: min(1.8rem, 7.6vw); font-weight: 800; color: var(--text); cursor: pointer;
       transition: transform 0.1s; -webkit-appearance: none;
     }
     .choice-btn:active { transform: scale(0.93); }
@@ -605,6 +608,21 @@
     #screen-game.tastatur-offen .btn-submit { padding: 10px 14px; width: auto; white-space: nowrap; }
     #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
     #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 4px; padding: 6px; }
+
+    /* ── Runde steht fest (Marco 27.12.2026): Kein Verrutschen bei einem Wisch aus Versehen. passeRundeEin setzt
+       „fest“ nur, wenn alles ins Bild passt. Das Banner „Neue Version“ wartet, bis die Runde vorbei ist. ── */
+    html.runde-fest { overflow: hidden; overscroll-behavior: none; }
+    html.runde-fest, html.runde-fest body { touch-action: pinch-zoom; }
+    html.in-runde #update-banner { display: none !important; }
+    /* Kleine Handys (iPhone SE in Safari: 375 × 553): enger, damit auch dort alles ins Bild passt. */
+    @media (orientation: portrait) and (max-height: 640px) {
+      #screen-game.active { padding-top: max(8px, env(safe-area-inset-top)); }
+      #screen-game .game-topbar { margin: 0; }
+      #screen-game .combo-badge { min-height: 20px; margin-bottom: 0; }
+      #screen-game .question-card { padding-top: 14px; padding-bottom: 12px; margin: 4px 0; }
+      #screen-game .feedback-text { min-height: 24px; margin-top: 4px; }
+      #screen-game #runde-beenden-btn { margin-top: 4px; padding: 8px; }
+    }
 
     /* ── Querformat (Handy quer): Aufgabe links, Antworten rechts ── */
     @media (orientation: landscape) and (max-height: 500px) {
@@ -1060,7 +1078,7 @@
 <!-- NAME SCREEN -->
 <div id="screen-name" class="screen">
   <div class="name-screen-wrap">
-    <span style="font-size:80px">🌟</span>
+    <img src="icon-192.png" alt="" width="96" height="96" style="border-radius:22px">
     <div>
       <div class="name-screen-title">Willkommen!</div>
       <div class="name-screen-sub">Wie heißt du?</div>
@@ -1678,7 +1696,7 @@
   <div class="modal-sheet" style="max-width:320px">
     <div class="modal-title" style="color:var(--gold)">🛠 Dev-Modus</div>
     <div style="font-size:0.75rem;color:var(--text2);text-align:center;margin-bottom:14px">Nur für Tests — kein echter Fortschritt</div>
-    <button class="btn btn-primary mt-8" onclick="devSetStreak(3)">🔥 Streak = 3 (Invader freischalten)</button>
+    <button class="btn btn-primary mt-8" onclick="devSetStreak(3)">🔥 Streak = 3 (Spiele freischalten)</button>
     <button class="btn btn-primary mt-8" onclick="devAddStreakDay()">📅 +1 Streak-Tag simulieren</button>
     <button class="btn btn-primary mt-8" onclick="devAddStar()">⭐ Stern hinzufügen</button>
     <button class="btn btn-primary mt-8" onclick="devAddPlaytime()">⏱ +10 min Spielzeit</button>
@@ -2025,7 +2043,7 @@ const ACHIEVEMENTS = [
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.17'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.18'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -2033,6 +2051,13 @@ const APP_VERSION = '2.17'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.18', date: '2026-12-28', entries: [
+    '🆕 Zahlenjagd: neues Spiel für Klasse 3 und 4',
+    '🆕 Ab Klasse 5: Bruchrechnen und das Rätsel Zielzahl',
+    '💾 Spielstand sichern und wiederherstellen',
+    '⚔️ Herausforderung: Beide rechnen jetzt dieselben Aufgaben',
+    '⚡ Beim Rechnen verrutscht das Bild nicht mehr',
+  ]},
   { version: '2.17', date: '2026-12-19', entries: [
     '⭐ Sterne gibt es fürs Üben: 30 Minuten, ein Stern. Deine Stufe bleibt.',
     '0️⃣ Die 0 übt jetzt in jeder Einmaleins-Reihe mit',
@@ -3318,8 +3343,9 @@ function openGame(gameId) {
       }
     }
     if (gameId === 'knobel') {
+      // Empfohlene Stufe und Ton führt die Knobelwerkstatt selbst, von hier aus würden sie überschrieben.
       frame.contentWindow.postMessage({
-        type: 'knobel:init', tagesXp: state.knobel.tagesXp, stufe: state.knobel.stufe, stumm: false,
+        type: 'knobel:init', tagesXp: state.knobel.tagesXp,
         inhalte: inhalte().knobel,
       }, location.origin);
     } else if (gameId === 'jnr') {
@@ -3417,6 +3443,7 @@ function showScreen(name) {
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
   passeAnTastaturAn();
+  passeRundeEin();
   if (name === 'home' || name === 'einmaleins') updateHomeUI();
   if (name === 'spiele')           renderSpieleSeite();
   if (name === 'album')            renderAlbum();
@@ -3776,7 +3803,7 @@ function resetAll() {
   state = mitAlbum(defaultState());
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
-  try { ['henry_zahlenjagd', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}
+  try { ['henry_zahlenjagd', 'henry_knobel', 'henry_knobel_ui', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}
   saveState();
   themaAnwenden();
   showScreen('name');
@@ -5297,12 +5324,32 @@ function passeAnTastaturAn() {
                    (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
   const vorher = sg.classList.contains('tastatur-offen');
   sg.classList.toggle('tastatur-offen', offen);
-  if (vorher !== offen) passeAufgabeEin(document.getElementById('question-text'));
+  if (vorher !== offen) { passeAufgabeEin(document.getElementById('question-text')); passeRundeEin(); }
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
   }
 }
+// Passt die laufende Runde ganz ins Bild, steht die Seite fest. Sonst (sehr kleines Fenster) bleibt sie scrollbar,
+// damit alle Knöpfe erreichbar sind.
+function passeRundeEin() {
+  const sg = document.getElementById('screen-game'), seite = document.documentElement;
+  const aktiv = sg.classList.contains('active');
+  // Während der Lösung bleibt alles, wie es ist: Das Zwanzigerfeld schiebt auf kleinen Geräten für ein paar Sekunden
+  // nur „Runde beenden“ aus dem Bild. Die nächste Aufgabe misst neu (zeigeFrage).
+  if (aktiv && seite.classList.contains('in-runde') && game.active && game.answered) return;
+  seite.classList.toggle('in-runde', aktiv);
+  const oben = sg.getBoundingClientRect().top;
+  const unten = Math.max(...[...sg.children].map(el => el.getBoundingClientRect().bottom)) - oben;
+  // Über der Tastatur liegt der Spielbildschirm schon fest (passeAnTastaturAn).
+  const tastatur = sg.classList.contains('tastatur-offen');
+  const fest = aktiv && (tastatur || unten + 8 <= window.innerHeight);
+  if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
+  seite.classList.toggle('runde-fest', fest);
+}
+const rundeBeobachter = new ResizeObserver(passeRundeEin);
+[...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
+window.addEventListener('resize', passeRundeEin);
 // Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
 window.addEventListener('resize', () => {
   if (document.getElementById('screen-game').classList.contains('active')) passeAufgabeEin(document.getElementById('question-text'));
@@ -5526,6 +5573,7 @@ function zeigeFrage(q) {
     });
   }
   renderCombo();
+  passeRundeEin();
 }
 
 // #47: Im Blitz die Aufgabe nach der eingestellten Zeit verdecken. Antworten geht weiter;
@@ -6339,6 +6387,9 @@ function tickMusic(dt) {
 // ── Input ─────────────────────────────────────────────────────
 const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
+  // Nur im Spiel, und dort nicht, während jemand seinen Namen eintippt. Ein ausgeblendetes Feld behält in Firefox den Fokus.
+  if (!document.getElementById('space-invader').classList.contains('active')) return;
+  if (e.target.matches('input') && e.target.getClientRects().length) return;
   K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();
@@ -7158,28 +7209,30 @@ let _devSnapshot = null;  // Original-State-Felder vor URL-Param-Override (für 
 let _devEnabled = false; // wird beim Load gesetzt
 let _devPressTimer = null;
 function closeDevPanel() { document.getElementById('dev-panel-modal').classList.remove('active'); }
+// Auch die Spiele-Seite neu zeichnen: Das Menü lässt sich dort genauso öffnen.
+function devFertig() { saveState(); updateHomeUI(); renderSpieleSeite(); closeDevPanel(); }
 function devSetStreak(n) {
   state.streak = n;
   state.lastPlayDate = new Date().toDateString();
   if (state.stars <= 0 && state.gameSecondsLeft <= 0) state.stars = 1;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devAddStreakDay() {
   state.streak++;
   const d = new Date(); d.setDate(d.getDate() - 1);
   state.lastPlayDate = d.toDateString();
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devAddStar() {
-  state.stars++; saveState(); updateHomeUI(); closeDevPanel();
+  state.stars++; devFertig();
 }
 function devAddPlaytime() {
   state.gameSecondsLeft = (state.gameSecondsLeft || 0) + 600;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devResetStreak() {
   state.streak = 0; state.lastPlayDate = null; state.stars = 0; state.gameSecondsLeft = 0;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 
 // ── CHANGELOG-MODAL (#29) ──────────────────────────────
@@ -7314,7 +7367,11 @@ window.addEventListener('load', () => {
     ['../knobel/sw.js', '../jumpnrun/sw.js', '../zahlenjagd/sw.js'].forEach(src => {
       navigator.serviceWorker.register(src).catch(() => {});
     });
+    // Beim allerersten Laden übernimmt der Service Worker die Seite auch. Das ist keine neue Version.
+    let installiert = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!installiert) { installiert = true; return; }
+      if (document.getElementById('update-banner')) return;
       const banner = document.createElement('div');
       banner.id = 'update-banner';
       banner.innerHTML = '🆕 Neue Version verfügbar! &nbsp;<button onclick="location.reload()" style="background:#fff;color:#1a1a2e;border:none;border-radius:12px;padding:6px 14px;font-weight:800;font-size:0.85rem;cursor:pointer">Jetzt laden</button>';
