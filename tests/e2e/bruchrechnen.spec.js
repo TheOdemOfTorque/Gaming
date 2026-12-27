@@ -205,8 +205,8 @@ test('RB6: Wer das Bruchrechnen nicht sieht, bekommt keinen Zusatz in den Einste
 });
 
 const LANG = ['br:z:11/12-10/12', 'br:n:11/12-10/12', 'br:e:5/6-5/12', 'br:e:5/12+1/2', 'br:v:11/12:96', 'br:v:7/10:100'];
-for (const [w, h] of [[390, 844], [320, 568]]) {
-  test(`RB7: ${w} × ${h}: Aufgabe, Lösung und Rechenweg passen in die Karte, auch mit Tastatur`, async ({ page }) => {
+for (const [w, h] of [[390, 844], [320, 568]]) for (const eingabe of ['tap', 'type']) {
+  test(`RB7: ${w} × ${h}, ${eingabe === 'tap' ? 'Antippen' : 'Eintippen'}: Aufgabe, Lösung und Rechenweg passen in die Karte`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.addInitScript(() => {
       const vv = new EventTarget();
@@ -217,6 +217,8 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
     await start(page);
     const passt = async (unten, sel) => {
       const r = await page.evaluate(sel => {
+        // Ohne Rollen: Safari und Chromium schieben das Eingabefeld ins Bild, Firefox nicht immer.
+        document.getElementById('screen-game').scrollTop = 0;
         const k = document.querySelector('#screen-game .question-card').getBoundingClientRect();
         return sel.map(s => {
           const el = document.querySelector(s), bereich = document.createRange();
@@ -229,27 +231,26 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
         expect(x.breit, x.s).toBe(true);
         expect(Math.min(x.links, x.rechts), `${x.s} seitlich`).toBeGreaterThanOrEqual(0);
         expect(x.oben, `${x.s} oben`).toBeGreaterThanOrEqual(0);
-        expect(x.unten, `${x.s} unten`).toBeLessThanOrEqual(Math.min(x.karteUnten, unten) + 1);
+        // 8 px Reserve bis zur Tastatur: Firefox zeichnete dieselben Zeilen auf GitHub 5 px tiefer.
+        expect(x.unten, `${x.s} unten`).toBeLessThanOrEqual(Math.min(x.karteUnten, unten - 8));
       }
     };
-    for (const eingabe of ['tap', 'type']) {
-      for (const modus of ['training', 'marathon']) {
-        await page.evaluate(m => { state.settings.inputMode = m; }, eingabe);
-        await page.evaluate(() => window.__tastatur(innerHeight));
-        await page.clock.resume();
-        await runde(page, modus, { keys: LANG });
-        await uhrAnhalten(page);
-        const hoehe = eingabe === 'type' ? h - 300 : h;
-        await page.evaluate(x => window.__tastatur(x), hoehe);
-        for (let i = 0; i < (modus === 'marathon' ? 2 : LANG.length); i++) {
-          await passt(hoehe, ['#question-text']);
-          await antworte(page, false);
-          await passt(hoehe, ['#question-text', '#zwanzigerfeld']);
-          await page.clock.runFor(6100);
-        }
-        await page.evaluate(() => window.__tastatur(innerHeight));
-        await page.locator('#runde-beenden-btn').click();
+    for (const modus of ['training', 'marathon']) {
+      await page.evaluate(m => { state.settings.inputMode = m; }, eingabe);
+      await page.evaluate(() => window.__tastatur(innerHeight));
+      await page.clock.resume();
+      await runde(page, modus, { keys: LANG });
+      await uhrAnhalten(page);
+      const hoehe = eingabe === 'type' ? h - 300 : h;
+      await page.evaluate(x => window.__tastatur(x), hoehe);
+      for (let i = 0; i < (modus === 'marathon' ? 2 : LANG.length); i++) {
+        await passt(hoehe, ['#question-text']);
+        await antworte(page, false);
+        await passt(hoehe, ['#question-text', '#zwanzigerfeld']);
+        await page.clock.runFor(6100);
       }
+      await page.evaluate(() => window.__tastatur(innerHeight));
+      await page.locator('#runde-beenden-btn').click();
     }
   });
 }
@@ -282,15 +283,18 @@ test('RB9: Startseite: fünf Kacheln, die fünfte so breit wie zwei, nur für di
     await frischerStart(page, { klasse });
     await expect(page.locator('#kachel-bruchrechnen'), `Klasse ${klasse}`).toBeHidden();
   }
-  for (const breite of [390, 320]) {
+  // Bis Nunito geladen ist, steht die Ersatzschrift da (font-display: swap). Sie ist je nach Gerät breiter.
+  for (const [breite, ersatz] of [[390], [320], [320, true]]) {
     await page.setViewportSize({ width: breite, height: 844 });
     await frischerStart(page, { klasse: 5 });
+    await page.evaluate(() => document.fonts.ready);
+    if (ersatz) await page.addStyleTag({ content: '#hub-unterstufe * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
     const k = await page.locator('#hub-unterstufe .rechen-kachel').evaluateAll(l => l.map(e => {
       const r = e.getBoundingClientRect(), z = e.querySelector('.rechen-zeichen');
       return { wort: e.querySelector('.rechen-wort').textContent, x: r.left, rechts: r.right, breit: r.width, passt: z.scrollWidth <= z.clientWidth + 1 && e.scrollWidth <= e.clientWidth };
     }));
     expect(k.map(x => x.wort)).toEqual(['Quadratzahlen', 'Dezimalzahlen', 'Brüche', 'Bruchrechnen', 'Dezimalbrüche']);
-    expect(k.every(x => x.passt)).toBe(true);
+    if (!ersatz) expect(k.every(x => x.passt)).toBe(true);
     expect(Math.abs(k[4].x - k[0].x)).toBeLessThan(1);
     expect(Math.abs(k[4].rechts - k[1].rechts)).toBeLessThan(1);
     expect(Math.abs(k[3].breit - k[0].breit)).toBeLessThan(1);

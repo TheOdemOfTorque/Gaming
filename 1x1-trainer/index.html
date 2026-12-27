@@ -701,7 +701,7 @@
     .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
     .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
-    .hub-unterstufe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+    .hub-unterstufe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
     .rechen-kachel.klein .rechen-zeichen { font-size: 52px; line-height: 1.1; }
@@ -812,6 +812,8 @@
     .zf-weg { font-size: 0.95rem; font-weight: 800; color: var(--text); }
     .zf-weg .bruch { font-size: 0.85em; }
     #frage-vorlesen { margin-top: 6px; padding: 6px 14px; font-size: 0.85rem; }
+    /* Kleines Handy mit Tastatur: Der Rechenweg bekommt den Platz des Vorlesen-Knopfs. */
+    @media (max-height: 600px) { #screen-game.tastatur-offen.mit-rechenweg #frage-vorlesen { display: none; } }
   
     /* ── ANGLEICHUNG AN DIE ENTWÜRFE (Marco, 08.12.2026) ──
        Kopf: Zurück und Titel in einer Zeile. Modi neutral (Karte ohne Rand, Strich-Symbol in Schriftfarbe);
@@ -3513,6 +3515,7 @@ function zeigeZwanzigerfeld(q) {
   const zf = q && istPM() && logikFuer(game.bereich).zwanzigerfeld ? logikFuer(game.bereich).zwanzigerfeld(q) : null;
   // Bruchrechnen: statt der Punkte der Rechenweg. Im Blitz nicht, dort läuft die Uhr weiter.
   const rechenweg = q && istPM() && game.mode !== 'blitz' && logikFuer(game.bereich).rechenweg ? logikFuer(game.bereich).rechenweg(q) : null;
+  document.getElementById('screen-game').classList.toggle('mit-rechenweg', !!rechenweg);
   if (rechenweg) { el.innerHTML = `<div class="zf-weg">${UnterstufeLogic.bruchHtml(rechenweg)}</div>`; el.hidden = false; return; }
   if (!zf) { el.hidden = true; el.innerHTML = ''; return; }
   const punkte = [];
