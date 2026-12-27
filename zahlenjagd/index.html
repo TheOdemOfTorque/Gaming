@@ -124,7 +124,9 @@ h1,h2{font-weight:900;line-height:1.15}
 
 .nur-vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .wartet{visibility:hidden}
-#feld:focus{outline:none}#feld:focus-visible{outline:3px solid var(--text);outline-offset:-3px}
+.endknoepfe{display:grid;gap:12px}
+@media(max-height:540px){.endknoepfe{grid-template-columns:1fr 1fr;position:sticky;bottom:0;padding:8px 0 10px;background:var(--grund)}}
+#feld:focus,h1:focus{outline:none}#feld:focus-visible{outline:3px solid var(--text);outline-offset:-3px}
 .begruendung{margin-top:10px}
 #neue-regel h2{font-size:2.1rem;color:var(--spiele-text)}
 #tut-feld{position:relative;height:170px;border-radius:20px;background:var(--himmel);display:flex;align-items:center;justify-content:space-evenly}
@@ -138,7 +140,7 @@ h1,h2{font-weight:900;line-height:1.15}
 
 <main class="bild" id="stufen">
   <div class="mitte stapel">
-    <div class="kopf"><h1>Zahlenjagd</h1><button class="rund" aria-label="So geht's" data-tu="hilfe">?</button></div>
+    <div class="kopf"><h1 id="stufen-titel" tabindex="-1">Zahlenjagd</h1><button class="rund" aria-label="So geht's" data-tu="hilfe">?</button></div>
     <p style="color:var(--text2)">Was möchtest du jagen?</p>
     <div class="stapel" id="stufenliste"></div>
   </div>
@@ -155,8 +157,7 @@ h1,h2{font-weight:900;line-height:1.15}
   <div class="gross" id="ende-medaillen" role="img"></div>
   <h1 id="ende-titel" tabindex="-1"></h1><p id="ende-text" style="font-size:1.1rem"></p><p class="rekord" id="neurekord">🏅 Dein neuer Rekord!</p>
   <div class="knifflig" id="knifflig"><b>Das war knifflig</b><ul></ul></div>
-  <button class="knopf haupt" data-tu="nochmal">Nochmal</button>
-  <button class="knopf" data-tu="stufen">Andere Stufe</button>
+  <div class="endknoepfe"><button class="knopf haupt" data-tu="nochmal">Nochmal</button><button class="knopf" data-tu="stufen">Andere Stufe</button></div>
 </div></main>
 
 <div class="dialog" id="erklaerung" role="dialog" aria-modal="true" aria-labelledby="erklaerung-titel" aria-describedby="erklaerung-satz"><div class="blatt"><h2 id="erklaerung-titel"></h2><p class="nur-vorlesen" id="erklaerung-satz"></p><div id="erklaerung-bild" aria-hidden="true"></div><button class="knopf haupt" data-tu="weiter">Weiter</button></div></div>
@@ -179,6 +180,7 @@ const DURCHGANG_S = 10;     // so lange schwebt eine Zahl durchs Bild
 const NACHSCHUB_S = 1.8;    // Abstand zwischen zwei neuen Zahlen
 const HOECHSTENS = 6;       // Zahlen gleichzeitig
 const RUHIG_WECHSEL_S = 5;  // „Bewegung reduzieren“: so oft macht die älteste Zahl Platz …
+const RUHIG_PAUSE_S = 0.8;    // nach einem Fang
 const RUHIG_MINDESTENS_S = 9; // … aber keine früher als nach dieser Zeit
 const BEISPIEL = { 1: '10', 2: '24', 3: '56', 4: '135' };
 
@@ -194,6 +196,10 @@ let einstellung = { stufen: [1, 2, 3, 4], thema: 'nacht' }; // ohne Trainer: all
 let runde = null;   // { stufe, regeln, nr, welle, gefangen, fehler, zahlen, … } oder null
 let dialog = null;  // id des offenen Dialogs: Solange einer offen ist, steht das Spiel
 let nachTutorial = null;
+// Der zweite Tipp eines Doppeltipps darf nicht treffen, was gerade erst unter dem Finger erschienen ist.
+const DOPPELTIPP_MS = 400;
+let gewechselt = -Infinity; // wann zuletzt ein Dialog auf- oder zuging
+const zuFrueh = () => performance.now() - gewechselt < DOPPELTIPP_MS;
 
 function zeige(id) {
   document.querySelectorAll('.bild').forEach(b => b.classList.toggle('an', b.id === id));
@@ -204,7 +210,8 @@ function oeffne(id) {
   document.querySelectorAll('.dialog').forEach(d => d.classList.toggle('an', d.id === id));
   document.querySelectorAll('.bild').forEach(b => { b.inert = !!id; });
   letztesBild = null; // die Zeit im Dialog wird nicht nachgeholt
-  if (id) [...$(id).querySelectorAll('button')].find(b => b.checkVisibility()).focus({ preventScroll: true });
+  gewechselt = performance.now();
+  if (id) [...$(id).querySelectorAll('button')].find(b => b.offsetWidth).focus({ preventScroll: true });
 }
 
 const medaille = da => da
@@ -222,6 +229,7 @@ function zeigeStufen() {
       ${r ? `<span class="medaillen" role="img" aria-label="${r.medaillen} von 3 Medaillen">${dreiMedaillen(r.medaillen)}</span>` : '<span class="nochnicht">Noch nicht gespielt</span>'}</button>`;
   }).join('');
   zeige('stufen');
+  $('stufen-titel').focus({ preventScroll: true });
 }
 
 // ── Runde ──
@@ -238,7 +246,7 @@ function starteWelle() {
   runde.zahlen.forEach(z => z.el.remove());
   $('feld').textContent = '';
   const regel = runde.regeln[runde.nr], t = J.regelTeile(regel);
-  Object.assign(runde, { regel, welle: J.neueWelle(regel), gefangen: [], zahlen: [], vorbei: false, frisch: true, nachschub: 0, wechsel: 0, leer: false, spalten: [] });
+  Object.assign(runde, { regel, welle: J.neueWelle(regel), gefangen: [], zahlen: [], vorbei: false, frisch: true, nachschub: 0, wechsel: 0, ruhigPause: 0, leer: false, spalten: [] });
   $('regel-oben').textContent = t.oben;
   $('regel-kern').textContent = t.kern;
   $('neue-regel-oben').textContent = (runde.nr ? 'Super! Neue Regel: ' : '') + t.oben;
@@ -259,7 +267,7 @@ function zeigeSammelleiste() {
 }
 
 function tippe(z) {
-  if (!runde || dialog || runde.vorbei || !runde.zahlen.includes(z)) return;
+  if (!runde || dialog || zuFrueh() || runde.vorbei || !runde.zahlen.includes(z)) return;
   if (J.passt(runde.regel, z.zahl)) fange(z);
   else {
     runde.fehler.push({ regel: runde.regel, zahl: z.zahl });
@@ -271,6 +279,7 @@ function tippe(z) {
 }
 function fange(z) {
   J.fange(runde.welle, z.zahl);
+  runde.ruhigPause = RUHIG_PAUSE_S;
   runde.gefangen.push(z.zahl);
   // Der Knopf ist sofort weg; was aufleuchtet, ist nur ein Bild.
   const bild = document.createElement('span');
@@ -318,6 +327,7 @@ function zeigeErklaerung(regel, zahl) {
   oeffne('erklaerung');
 }
 function nachErklaerung() {
+  if (zuFrueh()) return;
   if (tutSchritt === 2) return zeigeTutorial(3);
   oeffne(null);
   $('feld').classList.remove('halt');
@@ -338,7 +348,7 @@ function zeigeEnde() {
   const liste = J.knifflige(runde.fehler);
   $('knifflig').hidden = !liste.length;
   $('knifflig').querySelector('ul').innerHTML = liste.map(f => `<li>${J.kniffligText(f.regel, f.zahl)}</li>`).join('');
-  $('ansage').textContent = `${J.endeTitel(anzahl)} ${J.endeText(fehler)}${neuerRekord ? '. Dein neuer Rekord!' : ''}`;
+  $('ansage').textContent = `${J.endeTitel(anzahl)} ${J.endeText(fehler).replace(/!$/, '')}${neuerRekord ? '. Dein neuer Rekord!' : ''}`;
   zeige('ende');
   $('ende').scrollTop = 0;
   $('ende-titel').focus({ preventScroll: true });
@@ -362,8 +372,10 @@ function neueZahl(spalte, y) {
   el.dataset.zahl = zahl;
   el.textContent = zahl;
   const z = { zahl, el, spalte, y, alter: 0, phase: wuerfel() * 6 };
-  // Finger und Maus zählen beim Aufsetzen, Tastatur und Vorleseprogramme über click.
-  el.addEventListener('pointerdown', () => { fingerAufZahl = true; tippe(z); });
+  // Finger und Maus zählen beim Aufsetzen, Tastatur und Vorleseprogramme über click. preventDefault:
+  // Der Finger löst danach keinen Klick auf dem aus, was unter ihm erscheint, und die Maus nimmt „Weiter“ nicht den Fokus.
+  el.addEventListener('touchstart', e => { e.preventDefault(); tippe(z); }, { passive: false });
+  el.addEventListener('mousedown', e => { if (e.button === 0) { e.preventDefault(); tippe(z); } });
   el.addEventListener('click', () => tippe(z));
   $('feld').append(el);
   runde.zahlen.push(z);
@@ -397,7 +409,9 @@ function wechsleRuhig(m, dt) {
   const plaetze = [];
   for (let r = 0; r < m.zeilen; r++) for (let s = 0; s < m.spalten; s++) plaetze.push([s, (r + 0.5) * m.hoehe / m.zeilen - m.g / 2]);
   const hoechstens = Math.min(HOECHSTENS, plaetze.length);
-  while (runde.zahlen.length < hoechstens) {
+  // Nach einem Fang bleibt der Platz kurz leer, sonst träfe ein Doppeltipp die nächste Zahl.
+  runde.ruhigPause -= dt;
+  while (runde.ruhigPause <= 0 && runde.zahlen.length < hoechstens) {
     const platz = plaetze.find(([s, y]) => freiIn(s, y, m));
     if (!platz) break;
     neueZahl(...platz);
@@ -421,7 +435,7 @@ function ordneNeu(m) {
   zahlen.forEach((z, i) => {
     z.y = (z.y + alt.g) / (alt.hoehe + alt.g) * (m.hoehe + m.g) - m.g;
     if (m.still) z.y = ((i % m.zeilen) + 0.5) * m.hoehe / m.zeilen - m.g / 2;
-    const spalte = Array.from({ length: m.spalten }, (_, s) => (s + i) % m.spalten).find(s => freiIn(s, z.y, m));
+    const spalte = Array.from({ length: m.spalten }, (_, s) => (s + Math.min(z.spalte, m.spalten - 1)) % m.spalten).find(s => freiIn(s, z.y, m));
     if (spalte === undefined) z.el.remove();
     else { z.spalte = spalte; runde.zahlen.push(z); }
   });
@@ -481,7 +495,10 @@ function beendeTutorial() {
   nachTutorial();
 }
 // Hilfe und Tutorial führen dorthin zurück, wo sie geöffnet wurden: in die Pause oder zur Stufenwahl.
-function zurueck() { oeffne(runde ? 'pause' : null); }
+function zurueck() {
+  oeffne(runde ? 'pause' : null);
+  if (!runde) $('stufen-titel').focus({ preventScroll: true });
+}
 
 // ── Knöpfe ──
 const TU = {
@@ -495,9 +512,8 @@ document.addEventListener('click', e => {
   if (s) waehleStufe(+s.dataset.stufe);
   else if (k) TU[k.dataset.tu]();
 });
-// Der Finger, der eine Zahl trifft, darf danach nicht noch den Knopf auslösen, der darunter erscheint.
-let fingerAufZahl = false;
-document.addEventListener('touchstart', e => { if (fingerAufZahl) e.preventDefault(); fingerAufZahl = false; }, { passive: false });
+// Tab auf eine Zahl am Rand würde das Feld trotz overflow: hidden scrollen und alle Zahlen verschieben.
+$('feld').addEventListener('scroll', () => { $('feld').scrollTop = 0; });
 
 // ── Start ──
 // Eingebettet wartet das Spiel kurz auf Stufen und Thema, damit nicht erst die falschen aufblitzen.
@@ -517,7 +533,7 @@ window.addEventListener('message', e => {
 });
 if (eingebettet) {
   document.body.classList.add('wartet');
-  setTimeout(() => document.body.classList.remove('wartet'), 1500);
+  setTimeout(() => document.body.classList.remove('wartet'), 10000); // Rückfall; der Trainer meldet sich nach dem Laden
 }
 zeigeStufen();
 requestAnimationFrame(bild);

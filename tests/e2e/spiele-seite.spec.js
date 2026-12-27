@@ -33,9 +33,9 @@ test('Kachel Spiele öffnet die Seite mit Invader und Lumo', async ({ page }) =>
   await expect(page.locator('#screen-home')).toBeVisible();
 });
 
-test('Sperrgrund bei weniger als 3 Tagen Serie, auch auf der Kachel', async ({ page }) => {
+test('Sperrgrund bei weniger als 3 Tagen Serie', async ({ page }) => {
   await stand(page, { streak: 1, stars: 1 });
-  await expect(page.locator('#kachel-spiele')).toContainText('🔒');
+  await expect(page.locator('#kachel-spiele')).toContainText('Zahlenjagd geht immer'); // ab Klasse 3 offen; das Schloss in Klasse 2 prüft zahlenjagd-einbettung.spec.js
   await page.locator('#kachel-spiele').click();
   await expect(page.locator('#screen-spiele .game-card[data-game="invader"] .game-card-sub')).toHaveText('Spiele gibt es ab 3 Tagen hintereinander. Noch 2 Tage!');
   await expect(page.locator('#screen-spiele .game-card[data-game="invader"] button')).toBeDisabled();

@@ -34,6 +34,29 @@ test.describe('T16: Karte und Stufen je Klasse', () => {
   });
 });
 
+test.describe('Kachel „Spiele“ auf der Startseite', () => {
+  const sub = async (page, klasse, stand) => {
+    await frischerStart(page, { klasse });
+    await page.evaluate(s => { Object.assign(state, s); updateHomeUI(); }, stand);
+    return page.locator('#kachel-spiele-sub').innerText();
+  };
+  const OHNE_SERIE = { streak: 0, stars: 0, gameSecondsLeft: 0 }, OHNE_STERNE = { ...OHNE_SERIE, streak: 5 };
+  test('Klasse 3: kein Schloss, solange die Zahlenjagd offen ist', async ({ page }) => {
+    expect(await sub(page, 3, OHNE_SERIE)).toBe('Zahlenjagd geht immer');
+    expect(await sub(page, 3, OHNE_STERNE)).toBe('Zahlenjagd geht immer');
+    expect(await sub(page, 3, { ...OHNE_STERNE, stars: 1 })).toBe('10 min Stern-Zeit');
+  });
+  test('der Text folgt der Zugangsregel der Zahlenjagd', async ({ page }) => {
+    await frischerStart(page, { klasse: 3 });
+    await page.evaluate(() => { GAME_RULES.jagd.nachRundeHeute = true; state.lastRoundDate = null; updateHomeUI(); });
+    await expect(page.locator('#kachel-spiele-sub')).toHaveText('🔒 ab 3 Tagen Serie');
+  });
+  test('Klasse 2: wie bisher', async ({ page }) => {
+    expect(await sub(page, 2, OHNE_SERIE)).toBe('🔒 ab 3 Tagen Serie');
+    expect(await sub(page, 2, OHNE_STERNE)).toBe('🔒 keine Stern-Zeit');
+  });
+});
+
 test.describe('T16: Thema', () => {
   for (const thema of ['tag', 'nacht', 'sterne', 'dino']) test(`${thema} wie in der App`, async ({ page }) => {
     await frischerStart(page);
@@ -59,6 +82,8 @@ test('T16: fremde und unsinnige Nachrichten ändern nichts, eine gültige wirkt 
   await zuSpiel(page, 'jagd');
   await expect(spiel(page).locator('[data-stufe]')).toHaveCount(3);
   for (const stufen of ['1', [], [9]]) await page.evaluate(s => sendToGameFrame({ type: 'jagd:init', stufen: s, thema: 'dino' }), stufen);
+  // Fremde Adresse, richtige Quelle (nachgebaut, weil der Test nur localhost erreicht)
+  await imSpiel(page, () => window.dispatchEvent(new MessageEvent('message', { origin: 'https://fremd.example', source: window.parent, data: { type: 'jagd:init', stufen: [1], thema: 'dino' } })));
   // Aus dem Spiel selbst statt vom Trainer: falsche Quelle
   await imSpiel(page, () => window.postMessage({ type: 'jagd:init', stufen: [1], thema: 'dino' }, location.origin));
   await page.waitForTimeout(100);
@@ -88,6 +113,7 @@ test('T17, T20: eine ganze Runde lässt den Spielstand der App unverändert und 
   await starteWelle(page);
   for (let w = 0; w < 5; w++) {
     if (w) await knopf(page, 'Los').click();
+    await page.clock.runFor(400); // Schutz vor Doppeltipps nach dem Dialog
     for (let i = 0; i < 6; i++) {
       const fang = () => imSpiel(page, () => {
         const z = runde.zahlen.find(z => JagdLogic.passt(runde.regel, z.zahl));

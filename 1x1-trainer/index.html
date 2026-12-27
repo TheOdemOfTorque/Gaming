@@ -3568,6 +3568,7 @@ function renderHubKacheln() {
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
   if (zugang.spielbar) sub.textContent = `${sternZeitMinuten()} min Stern-Zeit`;
+  else if (inhalte().jagd.stufen.length && getGameAccess(state, 'jagd').spielbar) sub.textContent = 'Zahlenjagd geht immer';
   else if (zugang.grund === 'streak') sub.textContent = '🔒 ab 3 Tagen Serie';
   else sub.textContent = '🔒 keine Stern-Zeit';
 }

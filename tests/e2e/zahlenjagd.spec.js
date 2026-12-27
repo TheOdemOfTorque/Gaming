@@ -20,7 +20,10 @@ const stufe = (page, n) => page.getByRole('button', { name: new RegExp(`^Stufe $
 const zahlen = page => page.locator('#feld button[data-zahl]').evaluateAll(l => l.map(b => +b.dataset.zahl));
 const orte = page => page.locator('#feld button[data-zahl]').evaluateAll(l => l.map(b => { const r = b.getBoundingClientRect(); return [b.dataset.zahl, r.x, r.y]; }));
 const stand = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), J.SPEICHER);
-async function starte(page, n = 2) { await stufe(page, n).click(); await knopf(page, 'Los').click(); }
+// Kurz nach jedem Dialogwechsel zählen Tipps nicht (Schutz vor Doppeltipps): die Uhr darüber hinweg laufen lassen
+const los = async page => { await knopf(page, 'Los').click(); await page.clock.runFor(400); };
+const weiter = async page => { await page.clock.runFor(400); await knopf(page, 'Weiter').click(); await page.clock.runFor(400); };
+async function starte(page, n = 2) { await stufe(page, n).click(); await los(page); }
 
 // Die Regel aus dem sichtbaren Satz, so wie das Kind sie liest
 async function regel(page) {
@@ -52,7 +55,7 @@ async function spieleRunde(page, fehler = 0) {
   for (let i = 0; i < fehler; i++) {
     const r = await regel(page);
     falsche.push({ regel: r, zahl: await tippe(page, false) });
-    await knopf(page, 'Weiter').click();
+    await weiter(page);
   }
   const regeln = [];
   for (let w = 1; w <= 5; w++) {
@@ -61,7 +64,7 @@ async function spieleRunde(page, fehler = 0) {
     await page.clock.runFor(1000);
     if (w < 5) {
       await expect(page.locator('#neue-regel')).toContainText('Super! Neue Regel:');
-      await knopf(page, 'Los').click();
+      await los(page);
     }
   }
   return { falsche, regeln };
@@ -99,7 +102,7 @@ test.describe('Runde', () => {
     await expect(page.getByText('🏅 Dein neuer Rekord!')).toBeHidden();
     expect(await stand(page)).toEqual(alt);
     await knopf(page, 'Nochmal').click();
-    await knopf(page, 'Los').click();
+    await los(page);
     await gefangen(page, 0);
     await expect(page.locator('#regel')).toContainText('er-Reihe');
   });
@@ -148,12 +151,12 @@ test.describe('Falsche Zahl', () => {
     await page.clock.runFor(30000);
     expect(await orte(page)).toEqual(vorher);
     await gefangen(page, 0);
-    await knopf(page, 'Weiter').click();
+    await weiter(page);
     expect(await zahlen(page)).not.toContain(z);
     await page.clock.runFor(100);
     // Es geht dort weiter, wo die Zahlen standen: nichts wird nachgeholt.
     const nachher = await orte(page);
-    for (const [n, , y] of nachher) { const v = vorher.find(o => o[0] === n); if (v) { expect(v[2] - y).toBeGreaterThan(0); expect(v[2] - y).toBeLessThan(20); } }
+    for (const [n, , y] of nachher) { const v = vorher.find(o => o[0] === n); if (v) { expect(v[2] - y).toBeGreaterThan(0); expect(v[2] - y).toBeLessThan(40); } }
   });
 
   // Je Art der Erklärung eine Zahl: Der Zufall ist hier egal, das Bild kommt direkt aus der Funktion der Seite.
@@ -176,12 +179,12 @@ test.describe('Falsche Zahl', () => {
     const n = (await regel(page)).zahl;
     const doppelt = passend => page.evaluate(([n, passend]) => {
       const b = [...document.querySelectorAll('#feld button[data-zahl]')].find(b => (+b.dataset.zahl % n === 0) === passend);
-      for (let i = 0; i < 2; i++) { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); b.click(); }
+      for (let i = 0; i < 2; i++) { b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); b.click(); }
     }, [n, passend]);
     await doppelt(true);
     await gefangen(page, 1);
     await doppelt(false);
-    await knopf(page, 'Weiter').click();
+    await weiter(page);
     expect(await page.evaluate(() => runde.fehler.length)).toBe(1);
   });
 });
@@ -256,12 +259,12 @@ test.describe('Tutorial', () => {
     await expect(tut(page)).toContainText('Tipp auf die 12!');
     await tut(page).locator('[data-zahl="12"]').click();
     await expect(page.locator('#erklaerung .nur-vorlesen')).toHaveText('12 passt nicht: 2 × 5 = 10, 3 × 5 = 15');
-    await knopf(page, 'Weiter').click();
+    await weiter(page);
     await expect(tut(page)).toContainText('Lass falsche Zahlen einfach vorbeischweben. Du hast so viel Zeit, wie du willst.');
     expect(await stand(page)).toBeNull(); // erst nach dem Ende gemerkt
     await knopf(page, "Los geht's").click();
     expect(await stand(page)).toEqual(GESEHEN);
-    await knopf(page, 'Los').click();
+    await los(page);
     expect([7, 8, 9]).toContain((await regel(page)).zahl);
   });
 
@@ -308,7 +311,7 @@ test.describe('Bedienung', () => {
       await knopf(page, 'Überspringen').click();
       await stufe(page, 2).click();
       await pruefeKnoepfe(page);
-      await knopf(page, 'Los').click();
+      await los(page);
       let hoechstens = 0;
       for (let s = 0; s < 40; s++) {
         await page.clock.runFor(1000);
@@ -327,7 +330,7 @@ test.describe('Bedienung', () => {
       expect(hoechstens).toBeLessThanOrEqual(6);
       await tippe(page, false);
       await pruefeKnoepfe(page);
-      await knopf(page, 'Weiter').click();
+      await weiter(page);
       await knopf(page, 'Pause').click();
       await pruefeKnoepfe(page);
     });
@@ -376,6 +379,7 @@ test.describe('Bedienung', () => {
     await page.keyboard.press('Enter');
     await expect(knopf(page, 'Los')).toBeFocused();
     await page.keyboard.press('Enter');
+    await page.clock.runFor(400);
     const n = (await regel(page)).zahl;
     const zuZahl = async passend => {
       for (let i = 0; i < 300; i++) {
@@ -393,7 +397,9 @@ test.describe('Bedienung', () => {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement.closest('#spiel'))).toBe(false);
     await knopf(page, 'Weiter').focus();
+    await page.clock.runFor(400);
     await page.keyboard.press('Enter');
+    await page.clock.runFor(400);
     for (let i = 1; i <= 6; i++) {
       await zuZahl(true);
       await page.keyboard.press('Enter');
@@ -414,7 +420,7 @@ test('T7: unlesbarer Speicher und volles Gerät: spielbar, keine Fehler', async 
   await oeffne(page, null);
   await stufe(page, 1).click();
   await knopf(page, 'Überspringen').click();
-  await knopf(page, 'Los').click();
+  await los(page);
   await tippe(page, true);
   await gefangen(page, 1);
   expect(fehler).toEqual([]);
