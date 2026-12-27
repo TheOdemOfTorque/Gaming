@@ -2381,7 +2381,7 @@ async function mpPickAndChallenge(nickname) {
   setTimeout(() => startBlitz('__challenge__'), 100);
 }
 
-async function mpSubmitChallenge(score, correctCount) {
+async function mpSubmitChallenge(score, correctCount, rundenCfg) {
   if (!_outgoingChallengeTarget || !state.mp.lastSeed) return;
   const nickname = _outgoingChallengeTarget;
   _outgoingChallengeTarget = null;
@@ -2389,7 +2389,7 @@ async function mpSubmitChallenge(score, correctCount) {
     const res = await fetch(`${MP_API}/api/challenges`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-      body: JSON.stringify(buildChallengePayload(state, score, correctCount, nickname)),
+      body: JSON.stringify(buildChallengePayload(state, score, correctCount, nickname, rundenCfg)),
     });
     const data = await res.json();
     if (res.ok) {
@@ -2411,12 +2411,11 @@ async function mpShowChallengeInbox() {
   const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
   list.innerHTML = _pendingChallenges.map((c, i) => {
     const cfg = c.reihen_config || { alleReihen: true, rechenart: 'mult' };
-    const reihenText = cfg.alleReihen ? 'alle Reihen' : `Reihen: ${(cfg.reihen||[]).map(Number).filter(Number.isFinite).join(', ')}`;
     const opText = rechenartLabel[cfg.rechenart] || '×';
     return `<div class="card" style="padding:16px">
       <div style="font-weight:700;font-size:1rem">⚔️ ${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</div>
       <div style="font-size:0.82rem;color:var(--text2);margin-top:4px">
-        ${htmlSicher(c.challenger_score)} Punkte · ${opText} · ${reihenText} · ${htmlSicher(c.seed_date)}
+        ${htmlSicher(c.challenger_score)} Punkte · ${opText} · ${duellUmfangText(cfg)} · ${htmlSicher(c.seed_date)}
       </div>
       <button class="btn btn-primary mt-8" onclick="mpAcceptChallenge(_pendingChallenges[${i}].id, _pendingChallenges[${i}].seed, _pendingChallenges[${i}].seed_date, _pendingChallenges[${i}].challenger_score, _pendingChallenges[${i}].reihen_config)">
         Annehmen &amp; spielen ⚡
@@ -2432,12 +2431,8 @@ async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihen
   // Das Spiel läuft mit dem Seed des Duells.
   state.mp.lastSeed = seed;
   state.mp.lastSeedDate = seedDate;
-  // Challenger's config nur für diese Runde verwenden — state.blitzConfig bleibt unberührt
-  _challengeConfig = reihenConfig ? {
-    alleReihen: reihenConfig.alleReihen ?? true,
-    reihen:     reihenConfig.reihen    ?? [],
-    rechenart:  reihenConfig.rechenart ?? 'mult',
-  } : null;
+  // Umfang des herausfordernden Kindes, nur für diese Runde: state.blitzConfig und state.settings bleiben unberührt
+  _challengeConfig = duellRundenCfg(reihenConfig, state.settings);
   saveState();
   initSeededRNG(seed);
   showScreen('home');
@@ -3593,13 +3588,6 @@ function erlaubteReihen() {
   return basis;
 }
 function klasseBeschraenktReihen() { return inhalte().einmaleins.reihen.length < 10; }
-// Blitz-Auswahl auf die erlaubten Reihen der Klasse begrenzen (Duelle behalten ihre Vorgabe).
-function blitzCfgFuerKlasse(cfg) {
-  if (cfg !== state.blitzConfig || !klasseBeschraenktReihen()) return cfg;
-  const erlaubt = erlaubteReihen();
-  const gewaehlt = (cfg.alleReihen ? [] : cfg.reihen).filter(r => erlaubt.includes(r));
-  return Object.assign({}, cfg, { alleReihen: false, reihen: gewaehlt.length ? gewaehlt : erlaubt });
-}
 
 // ── Plus und Minus ──
 const PM_NAMEN = {}, PM_ZEICHEN = {};
@@ -4333,7 +4321,8 @@ function zurueckNachRunde() {
 
 async function startBlitz(challengeId = null) {
   const cfg = state.blitzConfig;
-  if (!cfg.alleReihen && cfg.reihen.length === 0) cfg.alleReihen = true;
+  // Ein angenommenes Duell bringt seinen Umfang mit und lässt die eigene Auswahl in Ruhe.
+  if (!_challengeConfig && !cfg.alleReihen && cfg.reihen.length === 0) cfg.alleReihen = true;
   saveState();
   closeBlitzModal();
   tastaturVorhalten();
@@ -4412,11 +4401,9 @@ function areAllQuestionsMastered(reihe) {
 }
 
 function getActiveRechenartCfg() {
-  // _challengeConfig geht vor globaler Einstellung — Fairness im Duell
-  if (game.mode === 'blitz' && _challengeConfig) return _challengeConfig;
+  if (game.mode === 'blitz') return game.blitzCfg;
   const global = globaleRechenart();
   if (global !== 'both') return { rechenart: global };
-  if (game.mode === 'blitz')   return state.blitzConfig;
   if (game.mode === 'turnier') return state.turnierConfig;
   return state.trainingConfig;
 }
@@ -4429,10 +4416,10 @@ function makeQuestion() {
     a = pair.a; b = pair.b;
   } else if (game.mode === 'blitz') {
     // Nie dieselbe Aufgabe direkt hintereinander (game.q ist noch die vorige Frage)
-    const blitzCfg = blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig);
+    const cfg = game.blitzCfg;
     ({ a, b } = zieheOhneWiederholung(() => {
-      const r = pickBlitzReihe(blitzCfg, getMaxReihe(state.settings)) ?? rnd(1, getMaxReihe(state.settings));
-      return { a: r, b: blitzZahl(getMaxFactor(state.settings, r)) };
+      const r = pickBlitzReihe(cfg, getMaxReihe(cfg)) ?? rnd(1, getMaxReihe(cfg));
+      return { a: r, b: blitzZahl(getMaxFactor(cfg, r)) };
     }, game.q));
   } else { // turnier (Marathon-Modus): unbegrenzte Fragen, sublineare Schwierigkeitskurve
     const max = marathonDifficulty(game.qCount, getMaxReihe(state.settings));
@@ -4515,20 +4502,20 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   // reiheStats-Updates am Ende, weil game.correct/wrong nur Scalars sind.
   const perReihe = {};
   if (!pm && mode === 'training' && Array.isArray(reihen)) reihen.forEach(r => { perReihe[r] = { correct: 0, wrong: 0 }; });
+  // Blitz: Umfang dieser Runde, einmal festgelegt. Im angenommenen Duell der des herausfordernden Kindes.
+  const blitzCfg = !pm && mode === 'blitz'
+    ? _challengeConfig ?? blitzRundenCfg(state.blitzConfig, state.settings, inhalte().einmaleins) : null;
   game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ausGruppe: !!state.mp._activeChallengeId,
-           umfang: !pm && mode === 'blitz' ? blitzUmfang(blitzCfgFuerKlasse(_challengeConfig ?? state.blitzConfig), state.settings) : null,
+           blitzCfg, umfang: blitzUmfang(blitzCfg),
            score:0, correct:0, wrong:0, combo:0, maxCombo:0,
            lives:3, timeLeft:60, timer:null, xpEarned:0, qCount:0,
            answered:false, active:true, q:null,
            rechenart: (() => {
-             // _challengeConfig geht vor globaler Einstellung — Fairness im Duell
-             if (!pm && mode === 'blitz' && _challengeConfig) return _challengeConfig.rechenart || 'mult';
+             if (blitzCfg) return blitzCfg.rechenart;
              if (bereich !== 'einmaleins') return bereich;
              const global = globaleRechenart();
              if (global !== 'both') return global;
-             return (mode === 'blitz' ? state.blitzConfig
-                   : mode === 'turnier' ? state.turnierConfig
-                   : state.trainingConfig).rechenart || 'mult';
+             return (mode === 'turnier' ? state.turnierConfig : state.trainingConfig).rechenart || 'mult';
            })() };
 
   richteSpielAnzeigeEin(mode, reihen);
@@ -5111,6 +5098,7 @@ function earnStars() {
 // ── END GAME ───────────────────────────────────────────
 function endGame(reason) {
   resetRNG();
+  const auswahl = _challengeConfig ?? state.blitzConfig; // für die Rekordliste: im Duell dessen Umfang
   _challengeConfig = null;
   if (!game.active) return;
   // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
@@ -5155,8 +5143,8 @@ function endGame(reason) {
     if (game.correct > 0) {
       const entry = {
         score: game.correct,
-        reihen: state.blitzConfig.alleReihen ? [] : state.blitzConfig.reihen.slice().sort((a,b)=>a-b),
-        alleReihen: state.blitzConfig.alleReihen || !state.blitzConfig.reihen.length,
+        reihen: auswahl.alleReihen ? [] : auswahl.reihen.slice().sort((a,b)=>a-b),
+        alleReihen: auswahl.alleReihen || !auswahl.reihen.length,
         inputType: game.inputType,
         rechenart: game.rechenart,
         datum: new Date().toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'})
@@ -5243,7 +5231,7 @@ function endGame(reason) {
           // Ausgehende Challenge — nur senden wenn echtes Spielergebnis vorliegt
           // (verhindert Tab-im-Hintergrund-0-Punkte-Send, Bug 3 Marco-Report).
           if (shouldSubmitOutgoingChallenge(game)) {
-            mpSubmitChallenge(game.score, game.correct);
+            mpSubmitChallenge(game.score, game.correct, game.blitzCfg);
           } else {
             _outgoingChallengeTarget = null;
           }
