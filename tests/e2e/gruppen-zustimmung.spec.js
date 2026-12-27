@@ -7,7 +7,7 @@ const { w, neueWelt, START, TAG, h, runde, oeffne, spaeter, zeige, feld, knopf, 
   elternJa, tritt, meldeAn, spieleRunde } = require('./helfer/gruppen');
 
 const PHASE_B = '2027-02-01T06:00:00Z';
-const SPEICHERT = 'In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden und Duelle (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN.';
+const SPEICHERT = 'In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden, der Duelle und von Spielen wie Space Invader (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN.';
 const SEHEN = 'Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.';
 const LOESCHEN = 'Du kannst alles jederzeit löschen: Gruppe, „Gruppe verlassen“.';
 const ERLAUBE = 'Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.';
@@ -545,7 +545,8 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
   const lies = async bereich => {
     await bereich.getByRole('button', { name: /^Datenschutz( lesen)?$/ }).click();
     await expect(seite).toBeVisible();
-    for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare']) await expect(seite).toContainText(text);
+    for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare',
+      'Ergebnisse von Spielen wie Space Invader (Punkte, Schwierigkeit und Datum), sobald sich die Kinder einer Gruppe auch darin messen können: 12 Monate.']) await expect(seite).toContainText(text);
     await expect(seite).not.toHaveClass(/frisch/);
     await seite.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(seite).toBeHidden();
