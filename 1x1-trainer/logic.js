@@ -1071,12 +1071,12 @@ function formatOutgoingChallengeRow(challenge, nowSec) {
   };
 }
 
-// Liefert neuen State mit zurückgesetztem mp-Feld — restlicher State (xp,
-// streak, stars, name etc.) bleibt unangetastet. Pure: gibt neues Objekt
-// zurück, mutiert nicht.
 // Liste ohne genau diesen Eintrag (derselbe, kein gleicher). Steht er nicht darin, bleibt alles stehen.
 function ohneEintrag(liste, eintrag) { return liste.filter(x => x !== eintrag); }
 
+// Liefert neuen State mit zurückgesetztem mp-Feld — restlicher State (xp,
+// streak, stars, name etc.) bleibt unangetastet. Pure: gibt neues Objekt
+// zurück, mutiert nicht.
 function mpStateAfterLogout(state) {
   return Object.assign({}, state, { mp: defaultState().mp });
 }
