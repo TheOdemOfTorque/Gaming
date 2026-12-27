@@ -26,7 +26,13 @@ module.exports = defineConfig({
     // Playwright-Firefox hängt gelegentlich 30 s in evaluate/click, unter Last häufiger
     // (05.11.: 6 von 219 im Lauf mit drei Engines, einzeln 1 von 78). Wiederholte Tests
     // meldet Playwright als „flaky“.
-    { name: 'firefox', retries: 2, use: { ...devices['Desktop Firefox'] } },
+    // Headless unter Linux (GitHub Actions) meldet Firefox keinen Zeiger: (pointer: fine) und
+    // (hover: hover) sind dort falsch, auf dem Mac richtig (microsoft/playwright#38835). Die
+    // Einstellung legt die Maus fest: 6 = feiner Zeiger (2) + Hover (4).
+    { name: 'firefox', retries: 2, use: {
+      ...devices['Desktop Firefox'],
+      launchOptions: { firefoxUserPrefs: { 'ui.primaryPointerCapabilities': 6 } },
+    } },
     // WebKit braucht je Worker viel Speicher (5 Worker rund 2 GB). Auf dem MacBook Air mit
     // fast voller Auslagerung hingen dann alle WebKit-Worker zugleich 30 s in goto, während
     // der Testserver weiter antwortete (08.12.2026). Drei Worker halten den Lauf stabil.
