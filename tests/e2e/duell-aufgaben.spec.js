@@ -277,6 +277,9 @@ test('D15: Die Rekordliste nennt bei einer Duell-Runde den Umfang des Duells, be
   await laeuft(page);
   await rundeBeenden(page);
   expect(await liste()).toEqual([{ reihen: [5, 7], alleReihen: false }]);
+  // Das Duell-Ergebnis öffnet sich erst 1,5 s nach dem Ende: abwarten, sonst käme es dem nächsten Schritt dazwischen.
+  await page.clock.runFor(1500);
+  await expect(page.locator('#screen-mp-leaderboard')).toBeVisible();
   await page.evaluate(() => { state.highScores.blitzListe = []; });
   await zuModus(page, 'blitz');
   await page.locator('#blitz-start-btn').click();
