@@ -185,11 +185,11 @@ test('Plus-Blitz: Runde wird mit Bereich Plus gemeldet, Rangliste Plus, „Nochm
   await expect(page.locator('#pm-modal-titel')).toContainText('Plus-Blitz');
 });
 
-test('Reiter je Bereich: Klasse 5 sieht alle sieben, ein Tipp lädt die Liste des Bereichs', async ({ page }) => {
+test('Reiter je Bereich: Klasse 5 sieht alle acht, ein Tipp lädt die Liste des Bereichs', async ({ page }) => {
   await eingeloggt(page, 5);
   await ranglisteUeberKnopf(page);
   await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(
-    ['Einmaleins', 'Plus', 'Minus', 'Quadratzahlen', 'Dezimalzahlen', 'Brüche', 'Dezimalbrüche']);
+    ['Einmaleins', 'Plus', 'Minus', 'Quadratzahlen', 'Dezimalzahlen', 'Brüche', 'Bruchrechnen', 'Dezimalbrüche']);
   await page.click('#mp-rangliste-bereiche button:has-text("Minus")');
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Minus');
   // Der Abruf folgt dem Tipp asynchron: warten, bis die Minus-Liste angefragt ist.
@@ -325,7 +325,7 @@ test.describe('Reiterleiste auf Handy-Breite', () => {
     await eingeloggt(page, 5);
     await ranglisteUeberKnopf(page);
     const leiste = page.locator('#mp-rangliste-bereiche');
-    await expect(leiste.locator('button')).toHaveCount(7);
+    await expect(leiste.locator('button')).toHaveCount(8);
     // Erst in den Reiter Plus wechseln, damit der Tipp auf „Einmaleins“ am Ende etwas ändert.
     await leiste.locator('button[data-bereich="plus"]').click();
     await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();
@@ -338,7 +338,7 @@ test.describe('Reiterleiste auf Handy-Breite', () => {
     expect(m.rechts, 'Leiste endet nicht rechts außerhalb').toBeLessThanOrEqual(m.breite);
     expect(m.seite, 'Seite wird nicht breiter als der Bildschirm').toBeLessThanOrEqual(m.breite);
     expect(m.scrollt, 'die Leiste selbst scrollt seitlich').toBe(true);
-    // Jeden der 7 Reiter (über data-bereich, nicht über den Text) in die Leiste scrollen: er liegt dann ganz im Bild.
+    // Jeden der 8 Reiter (über data-bereich, nicht über den Text) in die Leiste scrollen: er liegt dann ganz im Bild.
     const bereiche = await leiste.locator('button').evaluateAll(bs => bs.map(b => b.dataset.bereich));
     for (const b of bereiche) {
       const knopf = leiste.locator(`button[data-bereich="${b}"]`);
