@@ -84,6 +84,10 @@ const zeige = (page, name) => page.evaluate(n => showScreen(n), name);
 const text = (page, id) => page.locator('#' + id);
 const eingehend = page => text(page, 'mp-challenge-badge');
 const ausgehend = page => text(page, 'mp-outgoing-badge');
+// toHaveText allein liest auch ein ausgeblendetes Schildchen mit altem Text.
+const zeigt = async (schild, inhalt) => { await expect(schild).toBeVisible(); await expect(schild).toHaveText(inhalt); };
+// Die letzte Nachfrage ist beantwortet und verarbeitet, die nächste Minute hat begonnen.
+const standDa = page => expect.poll(() => page.evaluate(() => _standGilt === _standNr)).toBe(true);
 const einblendung = page => text(page, 'sicherung-meldung');
 const zeile = page => text(page, 'duell-meldung');
 const dialog = page => text(page, 'sicherung-dialog');
@@ -149,7 +153,7 @@ test('HB1: Ablehnen nimmt genau dieses Duell weg, auch nach dem Neuladen', async
   const w = await gruppe();
   const a = await w.fordere('Tom', 'Mia'), b = await w.fordere('Ben', 'Mia');
   await oeffne(page, w, 'Mia');
-  await expect(eingehend(page)).toHaveText('⚔️ 2 eingehend');
+  await zeigt(eingehend(page), '⚔️ 2 eingehend');
   const vorher = await lernstand(page);
   await zeige(page, 'mp-challenge-inbox');
   await expect(karten(page)).toHaveCount(2);
@@ -165,10 +169,10 @@ test('HB1: Ablehnen nimmt genau dieses Duell weg, auch nach dem Neuladen', async
   await zeige(page, 'mp-join');
   await expect(text(page, 'mp-inbox-btn')).toHaveText('📬 Offene Herausforderungen (1)');
   await zeige(page, 'home');
-  await expect(eingehend(page)).toHaveText('⚔️ 1 eingehend');
+  await zeigt(eingehend(page), '⚔️ 1 eingehend');
   expect(await lernstand(page)).toBe(vorher);
   await neuLaden(page);
-  await expect(eingehend(page)).toHaveText('⚔️ 1 eingehend');
+  await zeigt(eingehend(page), '⚔️ 1 eingehend');
   expect(await lernstand(page)).toBe(vorher);
 });
 
@@ -208,6 +212,31 @@ for (const [name, stoerung] of [
     expect(w.status(id)).toBe('declined');
   });
 }
+
+test('HB3: Nach dem gelungenen Ablehnen kommt keine alte Fehlermeldung mehr', async ({ page }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  await zeige(page, 'mp-challenge-inbox');
+  await uhrAnhalten(page);
+  w.stoerung = pfad => (pfad.endsWith('/ablehnen') ? antwort(500, { error: 'x' }) : undefined);
+  const lehneAb = async n => {
+    await knopf(karten(page), 'Ablehnen').click();
+    await knopf(dialog(page), 'Ablehnen').click();
+    await expect.poll(() => w.zahl('/ablehnen')).toBe(n);
+    await EMPFANGEN_ECHT(page);
+  };
+  await lehneAb(1);
+  await expect(einblendung(page)).toHaveText(NICHT);
+  await lehneAb(2);
+  w.stoerung = null;
+  await lehneAb(3);
+  await expect(karten(page)).toHaveCount(0);
+  await zaehleEinblendungen(page);
+  await laufe(page, 15000, 1000);
+  expect(await einblendungen(page)).toEqual([]);
+  await expect(einblendung(page)).toBeEmpty();
+});
 
 test('HB3: auf einem anderen Gerät schon beendet: Liste neu, keine Meldung', async ({ page }) => {
   const w = await gruppe();
@@ -259,13 +288,13 @@ test('HB4: neue Ergebnisse auf Startseite und Gruppen-Seite, gesehen erst beim �
   const w = await gruppe();
   await w.fordere('Tom', 'Ben');
   await oeffne(page, w, 'Tom');
-  await expect(ausgehend(page)).toHaveText('📤 1 ausgehend');
+  await zeigt(ausgehend(page), '📤 1 ausgehend');
   await w.ergebnis();
   await neuLaden(page);
-  await expect(ausgehend(page)).toHaveText('🏁 1 Ergebnis');
+  await zeigt(ausgehend(page), '🏁 1 Ergebnis');
   await w.ergebnis(12, 170);
   await neuLaden(page);
-  await expect(ausgehend(page)).toHaveText('🏁 2 Ergebnisse');
+  await zeigt(ausgehend(page), '🏁 2 Ergebnisse');
   await zeige(page, 'mp-join');
   await expect(text(page, 'mp-outgoing-btn')).toHaveText('📤 Deine Herausforderungen (2 neu)');
   expect(w.zahl(GESEHEN)).toBe(0);
@@ -275,7 +304,7 @@ test('HB4: neue Ergebnisse auf Startseite und Gruppen-Seite, gesehen erst beim �
   await knopf(page.locator('#screen-mp-challenge-outgoing'), '← Gruppe').click();
   await expect(text(page, 'mp-outgoing-btn')).toHaveText('📤 Deine Herausforderungen');
   await neuLaden(page);
-  await expect(ausgehend(page)).toHaveText('📤 1 ausgehend');
+  await zeigt(ausgehend(page), '📤 1 ausgehend');
   await ausgehend(page).click();
   await expect(page.locator('#challenge-outgoing-list')).toContainText('Gewonnen gegen Mia!');
   await expect(page.locator('.duell-neu')).toHaveCount(0);
@@ -296,6 +325,81 @@ test('HB4: Ergebnisse, die im Hintergrund geladen wurden, gelten erst bei der R�
   await expect.poll(() => w.zahl(GESEHEN)).toBe(1);
 });
 
+for (const [schild, ziel] of [['eingehend', 'screen-mp-challenge-inbox'], ['Ergebnis', 'screen-mp-challenge-outgoing']]) {
+  test(`HB4: Antippen von „${schild}“ öffnet die Liste, die Karte daneben die Gruppen-Seite`, async ({ page }) => {
+    const w = await gruppe();
+    await w.ergebnis();
+    await w.fordere('Mia', 'Tom');
+    await oeffne(page, w, 'Tom');
+    await zeigt(ausgehend(page), '🏁 1 Ergebnis');
+    await (schild === 'eingehend' ? eingehend(page) : ausgehend(page)).click();
+    expect(await aktiv(page)).toBe(ziel);
+    await zeige(page, 'home');
+    await text(page, 'mp-home-desc').click();
+    expect(await aktiv(page)).toBe('screen-mp-join');
+  });
+}
+
+test('HB4: Verlässt das Kind die Liste vor dem Laden, gelten die Ergebnisse nicht als gesehen', async ({ page }) => {
+  const w = await gruppe();
+  await w.ergebnis();
+  await oeffne(page, w, 'Tom');
+  const los = halte(w, p => p === STAND);
+  await zeige(page, 'mp-challenge-outgoing');
+  await zeige(page, 'settings');
+  los();
+  await expect(page.locator('.duell-neu')).toHaveCount(1);
+  await EMPFANGEN(page);
+  expect(w.zahl(GESEHEN)).toBe(0);
+});
+
+for (const [was, pfad] of [['Gesehen', GESEHEN], ['Ablehnen', '/ablehnen']]) {
+  test(`Kommt die Antwort auf „${was}“ vor einem neueren Stand, gilt der neue Stand trotzdem`, async ({ page }) => {
+    const w = await gruppe();
+    await w.ergebnis();
+    await w.fordere('Mia', 'Tom');
+    await oeffne(page, w, 'Tom');
+    await standDa(page);
+    // Beide Antworten hängen: erst die auf die Meldung, dann die auf den Stand.
+    let losMeldung, losStand, haltStand = false;
+    const meldung = new Promise(r => { losMeldung = r; }), stand = new Promise(r => { losStand = r; });
+    w.stoerung = async p => { if (p.endsWith(pfad)) await meldung; if (p === STAND && haltStand) await stand; };
+    if (was === 'Gesehen') await zeige(page, 'mp-challenge-outgoing');
+    else {
+      await zeige(page, 'mp-challenge-inbox');
+      await knopf(karten(page), 'Ablehnen').click();
+      await knopf(dialog(page), 'Ablehnen').click();
+    }
+    await expect.poll(() => w.zahl(pfad)).toBe(1);
+    await w.fordere('Ben', 'Tom');
+    haltStand = true;
+    const n = w.zahl(STAND);
+    await zeige(page, 'mp-challenge-inbox');
+    await expect.poll(() => w.zahl(STAND)).toBe(n + 1);
+    losMeldung();
+    await EMPFANGEN(page);
+    losStand();
+    await expect(karten(page).filter({ hasText: 'Ben' })).toHaveCount(1);
+    await expect(karten(page)).toHaveCount(was === 'Gesehen' ? 2 : 1);
+    expect(await page.evaluate(() => neueErgebnisse().length)).toBe(was === 'Gesehen' ? 0 : 1);
+  });
+}
+
+test('Konnte der Stand nicht geladen werden, behauptet keine Liste, sie sei leer', async ({ page }) => {
+  const w = await gruppe();
+  await w.ergebnis();
+  await w.fordere('Mia', 'Tom');
+  w.stoerung = pfad => (pfad === STAND ? antwort(500, { error: 'x' }) : undefined);
+  await oeffne(page, w, 'Tom');
+  await zeige(page, 'mp-challenge-outgoing');
+  await expect(page.locator('#challenge-outgoing-list')).toHaveText(NICHT);
+  await zeige(page, 'mp-challenge-inbox');
+  await expect(page.locator('#challenge-inbox-list')).toHaveText(NICHT);
+  w.stoerung = null;
+  await zeige(page, 'mp-challenge-inbox');
+  await expect(karten(page)).toHaveCount(1);
+});
+
 test('HB5: Melden scheitert: keine Meldung, nach dem Neuladen wieder neu', async ({ page }) => {
   const w = await gruppe();
   await w.ergebnis();
@@ -306,7 +410,7 @@ test('HB5: Melden scheitert: keine Meldung, nach dem Neuladen wieder neu', async
   await expect(einblendung(page)).toBeEmpty();
   w.stoerung = null;
   await neuLaden(page);
-  await expect(ausgehend(page)).toHaveText('🏁 1 Ergebnis');
+  await zeigt(ausgehend(page), '🏁 1 Ergebnis');
 });
 
 test('HB6: „Deine Herausforderungen“ mit beiden Abschnitten, allen Ausgängen und Einzelfällen', async ({ page }) => {
@@ -406,23 +510,29 @@ for (const seite of ['home', 'mp-join']) {
     let n = w.zahl(STAND);
     await zeige(page, seite);
     await expect.poll(() => w.zahl(STAND)).toBe(n + 1);
+    await standDa(page);
     n++;
     await springe(page, MIN - 1000);
     expect(w.zahl(STAND)).toBe(n);
     await laufe(page, 1500);
     await expect.poll(() => w.zahl(STAND)).toBe(n + 1);
+    await standDa(page);
     await w.fordere('Tom', 'Mia');
     await springe(page, MIN);
     await expect(seite === 'home' ? eingehend(page) : text(page, 'mp-inbox-btn')).toContainText(seite === 'home' ? '1 eingehend' : '(1)');
+    await standDa(page);
     await springe(page, MIN);
     await expect.poll(() => w.zahl(STAND)).toBe(n + 3);
+    await standDa(page);
     // mitten in der Minute: Wechsel und Rückkehr fragen sofort, die Minute beginnt von vorn
     await springe(page, MIN / 2);
     await zeige(page, 'settings');
     await zeige(page, seite);
     await expect.poll(() => w.zahl(STAND)).toBe(n + 4);
+    await standDa(page);
     await verdecke(page, true); await verdecke(page, false);
     await expect.poll(() => w.zahl(STAND)).toBe(n + 5);
+    await standDa(page);
     await springe(page, MIN - 1000);
     expect(w.zahl(STAND)).toBe(n + 5);
   });
@@ -546,7 +656,7 @@ for (const [name, stoerung] of [['kein Netz', 'netz'], ['Serverfehler', antwort(
     await laufe(page, 3500);
     await expect(zeile(page)).toHaveText('Dein Ergebnis ist nicht angekommen. Die Herausforderung ist noch offen.');
     await zeige(page, 'home');
-    await expect(eingehend(page)).toHaveText('⚔️ 1 eingehend');
+    await zeigt(eingehend(page), '⚔️ 1 eingehend');
     expect(w.status(id)).toBe('pending');
   });
 }
@@ -644,6 +754,37 @@ for (const art of ['Duell', 'Rangliste', 'Duell fehlgeschlagen']) {
   });
 }
 
+test('HB14: Solange ein Spiel im Fenster offen ist, wartet die Einblendung', async ({ page }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia', 0, 0);
+  await oeffne(page, w, 'Mia');
+  await nimmAn(page);
+  await page.evaluate(() => { showScreen('home'); currentGame = 'jnr'; });
+  await laufe(page, 5000);
+  await expect(einblendung(page)).toBeEmpty();
+  await page.evaluate(() => { currentGame = null; });
+  await laufe(page, 500);
+  await expect(einblendung(page)).toHaveText(GEWONNEN);
+});
+
+for (const [name, haengt, beginne, meldung] of [
+  ['Hochladen der Runde', '/api/blitz-runden', page => fordereHeraus(page, 'Mia'), '✓ Mia wurde herausgefordert!'],
+  ['Antwort auf das Duell', '/respond', page => nimmAn(page), 'Dein Ergebnis ist nicht angekommen. Die Herausforderung ist noch offen.'],
+  ['Abschicken der Herausforderung', '/api/challenges', page => fordereHeraus(page, 'Mia'), 'Die Herausforderung ist nicht angekommen. Versuch es später nochmal.'],
+]) {
+  test(`HB12: ${name} bleibt ohne Antwort: Meldung und Rangliste kommen trotzdem`, async ({ page }) => {
+    const w = await gruppe();
+    await w.fordere('Ben', 'Tom');
+    await oeffne(page, w, 'Tom');
+    halte(w, p => p.endsWith(haengt));
+    await beginne(page);
+    await laufe(page, 25000, 500);
+    expect(await aktiv(page)).toBe('screen-mp-leaderboard');
+    await expect(zeile(page)).toBeVisible();
+    await expect(zeile(page)).toHaveText(meldung);
+  });
+}
+
 test('HB14: Ein Tipp direkt nach dem Erscheinen räumt die Einblendung nicht weg', async ({ page }) => {
   const w = await gruppe();
   await w.fordere('Tom', 'Mia', 0, 0);
@@ -700,8 +841,8 @@ test('HB17: Kennt der Server den neuen Stand nicht, kommen die Duelle wie bisher
   const alt = pfad => (pfad === STAND || pfad === GESEHEN || pfad.endsWith('/ablehnen') ? antwort(404, { error: 'Not Found' }) : undefined);
   w.stoerung = alt;
   await oeffne(page, w, 'Tom');
-  await expect(eingehend(page)).toHaveText('⚔️ 1 eingehend');
-  await expect(ausgehend(page)).toHaveText('📤 1 ausgehend');
+  await zeigt(eingehend(page), '⚔️ 1 eingehend');
+  await zeigt(ausgehend(page), '📤 1 ausgehend');
   await expect(einblendung(page)).toBeEmpty();
   await zeige(page, 'mp-challenge-inbox');
   await knopf(karten(page), 'Ablehnen').click();
@@ -739,6 +880,8 @@ const anzeige = page => page.evaluate(() => ({
   ein: getComputedStyle(document.getElementById('mp-challenge-badge')).display === 'none' ? '' : document.getElementById('mp-challenge-badge').textContent,
   aus: getComputedStyle(document.getElementById('mp-outgoing-badge')).display === 'none' ? '' : document.getElementById('mp-outgoing-badge').textContent,
 }));
+// auch bei angehaltener Uhr
+const EMPFANGEN_ECHT = async page => { for (let i = 0; i < 20; i++) { await laufe(page, 1); } };
 const EMPFANGEN = page => page.evaluate(() => new Promise(r => setTimeout(r, 300)));
 
 for (const [name, wechsle] of Object.entries(WECHSEL)) {
@@ -790,6 +933,44 @@ for (const [name, wechsle] of Object.entries(WECHSEL)) {
   }
 }
 
+for (const [was, pfad, beginne] of [
+  ['Antwort auf ein Duell', '/respond', page => nimmAn(page)],
+  ['Abschicken einer Herausforderung', '/api/challenges', page => fordereHeraus(page, 'Mia')],
+]) {
+  for (const [art, spaet] of [['Erfolg', undefined], ['Fehler', antwort(500, { error: 'x' })]]) {
+    test(`HB19: ${was}: Antwort (${art}) erst nach dem Abmelden: keine Meldung, das neue Kind behält seine Duelle`, async ({ page }) => {
+      const w = await gruppe();
+      await w.fordere('Ben', 'Tom');
+      await w.fordere('Mia', 'Ben');
+      await oeffne(page, w, 'Tom');
+      const los = halte(w, p => p.endsWith(pfad), spaet);
+      await beginne(page);
+      await expect.poll(() => w.anfragen.filter(a => a.startsWith('POST') && a.endsWith(pfad)).length).toBe(1);
+      await WECHSEL['anderes Kind'](page, w);
+      await zeigt(eingehend(page), '⚔️ 1 eingehend');
+      await zaehleEinblendungen(page);
+      los();
+      await laufe(page, 5000);
+      expect(await aktiv(page)).toBe('screen-home');
+      expect(await einblendungen(page)).toEqual([]);
+      await zeigt(eingehend(page), '⚔️ 1 eingehend');
+    });
+  }
+}
+
+test('HB19: Eine wartende Meldung verfällt beim Abmelden', async ({ page }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia', 0, 0);
+  await oeffne(page, w, 'Mia');
+  await nimmAn(page);
+  await page.evaluate(() => { showScreen('home'); currentGame = 'jnr'; });
+  await laufeBis(page, () => page.evaluate(() => _nachRunde.some(e => e.text)));
+  await WECHSEL['anderes Kind'](page, w);
+  await page.evaluate(() => { currentGame = null; });
+  await laufe(page, 3000);
+  await expect(einblendung(page)).toBeEmpty();
+});
+
 test('HB19: Sicherung mit gleichem Namen: die Anmeldung bleibt, die Antwort gilt', async ({ page }) => {
   const w = await gruppe();
   await w.fordere('Mia', 'Tom');
@@ -801,9 +982,9 @@ test('HB19: Sicherung mit gleichem Namen: die Anmeldung bleibt, die Antwort gilt
   await knopf(dialog(page), 'Ablehnen').click();
   await expect.poll(() => w.zahl('/ablehnen')).toBe(1);
   await hole(page, 'Tom');
-  await expect(eingehend(page)).toHaveText('⚔️ 2 eingehend');
+  await zeigt(eingehend(page), '⚔️ 2 eingehend');
   los();
-  await expect(eingehend(page)).toHaveText('⚔️ 1 eingehend');
+  await zeigt(eingehend(page), '⚔️ 1 eingehend');
 });
 
 test('Eine ältere Antwort auf „Stand“ überschreibt keine neuere', async ({ page }) => {

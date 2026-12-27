@@ -202,8 +202,20 @@ describe('Grenze: drei offene Duelle gegen dasselbe Kind', () => {
 
   test('HU13: zwei gleichzeitige Anfragen: nur eine wird angelegt', async () => {
     await neu('Tom', 'Mia'); await neu('Tom', 'Mia');
-    const r = await Promise.all([fordere('Tom', 'Mia'), fordere('Tom', 'Mia')]);
-    expect(r.map(x => x.status).sort()).toEqual([200, 409]);
+    // Direkt vor dem Anlegen läuft die zweite Anfrage ganz durch.
+    const echt = env.DB.prepare;
+    let zweite = null;
+    env.DB.prepare = sql => {
+      const st = echt(sql);
+      if (/INSERT INTO direct_challenges/.test(sql) && !zweite) {
+        zweite = true;
+        const run = st.run;
+        st.run = async () => { zweite = await fordere('Tom', 'Mia'); return run(); };
+      }
+      return st;
+    };
+    const erste = await fordere('Tom', 'Mia');
+    expect([zweite.status, erste.status]).toEqual([200, 409]);
     expect(anzahl()).toBe(3);
   });
 });

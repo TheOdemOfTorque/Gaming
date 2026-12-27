@@ -1018,8 +1018,8 @@
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
       <div id="mp-home-badge" style="display:none;background:rgba(139,92,246,0.25);border:1px solid rgba(139,92,246,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--einmaleins-text);white-space:nowrap"></div>
-      <div id="mp-challenge-badge" style="display:none;background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--schlecht-text);white-space:nowrap;cursor:pointer" onclick="showScreen('mp-challenge-inbox')"></div>
-      <div id="mp-outgoing-badge" style="display:none;background:rgba(59,130,246,0.25);border:1px solid rgba(59,130,246,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--einmaleins-text);white-space:nowrap;cursor:pointer" onclick="showScreen('mp-challenge-outgoing')"></div>
+      <div id="mp-challenge-badge" style="display:none;background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--schlecht-text);white-space:nowrap;cursor:pointer" onclick="event.stopPropagation(); showScreen('mp-challenge-inbox')"></div>
+      <div id="mp-outgoing-badge" style="display:none;background:rgba(59,130,246,0.25);border:1px solid rgba(59,130,246,0.5);border-radius:12px;padding:2px 10px;font-size:0.72rem;color:var(--einmaleins-text);white-space:nowrap;cursor:pointer" onclick="event.stopPropagation(); showScreen('mp-challenge-outgoing')"></div>
     </div>
   </div>
   <div class="spacer"></div>
@@ -1941,11 +1941,7 @@ async function mpUploadBlitzRunde(payload) {
   }
   const token = state.mp.token;
   try {
-    const res = await fetch(`${MP_API}/api/blitz-runden`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-      body: JSON.stringify(payload),
-    });
+    const res = await mpSende('blitz-runden', token, payload);
     if (res.status >= 400 && res.status < 500) return; // ungültig: nicht endlos nachsenden
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
@@ -2020,14 +2016,16 @@ async function mpSyncPending() {
   } catch (e) { // kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf
   } finally { mpSendet = false; }
 }
-async function mpSendeRunde(upload, token) {
+const mpSendeRunde = (upload, token) => mpSende(upload.type, token, upload.payload);
+// POST an den Server. Ohne Antwort gibt er nach MP_SENDE_LIMIT_MS auf und wirft wie bei fehlendem Netz.
+async function mpSende(pfad, token, body) {
   const abbruch = new AbortController();
   const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
   try {
-    return await fetch(`${MP_API}/api/${upload.type}`, {
+    return await fetch(`${MP_API}/api/${pfad}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-      body: JSON.stringify(upload.payload),
+      body: body && JSON.stringify(body),
       signal: abbruch.signal,
     });
   } finally { clearTimeout(limit); }
@@ -2304,15 +2302,24 @@ function zeigeDuellStand() {
   mpUpdateOutgoingBadge();
   mpUpdateStatusPanel();
 }
-// Die App hat selbst etwas geändert: Eine Antwort, die vorher angefragt wurde, kennt das noch nicht.
-function duellStandGeaendert() { _standGilt = ++_standNr; zeigeDuellStand(); }
+// Was die App selbst erledigt hat. Eine Antwort, die vorher angefragt wurde, kennt das noch nicht;
+// verworfen wird sie trotzdem nicht, sie kann schon neue Duelle enthalten.
+let _erledigteDuelle = new Set();    // gespielt, abgelehnt oder beendet
+let _geseheneErgebnisse = new Set();
+function wendeErledigtesAn() {
+  _pendingChallenges = _pendingChallenges.filter(c => !_erledigteDuelle.has(c.id));
+  _duellErgebnisse.forEach(e => { if (_geseheneErgebnisse.has(e.id)) e.neu = false; });
+  zeigeDuellStand();
+}
 
 // Abgemeldet oder anderes Kind
 function duelleVergessen() {
   _pendingChallenges = []; _outgoingChallenges = []; _duellErgebnisse = [];
   _nachRunde = [];
+  _erledigteDuelle = new Set(); _geseheneErgebnisse = new Set();
   _standFehler = 0;
-  duellStandGeaendert();
+  _standGilt = ++_standNr; // Antworten auf frühere Nachfragen gelten nicht mehr
+  zeigeDuellStand();
 }
 
 // Holt eingehende, ausgehende und beendete Duelle. true: Der Stand ist jetzt aktuell.
@@ -2349,7 +2356,7 @@ async function mpCheckPendingChallenges() {
     _pendingChallenges = stand.eingehend || [];
     _outgoingChallenges = stand.ausgehend || [];
     _duellErgebnisse = stand.ergebnisse || [];
-    zeigeDuellStand();
+    wendeErledigtesAn();
   }
   return true;
 }
@@ -2391,12 +2398,15 @@ function mpUpdateOutgoingBadge() {
   }
 }
 
+const NICHT_GEKLAPPT = 'Das hat nicht geklappt. Versuch es später nochmal.';
+const leereListe = text => `<div style="text-align:center;color:var(--text2);padding:24px">${text}</div>`;
+
 async function mpShowOutgoingChallenges() {
   const list = document.getElementById('challenge-outgoing-list');
   list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Lade…</div>';
-  await mpCheckPendingChallenges();
+  const geladen = await mpCheckPendingChallenges();
   if (!_outgoingChallenges.length && !_duellErgebnisse.length) {
-    list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Du hast gerade niemanden herausgefordert.</div>';
+    list.innerHTML = leereListe(geladen ? 'Du hast gerade niemanden herausgefordert.' : NICHT_GEKLAPPT);
     return;
   }
   const nowSec = Math.floor(Date.now() / 1000);
@@ -2424,14 +2434,10 @@ async function mpMeldeGesehen() {
   if (!ids.length || !token) return;
   _gezeigteErgebnisse = [];
   try {
-    const res = await fetch(`${MP_API}/api/challenges/gesehen`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-      body: JSON.stringify({ ids }),
-    });
+    const res = await mpSende('challenges/gesehen', token, { ids });
     if (!res.ok || state.mp.token !== token) return;
-    _duellErgebnisse.forEach(e => { if (ids.includes(e.id)) e.neu = false; });
-    duellStandGeaendert();
+    ids.forEach(id => _geseheneErgebnisse.add(id));
+    wendeErledigtesAn();
   } catch (e) { /* bleibt neu, beim nächsten Öffnen noch einmal */ }
 }
 
@@ -2499,11 +2505,7 @@ async function mpSubmitChallenge(score, correctCount, rundenCfg) {
   const runde = game, token = state.mp.token;
   let res = null;
   try {
-    if (state.mp.lastSeed) res = await fetch(`${MP_API}/api/challenges`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-      body: JSON.stringify(buildChallengePayload(state, score, correctCount, nickname, rundenCfg)),
-    });
+    if (state.mp.lastSeed) res = await mpSende('challenges', token, buildChallengePayload(state, score, correctCount, nickname, rundenCfg));
   } catch (e) { /* kein Netz: res bleibt null */ }
   if (state.mp.token !== token) return;
   meldeNachRunde(runde, res && res.ok ? `✓ ${nickname} wurde herausgefordert!`
@@ -2516,17 +2518,16 @@ async function mpShowChallengeInbox() {
   // Refetch beim Öffnen — `_pendingChallenges` ist sonst nur so frisch wie der
   // letzte App-Start oder visibilitychange-Event (siehe Issue #21).
   list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Lade…</div>';
-  await mpCheckPendingChallenges();
-  zeigeEingang();
+  zeigeEingang(await mpCheckPendingChallenges());
 }
 
 // Die Knöpfe gelten für die Karten, die gerade dastehen: Im Hintergrund kann schon ein neuerer Stand kommen.
 let _gezeigterEingang = [];
-function zeigeEingang() {
+function zeigeEingang(geladen = true) {
   _gezeigterEingang = _pendingChallenges;
   const list = document.getElementById('challenge-inbox-list');
   if (!_pendingChallenges.length) {
-    list.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px">Keine offenen Herausforderungen</div>';
+    list.innerHTML = leereListe(geladen ? 'Keine offenen Herausforderungen' : NICHT_GEKLAPPT);
     return;
   }
   const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
@@ -2557,10 +2558,13 @@ function frageAblehnen(duell, knopf) {
 }
 
 async function lehneDuellAb(id) {
+  // Die Meldung zu einem früheren Versuch gilt nicht mehr.
+  _nachRunde = _nachRunde.filter(e => e.text !== NICHT_GEKLAPPT);
+  if (document.getElementById('sicherung-meldung').textContent === NICHT_GEKLAPPT) zeigeSicherungMeldung('');
   const token = state.mp.token;
   const antwort = await duellAnfrage(`${id}/ablehnen`, token);
   if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
-  if (antwort.fehler) { zeigeSpaeter('Das hat nicht geklappt. Versuch es später nochmal.'); return; }
+  if (antwort.fehler) { zeigeSpaeter(NICHT_GEKLAPPT); return; }
   entferneDuell(id);
   zeigeEingang();
   if (antwort.beendet) { await mpCheckPendingChallenges(); zeigeEingang(); }
@@ -2569,11 +2573,7 @@ async function lehneDuellAb(id) {
 // POST zu einem Duell: { daten }, { beendet: true } (schon gespielt oder abgelehnt) oder { fehler: true }.
 async function duellAnfrage(pfad, token, body) {
   try {
-    const res = await fetch(`${MP_API}/api/challenges/${pfad}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-      body: body && JSON.stringify(body),
-    });
+    const res = await mpSende(`challenges/${pfad}`, token, body);
     const daten = await res.json();
     if (res.ok) return { daten };
     return res.status === 404 && daten.code === 'duell_beendet' ? { beendet: true } : { fehler: true };
@@ -2581,8 +2581,8 @@ async function duellAnfrage(pfad, token, body) {
 }
 
 function entferneDuell(id) {
-  _pendingChallenges = _pendingChallenges.filter(c => c.id !== id);
-  duellStandGeaendert();
+  _erledigteDuelle.add(id);
+  wendeErledigtesAn();
 }
 
 async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihenConfig) {
