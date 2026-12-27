@@ -5,6 +5,11 @@ const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
 const { uhrAnhalten, uhrBis, blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
 
 
+// Bis die Spielseite da ist, steht im iframe about:blank. Dessen Herkunft ist 'null', postMessage scheitert dann.
+async function spielGeladen(page) {
+  await expect.poll(() => page.frameLocator('#game-frame').locator('body').evaluate(() => location.origin !== 'null' && document.readyState === 'complete')).toBe(true);
+}
+
 // Spielzeit in Takten des Stern-Timers (200 ms) vergehen lassen. fastForward zeichnet je Takt nur ein Bild
 // statt zwölf: WebKit auf GitHub kommt mit runFor oder in echter Zeit beim Invader nicht nach.
 async function sternTakte(page, takte) {
@@ -131,6 +136,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     await expect(page.locator('#game-frame')).toHaveAttribute('src', /knobel\/index\.html/);
 
+    await spielGeladen(page);
     await page.frameLocator('#game-frame').locator('body').evaluate(() => {
       window.parent.postMessage(
         { type: 'knobel:result', mode: 'mauer', stufe: 1, tipps: 0, xp: 30, seed: 1 },
@@ -155,6 +161,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
     await expect(page.locator('#game-frame')).toHaveAttribute('src', /jumpnrun\/index\.html/);
 
+    await spielGeladen(page);
     await page.frameLocator('#game-frame').locator('body').evaluate(() => {
       window.parent.postMessage(
         { type: 'jnr:result', level: '1-2', medaillen: 2, funken: 10, xp: 60 },
@@ -172,6 +179,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   test('Lumo-Fortschritt übersteht ein Neuladen des Trainers', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
     await zuSpiel(page, 'jnr');
+    await spielGeladen(page);
     await page.frameLocator('#game-frame').locator('body').evaluate(() => {
       window.parent.postMessage(
         { type: 'jnr:result', level: '1-2', medaillen: 2, funken: 10, xp: 60 },
@@ -200,6 +208,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(frame.locator('#levellist button')).toHaveCount(3);
     await expect(frame.locator('button[data-level="1-2"]')).toBeEnabled();
     await expect(frame.locator('button[data-level="1-2"]')).toContainText('Zahlenwiese');
+    await spielGeladen(page);
     await frame.locator('body').evaluate(() => {
       window.parent.postMessage({ type: 'jnr:result', level: '1-2', medaillen: 1, funken: 3, xp: 50 }, location.origin);
     });
