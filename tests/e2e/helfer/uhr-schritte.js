@@ -5,12 +5,14 @@
 // Hält die Uhr an: danach laufen Zeitgeber, requestAnimationFrame und performance.now nur noch mit
 // page.clock.runFor(). Nachrichten (postMessage) und Eingaben laufen weiter in echter Zeit.
 async function uhrAnhalten(page) {
-  const anhalten = async () => page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+  // Jeder iframe hat eine eigene Uhr, und nach vorn geht es nur ab der spätesten.
+  const spaeteste = async () => Math.max(...await Promise.all(page.frames().map(f => f.evaluate(() => Date.now()).catch(() => 0))));
+  const anhalten = async () => page.clock.pauseAt(await spaeteste() + 100);
   try {
     await anhalten();
   } catch (e) {
     // Auf einem langsamen Rechner vergehen zwischen Ablesen und Anhalten mehr als 100 ms. Playwright
-    // hält die Uhr an, bevor es diesen Fehler meldet: Beim zweiten Versuch steht sie also schon.
+    // hält alle Uhren an, bevor es diesen Fehler meldet: Beim zweiten Versuch stehen sie also schon.
     if (!/fast-forward to the past/.test(e.message)) throw e;
     await anhalten();
   }
