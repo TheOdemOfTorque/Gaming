@@ -78,6 +78,17 @@ test.describe('Knobelwerkstatt', () => {
     await expect(page.locator(`#board [data-r="${frei.r}"][data-c="${frei.c}"]`)).toContainText(String(frei.wert));
   });
 
+  test('Weiterknobeln: Die Zeit läuft dort weiter, wo sie stand', async ({ page }) => {
+    await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1');
+    await page.evaluate(() => { window.__knobel.cur.sek = 83; });
+    await page.locator('#back').click();
+    await page.goto('/knobel/index.html?debug=1');
+    await page.locator('#resume').click();
+    const sek = await page.evaluate(() => window.__knobel.cur.sek);
+    expect(sek).toBeGreaterThanOrEqual(83);
+    expect(sek).toBeLessThan(120);
+  });
+
   test('eingebettet: knobel:result geht per postMessage an das Elternfenster', async ({ page }) => {
     // Eltern-Seite mit iframe gleicher Herkunft (hier die Knobelwerkstatt selbst als Host)
     await page.goto('/knobel/index.html');

@@ -1,4 +1,4 @@
-const CACHE = '1x1-trainer-v61'; // bei jedem Release hochzählen — löst Update auf bestehenden PWAs aus (APP_VERSION in index.html mitpflegen)
+const CACHE = '1x1-trainer-v62'; // bei jedem Release hochzählen — löst Update auf bestehenden PWAs aus (APP_VERSION in index.html mitpflegen)
 // Alle SWs des Origins teilen sich den CacheStorage: nur eigene alte Versionen löschen.
 const PRAEFIX = CACHE.replace(/v\d+$/, '');
 const ASSETS = [
@@ -6,6 +6,9 @@ const ASSETS = [
   './index.html',
   './admin.html',
   './manifest.json',
+  './favicon.svg',
+  './favicon-32.png',
+  './icon-180.png',
   './icon-192.png',
   './icon-512.png',
   './logic.js',

@@ -68,14 +68,14 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | Directory | What it is |
 |---|---|
 | `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Zahlenjagd, and opens Knobelwerkstatt. |
-| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls and calculation cages, 5 difficulty levels each, own PWA and service worker. |
+| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Space shooter with touch controls. |
 | `vibe-coding-demo-4-timm/` | Space Explorer canvas game. |
-| `scripts/` | Helper scripts, e.g. icon generation. |
+| `scripts/` | Helper scripts and `app-icon.svg`, the source of the trainer's icon (PNG sizes 180, 192 and 512 live in `1x1-trainer/`). |
 
 ## Architecture
 
@@ -88,7 +88,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
   - `sicherung-logic.js` (`SicherungLogic`): save file for backup and restore: build, check, replace all storage keys or none. A new storage key that belongs to a child's progress must be added here and to `resetAll`; nothing from `state.mp` may enter the file.
   - Pure functions go into these modules so Jest can cover them. A new module must also be listed in `ASSETS` of `1x1-trainer/sw.js`.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
-- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js` and `index.html` in step.
+- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Bruchrechnen, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js`, `index.html`, `admin.html` and the server's `BLITZ_BEREICHE` (`cloudflare/worker.js`) in step. A new area must reach the server before the app; an older server rejects its Blitz rounds with 400 and they are lost.
 - `jumpnrun/` splits its logic into modules under `core/` (physics, collision, level generation, solver, rewards, tutorial, ...) that are loaded as plain scripts and also required by Jest.
 - The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted. `knobel:init` also passes the modes and levels allowed for the child's grade (`inhalte`).
 - `zahlenjagd/` follows the split of `knobel/` (`index.html` + `jagd-logic.js`). The trainer sends `jagd:init` with the levels for the child's grade and the visible theme; the game reports nothing back, grants no XP and keeps its records under its own key `henry_zahlenjagd`.

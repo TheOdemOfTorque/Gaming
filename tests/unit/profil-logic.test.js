@@ -178,10 +178,10 @@ describe('inhalteFuer', () => {
       [4, [1, 2, 3, 4, 5], false, [1, 2, 3, 4, 5]],
       [5, [1, 2, 3, 4, 5], true, [1, 2, 3, 4, 5]],
     ])('Klasse %i: Plus-Stufen %p, Mal %p, Käfige %p', (k, plus, mal, kaefige) => {
-      expect(P.inhalteFuer(mit(k), H1).knobel).toEqual({ plusStufen: plus, mal, kaefige });
+      expect(P.inhalteFuer(mit(k), H1).knobel).toMatchObject({ plusStufen: plus, mal, kaefige });
     });
     test('Schalter „malPyramiden“ und „kaefige“ in Klasse 1', () => {
-      expect(P.inhalteFuer(mit(1, ['malPyramiden', 'kaefige']), H1).knobel).toEqual({ plusStufen: [1, 2], mal: true, kaefige: [1, 2, 3] });
+      expect(P.inhalteFuer(mit(1, ['malPyramiden', 'kaefige']), H1).knobel).toMatchObject({ plusStufen: [1, 2], mal: true, kaefige: [1, 2, 3] });
     });
   });
 

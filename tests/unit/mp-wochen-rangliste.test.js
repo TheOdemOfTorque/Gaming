@@ -46,6 +46,14 @@ describe('POST /api/blitz-runden', () => {
     expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 12]]);
   });
 
+  // Der Server muss den Bereich vor der App kennen, sonst gehen deren Runden mit 400 verloren.
+  test('Bruchrechnen wird schon angenommen, unbekannte Bereiche weiter nicht', async () => {
+    expect((await runde('Anna', 'bruchrechnen', '2026-12-08', 6)).status).toBe(200);
+    expect((await runde('Anna', 'quatsch', '2026-12-08', 6)).status).toBe(400);
+    const r = await liste('&bereich=bruchrechnen&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 6]]);
+  });
+
   test('ohne Anmeldung: 401', async () => {
     const r = await anfrage('POST', '/api/blitz-runden', { bereich: 'plus', datum: '2026-12-08', correctCount: 5, score: 50 });
     expect(r.status).toBe(401);
