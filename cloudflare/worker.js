@@ -24,9 +24,14 @@ export default {
       if (err.retryAfter) {
         return json({ error: err.message, retryAfter: err.retryAfter }, 429, { ...cors, 'Retry-After': String(err.retryAfter) });
       }
-      return json({ error: err.message, code: err.code }, err.status || 500, cors);
+      const { message, code, status } = await kindFehlt(err, request, env);
+      return json({ error: message, code }, status || 500, cors);
     }
-  }
+  },
+  // Stündlich, siehe wrangler.toml
+  async scheduled(event, env) {
+    await raeumeAuf(env);
+  },
 };
 
 // ── Utilities ─────────────────────────────────────────────────────────────
@@ -112,6 +117,8 @@ const verlaengert = new WeakMap(); // Anfrage → neue Anmeldung
 const anmeldungAbgelaufen = request => fehler(new URL(request.url).pathname === '/api/blitz-runden' ? 503 : 401,
   'Login expired', { code: 'anmeldung_abgelaufen' });
 
+const kindGeloescht = () => fehler(404, 'Player not found', { code: 'kind_geloescht' });
+
 // Die Reihenfolge ist festgelegt: Unterschrift, Kind vorhanden, durch „Neue PIN“ beendet, Alter.
 async function requirePlayer(request, env) {
   if (!env.TOKEN_SECRET) throw einrichtungsFehler();
@@ -119,12 +126,18 @@ async function requirePlayer(request, env) {
   const anmeldung = await verifyToken(request.headers.get('X-Player-Token'), env.TOKEN_SECRET);
   if (!anmeldung) throw fehler(401, 'Unauthorized');
   const player = await env.DB.prepare('SELECT id, group_id, anmeldung_ab FROM players WHERE id = ?').bind(anmeldung.playerId).first();
-  if (!player) throw fehler(404, 'Player not found', { code: 'kind_geloescht' });
+  if (!player) throw kindGeloescht();
   if (anmeldung.zeit < player.anmeldung_ab) throw anmeldungAbgelaufen(request);
   const phaseB = phaseBSeit(env);
   if (phaseB !== null && beginn - Math.max(anmeldung.zeit, phaseB) >= ANMELDUNG_MS) throw anmeldungAbgelaufen(request);
   if (beginn - anmeldung.zeit >= VERLAENGERN_NACH_MS) verlaengert.set(request, await neueAnmeldung(env, player, beginn));
   return player;
+}
+// Verschwindet das Kind, während seine Anfrage läuft, verhindert die Datenbank die Zeile. Mit 500 schickte die
+// App ihr Ergebnis endlos nach.
+async function kindFehlt(err, request, env) {
+  if (!/FOREIGN KEY/.test(err.message) || !request.headers.get('X-Player-Token')) return err;
+  return requirePlayer(request, env).then(() => fehler(404, 'Not found'), e => e);
 }
 // beginn: Zeitpunkt, bevor das Kind aus der Datenbank gelesen wurde. Setzt der Admin gleichzeitig eine
 // neue PIN, ist die Anmeldung damit schon beendet. Sofort nach „Neue PIN“ gilt sie dagegen.
@@ -328,6 +341,10 @@ const schluesselPaar = (ziel, ip) => JSON.stringify(['paar', ...ziel, ip]);
 const schluesselZiel = (ziel) => JSON.stringify(['ziel', ...ziel]);
 // Anfang aller „paar“-Schlüssel eines Ziels, bis vor die Adresse
 const anfangPaar = (ziel) => JSON.stringify(['paar', ...ziel]).slice(0, -1) + ',';
+// Alle Zähler eines Ziels. Nicht mit LIKE: „_“ ist im Spitznamen erlaubt und dort ein Platzhalter.
+const zaehlerLoeschen = (env, ziel) =>
+  env.DB.prepare('DELETE FROM fehlversuche WHERE schluessel = ?1 OR substr(schluessel, 1, length(?2)) = ?2')
+    .bind(schluesselZiel(ziel), anfangPaar(ziel));
 const schluesselIp   = (ip) => JSON.stringify(['ip', ip]);
 function zaehlerFuer(ziel, ip, regel = SPERR_REGELN.ziel, globalRegel = SPERR_REGELN.global) {
   return [
@@ -487,6 +504,39 @@ async function handlePlayerAuth(request, env) {
 
   const token = await neueAnmeldung(env, player, beginn);
   return json({ id: player.id, nickname, groupCode: groupCode.toUpperCase(), token });
+}
+
+// Alles zu einem Kind, für eine Transaktion. D1 prüft Fremdschlüssel, also zuerst alles, was auf das Kind zeigt.
+function kindLoeschen(env, { id, code, nickname }) {
+  return [
+    ...['blitz_runden', 'session_events', 'progress_snapshots', 'scores'].map(t =>
+      env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)),
+    env.DB.prepare('DELETE FROM direct_challenges WHERE challenger_id = ?1 OR challenged_id = ?1').bind(id),
+    zaehlerLoeschen(env, zielKind(code, nickname)),
+    env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id),
+  ];
+}
+
+// Ein Kind löscht sich selbst. Die Anmeldung allein genügt nicht, falsche PINs zählen wie beim Anmelden.
+async function handleKindLoeschen(request, env) {
+  const { id } = await requirePlayer(request, env);
+  const { pinHash } = await getBody(request);
+  if (!pinHash || typeof pinHash !== 'string') return json({ error: 'pinHash required' }, 400);
+  await pruefePinStand(env);
+  const kind = await env.DB.prepare(
+    `SELECT p.id, p.nickname, p.pin_hash, p.pin_wert, g.code FROM players p JOIN groups g ON g.id = p.group_id WHERE p.id = ?`
+  ).bind(id).first();
+  if (!kind) throw kindGeloescht();
+  const ziel = zielKind(kind.code, kind.nickname), ip = adresse(request);
+  const staende = await versuch(env, zaehlerFuer(ziel, ip));
+  if (!await pinPasst(env, kind.pin_wert, kind.pin_hash, pinHash)) {
+    await fehlversuch(env, staende);
+    return json({ error: 'Invalid PIN', code: 'pin_falsch' }, 403);
+  }
+  await erfolg(env, ziel, ip);
+  await env.DB.batch(kindLoeschen(env, kind));
+  verlaengert.delete(request);
+  return json({ geloescht: true });
 }
 
 async function handleGetChallenge(request, url, env) {
@@ -688,7 +738,7 @@ async function handleAdmin(request, url, path, method, env) {
     const result = [];
     for (const p of players.results) {
       const snap = await env.DB.prepare(
-        'SELECT reihe_stats FROM progress_snapshots WHERE player_id = ? ORDER BY snapshotted_at DESC LIMIT 1'
+        'SELECT reihe_stats FROM progress_snapshots WHERE player_id = ? ORDER BY snapshotted_at DESC, rowid DESC LIMIT 1'
       ).bind(p.id).first();
 
       const sessions = await env.DB.prepare(
@@ -736,18 +786,10 @@ async function handleAdmin(request, url, path, method, env) {
     if (!code) return json({ error: 'group query param required for auth' }, 400);
     const group = await requireAdmin(request, env, code);
     // Nur Spieler der eigenen Gruppe (Admin-PIN gilt je Gruppe).
-    const spieler = await env.DB.prepare('SELECT id FROM players WHERE id = ? AND group_id = ?')
+    const spieler = await env.DB.prepare('SELECT id, nickname FROM players WHERE id = ? AND group_id = ?')
       .bind(playerId, group.id).first();
     if (!spieler) return json({ error: 'Player not found' }, 404);
-    // In einer Transaktion; D1 prüft Fremdschlüssel, also erst alles, was auf den Spieler zeigt.
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM blitz_runden WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM session_events WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM progress_snapshots WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM direct_challenges WHERE challenger_id = ? OR challenged_id = ?').bind(playerId, playerId),
-      env.DB.prepare('DELETE FROM players WHERE id = ?').bind(playerId),
-    ]);
+    await env.DB.batch(kindLoeschen(env, { ...spieler, code: group.code }));
     return json({ deleted: playerId });
   }
 
@@ -788,15 +830,12 @@ async function handleNeuePin(request, url, path, env) {
 
   // Vor der Umstellung bleibt der neue Wert leer. Läuft sie gerade an, stellt der nächste Aufruf die Zeile um.
   const neu = await pruefePinStand(env) ? await pinWert(env, pinHash) : null;
-  const ziel = zielKind(group.code, player.nickname), anfang = anfangPaar(ziel);
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE players SET pin_hash = ${altwertSql('?1', '?2')}, pin_wert = ?1,
          anmeldung_ab = MAX(?3, COALESCE(anmeldung_ab, 0)) + 1 WHERE id = ?4`
     ).bind(neu, pinHash, Date.now(), player.id),
-    // Nicht mit LIKE: „_“ ist im Spitznamen erlaubt und dort ein Platzhalter.
-    env.DB.prepare('DELETE FROM fehlversuche WHERE schluessel = ?1 OR substr(schluessel, 1, length(?2)) = ?2')
-      .bind(schluesselZiel(ziel), anfang),
+    zaehlerLoeschen(env, zielKind(group.code, player.nickname)),
   ]);
   return json({ ok: true });
 }
@@ -991,10 +1030,57 @@ async function handleDeclineChallenge(request, path, env) {
   return r.meta.changes ? json({ ok: true }) : duellBeendet();
 }
 
+// ── Aufbewahrungsfristen ──────────────────────────────────────────────────
+// Spielzeiten 90 Tage, je Kind nur der neueste Lernstand, alles Übrige 12 Kalendermonate (Marco, 27.12.2026).
+// Gerechnet wird in ganzen Tagen nach deutscher Zeit. Läuft eine Frist heute ab, sind die Daten heute weg.
+
+const BERLIN = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+function berlinTag(ms) {
+  const t = Object.fromEntries(BERLIN.formatToParts(ms).map(p => [p.type, p.value]));
+  return `${t.year}-${t.month}-${t.day}`;
+}
+// Mitternacht in Deutschland liegt eine oder (Sommerzeit) zwei Stunden vor der in UTC. Ergebnis in Sekunden.
+function berlinBeginn(tag) {
+  const utc = Date.parse(tag + 'T00:00:00Z'), sommer = utc - 2 * 3600000;
+  return (berlinTag(sommer) === tag ? sommer : utc - 3600000) / 1000;
+}
+// Der erste Tag, der noch bleibt. Für die Monate vom morgigen Tag aus zurück: So läuft auch der 29. Februar
+// am letzten Tag des Zielmonats ab.
+function ersterTag({ tage = 0, jahre = 0 }) {
+  const d = new Date(berlinTag(Date.now()) + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 1 - tage);
+  d.setUTCFullYear(d.getUTCFullYear() - jahre);
+  return d.toISOString().slice(0, 10);
+}
+
+async function raeumeAuf(env) {
+  const jahr = ersterTag({ jahre: 1 }), seitJahr = berlinBeginn(jahr);
+  const db = (sql, ...werte) => env.DB.prepare(sql).bind(...werte);
+  const teile = {
+    spielzeiten: db('DELETE FROM session_events WHERE played_at < ?', berlinBeginn(ersterTag({ tage: 90 }))),
+    lernstand: db(`DELETE FROM progress_snapshots WHERE rowid IN (SELECT r FROM (
+      SELECT rowid AS r, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY snapshotted_at DESC, rowid DESC) AS nr
+      FROM progress_snapshots) WHERE nr > 1)`),
+    // Das Spieldatum kommt vom Gerät und kann in der Zukunft liegen: Es zählt, was früher war.
+    blitzrunden: db('DELETE FROM blitz_runden WHERE datum < ? OR submitted_at < ?', jahr, seitJahr),
+    // offene ab dem Anlegen, beendete ab dem Ende
+    duelle: db('DELETE FROM direct_challenges WHERE COALESCE(responded_at, created_at) < ?', seitJahr),
+    tagesergebnisse: db('DELETE FROM scores WHERE submitted_at < ?', seitJahr),
+    zaehler: alteZaehlerLoeschen(env, now()),
+  };
+  let gescheitert = null;
+  for (const [name, befehl] of Object.entries(teile)) {
+    try { await befehl.run(); }
+    catch (e) { console.error(`Aufräumen, ${name}: ${e.message}`); gescheitert = e; }
+  }
+  if (gescheitert) throw gescheitert; // So zeigt Cloudflare den Lauf als gescheitert.
+}
+
 async function route(request, url, method, path, env) {
   if (method === 'POST' && path === '/api/groups')               return handleCreateGroup(request, env);
   if (method === 'POST' && path === '/api/players/join')         return handlePlayerJoin(request, env);
   if (method === 'POST' && path === '/api/players/auth')         return handlePlayerAuth(request, env);
+  if (method === 'POST' && path === '/api/players/loeschen')     return handleKindLoeschen(request, env);
   if (method === 'GET'  && path === '/api/challenge/today')      return handleGetChallenge(request, url, env);
   if (method === 'POST' && path === '/api/scores')               return handlePostScore(request, env);
   if (method === 'POST' && path === '/api/blitz-runden') return handlePostBlitzRunde(request, env);

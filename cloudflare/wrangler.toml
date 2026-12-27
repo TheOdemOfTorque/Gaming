@@ -10,6 +10,10 @@ compatibility_date = "2024-09-23"
 # Das Datum ist nicht geheim.
 PHASE_B_AB = ""
 
+# Löscht Daten nach Ablauf der Fristen (worker.js, „Aufbewahrungsfristen“), jede Stunde um 17 nach.
+[triggers]
+crons = ["17 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "1x1-trainer-db"
