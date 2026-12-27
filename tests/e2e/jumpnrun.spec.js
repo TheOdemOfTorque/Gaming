@@ -178,7 +178,7 @@ test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   const hint = page.locator('#portrait-hint');
   await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Dreh dein Handy quer');
+  await expect(hint).toContainText('Dreh dein Gerät quer');
   await expect(hint).toContainText('Querformat');
   await expect(hint.locator('button')).toHaveCount(0);
   await expect(page.locator('#portrait-ok')).toHaveCount(0);
