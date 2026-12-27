@@ -189,3 +189,12 @@ test('N1: spielt das Kind während des Laufs, geht keine Runde doppelt raus', as
   expect(nr()).toEqual([1, 2, 3]);
   expect(await liste(page)).toEqual([]);
 });
+// Einträge vom Typ scores schreibt die App nicht mehr, sie können aber noch aus einer alten Version warten.
+test('N7: jeder Eintrag geht an die Adresse seines Typs', async ({ page }) => {
+  const pfade = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().startsWith(API)) pfade.push(new URL(r.url()).pathname); });
+  await start(page, [{ type: 'scores', payload: { score: 5 }, createdAt: 1 }, runde(2)]);
+  await sichtbar(page); await ruhe(page);
+  expect(pfade).toEqual(['/api/scores', '/api/blitz-runden']);
+  expect(await liste(page)).toEqual([]);
+});
