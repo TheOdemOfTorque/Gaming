@@ -1,5 +1,5 @@
 // Zahlenjagd: reine Spiellogik, im Browser als JagdLogic, in Jest per require.
-// Eine Regel ist { art: 'reihe' | 'teilbar', zahl }. Zufall kommt immer als Funktion wie Math.random herein.
+// Eine Regel ist { art: 'reihe', zahl }. Zufall kommt immer als Funktion wie Math.random herein.
 (function (root) {
   'use strict';
 
@@ -8,10 +8,8 @@
     1: { art: 'reihe', zahlen: [2, 5, 10], text: '2er-, 5er- und 10er-Reihe' },
     2: { art: 'reihe', zahlen: [3, 4, 6], text: '3er-, 4er- und 6er-Reihe' },
     3: { art: 'reihe', zahlen: [7, 8, 9], text: '7er-, 8er- und 9er-Reihe' },
-    4: { art: 'teilbar', zahlen: [2, 3, 5, 9, 10], text: 'Teilbar durch 2, 3, 5, 9 und 10' },
   };
   var THEMEN = ['tag', 'nacht', 'sterne', 'dino'];
-  var ENDZIFFERN = { 2: '0, 2, 4, 6 oder 8', 5: '0 oder 5', 10: '0' };
 
   function istObjekt(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function waehle(liste, zufall) { return liste[Math.floor(zufall() * liste.length)]; }
@@ -35,15 +33,12 @@
 
   // Zahlen, die sich leicht mit passenden verwechseln lassen, auch wenn sie weiter weg liegen.
   function istVerwechslung(regel, zahl) {
-    if (passt(regel, zahl)) return false;
-    if (regel.zahl === 10) return zahl % 10 === 5;
-    return regel.art === 'teilbar' && regel.zahl === 9 && zahl % 3 === 0;
+    return regel.zahl === 10 && zahl % 10 === 5;
   }
   function vorrat(regel) {
-    var von = regel.art === 'reihe' ? 1 : 10, bis = regel.art === 'reihe' ? 10 * regel.zahl : 200;
-    var passend = [], falsch = [];
-    function imSpiel(z) { return z >= von && z <= bis && passt(regel, z); }
-    for (var z = von; z <= bis; z++) {
+    var bis = 10 * regel.zahl, passend = [], falsch = [];
+    function imSpiel(z) { return z >= 1 && z <= bis && passt(regel, z); }
+    for (var z = 1; z <= bis; z++) {
       if (imSpiel(z)) passend.push(z);
       else if (istVerwechslung(regel, z) || [-2, -1, 1, 2].some(function (d) { return imSpiel(z + d); })) falsch.push(z);
     }
@@ -51,25 +46,19 @@
   }
 
   function neueWelle(regel) {
-    return { regel: regel, vorrat: vorrat(regel), gefangen: [], gruppe: [],
-             verwechslungOffen: regel.art === 'teilbar' && (regel.zahl === 9 || regel.zahl === 10) };
+    return { regel: regel, vorrat: vorrat(regel), gefangen: [], gruppe: [] };
   }
   // Nächste Zahl; je Vierergruppe zwei passende und zwei falsche in zufälliger Folge. null heißt: Gerade ist
   // keine erlaubte frei (alle übrigen passenden sind zu sehen). Dann später noch einmal fragen.
   function naechsteZahl(welle, sichtbar, zufall) {
     if (!welle.gruppe.length) welle.gruppe = mische([true, true, false, false], zufall);
-    var passend = welle.gruppe[0], regel = welle.regel;
+    var passend = welle.gruppe[0];
     var frei = (passend ? welle.vorrat.passend : welle.vorrat.falsch).filter(function (z) {
       return sichtbar.indexOf(z) < 0 && welle.gefangen.indexOf(z) < 0;
     });
-    // Die letzte falsche der ersten Gruppe muss eine Verwechslung sein, wenn noch keine dabei war.
-    var letzteFalsche = !passend && welle.gruppe.indexOf(false, 1) < 0;
-    if (welle.verwechslungOffen && letzteFalsche) frei = frei.filter(function (z) { return istVerwechslung(regel, z); });
     if (!frei.length) return null;
-    var zahl = waehle(frei, zufall);
     welle.gruppe.shift();
-    if (istVerwechslung(regel, zahl)) welle.verwechslungOffen = false;
-    return zahl;
+    return waehle(frei, zufall);
   }
   function fange(welle, zahl) { welle.gefangen.push(zahl); }
 
@@ -77,37 +66,23 @@
 
   // ── Texte ──
   function regelTeile(regel) {
-    return regel.art === 'reihe' ? { oben: 'Fang die Zahlen aus der', kern: regel.zahl + 'er-Reihe' }
-      : { oben: 'Fang die Zahlen, die', kern: 'durch ' + regel.zahl + ' teilbar sind' };
+    return { oben: 'Fang die Zahlen aus der', kern: regel.zahl + 'er-Reihe' };
   }
   function regelText(regel) { var t = regelTeile(regel); return t.oben + ' ' + t.kern; }
 
   // Was das Bild der Erklärung zeigt. begruendung ist der Satz, der sichtbar darunter steht.
   function erklaerungTeile(regel, zahl) {
-    var n = regel.zahl;
-    if (regel.art === 'reihe') {
-      var f = Math.floor(zahl / n);
-      return { art: 'strahl', unten: f ? f * n : null, oben: (f + 1) * n, faktorUnten: f || null, faktorOben: f + 1,
-               begruendung: f ? null : 'Die ' + n + 'er-Reihe beginnt bei ' + n + '.' };
-    }
-    var ziffern = String(zahl).split('').map(Number);
-    if (n === 3 || n === 9) {
-      var summe = ziffern.reduce(function (a, b) { return a + b; }, 0);
-      return { art: 'summe', ziffern: ziffern, summe: summe, begruendung: summe + ' ist nicht durch ' + n + ' teilbar.' };
-    }
-    return { art: 'endziffer', anfang: String(zahl).slice(0, -1), endziffer: zahl % 10,
-             begruendung: 'Durch ' + n + ' teilbar sind Zahlen mit ' + ENDZIFFERN[n] + ' am Ende.' };
+    var n = regel.zahl, f = Math.floor(zahl / n);
+    return { unten: f ? f * n : null, oben: (f + 1) * n, faktorUnten: f || null, faktorOben: f + 1,
+             begruendung: f ? null : 'Die ' + n + 'er-Reihe beginnt bei ' + n + '.' };
   }
   function erklaerung(regel, zahl) {
-    var t = erklaerungTeile(regel, zahl), n = regel.zahl, grund;
-    if (t.art === 'summe') grund = t.ziffern.join(' + ') + ' = ' + t.summe + ', und ' + t.begruendung;
-    else if (t.art === 'endziffer') grund = 'Am Ende steht ' + t.endziffer + '. ' + t.begruendung;
-    else if (t.begruendung) grund = t.begruendung;
-    else grund = t.faktorUnten + ' × ' + n + ' = ' + t.unten + ', ' + t.faktorOben + ' × ' + n + ' = ' + t.oben;
+    var t = erklaerungTeile(regel, zahl), n = regel.zahl;
+    var grund = t.begruendung || t.faktorUnten + ' × ' + n + ' = ' + t.unten + ', ' + t.faktorOben + ' × ' + n + ' = ' + t.oben;
     return zahl + ' passt nicht: ' + grund;
   }
   function kniffligText(regel, zahl) {
-    return zahl + (regel.art === 'reihe' ? ' ist nicht in der ' + regel.zahl + 'er-Reihe' : ' ist nicht durch ' + regel.zahl + ' teilbar');
+    return zahl + ' ist nicht in der ' + regel.zahl + 'er-Reihe';
   }
   // Die ersten drei verschiedenen Fehler; dieselbe Zahl bei einer anderen Regel zählt eigens.
   function knifflige(fehler) {
