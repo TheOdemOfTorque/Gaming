@@ -306,6 +306,30 @@ function migrateState(s) {
   return s;
 }
 
+// Ohne diese Teile bricht der Start oder eine Runde ab; Ersatz wäre verlorener Lernstand.
+var PFLICHT_TEILE = ['settings', 'highScores', 'reiheStats', 'questionStats', 'mp'];
+// Hier fehlt dem Kind nur eine gemerkte Auswahl: Die Vorgabe genügt.
+var AUSWAHL_TEILE = ['blitzConfig', 'trainingConfig', 'turnierConfig'];
+function istObjekt(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+
+// Gespeicherter Text → { defekt, state }. Nichts gespeichert (null, '') ist ein neues Gerät. Einen Text,
+// aus dem kein brauchbarer Spielstand wird, meldet die Funktion als defekt, damit die App ihn nicht überschreibt.
+function ladeSpielstand(text) {
+  if (!text) return { defekt: false, state: defaultState() };
+  try {
+    const roh = JSON.parse(text);
+    if (istObjekt(roh)) {
+      const s = migrateState(roh);
+      if (PFLICHT_TEILE.every(k => istObjekt(s[k]))) {
+        const vorgabe = defaultState();
+        AUSWAHL_TEILE.forEach(k => { if (!istObjekt(s[k])) s[k] = vorgabe[k]; });
+        return { defekt: false, state: s };
+      }
+    }
+  } catch (e) {}
+  return { defekt: true, state: null };
+}
+
 function getLevelInfo(xp) {
   let lvl = 0;
   for (let i = LEVELS.length - 1; i >= 0; i--) { if (xp >= LEVELS[i].xp) { lvl = i; break; } }
@@ -1291,7 +1315,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { ladeSpielstand, blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,

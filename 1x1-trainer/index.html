@@ -12,7 +12,8 @@
     // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
     // themaAnwenden() übernimmt danach.
     (function () { try {
-      var st = JSON.parse(localStorage.getItem('henry_einmaleins') || '{}');
+      var st = {}; // defekter Spielstand: Thema wie ohne eigene Wahl
+      try { st = JSON.parse(localStorage.getItem('henry_einmaleins')) || {}; } catch (e) {}
       var w = (st.settings || {}).hintergrund, k = (st.profil || {}).klasse;
       var fest = ['sterne', 'tag', 'nacht', 'dino'];
       var h = new Date().getHours();
@@ -764,6 +765,9 @@
     .sternzeit-hinweis { font-size: 0.9rem; color: var(--text); margin-bottom: 12px; align-self: flex-start; }
     /* Klassenfrage und Wechselfrage */
     .frage-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; width: 100%; padding-top: 24px; }
+    .defekt-text { color: var(--text2); font-size: 1.1rem; margin: 0; }
+    .defekt-meldung { color: var(--schlecht-text); font-weight: 800; }
+    .defekt-meldung:empty { display: none; }
     .frage-wrap h1 { font-size: 2rem; font-weight: 900; line-height: 1.15; margin: 0; }
     .klasse-hallo { font-size: 0.95rem; font-weight: 800; color: var(--text2); }
     .klasse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
@@ -898,6 +902,17 @@
     </div>
     <input type="text" class="text-input" id="name-input" placeholder="Dein Name…" maxlength="20" autocomplete="off" style="text-align:center">
     <button class="btn btn-primary" onclick="saveName()">Los geht's! ▶</button>
+  </div>
+</div>
+
+<!-- DEFEKTER SPIELSTAND: Solange dieser Bildschirm steht, speichert die App nichts (saveState). -->
+<div id="screen-defekt" class="screen">
+  <div class="frage-wrap">
+    <h1>Dein Spielstand lässt sich nicht öffnen</h1>
+    <p class="defekt-text">Hol am besten einen Erwachsenen dazu. Es wird nichts gelöscht.</p>
+    <div class="defekt-meldung" id="defekt-meldung" role="alert"></div>
+    <button class="btn btn-primary" onclick="location.reload()">Noch einmal versuchen</button>
+    <button class="btn btn-secondary" onclick="neuAnfangen()">Neu anfangen</button>
   </div>
 </div>
 
@@ -2416,11 +2431,16 @@ async function mpRespondToChallenge(challengeId, score, correctCount) {
 // ─────────────────────────────────────────────────────────────────────────────
 // STATE_VERSION, STATE_MIGRATIONS und migrateState leben in logic.js — siehe
 // dortige Linearisierung (v4→v5 Marathon-Reset, v5→v6 mp-State, v6→v7 rechenart).
+// Ein Spielstand, den die App nicht lesen kann, bleibt unangetastet: Dann ist standDefekt gesetzt,
+// state nur ein leerer Platzhalter, und saveState schreibt nicht, bis neuAnfangen() bestätigt ist.
+const DEFEKT_KOPIE = 'henry_einmaleins_defekt';
+let standDefekt = false;
 let state = (() => {
-  try {
-    const raw = localStorage.getItem('henry_einmaleins');
-    return migrateState(raw ? JSON.parse(raw) : defaultState());
-  } catch { return defaultState(); }
+  let text = null;
+  try { text = localStorage.getItem('henry_einmaleins'); } catch {}
+  const geladen = ladeSpielstand(text);
+  standDefekt = geladen.defekt;
+  return geladen.state || defaultState();
 })();
 
 let trainedSet = new Set(state.trainedReihen || []);
@@ -2472,6 +2492,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) them
 function getName() { return state.name || ''; }
 
 function saveState() {
+  if (standDefekt) return;
   state.trainedReihen = [...trainedSet];
   // URL-Param Dev-Overrides nie in localStorage schreiben — Original-Werte aus Snapshot verwenden
   const toSave = (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
@@ -2968,6 +2989,24 @@ function showScreen(name) {
   if (name === 'home' && state.mp && state.mp.enabled) mpCheckPendingChallenges();
 }
 
+// ── DEFEKTER SPIELSTAND ────────────────────────────────
+// Erst den alten Text als Kopie sichern, dann den leeren Stand schreiben. Scheitert eins davon,
+// bleibt der alte Text gespeichert.
+function neuAnfangen() {
+  if (!confirm('Wirklich neu anfangen? Der alte Spielstand bleibt als Kopie auf dem Gerät.')) return;
+  const meldung = document.getElementById('defekt-meldung');
+  meldung.textContent = '';
+  try {
+    localStorage.setItem(DEFEKT_KOPIE, localStorage.getItem('henry_einmaleins'));
+    localStorage.setItem('henry_einmaleins', JSON.stringify(state));
+  } catch {
+    meldung.textContent = 'Auf dem Gerät ist kein Platz. Dein Spielstand ist unverändert.';
+    return;
+  }
+  standDefekt = false;
+  showScreen('name');
+}
+
 // ── NAME SCREEN ────────────────────────────────────────
 function saveName() {
   const input = document.getElementById('name-input');
@@ -3129,6 +3168,7 @@ function resetAll() {
   state = defaultState();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
+  try { localStorage.removeItem(DEFEKT_KOPIE); } catch {}
   saveState();
   themaAnwenden();
   showScreen('name');
@@ -6310,7 +6350,7 @@ window.addEventListener('load', () => {
   }
 
   // URL-Param Overrides (session-only, kein saveState)
-  if (_devEnabled) {
+  if (_devEnabled && !standDefekt) {
     const p = new URLSearchParams(location.search);
     const anyParam = p.has('devStreak') || p.has('devStars') || p.has('devPlaytime');
     if (anyParam) {
@@ -6362,7 +6402,9 @@ window.addEventListener('load', () => {
   document.getElementById('settings-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveSettingsName(); });
   document.getElementById('type-answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitTypedAnswer(); });
   document.getElementById('type-answer-input').addEventListener('input', onTypedInput);
-  if (!state.name) {
+  if (standDefekt) {
+    showScreen('defekt');
+  } else if (!state.name) {
     showScreen('name');
   } else if (profilFrageOffen()) {
     // Klassenfrage (#37) oder Wechselfrage im neuen Schuljahr zuerst
@@ -6379,7 +6421,7 @@ window.addEventListener('load', () => {
   // Changelog-Modal nach App-Update (#29). Erste Installation (null) → still auf
   // APP_VERSION setzen, kein Modal. Existierende User mit changelogSeenVersion <
   // APP_VERSION → Modal mit allen neuen Einträgen.
-  showChangelogIfNew();
+  if (!standDefekt) showChangelogIfNew();
 
   // Multiplayer startup
   if (state.mp && state.mp.enabled) {
