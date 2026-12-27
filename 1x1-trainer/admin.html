@@ -27,6 +27,16 @@ th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: upperc
 .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .tab { background: #2a2a3e; border-color: #2a2a3e; padding: 6px 16px; font-size: 0.9em; }
 .tab.active { background: #4a90d9; border-color: #4a90d9; }
+#create-code { font-size: 1.8em; letter-spacing: 0.08em; color: #ffd700; font-family: ui-monospace, monospace; }
+#create-code:empty { display: none; }
+.schalter { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #e0e0e0; cursor: pointer; }
+.tabelle { overflow-x: auto; }
+.aktionen { display: flex; flex-wrap: wrap; gap: 6px; }
+dialog { margin: auto; width: min(360px, calc(100vw - 32px)); padding: 20px; border: 1px solid #444; border-radius: 8px; background: #1a1a2e; color: #e0e0e0; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog label { display: block; margin: 12px 0 6px; }
+dialog input { width: 100%; }
+#pin-meldung { min-height: 1.4em; margin: 10px 0; font-size: 0.9em; }
 .privacy-note { font-size: 0.78em; color: #666; border-top: 1px solid #1e1e2e; margin-top: 40px; padding-top: 12px; }
 </style>
 </head>
@@ -50,12 +60,13 @@ th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: upperc
     <h2>Neue Gruppe anlegen</h2>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
       <input id="c-name" type="text" placeholder="Gruppen-Name (z.B. Klasse 3B)" autocomplete="off">
-      <input id="c-code" type="text" placeholder="Gruppen-Code (z.B. IGEL-3B)" style="text-transform:uppercase" autocomplete="off">
+      <input id="c-anfang" type="text" placeholder="Anfang des Codes, freiwillig (z.B. IGEL)" maxlength="10" style="text-transform:uppercase" autocomplete="off">
       <input id="c-pin" type="password" inputmode="numeric" placeholder="Admin-PIN für die neue Gruppe (4 Ziffern)" maxlength="4">
       <input id="c-master" type="password" placeholder="Master-PIN (nur Marco)" autocomplete="off">
       <button onclick="adminCreateGroup()">Gruppe anlegen →</button>
       <div id="create-error" style="color:#e74c3c;min-height:1.2em;font-size:0.9em"></div>
       <div id="create-success" style="color:#4ade80;min-height:1.2em;font-size:0.9em"></div>
+      <strong id="create-code"></strong>
     </div>
   </div>
 </div>
@@ -79,11 +90,13 @@ th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: upperc
     <div class="card" style="margin-bottom:12px;font-size:0.85em;color:#aaa">
       Einladungscode: <strong id="invite-code" style="color:#ffd700;letter-spacing:0.1em"></strong>
       — Diesen Code an Kinder weitergeben.
+      <label class="schalter"><input type="checkbox" id="beitritt-zu" onchange="schalteBeitritt(this)"> Beitritt geschlossen</label>
+      <div>Dann kann niemand neu beitreten. Kinder der Gruppe merken davon nichts.</div>
     </div>
-    <table>
+    <div class="tabelle"><table>
       <thead><tr><th>Name</th><th>Beigetreten</th><th>Aktion</th></tr></thead>
       <tbody id="players-body"></tbody>
-    </table>
+    </table></div>
   </div>
 
   <!-- Rangliste -->
@@ -147,6 +160,22 @@ th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: upperc
   </div>
 </div>
 
+<dialog id="pin-dialog" aria-labelledby="pin-titel">
+  <form method="dialog" onsubmit="event.preventDefault(); speichereNeuePin()">
+    <h2 id="pin-titel" style="margin-top:0;text-transform:none;font-size:1.1em;color:#ffd700"></h2>
+    <div id="pin-eingabe">
+      <p>Die alte PIN gilt dann nicht mehr, und das Kind muss sich auf allen Geräten neu anmelden. Seine Ergebnisse bleiben.</p>
+      <label for="pin-feld">Neue PIN (4 Ziffern)</label>
+      <input id="pin-feld" type="text" inputmode="numeric" maxlength="4" autocomplete="off">
+    </div>
+    <div id="pin-meldung" role="alert"></div>
+    <div class="aktionen">
+      <button type="button" class="secondary" id="pin-zu" onclick="document.getElementById('pin-dialog').close()">Abbrechen</button>
+      <button type="submit" id="pin-speichern">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
 <p class="privacy-note">
   ⚠️ Hinweis: Nickname und Lernfortschritt eines Kindes sind in der EU personenbezogene Daten.
   Für die Nutzung in Gruppen wird Eltern-Einverständnis empfohlen, bevor Daten gespeichert werden.
@@ -190,6 +219,7 @@ async function adminLogin() {
     document.getElementById('dashboard').style.display     = 'block';
     document.getElementById('group-title').textContent     = `${data.name} (${code})`;
     document.getElementById('invite-code').textContent     = code;
+    document.getElementById('beitritt-zu').checked         = !!data.beitrittZu;
     document.getElementById('del-group-name').textContent  = `${data.name} (${code})`;
     _players = data.players || [];
     renderPlayers(_players);
@@ -234,9 +264,61 @@ function renderPlayers(players) {
     return `<tr>
       <td>${badge}${namensAnzeige(p.nickname)}</td>
       <td>${new Date(p.created_at * 1000).toLocaleDateString('de-DE')}</td>
-      <td><button class="danger" data-id="${htmlSicher(p.id)}" data-nickname="${htmlSicher(p.nickname)}" onclick="removePlayer(this.dataset.id, this.dataset.nickname)">Entfernen</button></td>
+      <td><div class="aktionen"><button class="secondary" data-id="${htmlSicher(p.id)}" data-nickname="${htmlSicher(p.nickname)}" onclick="frageNeuePin(this.dataset.id, this.dataset.nickname)">Neue PIN</button>
+        <button class="danger" data-id="${htmlSicher(p.id)}" data-nickname="${htmlSicher(p.nickname)}" onclick="removePlayer(this.dataset.id, this.dataset.nickname)">Entfernen</button></div></td>
     </tr>`;
   }).join('') || '<tr><td colspan="3" style="color:#666">Keine Spieler</td></tr>';
+}
+
+// „Neue PIN“ für ein Kind, das seine vergessen hat
+let _pinKind = null;
+function zeigePinDialog(titel, fertig) {
+  document.getElementById('pin-titel').textContent = titel;
+  document.getElementById('pin-meldung').textContent = '';
+  document.getElementById('pin-eingabe').hidden = fertig;
+  document.getElementById('pin-speichern').hidden = fertig;
+  document.getElementById('pin-zu').textContent = fertig ? 'Schließen' : 'Abbrechen';
+}
+function frageNeuePin(id, nickname) {
+  _pinKind = { id, name: nickname };
+  zeigePinDialog(`Neue PIN für ${nickname}`, false);
+  document.getElementById('pin-feld').value = '';
+  document.getElementById('pin-dialog').showModal();
+  document.getElementById('pin-feld').focus();
+}
+async function speichereNeuePin() {
+  const { id, name } = _pinKind, pin = document.getElementById('pin-feld').value;
+  const knopf = document.getElementById('pin-speichern'), meldung = document.getElementById('pin-meldung');
+  if (knopf.hidden || knopf.disabled) return;
+  if (!/^\d{4}$/.test(pin)) { meldung.textContent = 'Die PIN hat 4 Ziffern.'; return; }
+  knopf.disabled = true;
+  try {
+    const res = await fetch(`${MP_API}/api/admin/players/${id}/pin?group=${adminState.code}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminState.pinHash },
+      body: JSON.stringify({ pinHash: await sha256hex(pin) }),
+    });
+    if (!res.ok) throw new Error(res.status);
+    if (_pinKind.id === id) zeigePinDialog(`${name} hat jetzt eine neue PIN`, true);
+  } catch (e) {
+    meldung.textContent = 'Das hat nicht geklappt. Die alte PIN gilt weiter.';
+  } finally { knopf.disabled = false; }
+}
+
+async function schalteBeitritt(schalter) {
+  const zu = schalter.checked;
+  schalter.disabled = true;
+  try {
+    const res = await fetch(`${MP_API}/api/admin/beitritt/${adminState.code}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminState.pinHash },
+      body: JSON.stringify({ zu }),
+    });
+    if (!res.ok) throw new Error(res.status);
+  } catch (e) {
+    schalter.checked = !zu;
+    alert('Das hat nicht geklappt. Der Beitritt ist wie vorher.');
+  } finally { schalter.disabled = false; }
 }
 
 async function removePlayer(playerId, nickname) {
@@ -298,7 +380,10 @@ async function loadLeaderboard() {
   const bereich = document.getElementById('lb-bereich-select').value;
   const umfangNamen = { klein: 'kleines 1×1', gross: 'großes 1×1' };
   try {
-    const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?zeitraum=woche&bereich=${encodeURIComponent(bereich)}&date=${encodeURIComponent(date)}`);
+    const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?zeitraum=woche&bereich=${encodeURIComponent(bereich)}&date=${encodeURIComponent(date)}`, {
+      headers: { 'X-Admin-Pin': adminState.pinHash }
+    });
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     document.getElementById('leaderboard-body').innerHTML = (data.entries || []).map((e, i) =>
       `<tr>
@@ -332,13 +417,13 @@ async function resetScores() {
 
 async function adminCreateGroup() {
   const name   = document.getElementById('c-name').value.trim();
-  const code   = document.getElementById('c-code').value.trim().toUpperCase();
+  const anfang = document.getElementById('c-anfang').value.trim();
   const pin    = document.getElementById('c-pin').value.trim();
   const master = document.getElementById('c-master').value;
   const err = document.getElementById('create-error');
   const ok  = document.getElementById('create-success');
-  err.textContent = ''; ok.textContent = '';
-  if (!name || !code || !pin || !master) { err.textContent = 'Alle Felder ausfüllen.'; return; }
+  err.textContent = ''; ok.textContent = ''; document.getElementById('create-code').textContent = '';
+  if (!name || !pin || !master) { err.textContent = 'Name, Admin-PIN und Master-PIN ausfüllen.'; return; }
   if (!/^\d{4}$/.test(pin)) { err.textContent = 'Admin-PIN muss 4 Ziffern sein.'; return; }
   try {
     const adminPinHash  = await sha256hex(pin);
@@ -346,13 +431,14 @@ async function adminCreateGroup() {
     const res = await fetch(`${MP_API}/api/groups`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
+      body: JSON.stringify({ name, anfang, adminPinHash, masterPinHash }),
     });
     const data = await res.json();
     if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
-    ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
+    ok.textContent = `✓ Gruppe "${data.name}" angelegt. Admin-PIN ${pin} und diesen Code notieren:`;
+    document.getElementById('create-code').textContent = data.code;
     document.getElementById('c-name').value = '';
-    document.getElementById('c-code').value = '';
+    document.getElementById('c-anfang').value = '';
     document.getElementById('c-pin').value  = '';
     // c-master bleibt — Marco kann mehrere Gruppen am Stück anlegen ohne Re-Eingabe
   } catch (e) {

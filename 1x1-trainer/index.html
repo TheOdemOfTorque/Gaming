@@ -1383,8 +1383,9 @@
 
   <!-- Tab: beitreten / einloggen -->
   <div id="mp-form-panel">
+    <div id="mp-neu-anmelden" role="status" style="background:var(--wahl);border-radius:12px;padding:14px 16px;margin-bottom:16px;line-height:1.5" hidden>Melde dich noch einmal in deiner Gruppe an. Deine Ergebnisse warten hier.</div>
     <!-- Hinweis: Gruppen-Codes kommen von Erwachsenen, kein Self-Service. Siehe Issue #27. -->
-    <div style="background:var(--karte);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
+    <div id="mp-code-hinweis" style="background:var(--karte);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
       <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.
     </div>
     <div style="display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--linie);margin-bottom:20px">
@@ -1400,14 +1401,15 @@
       </div>
       <div class="settings-section">
         <div class="settings-section-title">Dein Spitzname</div>
-        <input type="text" id="mp-join-nick" class="text-input" placeholder="z.B. Henry" autocomplete="off">
+        <input type="text" id="mp-join-nick" class="text-input" placeholder="z.B. Blitzfuchs" autocomplete="off" aria-describedby="mp-nick-hinweis">
+        <div id="mp-nick-hinweis" style="font-size:0.85rem;color:var(--text2);margin-top:6px">Denk dir einen Namen aus. Nimm nicht deinen echten.</div>
       </div>
       <div class="settings-section">
         <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
         <input type="password" id="mp-join-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div id="mp-join-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
-      <button class="btn btn-primary mt-8" onclick="mpJoin()">Gruppe beitreten ✓</button>
+      <button class="btn btn-primary mt-8" onclick="mpJoin(this)">Gruppe beitreten ✓</button>
     </div>
 
     <!-- Anmelden -->
@@ -1418,19 +1420,19 @@
       </div>
       <div class="settings-section">
         <div class="settings-section-title">Spitzname</div>
-        <input type="text" id="mp-login-nick" class="text-input" placeholder="z.B. Henry" autocomplete="off">
+        <input type="text" id="mp-login-nick" class="text-input" placeholder="z.B. Blitzfuchs" autocomplete="off">
       </div>
       <div class="settings-section">
         <div class="settings-section-title">PIN</div>
         <input type="password" id="mp-login-pin" class="text-input" placeholder="••••" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div id="mp-login-error" style="color:var(--schlecht-text);font-size:0.85rem;text-align:center;display:none;margin-bottom:8px"></div>
-      <button class="btn btn-primary mt-8" onclick="mpLogin()">Anmelden →</button>
+      <button class="btn btn-primary mt-8" onclick="mpLogin(this)">Anmelden →</button>
     </div>
   </div>
 
   <div id="mp-group-actions" style="display:none;margin-top:16px">
-    <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:var(--karte);border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
+    <button class="btn mt-8" onclick="mpShowLeaderboard(null)" style="background:var(--karte);border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
     <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
     <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:var(--karte);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Herausforderungen</button>
     <button class="btn mt-8" onclick="showScreen('mp-challenge-outgoing')" style="background:var(--karte);border:1px solid rgba(59,130,246,0.3);width:100%" id="mp-outgoing-btn">📤 Deine Herausforderungen</button>
@@ -1932,67 +1934,68 @@ async function sha256hex(text) {
 
 function heuteUTC() { return new Date().toISOString().split('T')[0]; }
 
+// Die Anmeldung (Token) wechselt, während das Kind angemeldet bleibt: Der Server verlängert sie, oder das
+// Kind meldet sich nach dem Ablauf neu an. Hier steht, welche auf welche folgte.
+const _folgeAnmeldung = new Map();
+// Ist das Kind, das mit diesem Token etwas angefangen hat, noch angemeldet?
+function nochAngemeldet(token) {
+  while (_folgeAnmeldung.has(token)) token = _folgeAnmeldung.get(token);
+  return !!token && token === state.mp.token;
+}
+function wechsleAnmeldung(alt, neu) {
+  if (alt && alt !== neu) _folgeAnmeldung.set(alt, neu);
+  state.mp.token = neu;
+}
+const kannSenden = () => navigator.onLine && state.mp.token && !state.mp.abgelaufen;
+
+// Die Anmeldung gilt nicht mehr (90 Tage ohne Nutzung oder neue PIN): Bis zum nächsten Anmelden geht nichts
+// mehr raus, Ergebnisse warten. Wer gerade auf einer Gruppen-Seite ist, kann sich gleich anmelden.
+function anmeldungAbgelaufen(token) {
+  if (state.mp.token !== token || state.mp.abgelaufen) return;
+  state.mp.abgelaufen = true;
+  saveState();
+  if (document.querySelector('.screen.active').id.startsWith('screen-mp-')) showScreen('mp-join');
+}
+
+function stelleAn(type, payload) {
+  state.mp.pendingUploads.push({ type, payload, createdAt: Date.now() });
+  saveState();
+}
+
 // Jede Blitz-Runde an /api/blitz-runden; ohne Netz wartet sie in pendingUploads.
 async function mpUploadBlitzRunde(payload) {
-  if (!navigator.onLine || !state.mp.token) {
-    state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
-    saveState();
-    return;
-  }
+  const spaeter = { ...payload, offlinePlayed: true };
+  if (!kannSenden()) return stelleAn('blitz-runden', spaeter);
   const token = state.mp.token;
   try {
     const res = await mpSende('blitz-runden', token, payload);
-    if (res.status >= 400 && res.status < 500) return; // ungültig: nicht endlos nachsenden
+    if (res.status >= 400 && res.status < 500 && res.status !== 401) return; // ungültig: nicht endlos nachsenden
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
-    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
-    state.mp.pendingUploads.push({ type: 'blitz-runden', payload: { ...payload, offlinePlayed: true }, createdAt: Date.now() });
-    saveState();
+    if (nochAngemeldet(token)) stelleAn('blitz-runden', spaeter); // sonst ein anderes Kind oder abgemeldet
   }
 }
 
 async function mpUploadScore(payload) {
-  if (!navigator.onLine || !state.mp.token) {
-    state.mp.pendingUploads.push({ type: 'scores', payload, createdAt: Date.now() });
-    saveState();
-    return;
-  }
+  if (!kannSenden()) return stelleAn('scores', payload);
   const token = state.mp.token;
   try {
-    const res = await fetch(`${MP_API}/api/scores`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-      body: JSON.stringify(payload),
-    });
+    const res = await mpSende('scores', token, payload);
     if (res.status === 409) return;
     if (!res.ok) throw new Error(await res.text());
   } catch (e) {
-    if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
-    state.mp.pendingUploads.push({ type: 'scores', payload, createdAt: Date.now() });
-    saveState();
+    if (nochAngemeldet(token)) stelleAn('scores', payload);
   }
 }
 
 async function mpUploadSession(gameMode, durationS) {
-  if (!state.mp.enabled || !state.mp.token || !navigator.onLine) return;
-  try {
-    await fetch(`${MP_API}/api/sessions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-      body: JSON.stringify({ gameMode, durationS }),
-    });
-  } catch (e) {}
+  if (!state.mp.enabled || !kannSenden()) return;
+  await mpSende('sessions', state.mp.token, { gameMode, durationS }).catch(() => {});
 }
 
 async function mpUploadProgress() {
-  if (!state.mp.enabled || !state.mp.token || !navigator.onLine) return;
-  try {
-    await fetch(`${MP_API}/api/progress`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Player-Token': state.mp.token },
-      body: JSON.stringify({ reiheStats: state.reiheStats }),
-    });
-  } catch (e) {}
+  if (!state.mp.enabled || !kannSenden()) return;
+  await mpSende('progress', state.mp.token, { reiheStats: state.reiheStats }).catch(() => {});
 }
 
 // Es sendet immer nur ein Lauf, sonst gingen Runden doppelt raus. Steht der gesendete Eintrag danach
@@ -2001,12 +2004,12 @@ async function mpUploadProgress() {
 const MP_SENDE_LIMIT_MS = 20000;
 let mpSendet = false;
 async function mpSyncPending() {
-  if (mpSendet || !navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
+  if (mpSendet || !kannSenden() || !state.mp.pendingUploads.length) return;
   mpSendet = true;
   try {
     for (const upload of [...state.mp.pendingUploads]) {
       const res = await mpSendeRunde(upload, state.mp.token);
-      if (!state.mp.pendingUploads.includes(upload)) return;
+      if (!state.mp.pendingUploads.includes(upload) || state.mp.abgelaufen) return;
       // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich nicht mehr: verwerfen.
       if (res.ok || res.status === 409 || res.status === 400 || res.status === 404) {
         state.mp.pendingUploads = ohneEintrag(state.mp.pendingUploads, upload);
@@ -2019,29 +2022,42 @@ async function mpSyncPending() {
 const mpSendeRunde = (upload, token) => mpSende(upload.type, token, upload.payload);
 const mpSende = (pfad, token, body) => mpRuf(pfad, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+  headers: { 'Content-Type': 'application/json' },
   body: body && JSON.stringify(body),
-});
-// Anfrage an den Server. Ohne Antwort gibt sie nach MP_SENDE_LIMIT_MS auf und wirft wie bei fehlendem Netz.
-async function mpRuf(pfad, optionen) {
+}, token);
+// Anfrage an den Server, mit token als dieses Kind. Ohne Antwort gibt sie nach MP_SENDE_LIMIT_MS auf und wirft
+// wie bei fehlendem Netz.
+async function mpRuf(pfad, optionen, token) {
   const abbruch = new AbortController();
   const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
   try {
-    return await fetch(`${MP_API}/api/${pfad}`, { ...optionen, signal: abbruch.signal });
+    const headers = { ...optionen.headers, ...(token && { 'X-Player-Token': token }) };
+    const res = await fetch(`${MP_API}/api/${pfad}`, { ...optionen, headers, signal: abbruch.signal });
+    if (token) await pruefeAnmeldung(res, token);
+    return res;
   } finally { clearTimeout(limit); }
+}
+async function pruefeAnmeldung(res, token) {
+  const neu = res.headers.get('X-Neue-Anmeldung');
+  if (neu && state.mp.token === token) { wechsleAnmeldung(token, neu); saveState(); }
+  // Blitz-Runden bekommen 503 statt 401, weil App 2.16 und 2.17 sie bei 401 verwerfen.
+  const abgelaufen = res.status === 401 ||
+    (res.status === 503 && (await res.clone().json().catch(() => ({}))).code === 'anmeldung_abgelaufen');
+  if (abgelaufen) anmeldungAbgelaufen(token);
 }
 
 // ── Multiplayer onboarding UI ─────────────────────────────────────────────────
 
-// Spitzname-Felder mit state.name vorbelegen, falls leer — Kind muss seinen Namen
-// nicht zweimal eintippen. Override bleibt möglich: user-getippter Wert gewinnt.
-function mpPrefillNickname() {
-  const settingsName = (state.name || '').trim();
-  if (!settingsName) return;
-  const joinNick  = document.getElementById('mp-join-nick');
-  const loginNick = document.getElementById('mp-login-nick');
-  if (joinNick  && !joinNick.value)  joinNick.value  = settingsName;
-  if (loginNick && !loginNick.value) loginNick.value = settingsName;
+// Beim Öffnen sind Spitzname und PIN leer: Niemand soll seinen echten Namen nehmen, nur weil er schon
+// dasteht. Ist die Anmeldung abgelaufen, fehlt nur die PIN.
+function mpFormularVorbereiten() {
+  const setze = (id, wert) => { document.getElementById(id).value = wert; };
+  ['mp-join-nick', 'mp-join-pin', 'mp-login-nick', 'mp-login-pin'].forEach(id => setze(id, ''));
+  ['mp-join-error', 'mp-login-error'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  if (!state.mp.abgelaufen) return;
+  setze('mp-login-code', state.mp.groupCode);
+  setze('mp-login-nick', state.mp.nickname);
+  mpShowTab('login');
 }
 
 function mpShowTab(tab) {
@@ -2067,90 +2083,73 @@ function mpUpdateHomeButton() {
   }
 }
 
-async function mpJoin() {
-  const code = document.getElementById('mp-join-code').value.trim().toUpperCase();
-  const nick = document.getElementById('mp-join-nick').value.trim();
-  const pin  = document.getElementById('mp-join-pin').value.trim();
-  const err  = document.getElementById('mp-join-error');
+const CODE_UNBEKANNT = 'Diesen Code gibt es nicht. Schau ihn dir noch einmal genau an.';
+function beitrittsFehler(status, data) {
+  if (status === 400 && /nickname/.test(data.error || '')) {
+    return 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.';
+  }
+  return status === 409 ? 'Den Namen gibt es in der Gruppe schon. Nimm einen anderen.'
+    : status === 404 ? CODE_UNBEKANNT
+    : status === 429 ? 'Gerade wurden zu viele falsche Codes eingetippt. Warte 15 Minuten und versuch es dann noch einmal.'
+    : (data.error || 'Fehler beim Beitreten.'); // etwa: Die Gruppe nimmt niemanden auf
+}
+function anmeldeFehler(status, data) {
+  return status === 429 ? sperrHinweis(data.retryAfter)
+    : status === 401 ? 'Name oder PIN stimmt nicht.'
+    : status === 404 ? CODE_UNBEKANNT
+    : (data.error || 'Anmelden hat nicht geklappt.');
+}
+const mpJoin  = knopf => mpAnmelden('join', 'players/join', beitrittsFehler, knopf);
+const mpLogin = knopf => mpAnmelden('login', 'players/auth', anmeldeFehler, knopf);
+
+// Name wie auf dem Server: Leerzeichen am Rand und doppelte zählen nicht.
+const spitzname = n => n.normalize('NFC').trim().replace(/ {2,}/g, ' ');
+const istAnderesKind = (code, nick) => !!state.mp.nickname &&
+  (code !== state.mp.groupCode || spitzname(nick) !== spitzname(state.mp.nickname));
+
+function mpAnmelden(formular, pfad, fehlerText, knopf) {
+  const feld = name => document.getElementById(`mp-${formular}-${name}`);
+  const code = feld('code').value.trim().toUpperCase(), nick = feld('nick').value.trim(), pin = feld('pin').value.trim();
+  const err = feld('error');
+  const melde = text => { err.textContent = text; err.style.display = 'block'; };
   err.style.display = 'none';
-  if (!code || !nick || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
-    err.textContent = 'Füll alle Felder aus. Die PIN hat 4 Ziffern.';
-    err.style.display = 'block';
-    return;
-  }
-  const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
-  try {
-    const pinHash = await sha256hex(pin);
-    const res = await fetch(`${MP_API}/api/players/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
-    });
-    const data = await res.json();
-    if (state !== stand) return;
-    if (!res.ok) {
-      err.textContent = res.status === 400 && /nickname/.test(data.error || '')
-        ? 'Dein Name darf höchstens 20 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, . - _ und Emoji.'
-        : res.status === 409 ? 'Den Namen gibt es in der Gruppe schon. Nimm einen anderen.'
-        : (data.error || 'Fehler beim Beitreten.');
-      err.style.display = 'block';
-      return;
-    }
-    state.mp.enabled   = true;
-    state.mp.groupCode = code;
-    state.mp.nickname  = data.nickname || nick;
-    state.mp.pinHash   = pinHash;
-    state.mp.token     = data.token;
-    saveState();
-    mpUpdateHomeButton();
-    mpUpdateStatusPanel();
-    showScreen('home');
-  } catch (e) {
-    if (state !== stand) return;
-    err.textContent = 'Kein Internet? Versuch es nochmal.';
-    err.style.display = 'block';
-  }
+  if (!code || !nick || !/^\d{4}$/.test(pin)) { melde('Füll alle Felder aus. Die PIN hat 4 Ziffern.'); return; }
+  const los = () => mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText });
+  const n = state.mp.pendingUploads.length;
+  if (!n || !istAnderesKind(code, nick)) return los();
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({
+    titel: `Hier ${n === 1 ? 'wartet noch 1 Ergebnis' : `warten noch ${n} Ergebnisse`} von ${state.mp.nickname}.`,
+    zeilen: [`Wenn sich jemand anderes anmeldet, ${n === 1 ? 'ist es' : 'sind sie'} weg.`],
+    knopf: 'Trotzdem anmelden', zurueck: 'Zurück', lieberZurueck: true, ja: los,
+  });
 }
 
-async function mpLogin() {
-  const code = document.getElementById('mp-login-code').value.trim().toUpperCase();
-  const nick = document.getElementById('mp-login-nick').value.trim();
-  const pin  = document.getElementById('mp-login-pin').value.trim();
-  const err  = document.getElementById('mp-login-error');
-  err.style.display = 'none';
-  if (!code || !nick || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
-    err.textContent = 'Füll alle Felder aus. Die PIN hat 4 Ziffern.';
-    err.style.display = 'block';
-    return;
-  }
+async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }) {
   const stand = state; // Wird inzwischen eine Sicherung geholt, gilt die Antwort nicht mehr (anderes Kind).
   try {
-    const pinHash = await sha256hex(pin);
-    const res = await fetch(`${MP_API}/api/players/auth`, {
+    const res = await mpRuf(pfad, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash }),
+      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash: await sha256hex(pin) }),
     });
     const data = await res.json();
     if (state !== stand) return;
-    if (!res.ok) {
-      err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter)
-        : res.status === 401 ? 'Name oder PIN stimmt nicht.' : (data.error || 'Anmelden hat nicht geklappt.');
-      err.style.display = 'block'; return;
+    if (!res.ok) { melde(fehlerText(res.status, data)); return; }
+    if (istAnderesKind(code, nick)) { // Ergebnisse und Duelle gehören dem vorigen
+      state.mp = defaultState().mp;
+      duelleVergessen();
     }
-    state.mp.enabled   = true;
-    state.mp.groupCode = code;
-    state.mp.nickname  = nick;
-    state.mp.pinHash   = pinHash;
-    state.mp.token     = data.token;
+    Object.assign(state.mp, { enabled: true, groupCode: code, nickname: data.nickname || nick });
+    delete state.mp.abgelaufen;
+    wechsleAnmeldung(state.mp.token, data.token);
     saveState();
     mpUpdateHomeButton();
     mpUpdateStatusPanel();
     showScreen('home');
+    mpSyncPending();
   } catch (e) {
-    if (state !== stand) return;
-    err.textContent = 'Kein Internet? Versuch es nochmal.';
-    err.style.display = 'block';
+    if (state === stand) melde('Kein Internet? Versuch es nochmal.');
   }
 }
 
@@ -2165,7 +2164,9 @@ function mpLogout() {
 }
 
 function mpUpdateStatusPanel() {
-  const loggedIn = state.mp && state.mp.enabled && state.mp.nickname;
+  const loggedIn = state.mp && state.mp.enabled && state.mp.nickname && !state.mp.abgelaufen;
+  document.getElementById('mp-neu-anmelden').hidden = !state.mp.abgelaufen;
+  document.getElementById('mp-code-hinweis').hidden = !!state.mp.abgelaufen;
   document.getElementById('mp-status-panel').style.display  = loggedIn ? '' : 'none';
   document.getElementById('mp-form-panel').style.display    = loggedIn ? 'none' : '';
   document.getElementById('mp-group-actions').style.display = loggedIn ? '' : 'none';
@@ -2214,6 +2215,7 @@ function ranglisteNochmal() {
 const NUR_ALLE_REIHEN = 'In die Rangliste kommen nur Runden mit allen Reihen.';
 const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
 async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
+  if (state.mp.abgelaufen) { showScreen('mp-join'); return; }
   showScreen('mp-leaderboard');
   if (bereich) _ranglisteBereich = bereich;
   // Ohne gewählten Bereich (Knopf „Rangliste anzeigen“): einen Bereich der eigenen Klasse zeigen.
@@ -2242,9 +2244,13 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
 
   const angefragt = _ranglisteBereich;
   try {
-    const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${angefragt}`);
+    const res = await mpRuf(`leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${angefragt}`, {}, state.mp.token);
     const data = await res.json();
     if (angefragt !== _ranglisteBereich) return; // inzwischen anderer Reiter gewählt
+    if (!res.ok) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:20px">${NICHT_GEKLAPPT}</td></tr>`;
+      return;
+    }
     const entries = data.entries || [];
 
     tbody.innerHTML = entries.map((e, i) => {
@@ -2293,7 +2299,6 @@ let _standNr = 0;                    // laufende Nummer der Nachfragen
 let _standGilt = 0;                  // Antworten auf ältere Nachfragen sind überholt
 let _standFehler = 0;                // Fehler in Folge
 let _standTimer = null;
-let _standGesperrt = null;           // Anmeldung, die der Server abgelehnt hat (401)
 
 const neueErgebnisse = () => _duellErgebnisse.filter(e => e.neu);
 
@@ -2324,13 +2329,13 @@ function duelleVergessen() {
 
 // Holt eingehende, ausgehende und beendete Duelle. true: Der Stand ist jetzt aktuell.
 async function mpCheckPendingChallenges() {
-  if (!state.mp.enabled || !state.mp.token) return false;
+  if (!state.mp.enabled || !state.mp.token || state.mp.abgelaufen) return false;
   planeStand(); // auch ohne Netz oder falls die Antwort ausbleibt
   if (!navigator.onLine) return false;
   const token = state.mp.token, nr = ++_standNr;
   let res = null, stand = null;
   try {
-    const hole = pfad => mpRuf(`challenges/${pfad}`, { headers: { 'X-Player-Token': token } });
+    const hole = pfad => mpRuf(`challenges/${pfad}`, {}, token);
     res = await hole('stand');
     if (res.ok) stand = await res.json();
     else if (res.status === 404) { // älterer Server ohne Ergebnisse
@@ -2341,15 +2346,13 @@ async function mpCheckPendingChallenges() {
       }
     }
   } catch (e) { stand = null; }
-  if (state.mp.token !== token) return false; // inzwischen ein anderes Kind oder abgemeldet
+  if (!nochAngemeldet(token)) return false; // inzwischen ein anderes Kind oder abgemeldet
   if (!stand) {
     _standFehler++;
-    if (res && res.status === 401) _standGesperrt = token;
     planeStand();
     return false;
   }
   _standFehler = 0;
-  _standGesperrt = null;
   planeStand();
   if (nr > _standGilt) {
     _standGilt = nr;
@@ -2368,7 +2371,7 @@ function planeStand() {
   _standTimer = setTimeout(() => {
     const seite = document.querySelector('.screen.active');
     const dran = seite && ['screen-home', 'screen-mp-join'].includes(seite.id) && !currentGame && !document.hidden &&
-      navigator.onLine && state.mp.enabled && state.mp.token && state.mp.token !== _standGesperrt;
+      state.mp.enabled && kannSenden();
     if (dran) mpCheckPendingChallenges();
     else planeStand();
   }, duellStandAbstand(_standFehler));
@@ -2435,7 +2438,7 @@ async function mpMeldeGesehen() {
   _gezeigteErgebnisse = [];
   try {
     const res = await mpSende('challenges/gesehen', token, { ids });
-    if (!res.ok || state.mp.token !== token) return;
+    if (!res.ok || !nochAngemeldet(token)) return;
     ids.forEach(id => _geseheneErgebnisse.add(id));
     wendeErledigtesAn();
   } catch (e) { /* bleibt neu, beim nächsten Öffnen noch einmal */ }
@@ -2449,9 +2452,7 @@ async function mpShowChallengeSend() {
   list.innerHTML = '<div style="color:var(--text2);text-align:center">Lade Spieler…</div>';
 
   try {
-    const res = await fetch(`${MP_API}/api/players`, {
-      headers: { 'X-Player-Token': state.mp.token }
-    });
+    const res = await mpRuf('players', {}, state.mp.token);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       list.innerHTML = '<div style="color:var(--schlecht-text)">Das hat nicht geklappt. Versuch es später nochmal.</div>';
@@ -2507,7 +2508,7 @@ async function mpSubmitChallenge(score, correctCount, rundenCfg) {
   try {
     if (state.mp.lastSeed) res = await mpSende('challenges', token, buildChallengePayload(state, score, correctCount, nickname, rundenCfg));
   } catch (e) { /* kein Netz: res bleibt null */ }
-  if (state.mp.token !== token) return;
+  if (!nochAngemeldet(token)) return;
   meldeNachRunde(runde, res && res.ok ? `✓ ${nickname} wurde herausgefordert!`
     : res && res.status === 409 ? `Nicht abgeschickt: Warte, bis ${nickname} gespielt hat.`
     : 'Die Herausforderung ist nicht angekommen. Versuch es später nochmal.');
@@ -2563,7 +2564,7 @@ async function lehneDuellAb(id) {
   if (document.getElementById('sicherung-meldung').textContent === NICHT_GEKLAPPT) zeigeSicherungMeldung('');
   const token = state.mp.token;
   const antwort = await duellAnfrage(`${id}/ablehnen`, token);
-  if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
+  if (!nochAngemeldet(token)) return; // inzwischen ein anderes Kind oder abgemeldet
   if (antwort.fehler) { zeigeSpaeter(NICHT_GEKLAPPT); return; }
   entferneDuell(id);
   zeigeEingang();
@@ -2692,7 +2693,15 @@ let standDefekt = false;
 let defekterText = null;
 let state = (() => {
   let text = null;
-  try { text = localStorage.getItem('henry_einmaleins'); } catch {}
+  try {
+    text = localStorage.getItem('henry_einmaleins');
+    // Der Prüfwert der PIN gehört nicht aufs Gerät, auch nicht in einen defekten Spielstand.
+    for (const platz of ['henry_einmaleins', DEFEKT_KOPIE]) {
+      const alt = localStorage.getItem(platz), neu = ohnePruefwert(alt);
+      if (neu !== alt) localStorage.setItem(platz, neu);
+    }
+    text = ohnePruefwert(text);
+  } catch {}
   const geladen = ladeSpielstand(text);
   standDefekt = geladen.defekt;
   if (standDefekt) defekterText = text;
@@ -3243,7 +3252,7 @@ function showScreen(name) {
   if (name === 'stats')            renderStats();
   if (name === 'blitz-highscores') renderBlitzHighscores();
   if (name !== 'mp-leaderboard') { _ranglisteRunde = null; zeigeDuellMeldung(''); }
-  if (name === 'mp-join')           { mpUpdateStatusPanel(); mpPrefillNickname(); }
+  if (name === 'mp-join')           { mpFormularVorbereiten(); mpUpdateStatusPanel(); }
   if (name === 'mp-challenge-send')   mpShowChallengeSend();
   if (name === 'mp-challenge-inbox')  mpShowChallengeInbox();
   if (name === 'mp-challenge-outgoing') mpShowOutgoingChallenges();
@@ -3292,7 +3301,11 @@ function zeigeSicherungMeldung(text) {
 let _meldungBleibtBis = 0;
 document.addEventListener('pointerdown', () => { if (Date.now() >= _meldungBleibtBis) zeigeSicherungMeldung(''); }, true);
 
-function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zurueck = 'Abbrechen' }) {
+// lieberZurueck: Der Zurück-Knopf ist der hervorgehobene.
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zurueck = 'Abbrechen', lieberZurueck = false }) {
+  for (const [id, betont] of [['sicherung-abbrechen', lieberZurueck], ['sicherung-ja', !lieberZurueck]]) {
+    document.getElementById(id).className = 'btn ' + (betont ? 'btn-primary' : 'btn-secondary');
+  }
   document.getElementById('sicherung-titel').textContent = titel;
   document.getElementById('sicherung-zeilen').replaceChildren(...zeilen.map(z => {
     const div = document.createElement('div');
@@ -5454,7 +5467,7 @@ function endGame(reason) {
           saveState(); // sonst bliebe die Kennung bis zur Server-Antwort gespeichert
           const token = state.mp.token;
           duellAnfrage(`${activeChallengeId}/respond`, token, { score: game.score, correctCount: game.correct }).then(antwort => {
-            if (state.mp.token !== token) return; // inzwischen ein anderes Kind oder abgemeldet
+            if (!nochAngemeldet(token)) return; // inzwischen ein anderes Kind oder abgemeldet
             if (!antwort.fehler) entferneDuell(activeChallengeId); // nach einem Fehler bleibt es offen
             if (antwort.daten) {
               setTimeout(() => {

@@ -142,17 +142,18 @@ const KONTROLLTEXT = 'kontrolle';
 // false: Die Datenbank ist noch nicht umgestellt. Ein falsches Geheimnis sähe sonst aus wie lauter falsche PINs.
 async function pruefePinStand(env) {
   if (!env.TOKEN_SECRET) throw einrichtungsFehler();
-  const kontrolle = await env.DB.prepare("SELECT wert FROM einstellungen WHERE name = 'pin_kontrolle'").first();
-  if (kontrolle) {
-    if (!env.PIN_SECRET || !gleich(kontrolle.wert, await hmac(env.PIN_SECRET, KONTROLLTEXT))) throw einrichtungsFehler();
-    return true;
-  }
-  const neue = await env.DB.prepare(
-    `SELECT EXISTS (SELECT 1 FROM players WHERE pin_wert IS NOT NULL)
-         OR EXISTS (SELECT 1 FROM groups WHERE pin_wert IS NOT NULL) AS da`
+  // Ein Befehl für beides: Die Umstellung kann so nicht dazwischen beginnen.
+  const { kontrolle, neue } = await env.DB.prepare(
+    `SELECT (SELECT wert FROM einstellungen WHERE name = 'pin_kontrolle') AS kontrolle,
+       EXISTS (SELECT 1 FROM players WHERE pin_wert IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM groups WHERE pin_wert IS NOT NULL) AS neue`
   ).first();
-  if (neue.da) throw einrichtungsFehler();
-  return false;
+  if (kontrolle === null) {
+    if (neue) throw einrichtungsFehler();
+    return false;
+  }
+  if (!env.PIN_SECRET || !gleich(kontrolle, await hmac(env.PIN_SECRET, KONTROLLTEXT))) throw einrichtungsFehler();
+  return true;
 }
 async function pinWert(env, altwert, zufall = uuid()) {
   if (!env.PIN_SECRET) throw einrichtungsFehler();

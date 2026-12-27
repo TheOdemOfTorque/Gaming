@@ -10,10 +10,12 @@ const ROOT = path.join(__dirname, '../../../cloudflare');
 // Server von 2.17, für Tests zum Zusammenspiel der Versionen
 const STAND_2_17 = path.join(__dirname, '../fixtures/server-2.17');
 
-function ladeWorker(ordner = ROOT) {
+// Uhr: eigene Date-Klasse, wenn ein Browser-Test nur die Zeit des Servers stellt
+function ladeWorker(ordner = ROOT, Uhr = undefined) {
   const src = fs.readFileSync(path.join(ordner, 'worker.js'), 'utf8').replace('export default {', 'module.exports = {');
   const mod = { exports: {} };
-  new Function('module', 'exports', src)(mod, mod.exports);
+  if (Uhr) new Function('module', 'exports', 'Date', src)(mod, mod.exports, Uhr);
+  else new Function('module', 'exports', src)(mod, mod.exports);
   return mod.exports;
 }
 
@@ -44,12 +46,12 @@ function d1(db) {
 }
 
 // ordner: Schema und Worker aus einem anderen Stand (STAND_2_17)
-function neueUmgebung(ordner = ROOT) {
+function neueUmgebung(ordner = ROOT, Uhr = undefined) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(fs.readFileSync(path.join(ordner, 'schema.sql'), 'utf8'));
   const env = { DB: d1(db), TOKEN_SECRET: 'nur-test', PIN_SECRET: 'nur-test-pin' };
-  const worker = ladeWorker(ordner);
+  const worker = ladeWorker(ordner, Uhr);
   async function anfrage(methode, pfad, body, headers = {}) {
     const res = await worker.fetch(new Request(`https://api.test${pfad}`, {
       method: methode, headers: { 'Content-Type': 'application/json', ...headers },

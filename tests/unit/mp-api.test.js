@@ -22,14 +22,6 @@ function sha256hex(s) {
   return createHash('sha256').update(s).digest('hex');
 }
 
-function randomCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const digits = '0123456789';
-  const part1 = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-  const part2 = Array.from({ length: 4 }, () => digits[Math.floor(Math.random() * digits.length)]).join('');
-  return `${part1}-${part2}`;
-}
-
 async function api(method, path, body, token) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['X-Player-Token'] = token;
@@ -52,18 +44,18 @@ const angelegteGruppen = [];
 
 beforeAll(async () => {
   if (!PROD) return;
-  groupCode    = randomCode();
   adminPinHash = sha256hex('9999');
 
   // Gruppe anlegen
   const r = await api('POST', '/api/groups', {
     name: 'Test-Gruppe',
-    groupCode,
+    anfang: 'TEST',
     adminPinHash,
     masterPinHash: sha256hex(process.env.MP_MASTER_PIN || ''),
   });
   expect(r.status).toBe(200);
-  expect(r.body.code).toBe(groupCode);
+  groupCode = r.body.code; // den Code bildet der Server
+  expect(groupCode).toMatch(/^TEST-/);
   angelegteGruppen.push({ code: groupCode, adminPinHash });
 
   // Spieler 1 beitreten
@@ -262,14 +254,14 @@ beschreibe('Score-Einreichung und Rangliste', () => {
   });
 
   test('Rangliste anderer Gruppe isoliert — keine Kreuzung', async () => {
-    const otherCode = randomCode();
     const andere = await api('POST', '/api/groups', {
       name: 'Andere Gruppe',
-      groupCode: otherCode,
+      anfang: 'ANDERE',
       adminPinHash: sha256hex('1111'),
       masterPinHash: sha256hex(process.env.MP_MASTER_PIN || ''),
     });
     expect(andere.status).toBe(200);
+    const otherCode = andere.body.code;
     angelegteGruppen.push({ code: otherCode, adminPinHash: sha256hex('1111') });
     const lb = await api('GET', `/api/leaderboard/${otherCode}`);
     expect(lb.body.entries).toHaveLength(0);

@@ -27,11 +27,12 @@ function verloren(alt, neu) {
 }
 
 // Gewollte Änderungen je Stand. Eine neue Migration, die Vorhandenes ändert, muss hier stehen.
+// mp.pinHash: Der Prüfwert der PIN gehört nicht aufs Gerät (G-17).
 const STAENDE = [
-  { datei: 'v13-app-2.11.json', version: 13, geaendert: ['_version'] },
-  { datei: 'v14-app-2.13.json', version: 14, geaendert: ['_version'] },
-  { datei: 'v17-app-2.15.json', version: 17, geaendert: ['_version'] },
-  { datei: 'v18-app-2.16.json', version: 18, geaendert: ['_version'] },
+  { datei: 'v13-app-2.11.json', version: 13, geaendert: ['_version', 'mp.pinHash'] },
+  { datei: 'v14-app-2.13.json', version: 14, geaendert: ['_version', 'mp.pinHash'] },
+  { datei: 'v17-app-2.15.json', version: 17, geaendert: ['_version', 'mp.pinHash'] },
+  { datei: 'v18-app-2.16.json', version: 18, geaendert: ['_version', 'mp.pinHash'] },
 ];
 
 test('jeder Spielstand im Ordner wird geprüft', () => {

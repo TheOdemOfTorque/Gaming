@@ -213,7 +213,7 @@ describe('Anmeldung', () => {
     }
   });
 
-  test.each(['', 'Unsinn', '2027-01-31', '2027-01-31T06:00:00', '2027-02-31T06:00:00Z', '1700000000000', '2027-01-15T25:00:00Z', '2027-02-01T06:00:01Z', undefined])(
+  test.each(['', 'Unsinn', '2027-01-31', '2027-01-31T06:00:00', '2026-02-31T06:00:00Z', '1700000000000', '2027-01-15T25:00:00Z', '2027-02-01T06:00:01Z', undefined])(
     'Einstellung „%s“: Phase A', async wert => {
       env.PHASE_B_AB = wert;
       expect((await liste()).status).toBe(200);
@@ -285,6 +285,10 @@ describe('PIN-Prüfwerte', () => {
     ['Geheimnis fehlt nach halber Umstellung', halb, e => { delete e.PIN_SECRET; }],
     ['Geheimnis ist ein anderes', halb, e => { e.PIN_SECRET = 'anderes'; }],
     ['Kontrollwert fehlt', halb, () => db.exec('DELETE FROM einstellungen')],
+    ['Kontrollwert fehlt, nur eine Gruppe hat einen neuen Wert', async () => {
+      await alleUmstellen();
+      db.exec("UPDATE players SET pin_wert = NULL; UPDATE groups SET pin_wert = NULL WHERE id = 'g2'");
+    }, () => db.exec('DELETE FROM einstellungen')],
     ['TOKEN_SECRET fehlt', halb, e => { delete e.TOKEN_SECRET; }],
     ['TOKEN_SECRET fehlt vor der Umstellung', async () => {}, e => { delete e.TOKEN_SECRET; }],
   ])('GU11: %s', async (_, vorher, stoere) => {
@@ -302,6 +306,15 @@ describe('PIN-Prüfwerte', () => {
       for (const k of kontrolle) db.prepare('INSERT INTO einstellungen VALUES (?, ?)').run(k.name, k.wert);
     }
     expect((await beitreten('Lia')).status).toBe(200);
+  });
+
+  test('GU11: Beginnt die Umstellung während einer Anmeldung, scheitert keine', async () => {
+    for (const muster of [/FROM einstellungen/, /EXISTS \(SELECT 1 FROM players WHERE pin_wert/, /INTO fehlversuche/, /FROM players WHERE group_id/]) {
+      await richteEin();
+      const zurueck = vorBefehl(muster, () => umstellen());
+      expect((await anmelden('Tom')).status).toBe(200);
+      zurueck();
+    }
   });
 
   test('GU11: ohne neues Geheimnis startet die Umstellung nicht', async () => {
@@ -503,6 +516,11 @@ describe('Neue PIN', () => {
     for (const [n, ip, status, pin] of [['Mia', '198.51.100.1', 200], ['Mia', '198.51.100.2', 200], ['A_b', '198.51.100.3', 200], ['AXb', '198.51.100.4', 429, '1111']]) {
       expect([n, (await anmelden(n, pin || '5555', 'EINS-0001', { ip })).status]).toEqual([n, status]);
     }
+    // Auch die Grenze über alle Adressen (30 falsche) und mit klein geschriebenem Code
+    for (let a = 0; a < 10; a++) for (let i = 0; i < 3; i++) await anmelden('Mia', '0000', 'EINS-0001', { ip: `198.51.100.${100 + a}` });
+    expect((await anmelden('Mia', '5555', 'EINS-0001', { ip: '198.51.100.8' })).status).toBe(429);
+    await neuePin('Mia', '5555', { code: 'eins-0001' });
+    expect((await anmelden('Mia', '5555', 'EINS-0001', { ip: '198.51.100.8' })).status).toBe(200);
     const ip = '198.51.100.9';
     for (let i = 0; i < 20; i++) await anmelden('Fremd' + i, '0000', 'EINS-0001', { ip });
     await neuePin('Mia', '6666');
@@ -526,8 +544,24 @@ describe('Gruppen-Codes', () => {
     expect((await stand({ wer: 'Tom' })).status).toBe(200);
     expect((await liste({ wer: 'Tom' })).status).toBe(200);
     expect((await ruf('GET', '/api/challenge/today?group=EINS-0001', { wer: 'Tom' })).status).toBe(200);
+    // Angemeldet lässt sich nur die eigene Gruppe abrufen, sonst ginge das Raten so weiter.
+    for (const code of ['ZWEI-0002', 'FALSCH']) {
+      expect((await ruf('GET', `/api/challenge/today?group=${code}`, { wer: 'Tom' })).status).toBe(429);
+      expect((await liste({ wer: 'Tom' }, code)).status).toBe(429);
+    }
     expect((await ruf('GET', '/api/challenge/today?group=EINS-0001')).status).toBe(429);
-    jetzt += 15 * MIN;
+    // Versuche während der Sperre verlängern sie nicht.
+    jetzt += 14 * MIN;
+    expect((await falsch()).headers.get('Retry-After')).toBe('60');
+    jetzt += MIN;
+    expect((await richtig()).status).toBe(200);
+  });
+
+  test('GU17: Falsche Codes verfallen nach 15 Minuten', async () => {
+    for (const _ of [1, 2]) {
+      for (let i = 0; i < 39; i++) expect((await falsch()).status).toBe(404);
+      jetzt += 15 * MIN;
+    }
     expect((await richtig()).status).toBe(200);
   });
 
@@ -623,6 +657,7 @@ describe('Gruppen-Codes', () => {
     expect((await beitreten('Leo')).status).toBe(200);
     expect((await beitritt(true)).body).toEqual({ beitrittZu: true });
     expect((await adminRuf()).body.beitrittZu).toBe(true);
+    expect((await beitreten('Uwe', '1111', 'ZWEI-0002')).status).toBe(200);
     const vorher = db.prepare('SELECT COUNT(*) AS n FROM players').get().n;
     const r = await beitreten('Lia');
     expect(r.status).toBe(403);

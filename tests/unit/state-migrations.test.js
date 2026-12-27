@@ -1,4 +1,4 @@
-const { migrateState, STATE_MIGRATIONS, STATE_VERSION } = require('../../1x1-trainer/logic.js');
+const { migrateState, ohnePruefwert, STATE_MIGRATIONS, STATE_VERSION } = require('../../1x1-trainer/logic.js');
 const { defaultJnr } = require('../../jumpnrun/core/rewards.js');
 
 describe('migrateState', () => {
@@ -158,6 +158,7 @@ describe('migrateState', () => {
     expect(result.jnr).toEqual(defaultJnr());
     for (const key of Object.keys(snapshot)) {
       if (key === '_version') continue; // wird bewusst auf STATE_VERSION angehoben
+      if (key === 'mp') delete snapshot.mp.pinHash; // Prüfwert der PIN, gehört nicht aufs Gerät (G-17)
       expect(result[key]).toEqual(snapshot[key]);
     }
   });
@@ -474,5 +475,24 @@ describe('Migration v18 → v19 (uebungSek)', () => {
     const d = defaultState();
     expect(d.uebungSek).toBe(0);
     expect('sternBasis' in d).toBe(false);
+  });
+});
+
+describe('ohnePruefwert (G-17: Der Prüfwert der PIN gehört nicht aufs Gerät)', () => {
+  const HASH = 'a1'.repeat(32);
+  test('leert den Prüfwert und lässt jedes andere Zeichen stehen', () => {
+    const text = JSON.stringify({ name: 'Mia', mp: { pinHash: HASH, token: 'tok.sig', nickname: 'pinHash' }, xp: 5 });
+    expect(ohnePruefwert(text)).toBe(text.replace(HASH, ''));
+  });
+  test('findet ihn auch in einem abgeschnittenen Spielstand', () => {
+    expect(ohnePruefwert(`{"xp":5,"mp":{"pinHash":"${HASH.slice(0, 20)}`)).toBe('{"xp":5,"mp":{"pinHash":"');
+    expect(ohnePruefwert(`Hash":"${HASH}","xp":5}`)).toBe('Hash":"","xp":5}');
+  });
+  test('findet ihn in einem Spielstand, der als Text im Text steht', () => {
+    const aussen = JSON.stringify({ stand: JSON.stringify({ mp: { pinHash: HASH }, xp: 5 }) });
+    expect(ohnePruefwert(aussen)).toBe(aussen.replace(HASH, ''));
+  });
+  test('ändert nichts, wo kein Prüfwert steht', () => {
+    for (const x of [null, undefined, '', '{"mp":{"pinHash":null,"token":"x"}}', 'kaputt']) expect(ohnePruefwert(x)).toBe(x);
   });
 });

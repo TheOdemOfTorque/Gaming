@@ -74,7 +74,7 @@ function defaultState() {
            questionStats: {},
            stars: 0, uebungSek: 0, gameSecondsLeft: 0, diamonds: 0,
            mp: { enabled: false, groupCode: null, nickname: null,
-                 pinHash: null, token: null, pendingUploads: [],
+                 token: null, pendingUploads: [],
                  lastSeedDate: null, lastSeed: null, lastChallengeId: null },
            changelogSeenVersion: null,
            // v12: knobel/jnr müssen hier mit rein — defaultState() setzt _version
@@ -300,10 +300,18 @@ function migrateState(s) {
   // achievements gab es schon vor STATE_MIGRATIONS[0] — ein kaputter/unvollständiger
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
+  // Bis 2.17 stand hier der Prüfwert der PIN (G-17).
+  if (s.mp && typeof s.mp === 'object') delete s.mp.pinHash;
   // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
   if (!s.pm || typeof s.pm !== 'object') s.pm = {};
   PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
   return s;
+}
+
+// Leert den Prüfwert der PIN im gespeicherten Text, auch in einem defekten: Jedes andere Zeichen bleibt.
+function ohnePruefwert(text) {
+  return typeof text !== 'string' ? text
+    : text.replace(/(\\*"pinHash\\*"\s*:\s*\\*")[^"\\]*/g, '$1').replace(/\b[0-9a-f]{64}\b/g, '');
 }
 
 // Ohne diese Teile bricht der Start oder eine Runde ab; Ersatz wäre verlorener Lernstand.
@@ -1427,7 +1435,7 @@ if (typeof module !== 'undefined') {
                      formatChallengeResultLabels,
                      STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
-                     STATE_MIGRATIONS, migrateState, getLevelInfo,
+                     STATE_MIGRATIONS, migrateState, ohnePruefwert, getLevelInfo,
                      computeAnswerXP, uebungZaehlen, sternVerdienen, sternFortschrittText, XP_MODE_MULTIPLIERS,
                      nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
                      computeStreakProtection,
