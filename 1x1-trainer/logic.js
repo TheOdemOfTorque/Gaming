@@ -92,7 +92,7 @@ function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 // Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
-var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'dezimalbrueche'];
+var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche'];
 function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
 function defaultPM() {
   const pm = {};
@@ -304,6 +304,30 @@ function migrateState(s) {
   if (!s.pm || typeof s.pm !== 'object') s.pm = {};
   PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
   return s;
+}
+
+// Ohne diese Teile bricht der Start oder eine Runde ab; Ersatz wäre verlorener Lernstand.
+var PFLICHT_TEILE = ['settings', 'highScores', 'reiheStats', 'questionStats', 'mp'];
+// Hier fehlt dem Kind nur eine gemerkte Auswahl: Die Vorgabe genügt.
+var AUSWAHL_TEILE = ['blitzConfig', 'trainingConfig', 'turnierConfig'];
+function istObjekt(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+
+// Gespeicherter Text → { defekt, state }. Nichts gespeichert (null, '') ist ein neues Gerät. Einen Text,
+// aus dem kein brauchbarer Spielstand wird, meldet die Funktion als defekt, damit die App ihn nicht überschreibt.
+function ladeSpielstand(text) {
+  if (!text) return { defekt: false, state: defaultState() };
+  try {
+    const roh = JSON.parse(text);
+    if (istObjekt(roh)) {
+      const s = migrateState(roh);
+      if (PFLICHT_TEILE.every(k => istObjekt(s[k]))) {
+        const vorgabe = defaultState();
+        AUSWAHL_TEILE.forEach(k => { if (!istObjekt(s[k])) s[k] = vorgabe[k]; });
+        return { defekt: false, state: s };
+      }
+    }
+  } catch (e) {}
+  return { defekt: true, state: null };
 }
 
 function getLevelInfo(xp) {
@@ -900,11 +924,12 @@ function buildBlitzRundePayload(game, datum, offline) {
 
 // Einmaleins-Blitz kommt nur mit dem ganzen 1×1 in die Rangliste (Marco, 15.12.2026):
 // 'klein' bei allen Reihen bis 10, 'gross' bei allen Reihen mit großem 1×1, sonst null.
-function blitzUmfang(cfg, settings) {
+// cfg ist der Umfang der gespielten Runde (blitzRundenCfg oder duellRundenCfg).
+function blitzUmfang(cfg) {
   if (!cfg) return null;
   const alle = cfg.alleReihen || !(cfg.reihen && cfg.reihen.length);
   if (!alle) return null;
-  return settings && settings.grosses1x1 ? 'gross' : 'klein';
+  return cfg.grosses1x1 ? 'gross' : 'klein';
 }
 
 // Namen anderer Kinder: höchstens 20 Zeichen (sonst gekürzt mit …) und als Text
@@ -936,23 +961,75 @@ function namensAnzeige(name) {
 // Eine Herausforderung gibt den Seed weiter, damit beide dieselben Aufgaben rechnen.
 function zufallsSeed(zufall = Math.random) { return Math.floor(zufall() * 2147483646) + 1; }
 
-// Baut das Direct-Challenge-Payload für POST /api/challenges. Friert die
-// aktuelle Blitz-Config (alleReihen, reihen, rechenart) ins Challenge-Record
-// ein — damit der Challengee mit identischer Konfiguration spielt.
-function buildChallengePayload(state, score, correctCount, targetNickname) {
+// Aufgabenumfang einer Einmaleins-Blitz-Runde: Reihen, Rechenart und großes 1×1, wie sie wirklich
+// gespielt werden, also nach Klasse und Einstellungen. einmaleins kommt aus ProfilLogic.inhalteFuer.
+// Das Ergebnis passt auch als settings für getMaxReihe, getMaxFactor und blitzUmfang.
+function blitzRundenCfg(blitzConfig, settings, einmaleins) {
+  const gross = !!settings.grosses1x1;
+  const fest = einmaleins.rechenart === 'mult' ? 'mult' : settings.rechenart;
+  let reihen = blitzConfig.alleReihen ? [] : blitzConfig.reihen.slice();
+  if (einmaleins.reihen.length < 10) { // Klasse 2 im 1. Halbjahr: nur die Kernreihen (#37)
+    const erlaubt = einmaleins.reihen.slice();
+    for (let r = 11; r <= getMaxReihe(settings); r++) erlaubt.push(r);
+    reihen = reihen.filter(r => erlaubt.includes(r));
+    if (!reihen.length) reihen = erlaubt;
+  }
+  const cfg = { alleReihen: !reihen.length, reihen,
+                rechenart: (fest && fest !== 'both' ? fest : blitzConfig.rechenart) || 'mult', grosses1x1: gross };
+  if (gross) cfg.reiheMax = reiheMaxGeprueft(settings.reiheMax);
+  return cfg;
+}
+
+// Größte Zahl je Reihe 1 bis 20; was fehlt oder keine ganze Zahl von 10 bis 20 ist, gilt als 20.
+function reiheMaxGeprueft(reiheMax) {
+  const out = {};
+  for (let r = 1; r <= 20; r++) {
+    const m = reiheMax && reiheMax[r];
+    out[r] = Number.isInteger(m) && m >= 10 && m <= 20 ? m : 20;
+  }
+  return out;
+}
+
+// Reihen eines empfangenen Duells: nur ganze Zahlen von 1 bis 20 zählen, ohne eine davon gelten alle Reihen.
+function duellReihen(reihenConfig) {
+  const alle = reihenConfig.alleReihen ?? true;
+  const reihen = alle || !Array.isArray(reihenConfig.reihen) ? []
+    : reihenConfig.reihen.filter(r => Number.isInteger(r) && r >= 1 && r <= 20);
+  return { alleReihen: !reihen.length, reihen };
+}
+
+// Umfang eines angenommenen Duells. Duelle aus Version 2.17 und älter kennen grosses1x1 nicht:
+// Dort gelten wie bisher die eigenen Einstellungen.
+function duellRundenCfg(reihenConfig, eigeneSettings) {
+  if (!reihenConfig) return null;
+  const quelle = typeof reihenConfig.grosses1x1 === 'boolean' ? reihenConfig : eigeneSettings;
+  const cfg = {
+    ...duellReihen(reihenConfig),
+    rechenart:  reihenConfig.rechenart ?? 'mult',
+    grosses1x1: !!quelle.grosses1x1,
+  };
+  if (cfg.grosses1x1) cfg.reiheMax = reiheMaxGeprueft(quelle.reiheMax);
+  return cfg;
+}
+
+// Umfang eines Duells in Worten, für die Seite „Offene Herausforderungen“.
+function duellUmfangText(cfg) {
+  const { alleReihen, reihen: liste } = duellReihen(cfg);
+  const reihen = alleReihen ? 'alle Reihen' : `Reihen: ${liste.join(', ')}`;
+  if (cfg.grosses1x1 === true) return `${reihen}, großes 1×1`;
+  return alleReihen && cfg.grosses1x1 === false ? `${reihen}, kleines 1×1` : reihen;
+}
+
+// Baut das Direct-Challenge-Payload für POST /api/challenges. rundenCfg ist der Umfang der
+// gespielten Runde (blitzRundenCfg), damit das herausgeforderte Kind dieselben Aufgaben bekommt.
+function buildChallengePayload(state, score, correctCount, targetNickname, rundenCfg) {
   return {
     challengedNickname: targetNickname,
     seed: state.mp.lastSeed,
     seedDate: state.mp.lastSeedDate,
     score,
     correctCount,
-    reihenConfig: {
-      alleReihen: state.blitzConfig.alleReihen,
-      reihen: state.blitzConfig.reihen,
-      // Tatsächlich gespielte Rechenart: eine feste Einstellung (nur × oder nur ÷) geht vor.
-      rechenart: (state.settings && state.settings.rechenart && state.settings.rechenart !== 'both')
-        ? state.settings.rechenart : state.blitzConfig.rechenart,
-    },
+    reihenConfig: rundenCfg,
   };
 }
 
@@ -1002,21 +1079,29 @@ function resetActiveChallengeState(state) {
 
 // #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
 // Ohne eigene Wahl (null) gilt der Standard: 1 s, in Klasse 1 2 s (Marco, 08.12.2026).
+// Im Bruchrechnen wird ohne eigene Wahl nicht verdeckt: vier Zahlen lassen sich nicht in 1 s merken.
 var VERDECK_STUFEN = [0, 500, 1000, 2000];
-function standardVerdeckZeit(klasse) { return klasse === 1 ? 2000 : 1000; }
-function verdeckZeit(cfg, klasse) {
+function standardVerdeckZeit(klasse, bereich) {
+  if (bereich === 'bruchrechnen') return 0;
+  return klasse === 1 ? 2000 : 1000;
+}
+function verdeckZeit(cfg, klasse, bereich) {
   const ms = cfg ? cfg.verdecken : null;
-  return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse);
+  return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse, bereich);
 }
 
 // Blitz: Aufgabe nach dieser Zeit ohne Antwort überspringen (Henry, Marco 14.12.2026); 0 = aus,
-// dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s.
+// dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s,
+// im Bruchrechnen 10 s.
 // Richtwerte: Schulmaterial nennt 4 bis 5 s als Ziel für Klasse 3, Einstiegsübungen bis 10 s.
 var UEBERSPRING_STUFEN = [0, 3000, 5000, 8000, 10000];
-function standardUeberspringZeit(klasse) { return klasse === 1 || klasse === 2 ? 8000 : 5000; }
-function ueberspringZeit(cfg, klasse) {
+function standardUeberspringZeit(klasse, bereich) {
+  if (bereich === 'bruchrechnen') return 10000;
+  return klasse === 1 || klasse === 2 ? 8000 : 5000;
+}
+function ueberspringZeit(cfg, klasse, bereich) {
   const ms = cfg ? cfg.ueberspringen : null;
-  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse);
+  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse, bereich);
 }
 
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
@@ -1071,6 +1156,9 @@ function formatOutgoingChallengeRow(challenge, nowSec) {
     subtitle: `${age} · ${score} Punkte, ${correct} richtig`,
   };
 }
+
+// Liste ohne genau diesen Eintrag (derselbe, kein gleicher). Steht er nicht darin, bleibt alles stehen.
+function ohneEintrag(liste, eintrag) { return liste.filter(x => x !== eintrag); }
 
 // Liefert neuen State mit zurückgesetztem mp-Feld — restlicher State (xp,
 // streak, stars, name etc.) bleibt unangetastet. Pure: gibt neues Objekt
@@ -1198,9 +1286,10 @@ function marathonSofortOeffnen(s) {
 
 // Wie lange die Rückmeldung nach einer Antwort stehen bleibt (ms). Falsch im Training 4 s, damit
 // das Kind die Lösung lesen kann (Marco, 10.12.2026); Blitz und Marathon bleiben flott.
-function rueckmeldeZeit(ok, mode) {
+// Im Bruchrechnen steht der Rechenweg dabei, darum 6 s.
+function rueckmeldeZeit(ok, mode, bereich) {
   if (ok) return 600;
-  if (mode === 'training') return 4000;
+  if (mode === 'training') return bereich === 'bruchrechnen' ? 6000 : 4000;
   return mode === 'blitz' ? 1500 : 2000;
 }
 
@@ -1292,7 +1381,7 @@ function gemeisterteReihen(questionStats, settings) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
+  module.exports = { MARATHON_BEREICHE, ohneEintrag, ladeSpielstand, blitzZahl, marathonZahl, baueEinmaleinsFrage, defaultProfil, defaultPM, PM_BEREICHE, verdeckZeit, standardVerdeckZeit, VERDECK_STUFEN, rundeHatAntworten, getMaxReihe, getMaxFactor, getQuestionWeight, pickWeightedFactor,
                      generateTrainingSequence,
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
@@ -1315,5 +1404,5 @@ if (typeof module !== 'undefined') {
                      applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };
 }
