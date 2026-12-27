@@ -183,26 +183,107 @@ test.describe('Pause', () => {
     await expect(eltern(page)).toBeVisible();
   });
 
-  test('ZB5: Nach der ersten Antwort geht nichts mehr raus', async ({ page }) => {
+  test('ZB5: In der Pause fragt die App nur nach dem Stand: beim Start einmal am Tag, auf der Gruppen-Seite immer', async ({ page }) => {
     await inPause(page, [runde(1)]);
-    const vorher = w.anfragen.length;
-    await page.reload();
-    await expect(page.locator('#screen-home')).toBeVisible();
+    const zeilen = () => JSON.stringify(['players', 'blitz_runden', 'direct_challenges', 'session_events', 'progress_snapshots']
+      .map(t => w.db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()));
+    const vorher = zeilen();
+    w.anfragen.length = 0;
+    const fragen = () => w.anfragen.length;
+    for (let i = 0; i < 3; i++) {
+      await page.reload();
+      await expect(page.locator('#screen-home')).toBeVisible();
+    }
+    await expect.poll(fragen).toBe(1);
     await zurueckInApp(page);
     await spieleRunde(page);
     await page.waitForTimeout(1700);
     await expect(page.locator('#screen-results')).toBeVisible(); // Die Seite war heute schon da.
-    await page.evaluate(() => { mpUploadProgress(); mpUploadSession('training', 5); mpShowLeaderboard(null, 'plus'); });
+    await page.evaluate(() => { mpUploadProgress(); mpUploadSession('training', 5); });
+    await page.clock.fastForward(3600000);
+    await page.waitForTimeout(300);
+    expect(fragen()).toBe(1);
+    // Jeder Weg in die Gruppe führt zur Seite „Für Eltern“.
+    let n = 1;
+    await page.evaluate(() => { mpShowLeaderboard(null, 'plus'); });
     await expect(eltern(page)).toBeVisible();
-    for (const s of ['mp-challenge-send', 'mp-challenge-inbox', 'mp-challenge-outgoing']) {
+    await expect.poll(fragen).toBe(++n);
+    for (const s of ['mp-challenge-send', 'mp-challenge-inbox', 'mp-challenge-outgoing', 'mp-join']) {
+      await page.waitForTimeout(200);
       await zeige(page, s);
       await expect(eltern(page)).toBeVisible();
+      await expect.poll(fragen).toBe(++n);
     }
-    await page.clock.fastForward(3600000);
-    expect(w.anfragen.length).toBe(vorher);
+    // Am nächsten Tag fragt der Start wieder, auch wenn sich die Seite dabei von selbst öffnet nur einmal.
+    await spaeter(page, 1);
+    await page.reload();
+    await expect(eltern(page)).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(fragen()).toBe(++n);
+    expect(w.anfragen.map(a => [a.methode, a.url.split('/api/')[1], a.body])).toEqual(Array(n).fill(['GET', 'challenges/stand', null]));
+    expect(zeilen()).toBe(vorher);
     expect(await wartet(page)).toEqual([1, 1]);
-    expect(w.runden('Mia')).toEqual([]);
   });
+
+  for (const weg of ['Start', 'Gruppen-Seite']) {
+    const frageNach = async page => {
+      if (weg === 'Start') await page.reload();
+      else await zeige(page, 'mp-join');
+    };
+    for (const [grund, tu] of [
+      ['Zustimmung auf einem zweiten Gerät', () => w.anfrage('POST', '/api/players/zustimmung', { fassung: 'eltern-1' }, { 'X-Player-Token': w.token.Mia })],
+      ['Server zurück in Phase A', () => { delete w.env.PHASE_B_AB; }],
+    ]) {
+      test(`ZB15: ${grund}, ${weg}: Die Pause endet, alles kommt genau einmal an`, async ({ page }) => {
+        await inPause(page, [runde(1), runde(2)]);
+        await zeige(page, 'home');
+        await tu();
+        await frageNach(page);
+        await expect.poll(() => w.runden('Mia')).toEqual([['2027-01-21', 1], ['2027-01-22', 2]]);
+        await expect.poll(() => wartet(page)).toEqual([]);
+        expect((await mp(page)).pause).toBeUndefined();
+        await zeige(page, 'mp-join');
+        await expect(eltern(page)).toBeHidden();
+        await expect(page.locator('#mp-group-actions')).toBeVisible();
+        expect(w.runden('Mia')).toHaveLength(2);
+      });
+    }
+    test(`ZB15: neuer Löschtag, ${weg}`, async ({ page }) => {
+      await inPause(page, [runde(1)]);
+      await zeige(page, 'home');
+      w.stoerung = p => (p.endsWith('/stand') ? [503, { code: 'zustimmung_fehlt', loeschtag: '2028-05-17' }] : undefined);
+      await frageNach(page);
+      await expect.poll(async () => (await mp(page)).pause.tag).toBe('2028-05-17');
+      await zeige(page, 'mp-join');
+      await expect(eltern(page)).toContainText('am 17.05.2028 gelöscht');
+      expect(await wartet(page)).toEqual([1]);
+    });
+    for (const [was, antwort] of [['kein Netz', 'netz'], ['Fehler 500', [500, {}]]]) {
+      test(`ZB15: ${was}, ${weg}: Alles bleibt, wie es war`, async ({ page }) => {
+        await inPause(page, [runde(1)]);
+        await zeige(page, 'home');
+        w.stoerung = () => antwort;
+        const n = w.anfragen.length, vorher = (await mp(page)).pause.tag;
+        await frageNach(page);
+        await expect.poll(() => w.anfragen.length).toBe(n + 1);
+        await page.waitForTimeout(300);
+        const stand = await mp(page);
+        expect([stand.pause.tag, stand.token]).toEqual([vorher, w.token.Mia]);
+        expect(await wartet(page)).toEqual([1]);
+      });
+    }
+    test(`ZB10: Der Admin löscht Mia in der Pause, ${weg}`, async ({ page }) => {
+      await inPause(page, [runde(1)]);
+      await zeige(page, 'home');
+      expect((await w.anfrage('DELETE', `/api/admin/players/${w.id.Mia}?group=EINS-0001`, undefined, { 'X-Admin-Pin': h('9001') })).status).toBe(200);
+      await frageNach(page);
+      await expect.poll(async () => (await mp(page)).token).toBe(null);
+      await zeige(page, 'mp-join');
+      await expect(page.getByText(GELOESCHT, { exact: true })).toBeVisible();
+      expect(await wartet(page)).toEqual([]);
+      expect(w.anfragen.filter(a => a.methode === 'POST' && a.url.endsWith('/blitz-runden'))).toEqual([]);
+    });
+  }
 
   test('Entdeckt die App die Pause nach einer Runde, kommt die Seite nach dem Ergebnis', async ({ page }) => {
     await oeffne(page);

@@ -130,7 +130,8 @@ for (const [status, bleibt] of [[200, false], [400, false], [404, false], [409, 
     await start(page, r);
     regel = (n) => (n === 1 ? status : undefined);
     await sichtbar(page); await ruhe(page);
-    expect(gesendet.map((g) => g.body)).toEqual(r.map((x) => x.payload));
+    // Dazu kommt nur die Kennung, an der der Server eine zweimal geschickte Runde erkennt (G-23)
+    expect(gesendet.map((g) => g.body)).toEqual(r.map((x) => ({ ...x.payload, kennung: expect.any(String) })));
     expect(await liste(page)).toEqual(bleibt ? [1] : []);
   });
 }
@@ -143,7 +144,7 @@ test('NB9 (N7, G-16) Antwort 401: Die Anmeldung gilt nicht mehr, alle Einträge 
   expect(await liste(page)).toEqual([1, 2, 3]);
 });
 test('NB10 (N1, N3) zwei Runden mit gleichem Inhalt zählen einzeln', async ({ page }) => {
-  await start(page, [runde(1), { ...runde(1) }, runde(2)]);
+  await start(page, [runde(1), { ...runde(1), createdAt: 11 }, runde(2)]);
   regel = (n, i) => (i >= 2 ? 'abbruch' : undefined);
   await sichtbar(page); await ruhe(page);
   expect(await liste(page)).toEqual([1, 2]);

@@ -2061,7 +2061,7 @@ function anmeldungAbgelaufen(token) {
 function zustimmungFehlt(token, tag) {
   if (state.mp.token !== token) return;
   const bekannt = !!state.mp.pause;
-  state.mp.pause = { tag };
+  state.mp.pause = { ...state.mp.pause, tag };
   if (!bekannt) return zeigeSperre();
   saveState();
   zeigeEltern();
@@ -2088,11 +2088,27 @@ function oeffneSperreNachRunde() {
 function zeigePauseVonSelbst() {
   if (state.mp.pause && !sperreHeuteGezeigt() && seiteAktiv('screen-home') && !currentGame && !dialogOffen()) showScreen('mp-join');
 }
-// In der Pause fragt die App nichts ab. Erst wenn der Löschtag da ist, sieht sie nach, ob es das Kind noch gibt.
-function pruefeLoeschtag() {
-  if (state.mp.pause && state.mp.pause.tag <= lokalesDatum() && navigator.onLine) {
-    mpRuf('challenges/stand', {}, state.mp.token).catch(() => {});
-  }
+// In der Pause fragt die App nur nach, ob sie noch gilt: auf der Gruppen-Seite immer, beim Start einmal am Tag.
+// Neuer Löschtag, gelöscht oder abgelaufen: Das behandelt pruefeAnmeldung.
+let _fragtPause = false;
+async function pruefePause(beimStart) {
+  const { pause, token } = state.mp, heute = lokalesDatum();
+  if (!pause || _fragtPause || !navigator.onLine || (beimStart && pause.gefragt === heute)) return;
+  if (beimStart) { pause.gefragt = heute; saveState(); }
+  _fragtPause = true;
+  try {
+    const res = await mpRuf('challenges/stand', {}, token);
+    if (res.ok && nochAngemeldet(token)) beendePause();
+  } catch (e) { /* kein Netz: Es bleibt, wie es ist. */ }
+  finally { _fragtPause = false; }
+}
+function beendePause() {
+  if (!state.mp.pause) return;
+  delete state.mp.pause;
+  delete state.mp.anmeldenGezeigt;
+  saveState();
+  if (seiteAktiv('screen-mp-join')) showScreen('mp-join');
+  mpSyncPending();
 }
 
 function stelleAn(type, payload) {
@@ -2271,11 +2287,7 @@ async function stimmeZu() {
   // Abgemeldet, gelöscht oder Anmeldung abgelaufen: Das hat pruefeAnmeldung schon gezeigt.
   if (!nochAngemeldet(token) || !state.mp.pause) return;
   if (fehler) return melde(fehler);
-  delete state.mp.pause;
-  delete state.mp.anmeldenGezeigt;
-  saveState();
-  if (seiteAktiv('screen-mp-join')) showScreen('mp-join');
-  mpSyncPending();
+  beendePause();
 }
 
 function mpShowTab(tab) {
@@ -3624,7 +3636,7 @@ function showScreen(name) {
   if (name === 'mp-join') {
     mpFormularVorbereiten();
     mpUpdateStatusPanel();
-    if (state.mp.pause) { merkeSperreGezeigt(); pruefeLoeschtag(); }
+    if (state.mp.pause) { merkeSperreGezeigt(); pruefePause(); }
   }
   if (name === 'mp-challenge-send')   mpShowChallengeSend();
   if (name === 'mp-challenge-inbox')  mpShowChallengeInbox();
@@ -7268,7 +7280,7 @@ window.addEventListener('load', () => {
   // Multiplayer startup
   if (state.mp && state.mp.enabled) {
     mpSyncPending();
-    pruefeLoeschtag();
+    pruefePause(true);
     zeigePauseVonSelbst();
   }
 
