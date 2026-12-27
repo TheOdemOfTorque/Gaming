@@ -690,11 +690,18 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await frame.locator('#rw-los').click();
     await expect(frame.locator('#hud')).toBeVisible();
     await expect.poll(() => page.evaluate(() => lumoAktiv.aktiv)).toBe(true);
-    await inDerLetztenSekunde(page, 990, () => document.getElementById('game-frame').contentDocument.getElementById('btn-pause').click());
+    // Lumo meldet die Pause per Nachricht. Bei laufender Uhr kann auf einem langsamen Rechner vorher noch ein
+    // Takt kommen, dann läuft die Zeit zu Recht vor der Pause ab. Darum steht die Uhr.
+    await uhrAnhalten(page);
+    await page.evaluate(() => {
+      state.gameSecondsLeft = 1; starTimerSammelMs = 990; starTimerLetzterMs = performance.now() - 100;
+      document.getElementById('game-frame').contentDocument.getElementById('btn-pause').click();
+    });
     await expect(frame.locator('#msg-title')).toHaveText('Pause');
     await nachrichtenRuhe(page); // Lumos jnr:aktiv (Pause) ist beim Trainer angekommen
     await page.clock.runFor(2000); // auch ein verspäteter Ablauf käme nicht
     expect(await tr(page)).toMatchObject({ sek: 0, stars: 1, dialog: null, timer: false, modal: false });
+    await page.clock.resume();
     await frame.getByRole('button', { name: 'Weiter' }).click();
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 2000 });
     await expect(frame.locator('#msg-title')).toHaveText('Pause'); // Lumo hält wieder an
