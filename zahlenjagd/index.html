@@ -211,7 +211,8 @@ function oeffne(id) {
   document.querySelectorAll('.bild').forEach(b => { b.inert = !!id; });
   letztesBild = null; // die Zeit im Dialog wird nicht nachgeholt
   gewechselt = performance.now();
-  if (id) [...$(id).querySelectorAll('button')].find(b => b.offsetWidth).focus({ preventScroll: true });
+  // Schließt der Trainer das Spiel, ist beim Pausieren schon kein Knopf mehr zu sehen.
+  if (id) [...$(id).querySelectorAll('button')].find(b => b.offsetWidth)?.focus({ preventScroll: true });
 }
 
 const medaille = da => da

@@ -57,6 +57,29 @@ test.describe('Kachel „Spiele“ auf der Startseite', () => {
   });
 });
 
+for (const lage of ['in der laufenden Welle', 'bei offener Erklärung']) test(`T17: Schließen ${lage} meldet keinen Fehler`, async ({ page }) => {
+  const fehler = []; page.on('pageerror', e => fehler.push(e.message));
+  await frischerStart(page, { klasse: 3 });
+  await zuSpiel(page, 'jagd');
+  if (lage === 'in der laufenden Welle') await starteWelle(page);
+  else {
+    await spiel(page).getByRole('button', { name: /^Stufe 1/ }).click();
+    await expect(knopf(page, 'Überspringen')).toBeVisible();
+  }
+  // Beim Schließen meldet der Browser dem Spiel visibilitychange, wenn der Rahmen schon unsichtbar ist.
+  await page.evaluate(() => {
+    const w = document.getElementById('game-frame').contentWindow;
+    document.getElementById('game-overlay').style.display = 'none';
+    Object.defineProperty(w.document, 'hidden', { configurable: true, get: () => true });
+    w.document.dispatchEvent(new w.Event('visibilitychange'));
+    document.getElementById('game-overlay').style.display = '';
+  });
+  await page.locator('#game-overlay-close').click();
+  await expect(page.locator('#game-overlay')).toBeHidden();
+  await page.waitForTimeout(200);
+  expect(fehler).toEqual([]);
+});
+
 test.describe('T16: Thema', () => {
   for (const thema of ['tag', 'nacht', 'sterne', 'dino']) test(`${thema} wie in der App`, async ({ page }) => {
     await frischerStart(page);
