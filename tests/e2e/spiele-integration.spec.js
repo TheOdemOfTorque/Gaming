@@ -39,6 +39,10 @@ async function seedState(page, over) {
   await page.waitForLoadState('networkidle');
 }
 
+// Die Spielzeit läuft schon in Lumos Menü. Wer vor dem Ablauf noch etwas anklicken muss, stellt sie erst danach
+// knapp, sonst liegt der Dialog auf einem langsamen Rechner schon über dem Knopf.
+const zeitFastUm = page => page.evaluate(() => { state.gameSecondsLeft = 2; });
+
 test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   test('Knobelwerkstatt ist ohne Runde am selben Tag gesperrt, auch per openGame', async ({ page }) => {
     await seedState(page, (heute) => ({ lastRoundDate: 'Sat Oct 24 2026', lastPlayDate: heute }));
@@ -303,13 +307,14 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   // weiterspielen“. Lumo pausiert, der Trainer zieht den Stern ab, danach läuft das Spiel weiter.
   test('Timer-Ablauf mit Stern im Level: Stern-Dialog, Lumo pausiert, nach dem Einsetzen geht das Level weiter', async ({ page }) => {
     const base = migrateState(defaultState());
-    await seedState(page, { gameSecondsLeft: 3, stars: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
+    await seedState(page, { gameSecondsLeft: 600, stars: 2, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
     await frame.locator('#rw-los').click();
     await expect(frame.locator('#hud')).toBeVisible();
+    await zeitFastUm(page);
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 6000 });
     await expect(page.locator('#star-expired-modal')).toBeVisible(); // liegt über dem Lumo-Overlay
     await expect(page.locator('#star-count-in-modal')).toHaveText('2 Sterne');
@@ -346,12 +351,13 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   // dann nicht mit 0 Sekunden spielen, es landet in der Pause und hängt nicht.
   test('Timer-Ablauf im Lumo-Menü: ein unter dem Dialog gestartetes Level wird sofort pausiert', async ({ page }) => {
     const base = migrateState(defaultState());
-    await seedState(page, { gameSecondsLeft: 2, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
+    await seedState(page, { gameSecondsLeft: 600, stars: 1, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     await page.setViewportSize({ width: 844, height: 390 });
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
     await expect(frame.locator('#menu')).toBeVisible();
     await frame.locator('#menu').click({ position: { x: 5, y: 5 } }); // Fokus ins iframe
+    await zeitFastUm(page);
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 6000 });
     expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).not.toBe('game-frame');
     await page.keyboard.press('Enter');
