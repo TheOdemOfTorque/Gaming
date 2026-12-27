@@ -97,6 +97,16 @@ test('JDB4: das Tagesmaß beginnt um Mitternacht Ortszeit neu', async ({ page })
   expect((await lies(page)).album.faecher['plus:P8']).toMatchObject({ tag: '2027-01-11', heute: 1 });
 });
 
+test.describe('in deutscher Zeit', () => {
+  test.use({ timezoneId: 'Europe/Berlin' });
+  test('JDB4: um 00:30 Uhr zählt schon der neue Tag, obwohl die Weltzeit noch den alten hat', async ({ page }) => {
+    await start(page, { uhr: '2027-01-10T23:30:00Z' });
+    await runde(page, 'training', 'plus', 'P8');
+    await antworte(page);
+    expect((await lies(page)).album.faecher['plus:P8']).toMatchObject({ tag: '2027-01-11', heute: 1 });
+  });
+});
+
 test('JDB5: Punkte bleiben nach „Runde beenden“', async ({ page }) => {
   await start(page);
   await runde(page, 'training', 'einmaleins', 7);
