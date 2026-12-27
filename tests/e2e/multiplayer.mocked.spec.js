@@ -253,6 +253,7 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
         _version: 7, name: 'Henry-Test',
         profil: (() => { const d = new Date(); const sj = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return { klasse: 5, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] }; })(),
         settings: { grosses1x1: false, reiheMax: {}, inputMode: 'both', rechenart: 'both' },
+        highScores: {}, reiheStats: {}, questionStats: {}, // Pflichtteile, sonst gilt der Stand als defekt
         mp: { enabled: false, groupCode: null, nickname: null,
               pinHash: null, token: null, pendingUploads: [],
               lastSeedDate: null, lastSeed: null, lastChallengeId: null }
@@ -278,6 +279,7 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
         _version: 7, name: 'Henry-Test',
         profil: (() => { const d = new Date(); const sj = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return { klasse: 5, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] }; })(),
         settings: { grosses1x1: false, reiheMax: {}, inputMode: 'both', rechenart: 'both' },
+        highScores: {}, reiheStats: {}, questionStats: {}, // Pflichtteile, sonst gilt der Stand als defekt
         mp: { enabled: false, groupCode: null, nickname: null,
               pinHash: null, token: null, pendingUploads: [],
               lastSeedDate: null, lastSeed: null, lastChallengeId: null }
@@ -306,6 +308,7 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
         _version: 7, name: '',
         profil: (() => { const d = new Date(); const sj = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return { klasse: 5, schuljahr: sj, gefragtSchuljahr: sj, abgelehnt: 0, abgelehntAm: null, zusatz: [] }; })(),
         settings: { grosses1x1: false, reiheMax: {}, inputMode: 'both', rechenart: 'both' },
+        highScores: {}, reiheStats: {}, questionStats: {}, // Pflichtteile, sonst gilt der Stand als defekt
         mp: { enabled: false, groupCode: null, nickname: null,
               pinHash: null, token: null, pendingUploads: [],
               lastSeedDate: null, lastSeed: null, lastChallengeId: null }

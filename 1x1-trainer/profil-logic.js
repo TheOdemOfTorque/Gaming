@@ -158,6 +158,8 @@
       plus: pm,
       minus: { voreingestellt: pm.voreingestellt.slice(), sichtbar: pm.sichtbar.slice() },
       knobel: knobel,
+      // Zahlenjagd: nur in Klasse 3 und 4
+      jagd: { stufen: k === 3 || k === 4 ? [1, 2, 3] : [] },
     };
     Object.keys(UNTERSTUFE).forEach(function (b) { ergebnis[b] = unterstufeFuer(b, k, zusatz); });
     return ergebnis;
