@@ -332,6 +332,7 @@ test.describe('Wiederherstellen', () => {
 
   test('W9: laufende Anfragen des vorigen Kindes wirken nicht mehr auf den geholten Stand', async ({ page }) => {
     await oeffne(page, { stand: STAND({ name: 'Ben', mp: { ...MP } }) });
+    await page.waitForLoadState('networkidle'); // die Abfragen vom Start der App zählen nicht mit
     const wartend = [];
     await page.unroute('**/api/**');
     await page.route('**/api/**', r => { wartend.push(r); });

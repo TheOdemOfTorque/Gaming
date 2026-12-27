@@ -424,8 +424,15 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     const timer = page.locator('#game-overlay-timer');
     await expect(timer).toHaveText(/⏱ 2:0[12]/);
     await expect(timer).not.toHaveClass(/warning/);
-    await expect(timer).toHaveText('⏱ 2:00', { timeout: 5000 });
+    // „2:00“ steht nur eine Sekunde da, ein langsamer Rechner sieht vielleicht erst 1:58
+    await expect(timer).toHaveText(/⏱ (2:00|1:5\d)/, { timeout: 10000 });
     await expect(timer).toHaveClass(/warning/);
+    // Die Grenze selbst, ohne Uhr: 2:01 noch nicht, 2:00 schon
+    expect(await page.evaluate(() => [121, 120].map(s => {
+      state.gameSecondsLeft = s; updateLumoTimerDisplay();
+      const t = document.getElementById('game-overlay-timer');
+      return [t.textContent, t.classList.contains('warning')];
+    }))).toEqual([['⏱ 2:01', false], ['⏱ 2:00', true]]);
     const farbe = await timer.evaluate(el => getComputedStyle(el).color);
     expect(farbe).toBe('rgb(239, 68, 68)');
   });
