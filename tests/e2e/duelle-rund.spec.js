@@ -57,7 +57,7 @@ async function verbinde(page, w) {
     const s = w.stoerung && await w.stoerung(pfad, r.method());
     if (s === 'netz') return route.abort().catch(() => {});
     if (s) return route.fulfill(s).catch(() => {});
-    const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: await r.allHeaders(), body: r.postData() ?? undefined }), w.env);
+    const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);
     await route.fulfill({ status: res.status, headers: { ...Object.fromEntries(res.headers), ...KOPF }, body: await res.text() }).catch(() => {});
   });
 }
@@ -577,7 +577,7 @@ test('HB11: nach Fehlern wird der Abstand größer, nach 401 ist Ruhe bis zur An
   const anfang = w.zahl(STAND);
   await zeige(page, 'home');
   await expect.poll(() => w.zahl(STAND)).toBe(anfang + 1);
-  await laufe(page, 500);
+  await standDa(page);
   w.stoerung = pfad => (pfad === STAND ? antwort(500, { error: 'x' }) : undefined);
   const naechste = async minuten => {
     const n = w.zahl(STAND);
@@ -600,7 +600,7 @@ test('HB11: nach Fehlern wird der Abstand größer, nach 401 ist Ruhe bis zur An
   w.stoerung = null;
   await page.evaluate(m => { mpLogout(); Object.assign(state.mp, m); showScreen('home'); }, mp(w, 'Tom'));
   await expect.poll(() => w.zahl(STAND)).toBe(n + 1);
-  await fehler(0);
+  await standDa(page);
   await naechste(1);
 });
 

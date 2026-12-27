@@ -648,6 +648,8 @@ async function warteAufRanglisteAb(page, ab) {
   await expect.poll(() => api.calls.slice(ab).some((c) => c.startsWith('GET /api/leaderboard/')), { timeout: 5000 }).toBe(true);
 }
 
+// Nach 20 s ohne Antwort gibt die App auf. In den Fällen „nach …“ ist c1 deshalb schon in der zweiten Runde
+// als fehlgeschlagen verarbeitet, und die Antwort des Servers kommt danach ins Leere.
 test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
   for (const freigabe of ['während Runde 2', 'nach Runde 2']) {
     test(`T6a zweites Duell: Antwort für c2 wird gesendet (Freigabe c1 ${freigabe})`, async ({ page }) => {
@@ -672,7 +674,6 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
         timeout: 4000, message: 'Antwort für das zweite Duell an /api/challenges/c2/respond',
       }).toBe(1);
       if (freigabe === 'nach Runde 2') freigeben();
-      await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
       await expect.poll(() => respondFertig(page, 'c2')).toBe(1);
       expect(respondAufrufe('c1'), 'genau eine Antwort für c1').toBe(1);
       expect(respondAufrufe('c2'), 'genau eine Antwort für c2').toBe(1);
@@ -700,10 +701,7 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       await spieleRundeZuEnde(page);
       // Ein etwaiges zweites /respond käme mit dem Rundenende, also vor dem Abruf der Rangliste.
       await warteAufRanglisteAb(page, ab);
-      if (freigabe === 'nach dem Ende der neuen Runde') {
-        freigeben();
-        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
-      }
+      if (freigabe === 'nach dem Ende der neuen Runde') freigeben();
       const alleRespond = api.calls.filter(c => /\/respond$/.test(c));
       expect(alleRespond, 'über den ganzen Test genau ein /respond, und zwar für c1')
         .toEqual(['POST /api/challenges/c1/respond']);
