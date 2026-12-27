@@ -155,7 +155,8 @@ test('D7: Klasse 2 am 01.02.2027 verschickt alle Reihen', async ({ browser }) =>
 });
 
 test('D8: gemischt: gleiche Aufgaben, auch der Wechsel von Mal und Geteilt', async ({ browser }) => {
-  const { folge } = await duell(browser, { klasse: 4, blitz: { rechenart: 'gemischt' } }, { klasse: 4 });
+  const { folge } = await duell(browser, { klasse: 4, blitz: { rechenart: 'gemischt' } },
+    { klasse: 4, settings: { rechenart: 'mult' } }); // eigene feste Rechenart zählt im Duell nicht
   expect(folge.some(z => z.includes('÷'))).toBe(true);
   expect(folge.some(z => z.includes('×'))).toBe(true);
 });

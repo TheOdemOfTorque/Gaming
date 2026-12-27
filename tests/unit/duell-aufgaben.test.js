@@ -64,6 +64,10 @@ describe('blitzRundenCfg: was im Blitz wirklich gespielt wird', () => {
 });
 
 describe('duellRundenCfg: angenommenes Duell', () => {
+  test('D8: die Rechenart kommt aus dem Duell, auch wenn das Kind selbst eine feste eingestellt hat', () => {
+    expect(duellRundenCfg({ ...ALLE, rechenart: 'gemischt' }, { ...settings(), rechenart: 'mult' }).rechenart).toBe('gemischt');
+  });
+
   const gross = () => { const s = settings({ grosses1x1: true }); s.reiheMax[3] = 15; return s; };
   test('D4: kleines 1×1 des Duells gilt auch bei eigenem großen 1×1', () => {
     const cfg = duellRundenCfg({ ...ALLE, grosses1x1: false }, gross());
