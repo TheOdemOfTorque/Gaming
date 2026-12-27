@@ -457,14 +457,34 @@ test.describe('Wiederherstellen', () => {
     await expect(page.locator('#hsTbody .hs-name')).toHaveText(x);
   });
 
-  test('W13: sichern und holen ohne Netz, keine Anfrage', async ({ page, context }) => {
+  test('W13: sichern und holen ohne Netz, keine Anfrage', async ({ page, context, browserName }) => {
     await oeffne(page);
     await einstellungen(page);
     const anfragen = [];
     page.on('request', r => { if (!/^(blob|data):/.test(r.url())) anfragen.push(r.url()); });
-    await context.setOffline(true);
+    // Playwrights Offline-Schalter sperrt in WebKit auch das Lesen gewählter Dateien (NotReadableError bei text() und
+    // FileReader). Dort sperrt der Test deshalb jede Anfrage und meldet „offline“. Das echte iPhone im Flugmodus
+    // steht in der Geräteprüfung.
+    if (browserName === 'webkit') {
+      await page.route('**', r => r.abort());
+      await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
+    } else await context.setOffline(true);
     const { text } = await mitDownload(page, () => knopf(page, 'Spielstand sichern').click());
+    // Hält fest, wie der Browser die gewählte Datei ohne Netz liest: Die App meldet jeden Lesefehler gleich.
+    await page.evaluate(() => {
+      const echt = Blob.prototype.text;
+      window.__lesen = {};
+      const merke = (weg, p) => p.then(t => { window.__lesen[weg] = 'ok ' + t.length; }, e => { window.__lesen[weg] = String(e); });
+      Blob.prototype.text = function () {
+        const p = echt.call(this);
+        merke('text', p);
+        merke('reader', new Promise((ja, nein) => { const r = new FileReader(); r.onload = () => ja(r.result); r.onerror = () => nein(r.error); r.readAsText(this); }));
+        return p;
+      };
+    });
     await waehle(page, text);
+    const ok = 'ok ' + text.length;
+    await expect.poll(async () => [await page.evaluate(() => window.__lesen), await meldung(page).textContent()]).toEqual([{ text: ok, reader: ok }, '']);
     await knopf(page, 'Ersetzen').click();
     await expect(page.locator('#screen-home')).toBeVisible();
     expect(anfragen).toEqual([]);
