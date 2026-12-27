@@ -603,6 +603,21 @@
     #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
     #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 4px; padding: 6px; }
 
+    /* ── Runde steht fest (Marco 27.12.2026): Kein Verrutschen bei einem Wisch aus Versehen. passeRundeEin setzt
+       „fest“ nur, wenn alles ins Bild passt. Das Banner „Neue Version“ wartet, bis die Runde vorbei ist. ── */
+    html.runde-fest { overflow: hidden; overscroll-behavior: none; }
+    html.runde-fest, html.runde-fest body { touch-action: none; }
+    html.in-runde #update-banner { display: none !important; }
+    /* Kleine Handys (iPhone SE in Safari: 375 × 553): enger, damit auch dort alles ins Bild passt. */
+    @media (orientation: portrait) and (max-height: 640px) {
+      #screen-game.active { padding-top: 8px; }
+      #screen-game .game-topbar { margin: 0; }
+      #screen-game .combo-badge { min-height: 20px; margin-bottom: 0; }
+      #screen-game .question-card { padding-top: 14px; padding-bottom: 12px; margin: 4px 0; }
+      #screen-game .feedback-text { min-height: 24px; margin-top: 4px; }
+      #screen-game #runde-beenden-btn { margin-top: 4px; padding: 8px; }
+    }
+
     /* ── Querformat (Handy quer): Aufgabe links, Antworten rechts ── */
     @media (orientation: landscape) and (max-height: 500px) {
       #screen-game.active {
@@ -2951,6 +2966,7 @@ function showScreen(name) {
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
   passeAnTastaturAn();
+  passeRundeEin();
   if (name === 'home' || name === 'einmaleins') updateHomeUI();
   if (name === 'spiele')           renderSpieleSeite();
   if (name === 'trophies')         renderTrophies();
@@ -4345,6 +4361,23 @@ function passeAnTastaturAn() {
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
   }
 }
+// Passt die laufende Runde ganz ins Bild, steht die Seite fest. Sonst (sehr kleines Fenster) bleibt sie scrollbar,
+// damit alle Knöpfe erreichbar sind.
+function passeRundeEin() {
+  const sg = document.getElementById('screen-game'), seite = document.documentElement;
+  const aktiv = sg.classList.contains('active');
+  seite.classList.toggle('in-runde', aktiv);
+  const oben = sg.getBoundingClientRect().top;
+  const unten = Math.max(...[...sg.children].map(el => el.getBoundingClientRect().bottom)) - oben;
+  // Über der Tastatur liegt der Spielbildschirm schon fest (passeAnTastaturAn).
+  const fest = aktiv && (sg.classList.contains('tastatur-offen') || unten + 8 <= window.innerHeight);
+  if (fest && !seite.classList.contains('runde-fest')) window.scrollTo(0, 0);
+  seite.classList.toggle('runde-fest', fest);
+}
+// Aufgabe, Rückmeldung und Zwanzigerfeld ändern die Höhe während der Runde.
+const rundeBeobachter = new ResizeObserver(passeRundeEin);
+[...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
+window.addEventListener('resize', passeRundeEin);
 // Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
 window.addEventListener('resize', () => {
   if (document.getElementById('screen-game').classList.contains('active')) passeAufgabeEin(document.getElementById('question-text'));
@@ -6347,7 +6380,11 @@ window.addEventListener('load', () => {
     ['../knobel/sw.js', '../jumpnrun/sw.js'].forEach(src => {
       navigator.serviceWorker.register(src).catch(() => {});
     });
+    // Beim allerersten Laden übernimmt der Service Worker die Seite auch. Das ist keine neue Version.
+    let installiert = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!installiert) { installiert = true; return; }
+      if (document.getElementById('update-banner')) return;
       const banner = document.createElement('div');
       banner.id = 'update-banner';
       banner.innerHTML = '🆕 Neue Version verfügbar! &nbsp;<button onclick="location.reload()" style="background:#fff;color:#1a1a2e;border:none;border-radius:12px;padding:6px 14px;font-weight:800;font-size:0.85rem;cursor:pointer">Jetzt laden</button>';
