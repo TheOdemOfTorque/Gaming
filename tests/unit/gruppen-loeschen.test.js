@@ -359,6 +359,23 @@ describe('Fristen, zeitgesteuert', () => {
     expect((await ruf('POST', '/api/challenges/gesehen', { wer: 'Mia', body: { ids: ['weg'] } })).status).toBe(200);
   });
 
+  test('loesch-vorschau.sql nennt vorab, wie viele Zeilen der Lauf löscht', async () => {
+    // Die Abfrage läuft bei Marco und rechnet mit der echten Uhr der Datenbank, hier steht sie auf der Uhr des Tests.
+    const sql = require('fs').readFileSync(require('path').join(__dirname, '../../cloudflare/loesch-vorschau.sql'), 'utf8')
+      .replaceAll("'now'", `'${new Date(jetzt).toISOString().slice(0, 19)}'`);
+    expect(sql).toMatch(/^SELECT/); // ein Kommentar am Anfang („--“) sähe für wrangler wie eine Option aus
+    const t = Math.floor(jetzt / 1000);
+    for (const tage of [1, 80, 100, 200]) zeit('Mia', t - tage * 86400);
+    for (const nr of [1, 2, 3]) lern('Mia', 'k' + nr, t - nr);
+    duellZeile('alt', 'pending', '2025-01-01T12:00:00Z', null); duellZeile('neu', 'pending', '2026-12-01T12:00:00Z', null);
+    const v = db.prepare(sql).get();
+    const tabelle = { spielzeiten: 'session_events', lernstaende: 'progress_snapshots', blitzrunden: 'blitz_runden', duelle: 'direct_challenges', tagesergebnisse: 'scores' };
+    const vorher = Object.fromEntries(Object.entries(tabelle).map(([k, tab]) => [k, n(tab)]));
+    await lauf();
+    for (const [k, tab] of Object.entries(tabelle)) expect([k, v[k], v[k + '_alt']]).toEqual([k, vorher[k], vorher[k] - n(tab)]);
+    expect([v.spielzeiten_alt, v.lernstaende_alt, v.duelle_alt].every(x => x > 0)).toBe(true);
+  });
+
   test('Der Zeitplan steht in wrangler.toml', () => {
     const toml = require('fs').readFileSync(require('path').join(__dirname, '../../cloudflare/wrangler.toml'), 'utf8');
     expect(toml).toMatch(/^\[triggers\]\ncrons = \["17 \* \* \* \*", "43 2 \* \* \*"\]$/m);
