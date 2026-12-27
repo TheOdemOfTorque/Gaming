@@ -91,6 +91,7 @@ async function neuAnmeldenStehtDa(page, name = 'Mia') {
   await expect(feld(page, 'login-code')).toHaveValue('EINS-0001');
   await expect(feld(page, 'login-nick')).toHaveValue(name);
   await expect(feld(page, 'login-pin')).toHaveValue('');
+  await expect(feld(page, 'code-hinweis')).toBeHidden();
 }
 async function meldeAn(page, { code, nick, pin }) {
   await knopf(page, 'Anmelden').click();
@@ -351,6 +352,34 @@ test.describe('Anmeldung', () => {
     w.stoerung = p => (p.endsWith('/stand') ? [500, {}] : undefined);
     await zeige(page, 'home');
     await expect(page.locator('#mp-outgoing-badge')).toBeHidden();
+  });
+
+  test('„Ablehnen“ wirkt auch, wenn sich die Anmeldung dabei verlängert', async ({ page }) => {
+    await w.anfrage('POST', '/api/challenges', { challengedNickname: 'Mia', seed: 1, seedDate: '2027-02-01', score: 90, correctCount: 9 }, { 'X-Player-Token': w.token.Tom });
+    await oeffne(page);
+    await zeige(page, 'mp-challenge-inbox');
+    await expect(page.locator('#challenge-inbox-list')).toContainText('Tom fordert dich heraus!');
+    w.stoerung = p => {
+      if (p.endsWith('/ablehnen')) w.stelle(START + 2 * TAG);
+      if (p.endsWith('/stand')) return [500, {}]; // die Karte verschwindet durch die Antwort, nicht durch neues Laden
+    };
+    await knopf(page, 'Ablehnen').click();
+    await dialog(page).getByRole('button', { name: 'Ablehnen', exact: true }).click();
+    await expect(page.locator('#challenge-inbox-list')).toContainText('Keine offenen Herausforderungen');
+    expect((await mp(page)).token).not.toBe(w.token.Mia);
+  });
+
+  test('abgelaufen: Die App fragt nicht mehr nach dem Stand der Duelle', async ({ page }) => {
+    await oeffne(page);
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).abgelaufen).toBe(true);
+    const vorher = w.anfragen.length;
+    expect(await page.evaluate(() => mpCheckPendingChallenges())).toBe(false);
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    for (let i = 0; i < 5; i++) await page.clock.fastForward(2 * 60000);
+    expect(w.anfragen.length).toBe(vorher);
   });
 });
 
