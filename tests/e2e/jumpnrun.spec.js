@@ -178,7 +178,7 @@ test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   const hint = page.locator('#portrait-hint');
   await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Dreh dein Handy quer');
+  await expect(hint).toContainText('Dreh dein Gerät quer');
   await expect(hint).toContainText('Querformat');
   await expect(hint.locator('button')).toHaveCount(0);
   await expect(page.locator('#portrait-ok')).toHaveCount(0);
@@ -922,6 +922,7 @@ test.describe('Lumo: Rechenwicht', () => {
   test('Draufspringen: Tafel deckt auf, Funke, keine Energie verloren', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
     await page.goto(URLW);
     await lumoSteht(page);
     const i = await page.evaluate(() => { window.__jnr.debugAmWicht(0, 1, -16); return 0; });
@@ -931,7 +932,10 @@ test.describe('Lumo: Rechenwicht', () => {
     expect(s.energie).toBe(3);
     expect(s.fehltreffer).toBe(0);
     await expect(page.locator('#funken')).toHaveText('✦ 1');
-    await expect.poll(() => page.evaluate(k => window.__jnr.enemies()[k].state, i), { timeout: 4000 }).toBe('weg');
+    // Die richtige Rechnung bleibt 70 Schritte (knapp 1,2 s Spielzeit) stehen. Zeichnet der Rechner langsam
+    // (WebKit ohne Grafikkarte), dauert das in echter Zeit mehrere Sekunden, deshalb die Uhr der Seite.
+    await page.clock.runFor(1300);
+    expect(await page.evaluate(k => window.__jnr.enemies()[k].state, i)).toBe('weg');
     expect(errors).toEqual([]);
   });
 
@@ -1280,7 +1284,7 @@ test.describe('jnr:aktiv an den Trainer (Stern-Zeit nur im aktiven Spiel)', () =
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.start('1-2'));
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
     await expect.poll(async () => (await fs(page)).mode).toBe('lost');
-    expect(await letztes(page)).toBe(false);
+    await expect.poll(() => letztes(page)).toBe(false);
 
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.start('1-2'));
     await expect.poll(() => letztes(page)).toBe(true);
@@ -1331,12 +1335,12 @@ test.describe('jnr:aktiv mit Feld zeit (Stern-Zeit auch im Menü)', () => {
     await starte(page);
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
     await expect.poll(async () => (await fs(page)).mode).toBe('lost');
-    expect(await letztes(page)).toBe(false); // Game Over
+    await expect.poll(() => letztes(page)).toBe(false); // Game Over
     await starte(page);
     await expect.poll(() => letztes(page)).toBe(true);
     await page.evaluate(() => { const w = document.getElementById('f').contentWindow; w.__jnr.teleport(w.__jnr.goal().tx, w.__jnr.goal().ty - 1); });
     await expect.poll(async () => (await fs(page)).mode).toBe('won');
-    expect(await letztes(page)).toBe(false); // Gewonnen
+    await expect.poll(() => letztes(page)).toBe(false); // Gewonnen
     await frame.locator('#msg').getByRole('button', { name: 'Zum Menü' }).click();
     await expect.poll(() => letztes(page)).toBe(true);
     await sendTo(page, { type: 'jnr:timeup' });

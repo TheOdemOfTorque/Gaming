@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rechenheld">
   <meta name="theme-color" content="#0d0d2b">
+  <meta name="darkreader-lock"> <!-- Firefox auf iPhone und iPad soll die Seite nicht selbst abdunkeln -->
   <script>
     // Thema schon vor dem ersten Zeichnen setzen, damit tagsüber nicht kurz die Nacht aufblitzt.
     // Gleiche Regel wie thema-logic.js (Auto: 7 bis 19 Uhr Tag; ohne eigene Wahl ab Klasse 5 Sterne);
@@ -5381,6 +5382,9 @@ function tickMusic(dt) {
 // ── Input ─────────────────────────────────────────────────────
 const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
+  // Nur im Spiel, und dort nicht, während jemand seinen Namen eintippt. Ein ausgeblendetes Feld behält in Firefox den Fokus.
+  if (!document.getElementById('space-invader').classList.contains('active')) return;
+  if (e.target.matches('input') && e.target.getClientRects().length) return;
   K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();
