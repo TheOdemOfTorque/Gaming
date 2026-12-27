@@ -708,9 +708,9 @@ function lumoTimerSollLaufen(z, { sichtbar, sternZeit }) {
 }
 
 // Space Invader: die Zeit läuft im Spiel und im Menü (auch in den Einstellungen aus dem Menü). Sie steht
-// in der Pause, in Game Over, Namenseingabe und Bestenliste (Marco 31.10.2026, wie Lumos Dialoge), in
+// in der Pause, in Game Over und Bestenliste (Marco 31.10.2026, wie Lumos Dialoge), in
 // den Einstellungen aus Pause oder Bestenliste, solange der Stern-Dialog offen ist und im Hintergrund.
-const INVADER_ZEIT_STEHT = ['paused', 'dying', 'entering', 'scores'];
+const INVADER_ZEIT_STEHT = ['paused', 'dying', 'scores'];
 function invaderTimerSollLaufen({ invState, settFrom, sichtbar, sternDialog }) {
   if (!sichtbar || sternDialog) return false;
   if (INVADER_ZEIT_STEHT.includes(invState)) return false;
