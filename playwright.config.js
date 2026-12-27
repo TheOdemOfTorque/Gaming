@@ -3,6 +3,10 @@ const PORT = process.env.PW_PORT || 8080;
 // Standardlauf: nur localhost. multiplayer.spec.js schreibt in die echte
 // Produktions-Datenbank und läuft nur bewusst mit PW_PROD=1.
 const PROD = !!process.env.PW_PROD;
+// GitHub-Rechner haben keine Grafikkarte: WebKit zeichnet dort jedes Bild mit dem Prozessor, auch
+// mit nur einem Worker (gemessen am 27.12.2026). Tests, die die Uhr der Seite Bild für Bild laufen
+// lassen, brauchen dort knapp 30 s, die übliche Grenze je Test. Lokal bleibt sie bei 30 s.
+const WEBKIT_TIMEOUT = process.env.CI ? 60000 : 30000;
 module.exports = defineConfig({
   testDir: './tests/e2e',
   testIgnore: PROD ? [] : ['**/multiplayer.spec.js'],
@@ -26,11 +30,17 @@ module.exports = defineConfig({
     // Playwright-Firefox hängt gelegentlich 30 s in evaluate/click, unter Last häufiger
     // (05.11.: 6 von 219 im Lauf mit drei Engines, einzeln 1 von 78). Wiederholte Tests
     // meldet Playwright als „flaky“.
-    { name: 'firefox', retries: 2, use: { ...devices['Desktop Firefox'] } },
+    // Headless unter Linux (GitHub Actions) meldet Firefox keinen Zeiger: (pointer: fine) und
+    // (hover: hover) sind dort falsch, auf dem Mac richtig (microsoft/playwright#38835). Die
+    // Einstellung legt die Maus fest: 6 = feiner Zeiger (2) + Hover (4).
+    { name: 'firefox', retries: 2, use: {
+      ...devices['Desktop Firefox'],
+      launchOptions: { firefoxUserPrefs: { 'ui.primaryPointerCapabilities': 6 } },
+    } },
     // WebKit braucht je Worker viel Speicher (5 Worker rund 2 GB). Auf dem MacBook Air mit
     // fast voller Auslagerung hingen dann alle WebKit-Worker zugleich 30 s in goto, während
     // der Testserver weiter antwortete (08.12.2026). Drei Worker halten den Lauf stabil.
-    { name: 'webkit', workers: 3, use: { ...devices['Desktop Safari'] } },
+    { name: 'webkit', workers: 3, timeout: WEBKIT_TIMEOUT, use: { ...devices['Desktop Safari'] } },
     // Die Kinder spielen fast nur auf iPhone und iPad. „iPhone 15“ ist die neueste
     // iPhone-Definition in Playwright 1.59: WebKit, sichtbare Fläche 393×659 (Bildschirm
     // 393×852 abzüglich Safari-Leisten), isMobile, hasTouch, deviceScaleFactor 3,
@@ -38,7 +48,7 @@ module.exports = defineConfig({
     // mit eigenem Gerät per test.use überspringen das Projekt (Doppelung zu webkit).
     // Zwei Worker, weil iphone und webkit zusammen unter der globalen Grenze von drei laufen.
     // test.use mit viewport oder Gerät in einer Spec setzt das iPhone-Gerät dort außer Kraft.
-    { name: 'iphone', workers: 2, use: { ...devices['iPhone 15'] } },
+    { name: 'iphone', workers: 2, timeout: WEBKIT_TIMEOUT, use: { ...devices['iPhone 15'] } },
   ],
   webServer: {
     command: `python3 -m http.server ${PORT} --directory .`,
