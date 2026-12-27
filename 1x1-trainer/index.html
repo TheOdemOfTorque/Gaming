@@ -1464,7 +1464,7 @@
   </div>
 
   <!-- Status: bereits eingeloggt -->
-  <div id="mp-status-panel" style="display:none">
+  <div id="mp-status-panel" tabindex="-1" style="display:none;outline:none">
     <div class="card" style="text-align:center;padding:20px">
       <div style="font-size:2.5rem">👤</div>
       <div style="font-size:1.1rem;font-weight:700;margin-top:8px" id="mp-status-name"></div>
@@ -2059,9 +2059,12 @@ function anmeldungAbgelaufen(token) {
 }
 // Die Zustimmung der Eltern fehlt. tag: An diesem Tag („2028-02-01“) löscht der Server das Kind.
 function zustimmungFehlt(token, tag) {
-  if (state.mp.token !== token) return;
+  if (state.mp.token !== token || state.mp.abgelaufen) return;
   const bekannt = !!state.mp.pause;
   state.mp.pause = { ...state.mp.pause, tag };
+  // Duelle sind in der Pause nicht zu öffnen. Danach fragt die App sie neu ab.
+  _pendingChallenges = []; _outgoingChallenges = []; _duellErgebnisse = [];
+  mpUpdateChallengeBadge(); mpUpdateOutgoingBadge();
   if (!bekannt) return zeigeSperre();
   saveState();
   zeigeEltern();
@@ -2108,6 +2111,7 @@ function beendePause() {
   delete state.mp.anmeldenGezeigt;
   saveState();
   if (seiteAktiv('screen-mp-join')) showScreen('mp-join');
+  else mpCheckPendingChallenges();
   mpSyncPending();
 }
 
@@ -2288,6 +2292,8 @@ async function stimmeZu() {
   if (!nochAngemeldet(token) || !state.mp.pause) return;
   if (fehler) return melde(fehler);
   beendePause();
+  // Der Knopf „Weiter“ ist weg, mit der Tastatur geht es bei der Gruppe weiter.
+  if (seiteAktiv('screen-mp-join')) document.getElementById('mp-status-panel').focus();
 }
 
 function mpShowTab(tab) {
@@ -3739,8 +3745,8 @@ document.addEventListener('keydown', e => {
   if (!schliesse) return;
   if (e.key === 'Escape') { schliesse(); return; }
   if (e.key !== 'Tab') return;
-  e.preventDefault(); // nur Felder und Knöpfe des Dialogs
-  const ziele = [...offen.querySelectorAll('input:enabled, button:enabled')];
+  e.preventDefault(); // nur Felder, Knöpfe und lange Texte des Dialogs
+  const ziele = [...offen.querySelectorAll('input:enabled, button:enabled, [tabindex="0"]')];
   if (!ziele.length) return;
   const i = ziele.indexOf(document.activeElement);
   ziele[(i + (e.shiftKey ? -1 : 1) + ziele.length) % ziele.length].focus();

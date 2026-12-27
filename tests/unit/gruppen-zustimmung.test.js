@@ -90,7 +90,7 @@ describe('Zustimmung', () => {
   test('ZU14: Nach 4 Monaten Pause geht es ohne PIN weiter, nur ein Aufruf bekommt eine neue Anmeldung', async () => {
     phase(B); jetzt = START + 120 * TAG;
     expect(kurz(await runde('Mia'))).toEqual([503, FEHLT]);
-    // Zwei Zustimmungen gleichzeitig: Beide haben das Kind noch ohne Zustimmung gelesen.
+    // Zwei Zustimmungen gleichzeitig
     const beide = await Promise.all([zustimmen('Mia'), zustimmen('Mia')]);
     const [mit, ohne] = [beide.filter(r => r.neu), beide.filter(r => !r.neu)];
     expect([mit.length, ohne.length]).toEqual([1, 1]);
@@ -102,6 +102,25 @@ describe('Zustimmung', () => {
     expect((await runde('Mia')).status).toBe(200);
     jetzt += 2 * TAG;
     expect(kurz(await runde('Mia'))).toEqual([503, 'anmeldung_abgelaufen']);
+  });
+
+  test.each([
+    ['zugestimmt', 'UPDATE players SET zustimmung_at = 1 WHERE id = ?', [401, 'anmeldung_abgelaufen']],
+    ['gelöscht', 'DELETE FROM players WHERE id = ?', [404, 'kind_geloescht']],
+  ])('ZU11, ZU14: Zwischen Lesen und Eintragen der Zustimmung wurde %s', async (was, sql, antwort) => {
+    phase(B); jetzt = START + 120 * TAG;
+    const echt = env.DB;
+    env.DB = { batch: l => echt.batch(l), prepare: q => {
+      const st = echt.prepare(q);
+      if (q.startsWith('UPDATE players SET zustimmung_at')) {
+        const { run } = st;
+        st.run = () => { db.prepare(sql).run(id.Mia); return run.call(st); };
+      }
+      return st;
+    } };
+    const r = await zustimmen('Mia');
+    env.DB = echt;
+    expect([kurz(r), r.neu]).toEqual([antwort, null]);
   });
 
   test('ZU14: Eine zweite Zustimmung mit gültiger Anmeldung gelingt, bringt aber keine neue', async () => {
@@ -370,6 +389,13 @@ describe('Löschen nach 12 Monaten ohne Zustimmung', () => {
       else { weg++; expect(zeilen).toBe(0); expect(kurz(await stand('Mia'))).toEqual([404, 'kind_geloescht']); }
     }
     expect([da > 0, weg > 0]).toEqual([true, true]);
+  });
+
+  test('G-21d: Wird der Beginn von Phase B nach hinten verschoben, verschiebt sich der Löschtag gleich mit', async () => {
+    phase(B); jetzt = START;
+    await lauf();
+    phase('2027-06-15T06:00:00Z'); jetzt = Date.parse('2027-06-15T07:00:00Z');
+    expect((await stand('Mia')).body).toMatchObject({ code: FEHLT, loeschtag: '2028-06-15' });
   });
 
   test('ZU12: Die Admin-Seite nennt ab 30 Tagen vorher Tag und Zahl', async () => {

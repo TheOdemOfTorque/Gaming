@@ -225,6 +225,87 @@ test.describe('Pause', () => {
     expect(await wartet(page)).toEqual([1, 1]);
   });
 
+  test('Duelle: In der Pause steht kein Hinweis auf der Startseite, danach kommt er von selbst wieder', async ({ page }) => {
+    w.db.prepare(`INSERT INTO direct_challenges (id, group_id, challenger_id, challenged_id, seed, seed_date, challenger_score, challenger_correct, created_at)
+      VALUES ('d1', 'g1', ?, ?, 1, '2027-02-01', 1, 1, ?)`).run(w.id.Tom, w.id.Mia, START / 1000);
+    await oeffne(page);
+    const hinweis = page.locator('#mp-challenge-badge');
+    await expect(hinweis).toBeVisible();
+    ohneZustimmung();
+    await page.evaluate(() => { mpCheckPendingChallenges(); });
+    await expect(eltern(page)).toBeVisible();
+    await zeige(page, 'home');
+    await expect(hinweis).toBeHidden();
+    await w.anfrage('POST', '/api/players/zustimmung', { fassung: 'eltern-1' }, { 'X-Player-Token': w.token.Mia });
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await expect(hinweis).toBeVisible();
+  });
+
+  test('G-7e: Entdeckt die App die Pause beim Senden, probiert sie nur die erste Runde', async ({ page }) => {
+    await oeffne(page);
+    await page.evaluate(r => { state.mp.pendingUploads = r; saveState(); }, [1, 2, 3, 4].map(n => runde(n)));
+    ohneZustimmung();
+    w.stoerung = p => (p.endsWith('/stand') ? 'netz' : undefined);
+    w.anfragen.length = 0;
+    await page.reload();
+    await expect(eltern(page)).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(w.zahl('/blitz-runden')).toBe(1);
+    expect(await wartet(page)).toEqual([1, 2, 3, 4]);
+  });
+
+  test('Kommt „Zustimmung fehlt“ erst nach „Anmeldung abgelaufen“ an, bleibt es beim Anmelden', async ({ page }) => {
+    await oeffne(page);
+    ohneZustimmung();
+    let los; const spaet = new Promise(r => { los = r; });
+    w.stoerung = p => (p.endsWith('/stand') ? spaet : undefined);
+    await page.evaluate(() => { mpCheckPendingChallenges(); });
+    await expect.poll(() => w.zahl('/stand')).toBeGreaterThan(0);
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => { mpUploadSession('training', 5); });
+    await expect.poll(async () => (await mp(page)).abgelaufen).toBe(true);
+    los([503, { code: 'zustimmung_fehlt', loeschtag: '2028-02-01' }]);
+    await page.waitForTimeout(300);
+    expect((await mp(page)).pause).toBeUndefined();
+    await zeige(page, 'mp-join');
+    await expect(eltern(page)).toBeHidden();
+    await expect(feld(page, 'login-pin')).toBeVisible();
+  });
+
+  test('Nach der Zustimmung mit der Tastatur steht der Fokus auf der Gruppe', async ({ page }) => {
+    await inPause(page);
+    await haken(page).check();
+    await weiter(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    await expect(page.locator('#mp-status-panel')).toBeFocused();
+  });
+
+  // Zwei Kinder, ein Gerät: Die Antwort für Mia kommt erst, wenn Tom angemeldet ist, der selbst in der Pause ist.
+  for (const [was, pfad, tu] of [
+    ['Nachfrage', '/api/challenges/stand', page => zeige(page, 'mp-join')],
+    ['Zustimmung', '/api/players/zustimmung', page => elternJa(page)],
+  ]) {
+    test(`Eine späte Antwort (${was}) für Mia beendet die Pause von Tom nicht`, async ({ page }) => {
+      await inPause(page);
+      let los; const spaet = new Promise(r => { los = r; });
+      w.stoerung = (p, m) => (p === pfad ? spaet : undefined);
+      const vorher = w.zahl(pfad);
+      await tu(page);
+      await expect.poll(() => w.zahl(pfad)).toBe(vorher + 1);
+      await page.evaluate(token => {
+        mpLogout();
+        Object.assign(state.mp, { enabled: true, groupCode: 'EINS-0001', nickname: 'Tom', token, pause: { tag: '2028-02-01' } });
+        saveState();
+      }, w.token.Tom);
+      los([200, { ok: true }]);
+      await page.waitForTimeout(300);
+      const s = await mp(page);
+      expect([s.nickname, s.pause && s.pause.tag]).toEqual(['Tom', '2028-02-01']);
+    });
+  }
+
   for (const weg of ['Start', 'Gruppen-Seite']) {
     const frageNach = async page => {
       if (weg === 'Start') await page.reload();
@@ -476,6 +557,21 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
   await zeige(page, 'mp-join');
   await lies(page.locator('#screen-mp-join'));
   await page.keyboard.press('Escape');
+});
+
+test('Der Datenschutz lässt sich nur mit der Tastatur bis zum Ende lesen', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await oeffne(page, null);
+  await zeige(page, 'settings');
+  await page.locator('#screen-settings').getByRole('button', { name: 'Datenschutz', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#datenschutz-zu')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#datenschutz-text')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect.poll(() => page.locator('#datenschutz-text').evaluate(e => e.scrollHeight - e.clientHeight - e.scrollTop)).toBeLessThan(2);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#datenschutz-zu')).toBeFocused();
 });
 
 test.describe('Admin-Seite', () => {
