@@ -194,9 +194,22 @@ test.describe('mit dem Finger', () => {
     await expect(page.locator('#zl-fertig')).toBeVisible();
     await expect(page.locator('#zl-ziel')).toHaveText('52');
   });
+  test('ein Tipp auf „Weiter“ gleich nach dem Lösen überspringt die Lösungsseite nicht', async ({ page }) => {
+    await auf(page, P32);
+    await page.evaluate(() => {
+      const klick = sel => document.querySelector(sel).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      klick('#zl-zahlen [data-platz="0"]'); klick('#zl-zeichen [data-op="×"]'); klick('#zl-zahlen [data-platz="2"]'); klick('#zl-weiter');
+    });
+    await expect(page.locator('#zl-fertig')).toBeVisible();
+    await ruhe(page);
+    await page.locator('#zl-weiter').tap();
+    await expect(page.locator('#zl-fertig')).toBeHidden();
+  });
 });
 
 test('Rückgängig bis zum Anfang, auch nach dem Neuladen', async ({ page }) => {
+  const fehler = [];
+  page.on('pageerror', e => fehler.push(e.message));
   await auf(page, P52);
   await rechne(page, '4 + 6', '10 − 7', '3 × 10');
   await expect(sagen(page)).toHaveText('Das ist 30, gesucht ist 52. Nimm einen Schritt zurück.');
@@ -208,6 +221,7 @@ test('Rückgängig bis zum Anfang, auch nach dem Neuladen', async ({ page }) => 
   expect(await karten(page)).toEqual(['4', '6', '7', '10']);
   await expect(page.locator('#zl-zurueck')).toBeDisabled();
   expect((await lies(page)).laufend.schritte).toEqual([]);
+  expect(fehler).toEqual([]);
 });
 
 test('Tutorial: kommt einmal von selbst, wartet auf die richtige Karte, danach startet das Rätsel', async ({ page }) => {
@@ -265,8 +279,8 @@ test.describe('Sichtbarkeit', () => {
   test('Tagesrätsel: in Klasse 3 mit Schalter nie die Zielzahl, in Klasse 5 an ihrem Tag', async ({ page }) => {
     await ohneTutorial(page);
     const vier = ['plus', 'mauer', 'kaefige', 'ziel'];
-    const tage = Array.from({ length: 28 }, (_, i) => `2027-02-${String(i + 1).padStart(2, '0')}`);
-    const tag = tage.find(t => L.tagesModus(t, vier) === 'ziel');
+    const tage = Array.from({ length: 31 * 5 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+    const tag = tage.find(t => [vier, ['plus', 'kaefige', 'ziel']].every(m => L.tagesModus(t, m) === 'ziel'));
     await page.clock.setFixedTime(new Date(`${tag}T12:00:00`));
     await page.goto('/knobel/index.html?debug=1');
     await page.locator('#daily').click();
@@ -285,7 +299,8 @@ test.describe('Sichtbarkeit', () => {
   });
 });
 
-for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [1280, 800]]) {
+// In der App nimmt die Leiste oben 56 px weg.
+for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [734, 287], [667, 319], [667, 275], [568, 264], [1280, 800]]) {
   test(`${breite} × ${hoehe}: alles im Bild und groß genug, auch mit fünf vierstelligen Zahlen`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: hoehe });
     await auf(page, [5, 40]);
@@ -314,6 +329,12 @@ for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [1280, 800]])
   });
 }
 
+test('320 × 398: auch auf dem kleinsten Telefon in der App sind alle Knöpfe erreichbar', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 398 });
+  await auf(page, [5, 40]);
+  for (const id of ['zl-zurueck', 'zl-tipp']) await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 1 });
+});
+
 test('Drehhinweis nur bei den anderen Rätseln', async ({ page }) => {
   await page.setViewportSize({ width: 734, height: 343 });
   await auf(page, P52);
@@ -329,8 +350,17 @@ test('Nur mit der Tastatur lösbar, der Fokus geht nicht verloren', async ({ pag
   for (const [a, op, b] of [[6, '+', 7], [4, '×', 13]]) { await druecke(karte(page, a)); await druecke(zeichen(page, op)); await druecke(karte(page, b)); }
   await expect(page.locator('#zl-weiter')).toBeFocused();
   await expect(sagen(page)).toHaveAttribute('role', 'status');
+  await expect(page.locator('#zl-ansage')).toHaveText('Gelöst: 4 × 13 = 52.');
+  const imSpiel = () => expect(page.locator('#zl-zahlen button').first()).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#zl-zahlen')).toBeVisible();
+  await imSpiel();
+  await expect(page.locator('#zl-ansage')).toHaveText('');
+  await page.locator('#zl-hilfe').focus();
+  await page.keyboard.press('Enter');
+  await imSpiel();
+  await page.locator('#zl-ueberspringen').focus();
+  await page.keyboard.press('Enter');
+  await imSpiel();
 });
 
 test('In der App: genau ein Ergebnis mit denselben XP', async ({ page }) => {

@@ -224,7 +224,8 @@ h1 { margin: 0; font-size: 26px; }
 #rotate-hint p { margin: 0; font-size: 17px; max-width: 320px; }
 
 /* Zielzahl (Gestaltung „Zielzahl Gestaltung“): eigener Bildschirm, passt auch quer aufs Telefon. */
-#ziel { gap: 12px; }
+#ziel { gap: 12px; overflow-y: auto; touch-action: pan-y; }
+#zl-ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #ziel.on { left: max(0px, calc(50% - 276px)); right: max(0px, calc(50% - 276px)); }
 #ziel [hidden], .probe [hidden] { display: none; }
 #ziel button:disabled { opacity: .38; cursor: default; }
@@ -278,6 +279,7 @@ h1 { margin: 0; font-size: 26px; }
 }
 @media (max-height: 600px) and (orientation: portrait) { #zl-weg li { height: 27px; font-size: 16px; } }
 @media (max-height: 540px) and (orientation: portrait) {
+  #zl-eingabe { gap: 7px; } #zl-sagen { min-height: 34px; font-size: 15px; line-height: 1.15; }
   #zl-weg { grid-template-columns: repeat(2, minmax(0, 1fr)); } #zl-weg li { font-size: 13.5px; padding: 0 5px; gap: 0; border-left-width: 4px; }
 }
 @media (orientation: landscape) and (max-height: 559.98px) {
@@ -287,9 +289,16 @@ h1 { margin: 0; font-size: 26px; }
   .zl-karte { flex-direction: row; gap: 14px; padding: 4px 12px; } .zl-karte b { font-size: 40px; }
   #zl-weg { grid-area: 3 / 1; } #zl-weg li { height: 34px; font-size: 18px; }
   #zl-eingabe { grid-area: 2 / 2 / 4 / 3; gap: 8px; }
-  .zl-zahl { height: 52px; font-size: 24px; } .zl-op { height: 48px; } #zl-sagen { min-height: 38px; }
+  .zl-zahl { height: 52px; font-size: 24px; } .zl-op { height: 48px; }
+  #zl-sagen { min-height: 34px; font-size: 15px; line-height: 1.15; }
   #zl-werkzeug button { min-height: 44px; } #zl-zahlen.vier .zl-zahl { width: calc((100% - 30px) / 4); }
+  /* Eine Reihe fuer alle Karten: Mit der Leiste der App bleiben quer oft nur 264 bis 334 px Hoehe. */
+  #zl-zahlen { gap: 6px; } .zl-zahl { width: calc((100% - 24px) / 5); font-size: 20px; }
 }
+@media (orientation: landscape) and (max-height: 330px) {
+  #ziel.on { row-gap: 4px; } #zl-eingabe { gap: 6px; } #zl-weg { gap: 3px; } #zl-weg li { height: 26px; font-size: 16px; }
+}
+@media (orientation: landscape) and (max-width: 639.98px) and (max-height: 559.98px) { .zl-zahl { font-size: 17px; } }
 </style>
 </head>
 <body>
@@ -348,6 +357,7 @@ h1 { margin: 0; font-size: 26px; }
   <div class="zl-karte" id="zl-karte"><small>Ziel</small><b id="zl-ziel"></b></div>
   <ol id="zl-weg" aria-label="Dein Rechenweg"></ol>
   <div id="zl-eingabe">
+    <p id="zl-ansage" role="status" aria-live="polite"></p>
     <p id="zl-xp" role="status" aria-live="polite" hidden></p>
     <p id="zl-sagen" role="status" aria-live="polite"></p>
     <div id="zl-zahlen" role="group" aria-label="Deine Zahlen"></div>
@@ -1336,6 +1346,7 @@ h1 { margin: 0; font-size: 26px; }
     speichereZiel();
     zeichneZiel();
     show('ziel');
+    zielFokus('[data-platz]');
   }
   function speichereZiel() {
     if (Z.tut || Z.nochmal || Z.fertig) return;
@@ -1388,6 +1399,8 @@ h1 { margin: 0; font-size: 26px; }
     $('zl-sagen').className = Z.art;
     $('zl-xp').hidden = !Z.fertig || Z.tut !== null;
     $('zl-xp').textContent = Z.xpText || '';
+    // Fuer Vorleseprogramme: Das Haekchen am Rechenweg sieht nur, wer hinschaut.
+    $('zl-ansage').textContent = Z.fertig ? 'Gelöst: ' + weg.lastChild.textContent.replace('✓', '') + '.' : '';
     $('zl-zahlen').hidden = $('zl-zeichen').hidden = Z.fertig;
     $('zl-werkzeug').hidden = Z.fertig || Z.tut !== null;
     $('zl-zurueck').disabled = !Z.schritte.length;
@@ -1503,6 +1516,7 @@ h1 { margin: 0; font-size: 26px; }
     zielSagt(ZL_TUTORIAL[0].text, 'tipp');
     zeichneZiel();
     show('ziel');
+    zielFokus('[data-platz]');
   }
   function zielTutWeiter() {
     if (Z.tut === null) return;
@@ -1517,7 +1531,7 @@ h1 { margin: 0; font-size: 26px; }
   }
   function zielHilfe() {
     var davor = Z;
-    zielTutorial(function () { Z = davor; zeichneZiel(); });
+    zielTutorial(function () { Z = davor; zeichneZiel(); zielFokus(Z.fertig ? '#zl-weiter' : '[data-platz]'); });
   }
   function zielOderTutorial(start) {
     if (UI.tutorialGesehen.ziel) start(); else zielTutorial(start);
@@ -1620,7 +1634,6 @@ h1 { margin: 0; font-size: 26px; }
     var lf = S.laufend;
     if (!lf || lf.genVersion !== L.GEN_VERSION) { S.laufend = null; save(); renderMenu(); return; }
     startGame(lf.modus, lf.stufe, lf.seed, lf);
-    cur.sek = lf.sek || 0;
   }
 
   // ===== Layout =====
