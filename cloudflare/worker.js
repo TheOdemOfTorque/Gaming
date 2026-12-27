@@ -652,7 +652,7 @@ async function handlePostScore(request, env) {
 }
 
 // Bereiche mit eigenem Blitz und eigener Rangliste (Trainer: Einmaleins, PAKET_BEREICHE).
-const BLITZ_BEREICHE = ['einmaleins', 'plus', 'minus', 'quadrat', 'komma', 'brueche', 'dezimalbrueche'];
+const BLITZ_BEREICHE = ['einmaleins', 'plus', 'minus', 'quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche'];
 
 async function handlePostBlitzRunde(request, env) {
   const { id: playerId, group_id: groupId } = await requirePlayer(request, env);
