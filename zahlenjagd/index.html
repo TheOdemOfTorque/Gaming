@@ -87,9 +87,6 @@ h1,h2{font-weight:900;line-height:1.15}
 .strahl div.x{top:0;color:var(--schlecht-text)}
 .strahl div.x::before{background:var(--dialog);border:4px dashed var(--schlecht-text);box-sizing:border-box;width:23px;height:23px;top:32px;margin-left:-11.5px}
 .strahl small{display:block;font-size:1.05rem;color:var(--gut-text);font-weight:900;white-space:nowrap}
-.ziffern{display:flex;justify-content:center;align-items:center;gap:8px;font-size:1.6rem;font-weight:900}
-.ziffern .weg{border:3px dashed var(--schlecht-text);color:var(--schlecht-text)}
-.ziffern i{font-style:normal;background:var(--karte);border-radius:12px;padding:6px 14px}
 /* Ende */
 #ende{align-items:center;overflow-y:auto;touch-action:pan-y;text-align:center}
 #ende>*{flex:none}
@@ -182,7 +179,7 @@ const HOECHSTENS = 6;       // Zahlen gleichzeitig
 const RUHIG_WECHSEL_S = 5;  // „Bewegung reduzieren“: so oft macht die älteste Zahl Platz …
 const RUHIG_PAUSE_S = 0.8;    // nach einem Fang
 const RUHIG_MINDESTENS_S = 9; // … aber keine früher als nach dieser Zeit
-const BEISPIEL = { 1: '10', 2: '24', 3: '56', 4: '135' };
+const BEISPIEL = { 1: '10', 2: '24', 3: '56' };
 
 // ── Speicher (nur henry_zahlenjagd, nie der Spielstand der App) ──
 let stand = J.ladeStand((() => { try { return localStorage.getItem(J.SPEICHER); } catch { return null; } })());
@@ -192,7 +189,7 @@ function merke(neu) {
 }
 
 // ── Ansichten und Dialoge ──
-let einstellung = { stufen: [1, 2, 3, 4], thema: 'nacht' }; // ohne Trainer: alle Stufen
+let einstellung = { stufen: [1, 2, 3], thema: 'nacht' }; // ohne Trainer: alle Stufen
 let runde = null;   // { stufe, regeln, nr, welle, gefangen, fehler, zahlen, … } oder null
 let dialog = null;  // id des offenen Dialogs: Solange einer offen ist, steht das Spiel
 let nachTutorial = null;
@@ -262,7 +259,7 @@ function zeigeSammelleiste() {
   $('sammelleiste').setAttribute('aria-label', `${gefangen.length} von ${J.FAENGE_JE_WELLE} gefangen`);
   $('sammelleiste').innerHTML = Array.from({ length: J.FAENGE_JE_WELLE }, (_, i) => {
     if (i >= gefangen.length) return '<div class="platz"></div>';
-    const aufgabe = regel.art === 'reihe' ? ` <small>${gefangen[i] / regel.zahl} × ${regel.zahl}</small>` : '';
+    const aufgabe = ` <small>${gefangen[i] / regel.zahl} × ${regel.zahl}</small>`;
     return `<div class="platz voll"${i < gefangen.length - 1 ? ' style="animation:none"' : ''}><b>${gefangen[i]}</b>${aufgabe}</div>`;
   }).join('');
 }
@@ -313,8 +310,6 @@ function nimmWeg(z) {
 function erklaerungBild(regel, zahl) {
   const t = J.erklaerungTeile(regel, zahl), n = regel.zahl;
   const grund = t.begruendung ? `<p class="begruendung">${t.begruendung}</p>` : '';
-  if (t.art === 'summe') return `<div class="ziffern">${t.ziffern.map(z => `<i data-teil="ziffer">${z}</i>`).join('+')} = <span data-teil="summe">${t.summe}</span></div>${grund}`;
-  if (t.art === 'endziffer') return `<div class="ziffern">${t.anfang}<i class="weg" data-teil="endziffer">${t.endziffer}</i></div>${grund}`;
   const nachbar = (name, wert, faktor, ort) => wert === null ? '' :
     `<div style="left:${ort}%"><span data-teil="${name}">${wert}</span><small data-teil="${name}-aufgabe">${faktor} × ${n}</small></div>`;
   return `<div class="strahl">${nachbar('unten', t.unten, t.faktorUnten, 8)}

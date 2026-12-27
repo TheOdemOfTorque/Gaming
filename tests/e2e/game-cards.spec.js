@@ -37,7 +37,7 @@ async function seedState(page, over) {
   const heute = (await heuteDerSeite(page)).toDateString();
   const base = migrateState(defaultState());
   const seeded = Object.assign({}, base, {
-    name: 'TestKind', profil: await profilDerSeite(page, 5), lastPlayDate: heute, changelogSeenVersion: '9.9',
+    name: 'TestKind', profil: await profilDerSeite(page, 4), lastPlayDate: heute, changelogSeenVersion: '9.9',
   }, over);
   if (seeded.lastRoundDate === HEUTE) seeded.lastRoundDate = heute;
   if (seeded.mp.enabled) throw new Error('mp.enabled muss im Test false bleiben');
@@ -118,7 +118,7 @@ for (const vp of VIEWPORTS) {
         await page.click('#kachel-spiele');
         await expect(page.locator('#spiele-karten .game-card')).toHaveCount(3);
         const karten = await kartenMasse(page, '#spiele-karten');
-        pruefeLesbar(karten, { ...texte, jagd: 'Fang die richtigen Zahlen' }, ['invader', 'jnr', 'jagd'], []); // Zahlenjagd ist immer offen
+        pruefeLesbar(karten, { ...texte, jagd: 'Fang die richtigen Zahlen' }, ['invader', 'jnr', 'jagd'], []); // in Klasse 3 und 4 immer offen
         const hoehen = karten.map(k => k.kartH);
         expect(Math.max(...hoehen) - Math.min(...hoehen), 'Kartenhöhen').toBeLessThanOrEqual(1);
       });

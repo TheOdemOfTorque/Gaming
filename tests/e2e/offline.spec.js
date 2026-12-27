@@ -108,7 +108,8 @@ test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abg
 });
 
 test('T18: Zahlenjagd startet offline, auch wenn sie nie geöffnet war', async ({ page, context }) => {
-  await seed(page, {});
+  await page.goto('/1x1-trainer/');
+  await seed(page, { profil: profilFuer(3, aktuellesSchuljahr(await heuteDerSeite(page))) }); // nur in Klasse 3 und 4
   await wartenBisAlleSwAktiv(page);
   await offlineOhneHttpCache(context, page);
   await page.reload();

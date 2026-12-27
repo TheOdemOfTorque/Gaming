@@ -242,11 +242,11 @@ describe('Klassenwahl im Juli zählt fürs neue Schuljahr', () => {
 describe('inhalteFuer: Stufen der Zahlenjagd', () => {
   const H1 = d('2026-10-01');
   const mit = (klasse, zusatz = []) => ({ ...P.klasseSetzen(P.neuesProfil(), klasse, d('2026-09-01')), zusatz });
-  test.each([[1, []], [2, []], [3, [1, 2, 3]], [4, [1, 2, 3]], [5, [1, 2, 3, 4]]])('Klasse %i', (k, stufen) => {
+  test.each([[1, []], [2, []], [3, [1, 2, 3]], [4, [1, 2, 3]], [5, []]])('Klasse %i', (k, stufen) => {
     expect(P.inhalteFuer(mit(k), H1).jagd).toEqual({ stufen });
   });
-  test('ohne Klasse alle vier Stufen', () => {
-    expect(P.inhalteFuer(P.neuesProfil(), H1).jagd).toEqual({ stufen: [1, 2, 3, 4] });
+  test('ohne Klasse keine, wie in Klasse 5', () => {
+    expect(P.inhalteFuer(P.neuesProfil(), H1).jagd).toEqual({ stufen: [] });
   });
 });
 
