@@ -149,6 +149,13 @@ describe('Schlüpfen und Anzeige', () => {
     expect(karte(a, p(8, 10, TAG3))).toEqual({ ei: 'plus:P4', art: 'voll', weitere: 0, satt: false });
     expect(karte(a, p(10, 11, TAG3))).toBeNull();
   });
+  test('Wird das Ei mit dem vierten Punkt des Tages voll, heißt es nicht mehr satt', () => {
+    const a = AL.leeresAlbum(), p = (von, bis, tag) => AUFGABEN.slice(von, bis).map(k => paket(k, { tag }));
+    karte(a, p(0, 4, TAG1));
+    karte(a, p(4, 6, TAG2));
+    expect(karte(a, p(6, 10, TAG3))).toEqual({ ei: 'plus:P4', art: 'voll', weitere: 0, satt: false });
+  });
+
   test('Karte bei mehreren Eiern: meiste Punkte, satte Eier zählen nicht als weitere', () => {
     const a = album({ 'plus:P4': fach(4, { tag: TAG1, heute: 4 }), 'reihe:3': fach(5) });
     expect(karte(a, [paket('8+5'), reihe(5, 1), reihe(3, 9), reihe(2, 2)])).toEqual({ ei: 'reihe:3', art: 'waermer', weitere: 2, satt: false });
