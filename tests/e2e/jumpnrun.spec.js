@@ -922,6 +922,7 @@ test.describe('Lumo: Rechenwicht', () => {
   test('Draufspringen: Tafel deckt auf, Funke, keine Energie verloren', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
     await page.goto(URLW);
     await lumoSteht(page);
     const i = await page.evaluate(() => { window.__jnr.debugAmWicht(0, 1, -16); return 0; });
@@ -931,7 +932,10 @@ test.describe('Lumo: Rechenwicht', () => {
     expect(s.energie).toBe(3);
     expect(s.fehltreffer).toBe(0);
     await expect(page.locator('#funken')).toHaveText('✦ 1');
-    await expect.poll(() => page.evaluate(k => window.__jnr.enemies()[k].state, i), { timeout: 4000 }).toBe('weg');
+    // Die richtige Rechnung bleibt 70 Schritte (knapp 1,2 s Spielzeit) stehen. Zeichnet der Rechner langsam
+    // (WebKit ohne Grafikkarte), dauert das in echter Zeit mehrere Sekunden, deshalb die Uhr der Seite.
+    await page.clock.runFor(1300);
+    expect(await page.evaluate(k => window.__jnr.enemies()[k].state, i)).toBe('weg');
     expect(errors).toEqual([]);
   });
 
