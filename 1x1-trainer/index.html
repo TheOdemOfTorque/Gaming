@@ -1523,7 +1523,7 @@
   <div class="modal-sheet" style="max-width:320px">
     <div class="modal-title" style="color:var(--gold)">🛠 Dev-Modus</div>
     <div style="font-size:0.75rem;color:var(--text2);text-align:center;margin-bottom:14px">Nur für Tests — kein echter Fortschritt</div>
-    <button class="btn btn-primary mt-8" onclick="devSetStreak(3)">🔥 Streak = 3 (Invader freischalten)</button>
+    <button class="btn btn-primary mt-8" onclick="devSetStreak(3)">🔥 Streak = 3 (Spiele freischalten)</button>
     <button class="btn btn-primary mt-8" onclick="devAddStreakDay()">📅 +1 Streak-Tag simulieren</button>
     <button class="btn btn-primary mt-8" onclick="devAddStar()">⭐ Stern hinzufügen</button>
     <button class="btn btn-primary mt-8" onclick="devAddPlaytime()">⏱ +10 min Spielzeit</button>
@@ -6506,28 +6506,30 @@ let _devSnapshot = null;  // Original-State-Felder vor URL-Param-Override (für 
 let _devEnabled = false; // wird beim Load gesetzt
 let _devPressTimer = null;
 function closeDevPanel() { document.getElementById('dev-panel-modal').classList.remove('active'); }
+// Auch die Spiele-Seite neu zeichnen: Das Menü lässt sich dort genauso öffnen.
+function devFertig() { saveState(); updateHomeUI(); renderSpieleSeite(); closeDevPanel(); }
 function devSetStreak(n) {
   state.streak = n;
   state.lastPlayDate = new Date().toDateString();
   if (state.stars <= 0 && state.gameSecondsLeft <= 0) state.stars = 1;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devAddStreakDay() {
   state.streak++;
   const d = new Date(); d.setDate(d.getDate() - 1);
   state.lastPlayDate = d.toDateString();
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devAddStar() {
-  state.stars++; saveState(); updateHomeUI(); closeDevPanel();
+  state.stars++; devFertig();
 }
 function devAddPlaytime() {
   state.gameSecondsLeft = (state.gameSecondsLeft || 0) + 600;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 function devResetStreak() {
   state.streak = 0; state.lastPlayDate = null; state.stars = 0; state.gameSecondsLeft = 0;
-  saveState(); updateHomeUI(); closeDevPanel();
+  devFertig();
 }
 
 // ── CHANGELOG-MODAL (#29) ──────────────────────────────
