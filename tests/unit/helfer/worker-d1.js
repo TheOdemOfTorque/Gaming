@@ -7,8 +7,11 @@ const { DatabaseSync } = require('node:sqlite');
 
 const ROOT = path.join(__dirname, '../../../cloudflare');
 
-function ladeWorker() {
-  const src = fs.readFileSync(path.join(ROOT, 'worker.js'), 'utf8').replace('export default {', 'module.exports = {');
+// Server von 2.17, für Tests zum Zusammenspiel der Versionen
+const STAND_2_17 = path.join(__dirname, '../fixtures/server-2.17');
+
+function ladeWorker(ordner = ROOT) {
+  const src = fs.readFileSync(path.join(ordner, 'worker.js'), 'utf8').replace('export default {', 'module.exports = {');
   const mod = { exports: {} };
   new Function('module', 'exports', src)(mod, mod.exports);
   return mod.exports;
@@ -37,12 +40,13 @@ function d1(db) {
   };
 }
 
-function neueUmgebung() {
+// ordner: Schema und Worker aus einem anderen Stand (STAND_2_17)
+function neueUmgebung(ordner = ROOT) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  db.exec(fs.readFileSync(path.join(ROOT, 'schema.sql'), 'utf8'));
+  db.exec(fs.readFileSync(path.join(ordner, 'schema.sql'), 'utf8'));
   const env = { DB: d1(db), TOKEN_SECRET: 'nur-test' };
-  const worker = ladeWorker();
+  const worker = ladeWorker(ordner);
   async function anfrage(methode, pfad, body, headers = {}) {
     const res = await worker.fetch(new Request(`https://api.test${pfad}`, {
       method: methode, headers: { 'Content-Type': 'application/json', ...headers },
@@ -53,4 +57,4 @@ function neueUmgebung() {
   return { db, env, worker, anfrage };
 }
 
-module.exports = { neueUmgebung };
+module.exports = { neueUmgebung, ladeWorker, STAND_2_17 };

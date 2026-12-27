@@ -62,10 +62,13 @@ CREATE TABLE IF NOT EXISTS direct_challenges (
   challenger_correct  INTEGER NOT NULL,
   challenged_score    INTEGER,
   challenged_correct  INTEGER,
-  status              TEXT NOT NULL DEFAULT 'pending',  -- 'pending' | 'completed'
+  status              TEXT NOT NULL DEFAULT 'pending',  -- 'pending' | 'completed' | 'declined'
   created_at          INTEGER NOT NULL,
-  responded_at        INTEGER
+  responded_at        INTEGER,
+  gesehen_at          INTEGER  -- wann das herausfordernde Kind das Ergebnis gesehen hat, 27.12.2026
 );
+CREATE INDEX IF NOT EXISTS idx_duelle_eingehend ON direct_challenges(challenged_id, status);
+CREATE INDEX IF NOT EXISTS idx_duelle_ausgehend ON direct_challenges(challenger_id, status);
 
 -- Blitz-Runden je Bereich (14.12.2026): jede Runde zählt, die Wochen-Rangliste nimmt je Kind die beste.
 CREATE TABLE IF NOT EXISTS blitz_runden (
