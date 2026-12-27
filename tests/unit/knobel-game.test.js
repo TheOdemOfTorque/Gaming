@@ -93,16 +93,16 @@ describe('Standalone-Speicher', () => {
   test('defaultKnobelState hat alle Felder', () => {
     const s = K.defaultKnobelState();
     expect(s.v).toBe(K.KNOBEL_STATE_VERSION);
-    expect(s.stufe).toEqual({ mauer: 1, kaefige: 1, plus: 1 });
-    expect(s.serie).toEqual({ mauer: 0, kaefige: 0, plus: 0 });
+    expect(s.stufe).toEqual({ mauer: 1, kaefige: 1, plus: 1, ziel: 1 });
+    expect(s.serie).toEqual({ mauer: 0, kaefige: 0, plus: 0, ziel: 0 });
     expect(s.tagesXp).toEqual({ datum: null, xp: 0 });
     expect(s.laufend).toBeNull();
     expect(s.stumm).toBe(false);
   });
   test('knobelMigration ergaenzt fehlende Felder und laesst Vorhandenes', () => {
     const m = K.knobelMigration({ stufe: { mauer: 4 }, geloest: { mauer: 9 } });
-    expect(m.stufe).toEqual({ mauer: 4, kaefige: 1, plus: 1 });
-    expect(m.geloest).toEqual({ mauer: 9, kaefige: 0, plus: 0 });
+    expect(m.stufe).toEqual({ mauer: 4, kaefige: 1, plus: 1, ziel: 1 });
+    expect(m.geloest).toEqual({ mauer: 9, kaefige: 0, plus: 0, ziel: 0 });
     expect(m.tagesXp).toEqual({ datum: null, xp: 0 });
   });
   test('knobelMigration verkraftet null und Muell', () => {
@@ -114,12 +114,14 @@ describe('Standalone-Speicher', () => {
     expect(K.tagesXpFuer({ datum: '2026-10-24', xp: 500 }, '2026-10-24')).toBe(500);
   });
   test('knobelMigration faengt kaputte Stufenwerte ab (Absturzschutz)', () => {
-    expect(K.knobelMigration({ stufe: { mauer: 99, kaefige: 1 } }).stufe).toEqual({ mauer: 1, kaefige: 1, plus: 1 });
+    expect(K.knobelMigration({ stufe: { mauer: 99, kaefige: 1 } }).stufe).toEqual({ mauer: 1, kaefige: 1, plus: 1, ziel: 1 });
     expect(K.knobelMigration({ stufe: { mauer: 0 } }).stufe.mauer).toBe(1);
     expect(K.knobelMigration({ stufe: { mauer: '3' } }).stufe.mauer).toBe(1);
     expect(K.knobelMigration({ stufe: { mauer: null } }).stufe.mauer).toBe(1);
     expect(K.knobelMigration({ stufe: { mauer: 3.7 } }).stufe.mauer).toBe(1);
     expect(K.knobelMigration({ stufe: { mauer: 3 } }).stufe.mauer).toBe(3);
+    for (const kaputt of [0, 6, 2.5, 'x', null]) expect(K.knobelMigration({ stufe: { ziel: kaputt } }).stufe.ziel).toBe(1);
+    expect(K.knobelMigration({ stufe: { ziel: 4 } }).stufe.ziel).toBe(4);
   });
   test('knobelMigration verwirft ein laufendes Raetsel mit unbekanntem Modus oder Stufe', () => {
     const mitFoo = K.knobelMigration({ laufend: { modus: 'foo', stufe: 1, seed: 1 } });

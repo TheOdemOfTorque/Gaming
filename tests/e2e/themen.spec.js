@@ -103,12 +103,11 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'trophies', 'blitz-highscores', 'mp-join', 'space-invader'];
 
 // Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
-// 56 Emoji-Texte, davon 45 gesperrte Trophäen.
+// 55 Emoji-Texte, davon 45 gesperrte Trophäen.
 // Emoji-Glyphen bringen ihre eigenen Farben mit; color und damit der Kontrast nach WCAG sagen
 // über ihre Lesbarkeit nichts aus. Die Symbole der gesperrten Trophäen kommen aus den
 // Trophäen-Daten der Seite (ACHIEVEMENTS), damit die Liste nicht doppelt gepflegt wird.
 const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
-  name: ['span „🌟“: nur Emoji'],
   home: ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
   trophies: gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`),
   'mp-join': ['span „💡“: nur Emoji'],
@@ -133,9 +132,9 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 3, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 12, settings: wahl === 'sterne' ? 57 : 56,
+  name: 4, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
   stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
-  'home (Spiele offen)': 25, 'spiele (spielbar)': 14, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
+  'home (Spiele offen)': 25, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
 });
 
 // Rangliste ohne Server: zwei Einträge, einer davon das Kind selbst (hervorgehobene Zeile),
@@ -198,7 +197,7 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
       expect(await thema(page)).toBe(wahl);
       await messe('home (Spiele offen)', '#screen-home');
       await page.click('#kachel-spiele');
-      await expect(page.locator('#spiele-karten .game-card.ready')).toHaveCount(2);
+      await expect(page.locator('#spiele-karten .game-card.ready')).toHaveCount(3);
       await messe('spiele (spielbar)', '#screen-spiele');
 
       // Laufender Blitz in den letzten Sekunden: rote, pulsierende Restzeit.

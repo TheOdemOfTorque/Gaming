@@ -58,13 +58,13 @@ async function aktiviere(sw) {
   await warten;
 }
 
-const FREMDE = ['1x1-trainer-v27', '1x1-trainer-v28', 'knobel-v8', 'knobel-v9', 'jumpnrun-v1', 'jumpnrun-v2', 'irgendwas'];
+const FREMDE = ['1x1-trainer-v27', '1x1-trainer-v28', 'knobel-v8', 'knobel-v9', 'jumpnrun-v1', 'jumpnrun-v2', 'zahlenjagd-v0', 'irgendwas'];
 
 describe('Service Worker: activate räumt nur eigene alte Caches weg', () => {
   const sws = alleServiceWorker();
 
-  test('Trainer, Knobel und Lumo haben je einen eigenen Service Worker', () => {
-    expect(sws.sort()).toEqual(['1x1-trainer/sw.js', 'jumpnrun/sw.js', 'knobel/sw.js']);
+  test('Trainer, Knobel, Lumo und Zahlenjagd haben je einen eigenen Service Worker', () => {
+    expect(sws.sort()).toEqual(['1x1-trainer/sw.js', 'jumpnrun/sw.js', 'knobel/sw.js', 'zahlenjagd/sw.js']);
   });
 
   test.each(sws)('%s: Cache-Name ist <ordner>-v<zahl>', (rel) => {

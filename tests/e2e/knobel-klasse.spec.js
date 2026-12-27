@@ -25,10 +25,10 @@ async function init(page, inhalte) {
 }
 
 test.describe('Knobelwerkstatt nach Klasse', () => {
-  test('ohne Vorgabe: alle drei Rätselarten, Plus-Pyramide zuerst', async ({ page }) => {
+  test('ohne Vorgabe: alle vier Rätselarten, Plus-Pyramide zuerst', async ({ page }) => {
     await page.goto('/knobel/index.html');
     const karten = page.locator('.mode:not([hidden])');
-    await expect(karten).toHaveCount(3);
+    await expect(karten).toHaveCount(4);
     await expect(karten.first()).toHaveAttribute('data-modus', 'plus');
     await expect(page.locator('.mode[data-modus="plus"] h2')).toHaveText('Plus-Pyramide');
     await expect(page.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(5);

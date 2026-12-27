@@ -123,11 +123,14 @@
     quadrat: { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] },
     komma:   { voreingestellt: ['D1', 'D2'], sichtbar: ['D1', 'D2', 'D3', 'D4', 'D5'] },
     brueche: { voreingestellt: ['B1', 'B2'], sichtbar: ['B1', 'B2', 'B3', 'B4'] },
+    bruchrechnen: { voreingestellt: ['R1', 'R2', 'R4'], sichtbar: ['R1', 'R2', 'R4'] },
     dezimalbrueche: { voreingestellt: ['U1', 'U2'], sichtbar: ['U1', 'U2', 'U3', 'U4'] },
   };
+  function unterstufeOffen(k, zusatz) {
+    return k === 5 || ((k === 3 || k === 4) && zusatz.indexOf('unterstufe') !== -1);
+  }
   function unterstufeFuer(bereich, k, zusatz) {
-    var offen = k === 5 || ((k === 3 || k === 4) && zusatz.indexOf('unterstufe') !== -1);
-    if (!offen) return { voreingestellt: [], sichtbar: [] };
+    if (!unterstufeOffen(k, zusatz)) return { voreingestellt: [], sichtbar: [] };
     return { voreingestellt: UNTERSTUFE[bereich].voreingestellt.slice(), sichtbar: UNTERSTUFE[bereich].sichtbar.slice() };
   }
 
@@ -150,6 +153,8 @@
     var zusatz = (profil && Array.isArray(profil.zusatz)) ? profil.zusatz : [];
     var kn = KNOBEL[k];
     var knobel = { plusStufen: kn.plusStufen.slice(), mal: kn.mal || zusatz.indexOf('malPyramiden') !== -1, kaefige: kn.kaefige.slice() };
+    knobel.ziel = unterstufeOffen(k, zusatz) ? [1, 2, 3, 4, 5] : [];
+    knobel.zielTagesraetsel = k === 5; // in Klasse 3 und 4 bleibt das Tagesrätsel, wie es war
     if (knobel.kaefige.length === 0 && zusatz.indexOf('kaefige') !== -1) knobel.kaefige = [1, 2, 3];
     var pm = { voreingestellt: PM[k].voreingestellt.slice(), sichtbar: PM[k].sichtbar.slice() };
     var ergebnis = {
@@ -158,6 +163,8 @@
       plus: pm,
       minus: { voreingestellt: pm.voreingestellt.slice(), sichtbar: pm.sichtbar.slice() },
       knobel: knobel,
+      // Zahlenjagd: nur in Klasse 3 und 4
+      jagd: { stufen: k === 3 || k === 4 ? [1, 2, 3] : [] },
     };
     Object.keys(UNTERSTUFE).forEach(function (b) { ergebnis[b] = unterstufeFuer(b, k, zusatz); });
     return ergebnis;

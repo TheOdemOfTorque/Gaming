@@ -178,10 +178,10 @@ describe('inhalteFuer', () => {
       [4, [1, 2, 3, 4, 5], false, [1, 2, 3, 4, 5]],
       [5, [1, 2, 3, 4, 5], true, [1, 2, 3, 4, 5]],
     ])('Klasse %i: Plus-Stufen %p, Mal %p, Käfige %p', (k, plus, mal, kaefige) => {
-      expect(P.inhalteFuer(mit(k), H1).knobel).toEqual({ plusStufen: plus, mal, kaefige });
+      expect(P.inhalteFuer(mit(k), H1).knobel).toMatchObject({ plusStufen: plus, mal, kaefige });
     });
     test('Schalter „malPyramiden“ und „kaefige“ in Klasse 1', () => {
-      expect(P.inhalteFuer(mit(1, ['malPyramiden', 'kaefige']), H1).knobel).toEqual({ plusStufen: [1, 2], mal: true, kaefige: [1, 2, 3] });
+      expect(P.inhalteFuer(mit(1, ['malPyramiden', 'kaefige']), H1).knobel).toMatchObject({ plusStufen: [1, 2], mal: true, kaefige: [1, 2, 3] });
     });
   });
 
@@ -239,6 +239,17 @@ describe('Klassenwahl im Juli zählt fürs neue Schuljahr', () => {
 });
 
 // Klasse 5 und 6 (Spec „Klasse 5 und 6 … Design“, Abschnitt 4.5).
+describe('inhalteFuer: Stufen der Zahlenjagd', () => {
+  const H1 = d('2026-10-01');
+  const mit = (klasse, zusatz = []) => ({ ...P.klasseSetzen(P.neuesProfil(), klasse, d('2026-09-01')), zusatz });
+  test.each([[1, []], [2, []], [3, [1, 2, 3]], [4, [1, 2, 3]], [5, []]])('Klasse %i', (k, stufen) => {
+    expect(P.inhalteFuer(mit(k), H1).jagd).toEqual({ stufen });
+  });
+  test('ohne Klasse keine, wie in Klasse 5', () => {
+    expect(P.inhalteFuer(P.neuesProfil(), H1).jagd).toEqual({ stufen: [] });
+  });
+});
+
 describe('inhalteFuer: Bereiche für Klasse 5 und 6', () => {
   const mit = (klasse, zusatz = []) => ({ ...P.klasseSetzen(P.neuesProfil(), klasse, d('2026-09-01')), zusatz });
   const H1 = d('2026-10-01');

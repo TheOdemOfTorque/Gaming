@@ -67,14 +67,15 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 
 | Directory | What it is |
 |---|---|
-| `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Knobelwerkstatt. |
-| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls and calculation cages, 5 difficulty levels each, own PWA and service worker. |
+| `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Zahlenjagd, and opens Knobelwerkstatt. |
+| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
+| `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Space shooter with touch controls. |
 | `vibe-coding-demo-4-timm/` | Space Explorer canvas game. |
-| `scripts/` | Helper scripts, e.g. icon generation. |
+| `scripts/` | Helper scripts and `app-icon.svg`, the source of the trainer's icon (PNG sizes 180, 192 and 512 live in `1x1-trainer/`). |
 
 ## Architecture
 
@@ -84,19 +85,21 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
   - `profil-logic.js` (`ProfilLogic`): grade profile, school year (starts 1 August; a choice in July counts for the coming year), the question about changing grade, content per grade.
   - `plusminus-logic.js` (`PlusMinusLogic`): addition and subtraction task packs P1 to P10, distractors, weighting.
   - `thema-logic.js`: background themes Auto, Tag, Nacht, Dino (Auto shows day from 7 to 19 o'clock).
+  - `sicherung-logic.js` (`SicherungLogic`): save file for backup and restore: build, check, replace all storage keys or none. A new storage key that belongs to a child's progress must be added here and to `resetAll`; nothing from `state.mp` may enter the file.
   - Pure functions go into these modules so Jest can cover them. A new module must also be listed in `ASSETS` of `1x1-trainer/sw.js`.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
-- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js` and `index.html` in step.
+- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Bruchrechnen, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js`, `index.html`, `admin.html` and the server's `BLITZ_BEREICHE` (`cloudflare/worker.js`) in step. A new area must reach the server before the app; an older server rejects its Blitz rounds with 400 and they are lost.
 - `jumpnrun/` splits its logic into modules under `core/` (physics, collision, level generation, solver, rewards, tutorial, ...) that are loaded as plain scripts and also required by Jest.
 - The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted. `knobel:init` also passes the modes and levels allowed for the child's grade (`inhalte`).
-- `1x1-trainer/`, `knobel/` and `jumpnrun/` each have their own `sw.js`; `1x1-trainer/` and `knobel/` also ship a `manifest.json`.
+- `zahlenjagd/` follows the split of `knobel/` (`index.html` + `jagd-logic.js`). The trainer sends `jagd:init` with the levels for the child's grade and the visible theme; the game reports nothing back, grants no XP and keeps its records under its own key `henry_zahlenjagd`.
+- `1x1-trainer/`, `knobel/`, `jumpnrun/` and `zahlenjagd/` each have their own `sw.js`; `1x1-trainer/` and `knobel/` also ship a `manifest.json`.
 
 ## Releases and cache bumps
 
 Each service worker precaches its files under a versioned cache name (`const CACHE = '...-vNN'` on line 1 of each `sw.js`). Installed PWAs only pick up changes after that name changes, so:
 
 - Any change under `1x1-trainer/` → bump `1x1-trainer/sw.js` and keep `APP_VERSION` in `1x1-trainer/index.html` in step for user-facing releases.
-- Any change under `knobel/` → bump `knobel/sw.js`. Any change under `jumpnrun/` → bump `jumpnrun/sw.js`.
+- Any change under `knobel/` → bump `knobel/sw.js`. Any change under `jumpnrun/` → bump `jumpnrun/sw.js`. Any change under `zahlenjagd/` → bump `zahlenjagd/sw.js`.
 - Changes to `jumpnrun/core/rewards.js` or `knobel/knobel-logic.js` are also precached by the trainer, so bump `1x1-trainer/sw.js` as well.
 - Bump each cache once per release, not once per commit.
 - Release notes live in the trainer's changelog modal; keep them child-friendly and short.
@@ -109,7 +112,7 @@ Each service worker precaches its files under a versioned cache name (`const CAC
 - **Leitner system** drives question scheduling: questions move between boxes based on correct/wrong answers.
 - **Audio** uses the Web Audio API (`AudioContext`) synthesized entirely in JS. There are no audio files.
 - **Background** themes Auto, Tag, Nacht and Dino (setting `hintergrund`); the night theme draws twinkling stars on a `<canvas>`, separate from the UI layer.
-- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap.
+- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap; Zahlenjagd (grades 3 and 4 only) is always free and grants no XP.
 
 ## prime-empire internals
 

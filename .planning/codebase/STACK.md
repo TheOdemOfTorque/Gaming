@@ -22,7 +22,6 @@
 **Package Manager:**
 - npm — Root `package.json` for test tooling only
 - Lockfile: `package-lock.json` present at repo root
-- Scripts subdirectory has its own `scripts/package.json` + `scripts/package-lock.json` for icon generation
 
 ## Frameworks
 
@@ -35,7 +34,6 @@
 - Playwright `^1.59.1` (installed: `1.59.1`) — E2E tests; runs via `npm run test:e2e`
 
 **Build/Dev:**
-- `canvas` npm package (`^2.11.2`) — Node.js Canvas implementation for icon generation script only (`scripts/generate-icons.js`)
 - No bundler, no transpiler, no build step for games
 
 ## Key Dependencies
@@ -46,7 +44,6 @@
 **Infrastructure:**
 - `@playwright/test` `1.59.1` (devDependency) — E2E testing across `tests/e2e/`
 - `jest` `30.3.0` (devDependency) — Unit testing for logic extracted to `1x1-trainer/logic.js`
-- `canvas` `^2.11.2` (scripts subdirectory) — Icon PNG generation only; never in game code
 
 ## Configuration
 
@@ -58,7 +55,6 @@
 **Build:**
 - `playwright.config.js` — Playwright E2E config; `testDir: ./tests/e2e`, `baseURL: http://localhost:8080`, `viewport: 390×844` (iPhone), serves from `.worktrees/feature-division`
 - No `jest.config.*` file — Jest uses defaults from `package.json` scripts
-- `scripts/package.json` — Separate manifest for icon generation; run with `npm run icons` from `scripts/`
 
 ## PWA Configuration (1x1-trainer only)
 

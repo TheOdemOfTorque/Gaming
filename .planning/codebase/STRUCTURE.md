@@ -40,9 +40,7 @@
 │       └── division.spec.js      ← Playwright: Rechenart-Toggle flows
 │
 ├── scripts/
-│   ├── generate-icons.js         ← One-off script: generate PWA icon PNGs
-│   ├── package.json              ← scripts/ sub-package (sharp dependency)
-│   └── package-lock.json
+│   └── app-icon.svg              ← Source of the trainer's app icon
 │
 ├── docs/
 │   └── superpowers/
@@ -100,7 +98,7 @@
 | New entity type in prime-empire | Inside `prime-empire/index.html` as a new class extending `Entity` |
 | New game (whole new project) | New top-level directory with its own `index.html` |
 | One-off utility scripts | `scripts/` with its own `package.json` if new deps needed |
-| PWA icons (regenerate) | Run `node scripts/generate-icons.js` |
+| PWA icons | Export `scripts/app-icon.svg` as PNG (180, 192, 512) to `1x1-trainer/` |
 
 ## Special Directories
 
