@@ -464,7 +464,21 @@ test.describe('Wiederherstellen', () => {
     page.on('request', r => { if (!/^(blob|data):/.test(r.url())) anfragen.push(r.url()); });
     await context.setOffline(true);
     const { text } = await mitDownload(page, () => knopf(page, 'Spielstand sichern').click());
+    // Hält fest, wie der Browser die gewählte Datei ohne Netz liest: Die App meldet jeden Lesefehler gleich.
+    await page.evaluate(() => {
+      const echt = Blob.prototype.text;
+      window.__lesen = {};
+      const merke = (weg, p) => p.then(t => { window.__lesen[weg] = 'ok ' + t.length; }, e => { window.__lesen[weg] = String(e); });
+      Blob.prototype.text = function () {
+        const p = echt.call(this);
+        merke('text', p);
+        merke('reader', new Promise((ja, nein) => { const r = new FileReader(); r.onload = () => ja(r.result); r.onerror = () => nein(r.error); r.readAsText(this); }));
+        return p;
+      };
+    });
     await waehle(page, text);
+    const ok = 'ok ' + text.length;
+    await expect.poll(async () => [await page.evaluate(() => window.__lesen), await meldung(page).textContent()]).toEqual([{ text: ok, reader: ok }, '']);
     await knopf(page, 'Ersetzen').click();
     await expect(page.locator('#screen-home')).toBeVisible();
     expect(anfragen).toEqual([]);
