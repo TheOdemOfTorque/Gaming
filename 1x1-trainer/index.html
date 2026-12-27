@@ -607,6 +607,21 @@
     #screen-game.tastatur-offen .feedback-text { min-height: 0; margin-top: 2px; }
     #screen-game.tastatur-offen #runde-beenden-btn { margin-top: 4px; padding: 6px; }
 
+    /* ── Runde steht fest (Marco 27.12.2026): Kein Verrutschen bei einem Wisch aus Versehen. passeRundeEin setzt
+       „fest“ nur, wenn alles ins Bild passt. Das Banner „Neue Version“ wartet, bis die Runde vorbei ist. ── */
+    html.runde-fest { overflow: hidden; overscroll-behavior: none; }
+    html.runde-fest, html.runde-fest body { touch-action: pinch-zoom; }
+    html.in-runde #update-banner { display: none !important; }
+    /* Kleine Handys (iPhone SE in Safari: 375 × 553): enger, damit auch dort alles ins Bild passt. */
+    @media (orientation: portrait) and (max-height: 640px) {
+      #screen-game.active { padding-top: max(8px, env(safe-area-inset-top)); }
+      #screen-game .game-topbar { margin: 0; }
+      #screen-game .combo-badge { min-height: 20px; margin-bottom: 0; }
+      #screen-game .question-card { padding-top: 14px; padding-bottom: 12px; margin: 4px 0; }
+      #screen-game .feedback-text { min-height: 24px; margin-top: 4px; }
+      #screen-game #runde-beenden-btn { margin-top: 4px; padding: 8px; }
+    }
+
     /* ── Querformat (Handy quer): Aufgabe links, Antworten rechts ── */
     @media (orientation: landscape) and (max-height: 500px) {
       #screen-game.active {
@@ -3045,6 +3060,7 @@ function showScreen(name) {
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
   passeAnTastaturAn();
+  passeRundeEin();
   if (name === 'home' || name === 'einmaleins') updateHomeUI();
   if (name === 'spiele')           renderSpieleSeite();
   if (name === 'trophies')         renderTrophies();
@@ -4613,12 +4629,32 @@ function passeAnTastaturAn() {
                    (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
   const vorher = sg.classList.contains('tastatur-offen');
   sg.classList.toggle('tastatur-offen', offen);
-  if (vorher !== offen) passeAufgabeEin(document.getElementById('question-text'));
+  if (vorher !== offen) { passeAufgabeEin(document.getElementById('question-text')); passeRundeEin(); }
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
   }
 }
+// Passt die laufende Runde ganz ins Bild, steht die Seite fest. Sonst (sehr kleines Fenster) bleibt sie scrollbar,
+// damit alle Knöpfe erreichbar sind.
+function passeRundeEin() {
+  const sg = document.getElementById('screen-game'), seite = document.documentElement;
+  const aktiv = sg.classList.contains('active');
+  // Während der Lösung bleibt alles, wie es ist: Das Zwanzigerfeld schiebt auf kleinen Geräten für ein paar Sekunden
+  // nur „Runde beenden“ aus dem Bild. Die nächste Aufgabe misst neu (zeigeFrage).
+  if (aktiv && seite.classList.contains('in-runde') && game.active && game.answered) return;
+  seite.classList.toggle('in-runde', aktiv);
+  const oben = sg.getBoundingClientRect().top;
+  const unten = Math.max(...[...sg.children].map(el => el.getBoundingClientRect().bottom)) - oben;
+  // Über der Tastatur liegt der Spielbildschirm schon fest (passeAnTastaturAn).
+  const tastatur = sg.classList.contains('tastatur-offen');
+  const fest = aktiv && (tastatur || unten + 8 <= window.innerHeight);
+  if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
+  seite.classList.toggle('runde-fest', fest);
+}
+const rundeBeobachter = new ResizeObserver(passeRundeEin);
+[...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
+window.addEventListener('resize', passeRundeEin);
 // Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
 window.addEventListener('resize', () => {
   if (document.getElementById('screen-game').classList.contains('active')) passeAufgabeEin(document.getElementById('question-text'));
@@ -4841,6 +4877,7 @@ function zeigeFrage(q) {
     });
   }
   renderCombo();
+  passeRundeEin();
 }
 
 // #47: Im Blitz die Aufgabe nach der eingestellten Zeit verdecken. Antworten geht weiter;
@@ -6625,7 +6662,11 @@ window.addEventListener('load', () => {
     ['../knobel/sw.js', '../jumpnrun/sw.js', '../zahlenjagd/sw.js'].forEach(src => {
       navigator.serviceWorker.register(src).catch(() => {});
     });
+    // Beim allerersten Laden übernimmt der Service Worker die Seite auch. Das ist keine neue Version.
+    let installiert = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!installiert) { installiert = true; return; }
+      if (document.getElementById('update-banner')) return;
       const banner = document.createElement('div');
       banner.id = 'update-banner';
       banner.innerHTML = '🆕 Neue Version verfügbar! &nbsp;<button onclick="location.reload()" style="background:#fff;color:#1a1a2e;border:none;border-radius:12px;padding:6px 14px;font-weight:800;font-size:0.85rem;cursor:pointer">Jetzt laden</button>';

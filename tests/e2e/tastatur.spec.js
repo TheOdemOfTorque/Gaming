@@ -13,16 +13,22 @@ test('In Textfeldern gehen auch P, Leertaste und Pfeiltasten', async ({ page }) 
   await expect(name).toHaveValue('Pia pxp');
 });
 
+// Das Spiel liest die Tasten einmal je Bild. Auf einem langsamen Rechner fiel ein kurzer Druck zwischen zwei Bilder,
+// darum bleibt die Taste unten, bis das Spiel reagiert.
+async function druecke(page, taste, soll) {
+  await page.keyboard.down(taste);
+  await expect.poll(() => page.evaluate(() => invState)).toBe(soll);
+  await page.keyboard.up(taste);
+}
+
 test('Im Space Invader steuern die Tasten weiter das Spiel, der Name für die Bestenliste nimmt jeden Buchstaben', async ({ page }) => {
   await page.goto('/1x1-trainer/index.html');
   await page.evaluate(() => {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('space-invader').classList.add('active');
   });
-  await page.keyboard.press('Space', { delay: 200 });
-  await expect.poll(() => page.evaluate(() => invState)).toBe('playing');
-  await page.keyboard.press('p', { delay: 200 });
-  await expect.poll(() => page.evaluate(() => invState)).toBe('paused');
+  await druecke(page, 'Space', 'playing');
+  await druecke(page, 'p', 'paused');
   await page.evaluate(() => { document.getElementById('pauseOv').classList.remove('show'); lives = 0; showGoOverlay(); });
   const name = page.locator('#goName');
   await expect(name).toBeVisible();
@@ -32,6 +38,5 @@ test('Im Space Invader steuern die Tasten weiter das Spiel, der Name für die Be
   await expect(name).toHaveValue('Pia P');
   // Danach gehören die Tasten wieder dem Spiel
   await page.evaluate(() => { hideAll(); invState = 'menu'; });
-  await page.keyboard.press('Space', { delay: 200 });
-  await expect.poll(() => page.evaluate(() => invState)).toBe('playing');
+  await druecke(page, 'Space', 'playing');
 });
