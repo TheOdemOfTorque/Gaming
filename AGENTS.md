@@ -75,7 +75,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Space shooter with touch controls. |
 | `vibe-coding-demo-4-timm/` | Space Explorer canvas game. |
-| `scripts/` | Helper scripts, e.g. icon generation. |
+| `scripts/` | Helper scripts and `app-icon.svg`, the source of the trainer's icon (PNG sizes 180, 192 and 512 live in `1x1-trainer/`). |
 
 ## Architecture
 
