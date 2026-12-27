@@ -771,6 +771,7 @@
     .defekt-meldung:empty { display: none; }
     #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
     #sicherung-zeilen > div + div { margin-top: 8px; }
+    .modal-overlay.frisch button { pointer-events: none; } /* gegenDoppeltipp */
     .verlassen-text { margin: 8px 0 16px; line-height: 1.45; }
     #loeschen-fehler { color: var(--schlecht-text); text-align: center; min-height: 1.45em; margin-bottom: 10px; line-height: 1.45; }
     .sicherung-knoepfe { display: flex; gap: 10px; }
@@ -1543,7 +1544,7 @@
 
 <!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
 <input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
-<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this && !doppeltipp()) schliesseSicherungDialog()">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (tippDaneben(event)) schliesseSicherungDialog()">
   <div class="modal-sheet">
     <div class="modal-title" id="sicherung-titel"></div>
     <div id="sicherung-zeilen"></div>
@@ -1556,7 +1557,7 @@
 <div id="sicherung-meldung" role="alert"></div>
 
 <!-- GRUPPE VERLASSEN -->
-<div class="modal-overlay" id="verlassen-dialog" role="dialog" aria-modal="true" aria-labelledby="verlassen-titel" onclick="if (event.target === this) schliesseVerlassen()">
+<div class="modal-overlay" id="verlassen-dialog" role="dialog" aria-modal="true" aria-labelledby="verlassen-titel" onclick="if (tippDaneben(event)) schliesseVerlassen()">
   <div class="modal-sheet">
     <div class="modal-title" id="verlassen-titel">Gruppe verlassen?</div>
     <button class="btn btn-primary mt-16" id="verlassen-abmelden" onclick="nurAbmelden()">Nur abmelden</button>
@@ -1566,7 +1567,7 @@
     <button class="btn btn-secondary" id="verlassen-abbrechen" onclick="schliesseVerlassen()">Abbrechen</button>
   </div>
 </div>
-<div class="modal-overlay" id="loeschen-dialog" role="dialog" aria-modal="true" aria-labelledby="loeschen-titel" onclick="if (event.target === this) schliesseLoeschen()">
+<div class="modal-overlay" id="loeschen-dialog" role="dialog" aria-modal="true" aria-labelledby="loeschen-titel" onclick="if (tippDaneben(event)) schliesseLoeschen()">
   <div class="modal-sheet">
     <div class="modal-title" id="loeschen-titel">Alles aus der Gruppe löschen?</div>
     <div class="verlassen-text">Weg sind dann: Spitzname, Ergebnisse, Duelle, Lernstand und Spielzeiten auf dem Server. Das lässt sich nicht rückgängig machen.</div>
@@ -2172,7 +2173,7 @@ function mpAnmelden(formular, pfad, fehlerText, knopf) {
   err.style.display = 'none';
   if (!code || !nick || !/^\d{4}$/.test(pin)) { melde('Füll alle Felder aus. Die PIN hat 4 Ziffern.'); return; }
   const los = () => mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText });
-  const n = state.mp.pendingUploads.length;
+  const n = nichtAngekommen();
   if (!n || !istAnderesKind(code, nick)) return los();
   _sicherungKnopf = knopf;
   oeffneSicherungDialog({
@@ -2236,12 +2237,19 @@ function abgelaufenVerlassen(knopf) {
       'Alles löschen geht erst, wenn du dich wieder angemeldet hast.'],
     knopf: 'Nur abmelden', ja: abmeldenOderFragen,
   });
+  gegenDoppeltipp('sicherung-dialog');
+}
+
+// Der Knopf „Gruppe verlassen“ ist danach weg: Der Fokus geht an den Anfang des Formulars.
+function zeigeAnmeldeformular() {
+  showScreen('mp-join');
+  document.getElementById('mp-tab-login').focus();
 }
 
 // Ergebnisse, die noch nicht angekommen sind, auch solche, die gerade übertragen werden
-const nichtAngekommen = () => state.mp.pendingUploads.length + [..._unterwegs].filter(u => nochAngemeldet(u.token)).length;
+const nichtAngekommen = () => state.mp.pendingUploads.length + unterwegs().length;
 function abmeldenOderFragen() {
-  const abmelden = () => { mpLogout(); showScreen('mp-join'); };
+  const abmelden = () => { mpLogout(); zeigeAnmeldeformular(); };
   const n = nichtAngekommen();
   if (!n) return abmelden();
   oeffneSicherungDialog({
@@ -2263,6 +2271,7 @@ function gruppeVerlassen(knopf) {
   _sicherungKnopf = knopf;
   zeigeVerlassen(false);
   document.getElementById('verlassen-dialog').classList.add('active');
+  gegenDoppeltipp('verlassen-dialog');
   document.getElementById('verlassen-abbrechen').focus();
 }
 function schliesseVerlassen() {
@@ -2283,10 +2292,13 @@ async function nurAbmelden() {
   schliesseVerlassen();
   if (state.mp.nickname) abmeldenOderFragen();
 }
-async function sendeAlles() {
-  await Promise.all([..._unterwegs].map(u => u.lauf));
-  await _sendelauf; // Ein Lauf von vorher kennt die neuesten Ergebnisse vielleicht noch nicht.
-  await mpSyncPending();
+const unterwegs = () => [..._unterwegs].filter(u => nochAngemeldet(u.token));
+function sendeAlles() {
+  const wartende = async () => {
+    await _sendelauf; // Ein Lauf von vorher kennt die neuesten Ergebnisse vielleicht noch nicht.
+    await mpSyncPending();
+  };
+  return Promise.all([wartende(), ...unterwegs().map(u => u.lauf)]);
 }
 
 // Während der Server löscht, bleibt der Dialog offen: Abbrechen ließe sich das nicht mehr.
@@ -2294,12 +2306,14 @@ let _loescht = false;
 function loeschenSperren(sperren) {
   _loescht = sperren;
   for (const id of ['loeschen-pin', 'loeschen-abbrechen', 'loeschen-ja']) document.getElementById(id).disabled = sperren;
+  document.getElementById('loeschen-ja').textContent = sperren ? 'Wird gelöscht …' : 'Endgültig löschen';
 }
 function oeffneLoeschen() {
   schliesseVerlassen();
   document.getElementById('loeschen-pin').value = '';
   document.getElementById('loeschen-fehler').textContent = '';
   document.getElementById('loeschen-dialog').classList.add('active');
+  gegenDoppeltipp('loeschen-dialog');
   document.getElementById('loeschen-pin').focus();
 }
 function schliesseLoeschen() {
@@ -2329,7 +2343,7 @@ async function allesLoeschen() {
     schliesseLoeschen();
     delete state.mp.geloescht; // Das sagt schon die Meldung.
     saveState();
-    showScreen('mp-join');
+    zeigeAnmeldeformular();
     zeigeSicherungMeldung('Deine Daten in der Gruppe sind gelöscht.');
   } else if (!nochAngemeldet(token) || state.mp.abgelaufen) schliesseLoeschen();
   else {
@@ -3512,6 +3526,14 @@ const DOPPELTIPP_MS = 500;
 let _sicherungJaAb = 0;
 const sperreDoppeltipp = () => { _sicherungJaAb = performance.now() + DOPPELTIPP_MS; };
 const doppeltipp = () => performance.now() < _sicherungJaAb;
+const tippDaneben = e => e.target === e.currentTarget && !doppeltipp() && !e.target.classList.contains('frisch');
+// Öffnet sich ein Dialog durch einen Tipp, liegt dort vielleicht schon einer seiner Knöpfe: Der zweite Tipp eines
+// Doppeltipps soll weder ihn auslösen noch den Dialog schließen.
+function gegenDoppeltipp(id) {
+  const dialog = document.getElementById(id);
+  dialog.classList.add('frisch');
+  setTimeout(() => dialog.classList.remove('frisch'), DOPPELTIPP_MS);
+}
 function sicherungDialogJa() {
   const ja = _sicherungJa;
   if (!ja || doppeltipp()) return;
@@ -5639,7 +5661,9 @@ function endGame(reason) {
       const runde = game;
       const showLeaderboardAfterUpload = () => uploadP.finally(() => setTimeout(() => {
         if (anmeldenHeuteGezeigt()) return;
-        oeffneNachRunde(runde, () => (state.mp.abgelaufen ? zeigeAnmeldenNachRunde()
+        // Inzwischen abgemeldet. Hat es der Server gelöscht, erklärt das die Gruppen-Seite.
+        if (!state.mp.nickname && !state.mp.geloescht) return;
+        oeffneNachRunde(runde, () => (state.mp.geloescht ? showScreen('mp-join') : state.mp.abgelaufen ? zeigeAnmeldenNachRunde()
           : mpShowLeaderboard(runde.correct, rundeBereich, !zaehlt)));
       }, 1500));
       const activeChallengeId = pmRunde ? null : (state.mp._activeChallengeId || null);

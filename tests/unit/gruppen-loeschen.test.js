@@ -127,9 +127,10 @@ describe('Kind löscht sich selbst', () => {
     await fuelle('Mia', 'Mia', 'Tom', 'Tom');
     await anmelden('Mia');
     const vorher = alles();
-    const tabellenMitKind = ['blitz_runden', 'session_events', 'progress_snapshots', 'scores', 'direct_challenges', 'players'];
+    const tabellenMitKind = ['blitz_runden', 'session_events', 'progress_snapshots', 'scores', 'direct_challenges', 'fehlversuche', 'players'];
     for (const t of tabellenMitKind) {
-      const aus = stoere(sql => new RegExp(`FROM ${t}\\b`).test(sql));
+      // Bei den Zählern nur der Befehl der Transaktion, nicht das Zurücksetzen nach richtiger PIN davor
+      const aus = stoere(sql => new RegExp(`FROM ${t}\\b`).test(sql) && (t !== 'fehlversuche' || /substr/.test(sql)));
       const r = await loeschen('Mia');
       aus();
       expect([t, r.status]).toEqual([t, 500]);
@@ -228,7 +229,8 @@ describe('Kind löscht sich selbst', () => {
 });
 
 describe('Fristen, zeitgesteuert', () => {
-  const lauf = () => worker.scheduled({ cron: '', scheduledTime: jetzt }, env, {});
+  const TAEGLICH = '43 2 * * *', STUENDLICH = '17 * * * *';
+  const lauf = (cron = TAEGLICH) => worker.scheduled({ cron, scheduledTime: jetzt }, env, {});
   const s = text => Math.floor(Date.parse(text) / 1000);
   let nr = 0;
   const blitz = (datum, eingang) => db.prepare(`INSERT INTO blitz_runden (id, player_id, group_id, bereich, datum, score, correct_count, submitted_at)
@@ -284,6 +286,20 @@ describe('Fristen, zeitgesteuert', () => {
     jetzt += 3600000;
     await lauf();
     expect(zaehler()).toEqual(['gesperrt']);
+  });
+
+  test('Stündlich verschwinden nur abgelaufene Zähler, die großen Tabellen liest nur der tägliche Lauf', async () => {
+    blitz('2020-01-01', '2020-01-01T12:00:00Z');
+    await anmelden('Tom', '0000');
+    jetzt += 2 * 3600000;
+    const befehle = [], echt = env.DB;
+    env.DB = { ...echt, prepare: sql => { befehle.push(sql); return echt.prepare(sql); } };
+    await lauf(STUENDLICH);
+    env.DB = echt;
+    expect(befehle).toHaveLength(1);
+    expect([n('fehlversuche'), n('blitz_runden')]).toEqual([0, 1]);
+    await lauf();
+    expect(n('blitz_runden')).toBe(0);
   });
 
   test('LU10: Ein zweiter Lauf ändert nichts, ein Rückstand wird nachgeholt', async () => {
@@ -345,6 +361,6 @@ describe('Fristen, zeitgesteuert', () => {
 
   test('Der Zeitplan steht in wrangler.toml', () => {
     const toml = require('fs').readFileSync(require('path').join(__dirname, '../../cloudflare/wrangler.toml'), 'utf8');
-    expect(toml).toMatch(/^\[triggers\]\ncrons = \["17 \* \* \* \*"\]$/m);
+    expect(toml).toMatch(/^\[triggers\]\ncrons = \["17 \* \* \* \*", "43 2 \* \* \*"\]$/m);
   });
 });

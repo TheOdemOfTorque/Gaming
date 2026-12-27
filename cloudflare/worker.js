@@ -28,9 +28,11 @@ export default {
       return json({ error: message, code }, status || 500, cors);
     }
   },
-  // Stündlich, siehe wrangler.toml
+  // Zeitplan in wrangler.toml. Stündlich nur die Zähler mit Internet-Adressen, denn der tägliche Lauf liest
+  // die großen Tabellen ganz.
   async scheduled(event, env) {
-    await raeumeAuf(env);
+    if (event.cron === '17 * * * *') await alteZaehlerLoeschen(env, now()).run();
+    else await raeumeAuf(env);
   },
 };
 

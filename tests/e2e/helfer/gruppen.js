@@ -35,13 +35,13 @@ async function neueWelt(ordner) {
   k.zahl = teil => k.anfragen.filter(a => a.url.includes(teil)).length;
 }
 
-// w.stoerung(pfad, methode) gibt [Status, Inhalt], 'netz' oder undefined (echter Server) zurück, auch erst später.
+// w.stoerung(pfad, methode, inhalt) gibt [Status, Inhalt], 'netz' oder undefined (echter Server) zurück, auch erst später.
 async function verbinde(page) {
   await page.route(`${API}/**`, async route => {
     const r = route.request(), url = new URL(r.url());
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: KOPF });
     w.anfragen.push({ url: r.url(), methode: r.method(), token: r.headers()['x-player-token'], body: r.postData() });
-    const s = w.stoerung && await w.stoerung(url.pathname, r.method());
+    const s = w.stoerung && await w.stoerung(url.pathname, r.method(), r.postData());
     if (s === 'netz') return route.abort().catch(() => {});
     if (s) return route.fulfill({ status: s[0], headers: KOPF, contentType: 'application/json', body: JSON.stringify(s[1]) }).catch(() => {});
     const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);
