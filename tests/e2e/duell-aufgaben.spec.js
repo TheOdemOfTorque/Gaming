@@ -117,6 +117,11 @@ for (const [gespeichert, gespielt] of [[[7, 5], [5]], [[7], [1, 2, 5, 10]]]) {
   });
 }
 
+test('gewählte Reihen gehen in der angetippten Reihenfolge mit: gleiche Aufgaben', async ({ browser }) => {
+  const { config } = await duell(browser, { klasse: 4, blitz: { alleReihen: false, reihen: [7, 3] } }, { klasse: 4 });
+  expect(config.reihen).toEqual([7, 3]);
+});
+
 for (const rechenart of ['gemischt', 'div']) {
   test(`D3: Klasse 2 mit gespeicherter Rechenart „${rechenart}“: beide sehen nur Mal`, async ({ browser }) => {
     const { folge, config } = await duell(browser, { klasse: 2, blitz: { rechenart } }, { klasse: 4 });
@@ -189,17 +194,22 @@ const wege = {
   'über „Abbrechen“ verlassen': async (page) => { await page.locator('#input-type-modal button', { hasText: 'Abbrechen' }).click(); },
 };
 for (const [name, verlassen] of Object.entries(wege)) {
-  for (const blitz of [{}, { alleReihen: false, reihen: [] }]) test(`D10: Duell ${name}: eigene Einstellungen bleiben, der nächste Blitz nutzt sie${blitz.reihen ? ' (eigene Auswahl leer)' : ''}`, async ({ browser }) => {
+  for (const [zusatz, blitz, neuladen] of [['', {}, false], [', eigene Auswahl leer', { alleReihen: false, reihen: [] }, false], [', nach Neuladen', {}, true]])
+  test(`D10: Duell ${name}${zusatz}: eigene Einstellungen bleiben, der nächste Blitz nutzt sie`, async ({ browser }) => {
     const inputMode = name.includes('Abbrechen') ? 'both' : 'tap';
     const { page, context } = await kind(browser, { klasse: 3, blitz, settings: { inputMode }, eingang: eingangMit(GROSSES_DUELL) });
     const vorher = await eigenes(page);
     await annehmen(page);
     await verlassen(page);
     expect(await eigenes(page)).toEqual(vorher);
-    await page.reload();
-    await expect(page.locator('#screen-home')).toBeVisible();
-    expect(await eigenes(page)).toEqual(vorher);
-    await page.evaluate(() => { state.settings.inputMode = 'tap'; }); // nur für den nächsten Start, nicht gespeichert
+    if (neuladen) {
+      await page.reload();
+      await expect(page.locator('#screen-home')).toBeVisible();
+      expect(await eigenes(page)).toEqual(vorher);
+    }
+    // Ohne Neuladen zeigt der nächste Blitz, ob der Umfang des Duells im Arbeitsspeicher hängen bleibt.
+    await page.evaluate(() => { state.settings.inputMode = 'tap'; });
+    await page.clock.runFor(5000); // Rangliste oder Ergebnis nach der Runde abwarten
     await zuModus(page, 'blitz');
     await page.locator('#blitz-start-btn').click();
     await laeuft(page);

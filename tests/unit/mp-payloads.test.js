@@ -55,10 +55,10 @@ describe('buildChallengePayload', () => {
   test('vollständiges Payload mit dem Umfang der gespielten Runde, nicht der gespeicherten Auswahl', () => {
     const state = loggedInState();
     state.blitzConfig = { reihen: [], alleReihen: true, rechenart: 'mult' };
-    const gespielt = { reihen: [3, 7], alleReihen: false, rechenart: 'div', grosses1x1: false };
+    const gespielt = { reihen: [7, 3], alleReihen: false, rechenart: 'div', grosses1x1: false };
     expect(buildChallengePayload(state, 75, 14, 'E2E-Ben', gespielt)).toEqual({
       challengedNickname: 'E2E-Ben', seed: 42424242, seedDate: '2026-05-17', score: 75, correctCount: 14,
-      reihenConfig: { reihen: [3, 7], alleReihen: false, rechenart: 'div', grosses1x1: false },
+      reihenConfig: { reihen: [7, 3], alleReihen: false, rechenart: 'div', grosses1x1: false },
     });
   });
 });
