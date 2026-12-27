@@ -1,5 +1,5 @@
 /*
- * Knobelwerkstatt - reine Logik (Phase 1: Zahlenmauer, Rechenkaefige)
+ * Knobelwerkstatt - reine Logik (Plus-Pyramide, Zahlenmauer, Rechenkaefige, Zielzahl)
  *
  * Kein DOM, kein localStorage, keine Globals. Im Browser per <script> als
  * window.KnobelLogic, in Jest per require().
@@ -17,7 +17,7 @@
  * 1. Knobelwerkstatt -> Trainer, nach JEDEM geloesten Raetsel:
  *      parent.postMessage({
  *        type:  'knobel:result',
- *        mode:  'mauer' | 'kaefige',
+ *        mode:  'plus' | 'mauer' | 'kaefige' | 'ziel',
  *        stufe: 1..5,
  *        tipps: <Anzahl benutzter Tipps>,
  *        xp:    <vom Spiel berechnete XP, nach Tagescap>,
@@ -31,8 +31,11 @@
  *        type: 'knobel:init',
  *        tagesXp: { datum: 'YYYY-MM-DD', xp: <heute bereits geholte Knobel-XP> },
  *        stufe:   { mauer: 1..5, kaefige: 1..5 },   // empfohlene Stufen
- *        stumm:   true | false                      // Ton aus
+ *        stumm:   true | false,                     // Ton aus
+ *        inhalte: { plus: [Stufen], mauer: [Stufen], kaefige: [Stufen], ziel: [Stufen],
+ *                   zielTagesraetsel: true | false }   // Arten und Stufen fuer die Klasse
  *      }, location.origin)
+ *    Fehlt `ziel` in `inhalte` (aelterer Trainer), bleibt die Zielzahl eingebettet verborgen.
  *    Alle Felder sind optional. Die Knobelwerkstatt uebernimmt sie fuer den
  *    Tagescap, die Stufen-Empfehlung und den Stummschalter.
  *

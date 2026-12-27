@@ -222,6 +222,74 @@ h1 { margin: 0; font-size: 26px; }
   text-align: center; background: var(--bg); color: var(--text); }
 #rotate-hint .icon { font-size: 48px; }
 #rotate-hint p { margin: 0; font-size: 17px; max-width: 320px; }
+
+/* Zielzahl (Gestaltung „Zielzahl Gestaltung“): eigener Bildschirm, passt auch quer aufs Telefon. */
+#ziel { gap: 12px; }
+#ziel.on { left: max(0px, calc(50% - 276px)); right: max(0px, calc(50% - 276px)); }
+#ziel [hidden], .probe [hidden] { display: none; }
+#ziel button:disabled { opacity: .38; cursor: default; }
+.zl-kopf { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.zl-kopf h2 { margin: 0; flex: 1; text-align: center; font-size: 17px; }
+.zl-karte { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--tafel);
+  border-radius: 18px; padding: 8px 12px 10px; }
+.zl-karte small { color: var(--leise); font-size: 15px; }
+.zl-karte b { font-size: 58px; line-height: 1.05; }
+.zl-karte.da { background: color-mix(in srgb, var(--gut) 24%, var(--tafel)); }
+#zl-weg { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; flex: 1; align-content: start; min-height: 0; overflow-y: auto; }
+#zl-weg li { height: 42px; border-radius: 11px; background: var(--tafel); border-left: 6px solid var(--c); display: flex;
+  align-items: center; gap: .4em; padding: 0 14px; font-size: 21px; font-weight: 700; white-space: pre; }
+#zl-weg li i { font-style: normal; color: var(--c); }
+#zl-weg li .ok2 { margin-left: auto; color: var(--gut); }
+#zl-weg li.leer { background: none; border: 2px dashed rgba(169,165,214,.28); }
+#zl-eingabe { display: grid; gap: 12px; align-content: start; }
+#zl-sagen, #zl-xp { margin: 0; text-align: center; line-height: 1.35; }
+#zl-sagen { min-height: 44px; display: grid; place-items: center; font-size: 16px; color: var(--leise); text-wrap: balance; }
+#zl-sagen.stopp { color: #ff9aa4; } #zl-sagen.tipp { color: #ffd27a; }
+#zl-sagen.gut { color: var(--gut); font-size: 20px; font-weight: 700; }
+#zl-xp { color: var(--gold); font-size: 20px; font-weight: 700; white-space: pre-line; }
+#zl-zahlen { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.zl-zahl { width: calc((100% - 20px) / 3); height: 66px; border-radius: 14px; background: #353176; border: 3px solid transparent;
+  padding: 0; font-size: 28px; font-weight: 700; }
+#zl-zahlen.vier .zl-zahl { width: calc((100% - 10px) / 2); }
+.zl-zahl.neu { background: color-mix(in srgb, var(--c) 24%, var(--feld)); border-color: var(--c); }
+.zl-zahl.weg { background: none; border: 2px dashed rgba(169,165,214,.2); }
+.zl-zahl[aria-pressed="true"] { border-color: #fff; background: var(--accent); }
+#zl-zeichen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.zl-op { height: 58px; border-radius: 14px; background: var(--card-hi); color: var(--c); font-size: 30px; font-weight: 700; }
+.zl-op[aria-pressed="true"] { background: var(--c); color: #141233; }
+#ziel .op-plus { --c: var(--plus); } #ziel .op-minus { --c: var(--minus); }
+#ziel .op-mal { --c: var(--mal); } #ziel .op-geteilt { --c: var(--geteilt); }
+#ziel .wink { outline: 3px dashed #ffd27a; outline-offset: 3px; }
+#zl-werkzeug { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+#zl-werkzeug button { min-height: 48px; border-radius: 12px; background: var(--card-hi); font-size: 15px; }
+#zl-fertig { display: grid; gap: 10px; }
+.probe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--leise); }
+.probe b { background: #353176; color: var(--kreide); border-radius: 9px; padding: 5px 11px; font-size: 18px; }
+.probe b.z { background: none; border: 2px solid var(--gold); }
+@media (prefers-reduced-motion: no-preference) {
+  .zl-zahl.frisch, .zl-karte.da b { animation: zl-rein .25s ease-out; }
+  @keyframes zl-rein { from { transform: scale(.8); opacity: .3; } }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  #ziel { gap: 8px; }
+  .zl-karte { flex-direction: row; gap: 14px; padding: 2px 12px; } .zl-karte b { font-size: 40px; }
+  #zl-weg { gap: 4px; } #zl-weg li { height: 32px; font-size: 18px; }
+  #zl-eingabe { gap: 10px; } .zl-zahl { height: 54px; font-size: 24px; } .zl-op { height: 48px; }
+}
+@media (max-height: 600px) and (orientation: portrait) { #zl-weg li { height: 27px; font-size: 16px; } }
+@media (max-height: 540px) and (orientation: portrait) {
+  #zl-weg { grid-template-columns: repeat(2, minmax(0, 1fr)); } #zl-weg li { font-size: 13.5px; padding: 0 5px; gap: 0; border-left-width: 4px; }
+}
+@media (orientation: landscape) and (max-height: 559.98px) {
+  #ziel.on { left: max(0px, calc(50% - 446px)); right: max(0px, calc(50% - 446px)); display: grid; gap: 8px 18px;
+    grid-template-columns: 1fr 1.25fr; grid-template-rows: auto auto 1fr; }
+  .zl-kopf { grid-column: 1 / 3; }
+  .zl-karte { flex-direction: row; gap: 14px; padding: 4px 12px; } .zl-karte b { font-size: 40px; }
+  #zl-weg { grid-area: 3 / 1; } #zl-weg li { height: 34px; font-size: 18px; }
+  #zl-eingabe { grid-area: 2 / 2 / 4 / 3; gap: 8px; }
+  .zl-zahl { height: 52px; font-size: 24px; } .zl-op { height: 48px; } #zl-sagen { min-height: 38px; }
+  #zl-werkzeug button { min-height: 44px; } #zl-zahlen.vier .zl-zahl { width: calc((100% - 30px) / 4); }
+}
 </style>
 </head>
 <body>
@@ -260,6 +328,39 @@ h1 { margin: 0; font-size: 26px; }
       <input type="checkbox" id="dublette-warnung" style="width:20px;height:20px;">
       Doppelte Zahl sofort markieren
     </label>
+  </div>
+  <div class="mode" data-modus="ziel">
+    <h2>Zielzahl</h2>
+    <div class="sub">Baue die Zielzahl. Du musst nicht alle Zahlen benutzen.</div>
+    <div class="probe" aria-hidden="true"><b>4</b><b>6</b><b>7</b><b>10</b><span>baue</span><b class="z">52</b></div>
+    <div class="lvls" role="group" aria-label="Stufe Zielzahl"></div>
+    <button class="primary" id="start-ziel">Neues Rätsel</button>
+  </div>
+</section>
+
+<!-- Zielzahl -->
+<section id="ziel" class="screen" aria-label="Zielzahl">
+  <div class="zl-kopf">
+    <button class="iconbtn" id="zl-menue" aria-label="Zurück zum Menü">Menü</button>
+    <h2 id="zl-titel"></h2>
+    <button class="iconbtn hilfe-knopf" id="zl-hilfe" aria-label="So geht’s">?</button>
+  </div>
+  <div class="zl-karte" id="zl-karte"><small>Ziel</small><b id="zl-ziel"></b></div>
+  <ol id="zl-weg" aria-label="Dein Rechenweg"></ol>
+  <div id="zl-eingabe">
+    <p id="zl-xp" role="status" aria-live="polite" hidden></p>
+    <p id="zl-sagen" role="status" aria-live="polite"></p>
+    <div id="zl-zahlen" role="group" aria-label="Deine Zahlen"></div>
+    <div id="zl-zeichen" role="group" aria-label="Rechenzeichen"></div>
+    <div id="zl-werkzeug">
+      <button id="zl-zurueck">Rückgängig</button>
+      <button id="zl-tipp">Tipp</button>
+    </div>
+    <button class="secondary" id="zl-ueberspringen" hidden>Überspringen</button>
+    <div id="zl-fertig" hidden>
+      <button class="primary" id="zl-weiter">Weiter</button>
+      <button class="secondary" id="zl-nochmal">Nochmal probieren</button>
+    </div>
   </div>
 </section>
 
@@ -334,8 +435,8 @@ h1 { margin: 0; font-size: 26px; }
   var L = window.KnobelLogic;
   var STORE = 'henry_knobel';
   var UI_STORE = 'henry_knobel_ui';
-  var NAMEN = { plus: 'Plus-Pyramide', mauer: 'Zahlenmauer', kaefige: 'Rechenkäfige' };
-  var MODI = ['plus', 'mauer', 'kaefige'];
+  var NAMEN = { plus: 'Plus-Pyramide', mauer: 'Zahlenmauer', kaefige: 'Rechenkäfige', ziel: 'Zielzahl' };
+  var MODI = ['plus', 'mauer', 'kaefige', 'ziel'];
   var OP_KLASSE = { '+': 'op-plus', '×': 'op-mal', '−': 'op-minus', '÷': 'op-geteilt', '=': 'op-eins' };
   var embedded = window.parent !== window;
   var params = new URLSearchParams(location.search);
@@ -347,7 +448,7 @@ h1 { margin: 0; font-size: 26px; }
   // Raetsel-Zustand. Getrennt von henry_knobel, damit ein zurueckgesetztes
   // Raetsel die Einstellungen nicht mitreisst. Siehe Vertragskommentar in
   // knobel-logic.js fuer die vollstaendige Speicher-Uebersicht.
-  function defaultUI() { return { dubletteWarnung: true, tutorialGesehen: { mauer: false, kaefige: false, plus: false } }; }
+  function defaultUI() { return { dubletteWarnung: true, tutorialGesehen: { mauer: false, kaefige: false, plus: false, ziel: false } }; }
   function loadUI() {
     try {
       var v = JSON.parse(localStorage.getItem(UI_STORE));
@@ -420,6 +521,7 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   function startGame(modus, stufe, seed, opt) {
+    if (modus === 'ziel') return startZiel(stufe, seed, opt);
     opt = opt || {};
     var p = L.generatePuzzle(modus, stufe, seed);
     cur = {
@@ -1161,37 +1263,44 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   // ===== Geloest =====
-  function onSolved() {
-    cur.solved = true;
+  var XP_VOLL = 'Heute alle Knobel-XP geholt.';
+  function xpText(xp) { return xp > 0 ? '+' + xp + ' XP' : '0 XP'; }
+  // Bucht ein geloestes Raetsel jeder Art: XP, Zaehler, empfohlene Stufe, Tagesraetsel, Meldung an den Trainer.
+  function verbuche(g) {
     var datum = heute();
     var bisher = L.tagesXpFuer(S.tagesXp, datum);
-    var res = L.computeKnobelXP({ modus: cur.modus, stufe: cur.stufe, tipps: cur.tipps, tagesraetsel: cur.tagesraetsel }, bisher);
+    var res = L.computeKnobelXP({ modus: g.modus, stufe: g.stufe, tipps: g.tipps, tagesraetsel: g.tagesraetsel }, bisher);
+    var naechsteStufe = g.stufe;
     S.tagesXp = { datum: datum, xp: bisher + res.xp };
-    S.geloest[cur.modus]++;
-    if (cur.tipps === 0) S.ohneTipp[cur.modus]++;
+    S.geloest[g.modus]++;
+    if (g.tipps === 0) S.ohneTipp[g.modus]++;
+    if (!g.tagesraetsel && g.stufe === S.stufe[g.modus]) {
+      var nx = L.nextKnobelStufe(g.stufe, S.serie[g.modus], g.tipps === 0);
+      S.stufe[g.modus] = nx.stufe; S.serie[g.modus] = nx.serie;
+      naechsteStufe = nx.stufe;
+    }
+    if (g.tagesraetsel) S.tagesraetsel = { datum: datum, modus: g.modus, geloest: true };
+    S.laufend = null;
+    save();
+    if (embedded) {
+      try {
+        window.parent.postMessage({ type: 'knobel:result', mode: g.modus, stufe: g.stufe,
+          tipps: g.tipps, xp: res.xp, seed: g.seed }, location.origin);
+      } catch (e) { console.error('postMessage', e); }
+    }
+    return { xp: res.xp, voll: res.gedeckelt || S.tagesXp.xp >= L.TAGES_CAP, naechsteStufe: naechsteStufe };
+  }
+  function onSolved() {
+    cur.solved = true;
     var best = S.bestSek[cur.modus][cur.stufe];
     var neuerRekord = !best || cur.sek < best;
     if (neuerRekord) S.bestSek[cur.modus][cur.stufe] = cur.sek;
-    cur.naechsteStufe = cur.stufe;
-    if (!cur.tagesraetsel && cur.stufe === S.stufe[cur.modus]) {
-      var nx = L.nextKnobelStufe(cur.stufe, S.serie[cur.modus], cur.tipps === 0);
-      S.stufe[cur.modus] = nx.stufe; S.serie[cur.modus] = nx.serie;
-      cur.naechsteStufe = nx.stufe;
-    }
-    if (cur.tagesraetsel) S.tagesraetsel = { datum: datum, modus: cur.modus, geloest: true };
-    S.laufend = null;
-    save();
+    var res = verbuche(cur);
+    cur.naechsteStufe = res.naechsteStufe;
 
-    if (embedded) {
-      try {
-        window.parent.postMessage({ type: 'knobel:result', mode: cur.modus, stufe: cur.stufe,
-          tipps: cur.tipps, xp: res.xp, seed: cur.seed }, location.origin);
-      } catch (e) { console.error('postMessage', e); }
-    }
-
-    $('s-xp').textContent = res.xp > 0 ? '+' + res.xp + ' XP' : '0 XP';
+    $('s-xp').textContent = xpText(res.xp);
     var info = 'Zeit ' + fmtTime(cur.sek) + (neuerRekord ? ' · neue Bestzeit' : '') + ' · Tipps: ' + cur.tipps;
-    if (res.gedeckelt || S.tagesXp.xp >= L.TAGES_CAP) info += '\nHeute alle Knobel-XP geholt.';
+    if (res.voll) info += '\n' + XP_VOLL;
     $('s-info').style.whiteSpace = 'pre-line';
     $('s-info').textContent = info;
     renderAll();
@@ -1203,10 +1312,247 @@ h1 { margin: 0; font-size: 26px; }
   }
   function fmtTime(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
+  // ===== Zielzahl =====
+  // Eigener Bildschirm und eigener Zustand Z: Karten und Rechnungen statt Brett, Feldern und Uhr (cur).
+  // Z.schritte ist die ganze Wahrheit, Karten und Rechenweg folgen daraus.
+  var Z = null;
+  var ZL_OPS = [['+', 'plus'], ['−', 'minus'], ['×', 'mal'], ['÷', 'geteilt durch']];
+  var ZL_LEER = 'Tipp auf eine Zahl.';
+  var ZL_TIPP1 = 'Baue die 17. Tipp auf die 3, dann auf ×, dann auf die 4.', ZL_TIPP2 = 'Aus 3 × 4 ist 12 geworden. Und jetzt 12 + 5!';
+  // Tutorial auf dem echten Brett: nur der naechste Tipp wirkt.
+  var ZL_TUTORIAL = [{ platz: 0, text: ZL_TIPP1 }, { op: '×', text: ZL_TIPP1 }, { platz: 1, text: ZL_TIPP1 },
+    { platz: 1, text: ZL_TIPP2 }, { op: '+', text: ZL_TIPP2 }, { platz: 2, text: ZL_TIPP2 }];
+
+  function neuesZiel(p, mehr) {
+    return Object.assign({ p: p, schritte: [], getippt: [], a: null, op: null, wink: {}, satz: ZL_LEER, art: '', tut: null,
+      fertig: false, nochmal: false, frisch: null, zuletzt: -Infinity }, mehr);
+  }
+  function startZiel(stufe, seed, opt) {
+    opt = opt || {};
+    cur = null;
+    Z = neuesZiel(L.generatePuzzle('ziel', stufe, seed), { modus: 'ziel', stufe: stufe, seed: seed, tagesraetsel: !!opt.tagesraetsel,
+      schritte: opt.schritte || [], getippt: opt.getippt || [] });
+    zielNachSchritt();
+    speichereZiel();
+    zeichneZiel();
+    show('ziel');
+  }
+  function speichereZiel() {
+    if (Z.tut || Z.nochmal || Z.fertig) return;
+    S.laufend = { modus: 'ziel', stufe: Z.stufe, seed: Z.seed, genVersion: L.GEN_VERSION, schritte: Z.schritte,
+      getippt: Z.getippt, tipps: Z.getippt.length, tagesraetsel: Z.tagesraetsel };
+    save();
+  }
+  function zielSagt(satz, art) { Z.satz = satz; Z.art = art || ''; }
+  // Hinweis passend zum Stand: Sackgasse mit einer letzten Karte oder weiter.
+  function zielNachSchritt() {
+    var satz = L.zielStand(Z.p, Z.schritte).satz;
+    Z.a = Z.op = null;
+    Z.wink = satz ? { zurueck: true } : {};
+    zielSagt(satz || ZL_LEER, satz ? 'stopp' : '');
+  }
+
+  function zeichneZiel() {
+    var karten = Z.p.zahlen.slice(), von = {}, weg = $('zl-weg');
+    var wink = Z.tut !== null && !Z.fertig ? ZL_TUTORIAL[Z.tut] : Z.wink;
+    weg.innerHTML = '';
+    Z.schritte.forEach(function (s) {
+      var a = karten[s.i], b = karten[s.j], wert = L.zielRechne(a, s.op, b).wert, li = document.createElement('li');
+      karten[s.i] = null; karten[s.j] = wert; von[s.j] = OP_KLASSE[s.op];
+      li.className = OP_KLASSE[s.op];
+      [textSpan(a + ' '), textSpan(s.op, 'o'), textSpan(' ' + b + ' = ' + wert)].forEach(function (el) { li.appendChild(el); });
+      if (wert === Z.p.ziel) { var ok = textSpan('✓', 'ok2'); ok.setAttribute('aria-label', 'Ziel erreicht'); li.appendChild(ok); }
+      weg.appendChild(li);
+    });
+    for (var n = Z.schritte.length; !Z.fertig && n < Z.p.zahlen.length - 1; n++) {
+      var leer = document.createElement('li');
+      leer.className = 'leer'; leer.setAttribute('aria-hidden', 'true');
+      weg.appendChild(leer);
+    }
+    $('zl-titel').textContent = Z.tut !== null ? 'So geht’s' : NAMEN.ziel + ' · Stufe ' + Z.stufe + (Z.tagesraetsel ? ' · Tagesrätsel' : '');
+    $('zl-ziel').textContent = Z.p.ziel;
+    $('zl-karte').classList.toggle('da', Z.fertig);
+    $('zl-zahlen').className = karten.length === 4 ? 'vier' : '';
+    $('zl-zahlen').innerHTML = karten.map(function (w, i) {
+      if (w === null) return '<span class="zl-zahl weg" aria-hidden="true"></span>';
+      var cls = 'zl-zahl' + (von[i] ? ' neu ' + von[i] : '') + (Z.frisch === i ? ' frisch' : '') +
+        (wink.platz === i || (wink.plaetze && wink.plaetze.indexOf(i) !== -1) ? ' wink' : '');
+      return '<button type="button" class="' + cls + '" data-platz="' + i + '" aria-pressed="' + (Z.a === i) + '">' + w + '</button>';
+    }).join('');
+    $('zl-zeichen').innerHTML = ZL_OPS.map(function (o) {
+      return '<button type="button" class="zl-op ' + OP_KLASSE[o[0]] + (wink.op === o[0] ? ' wink' : '') + '" data-op="' + o[0] +
+        '" aria-label="' + o[1] + '" aria-pressed="' + (Z.op === o[0]) + '">' + o[0] + '</button>';
+    }).join('');
+    Z.frisch = null;
+    $('zl-sagen').textContent = Z.satz;
+    $('zl-sagen').className = Z.art;
+    $('zl-xp').hidden = !Z.fertig || Z.tut !== null;
+    $('zl-xp').textContent = Z.xpText || '';
+    $('zl-zahlen').hidden = $('zl-zeichen').hidden = Z.fertig;
+    $('zl-werkzeug').hidden = Z.fertig || Z.tut !== null;
+    $('zl-zurueck').disabled = !Z.schritte.length;
+    $('zl-zurueck').classList.toggle('wink', !!wink.zurueck);
+    $('zl-tipp').textContent = 'Tipp' + (Z.getippt.length ? ' (' + Z.getippt.length + ')' : '');
+    $('zl-ueberspringen').hidden = Z.tut === null || Z.fertig;
+    $('zl-hilfe').hidden = Z.tut !== null;
+    $('zl-fertig').hidden = !Z.fertig;
+    $('zl-weiter').textContent = Z.tut !== null ? 'Los geht’s' : 'Weiter';
+    $('zl-nochmal').hidden = Z.tut !== null || Z.schritte.length <= Z.p.kuerzester;
+  }
+  // Nach dem Zeichnen gibt es neue Knoepfe: den Fokus auf den passenden setzen (Tastatur, Vorleseprogramme).
+  function zielFokus(sel) {
+    var el = document.querySelector('#ziel ' + sel);
+    if (el) el.focus({ preventScroll: true });
+  }
+
+  function zielZahl(i) {
+    if (Z.fertig || (Z.tut !== null && ZL_TUTORIAL[Z.tut].platz !== i)) return;
+    if (Z.a === null || Z.op === null || Z.a === i) {
+      Z.op = null;
+      Z.a = Z.a === i ? null : i;
+      Z.wink = {};
+      snd.select();
+      zielSagt(Z.a === null ? ZL_LEER : 'Jetzt ein Rechenzeichen.');
+      zielTutWeiter();
+      zeichneZiel();
+      return zielFokus('[data-platz="' + i + '"]');
+    }
+    var karten = L.zielStand(Z.p, Z.schritte).karten, a = karten[Z.a], b = karten[i], op = Z.op;
+    var r = L.zielRechne(a, op, b);
+    if (r.satz) {
+      Z.op = null;
+      snd.wrong();
+      zielSagt(r.satz, 'stopp');
+      zeichneZiel();
+      return zielFokus('[data-platz="' + i + '"]');
+    }
+    Z.schritte = Z.schritte.concat({ i: Z.a, op: op, j: i });
+    Z.frisch = i;
+    Z.zuletzt = performance.now();
+    zielNachSchritt();
+    if (L.zielStand(Z.p, Z.schritte).geloest) return zielGeloest();
+    if (!Z.wink.zurueck) zielSagt(a + ' ' + op + ' ' + b + ' = ' + r.wert + '. Damit rechnest du weiter.');
+    zielTutWeiter();
+    speichereZiel();
+    snd.set();
+    zeichneZiel();
+    zielFokus(Z.wink.zurueck ? '#zl-zurueck' : '[data-platz="' + i + '"]');
+  }
+  function zielZeichen(op) {
+    if (Z.tut !== null && ZL_TUTORIAL[Z.tut].op !== op) return;
+    if (Z.a === null) zielSagt('Tipp zuerst eine Zahl an.');
+    else {
+      Z.op = op;
+      zielSagt(L.zielStand(Z.p, Z.schritte).karten[Z.a] + ' ' + op + ' … Welche Zahl ' + (op === '+' ? 'kommt dazu?' : 'nimmst du?'));
+      snd.select();
+    }
+    zielTutWeiter();
+    zeichneZiel();
+    zielFokus('[data-op="' + op + '"]');
+  }
+  function zielZurueck() {
+    if (!Z || Z.fertig || Z.tut !== null || !Z.schritte.length) return;
+    Z.schritte = Z.schritte.slice(0, -1);
+    zielNachSchritt();
+    speichereZiel();
+    snd.select();
+    zeichneZiel();
+    zielFokus(Z.schritte.length ? '#zl-zurueck' : '[data-platz]');
+  }
+  function zielTipp() {
+    var t = L.zielTipp(Z.p, Z.schritte);
+    Z.getippt = L.zielTippZaehlen(Z.getippt, Z.p, Z.schritte);
+    Z.a = Z.op = null;
+    Z.wink = t.zurueck ? { zurueck: true } : { plaetze: [t.i, t.j], op: t.op };
+    zielSagt(t.satz, 'tipp');
+    speichereZiel();
+    snd.part();
+    zeichneZiel();
+  }
+
+  function zielGeloest() {
+    Z.fertig = true;
+    if (Z.tut !== null) zielSagt('Geschafft! Passt ein Schritt nicht, nimm ihn mit Rückgängig zurück, so oft du willst.');
+    else {
+      var k = Z.p.kuerzester;
+      zielSagt(Z.schritte.length <= k ? 'Kürzer geht es nicht!'
+        : k === 1 ? 'Es geht auch mit einer Rechnung. Findest du sie?'
+        : 'Es geht auch mit ' + k + ' Rechnungen. Findest du den Weg?', 'gut');
+      if (Z.nochmal) Z.xpText = 'Nochmal gelöst!';
+      else {
+        Z.tipps = Z.getippt.length;
+        var v = verbuche(Z);
+        Z.naechsteStufe = v.naechsteStufe;
+        Z.xpText = xpText(v.xp) + ' · Tipps: ' + Z.tipps + (v.voll ? '\n' + XP_VOLL : '');
+      }
+    }
+    snd.solved();
+    zeichneZiel();
+    zielFokus('#zl-weiter');
+  }
+  // Dasselbe Raetsel noch einmal, nur zum Spass: nichts wird gespeichert, gezaehlt oder gemeldet.
+  function zielNochmal() {
+    Z = neuesZiel(Z.p, { modus: 'ziel', stufe: Z.stufe, seed: Z.seed, tagesraetsel: Z.tagesraetsel, naechsteStufe: Z.naechsteStufe, nochmal: true });
+    zeichneZiel();
+    zielFokus('[data-platz]');
+  }
+
+  // danach: was nach dem Tutorial kommt
+  function zielTutorial(danach) {
+    Z = neuesZiel({ zahlen: [3, 4, 5], ziel: 17, kuerzester: 2 }, { tut: 0, danach: danach });
+    zielSagt(ZL_TUTORIAL[0].text, 'tipp');
+    zeichneZiel();
+    show('ziel');
+  }
+  function zielTutWeiter() {
+    if (Z.tut === null) return;
+    Z.tut++;
+    zielSagt(ZL_TUTORIAL[Z.tut].text, 'tipp');
+  }
+  function zielTutEnde() {
+    var danach = Z.danach;
+    UI.tutorialGesehen.ziel = true;
+    saveUI();
+    danach();
+  }
+  function zielHilfe() {
+    var davor = Z;
+    zielTutorial(function () { Z = davor; zeichneZiel(); });
+  }
+  function zielOderTutorial(start) {
+    if (UI.tutorialGesehen.ziel) start(); else zielTutorial(start);
+  }
+
+  // Ein Doppeltipp auf die zweite Zahl rechnet nur einmal und trifft auch keinen Knopf, der gerade erst erschienen ist.
+  // Klicks der Tastatur (detail 0) gelten immer.
+  function zielDoppeltipp(ev, knopf) {
+    if (!ev.detail || performance.now() - Z.zuletzt > 350) return false;
+    return Z.fertig || (knopf.dataset.platz !== undefined && +knopf.dataset.platz === Z.schritte[Z.schritte.length - 1].j);
+  }
+  $('zl-eingabe').onclick = function (ev) {
+    var b = ev.target.closest('button');
+    if (!b || zielDoppeltipp(ev, b)) return;
+    if (b.dataset.platz) zielZahl(+b.dataset.platz);
+    else if (b.dataset.op) zielZeichen(b.dataset.op);
+    else ({ 'zl-zurueck': zielZurueck, 'zl-tipp': zielTipp, 'zl-ueberspringen': zielTutEnde, 'zl-nochmal': zielNochmal,
+      'zl-weiter': function () {
+        if (Z.tut !== null) return zielTutEnde();
+        gewaehlt.ziel = erlaubteStufe('ziel', Z.naechsteStufe);
+        startZiel(gewaehlt.ziel, newSeed());
+      } })[b.id]();
+  };
+  $('zl-menue').onclick = function () {
+    if (Z.tut !== null) { UI.tutorialGesehen.ziel = true; saveUI(); }
+    show('menu');
+  };
+  $('zl-hilfe').onclick = zielHilfe;
+
   // ===== Menue =====
-  var gewaehlt = { plus: 1, mauer: 1, kaefige: 1 };
+  var gewaehlt = { plus: 1, mauer: 1, kaefige: 1, ziel: 1 };
   // Inhalte nach Klassenstufe (#37): kommt vom Trainer per knobel:init, sonst alles.
-  var INHALTE = { plus: [1, 2, 3, 4, 5], mauer: [1, 2, 3, 4, 5], kaefige: [1, 2, 3, 4, 5] };
+  // Die Zielzahl bleibt in der App verborgen, bis der Trainer sie nennt: Ein aelterer kennt sie nicht.
+  var INHALTE = { plus: [1, 2, 3, 4, 5], mauer: [1, 2, 3, 4, 5], kaefige: [1, 2, 3, 4, 5], ziel: embedded ? [] : [1, 2, 3, 4, 5] };
+  var zielTagesraetsel = !embedded;
   function erlaubteStufe(m, s) {
     var liste = INHALTE[m];
     if (!liste.length) return s;
@@ -1217,6 +1563,7 @@ h1 { margin: 0; font-size: 26px; }
   function show(id) {
     $('menu').classList.toggle('on', id === 'menu');
     $('game').classList.toggle('on', id === 'game');
+    $('ziel').classList.toggle('on', id === 'ziel');
     if (id === 'menu') renderMenu();
   }
   function renderMenu() {
@@ -1313,13 +1660,16 @@ h1 { margin: 0; font-size: 26px; }
   $('start-plus').onclick = function () { tutorialOderStart('plus', gewaehlt.plus); };
   $('start-mauer').onclick = function () { tutorialOderStart('mauer', gewaehlt.mauer); };
   $('start-kaefige').onclick = function () { tutorialOderStart('kaefige', gewaehlt.kaefige); };
+  $('start-ziel').onclick = function () { zielOderTutorial(function () { startNew('ziel', gewaehlt.ziel); }); };
   $('resume').onclick = resume;
   $('daily').onclick = function () {
     var datum = heute();
-    var modi = erlaubteModi();
-    var modus = modi[L.dailySeed(datum, 'wahl') % modi.length];
-    abandonRun();
-    startGame(modus, erlaubteStufe(modus, S.stufe[modus]), L.dailySeed(datum, modus), { tagesraetsel: true });
+    var modus = L.tagesModus(datum, erlaubteModi().filter(function (m) { return m !== 'ziel' || zielTagesraetsel; }));
+    var start = function () {
+      abandonRun();
+      startGame(modus, erlaubteStufe(modus, S.stufe[modus]), L.dailySeed(datum, modus), { tagesraetsel: true });
+    };
+    if (modus === 'ziel') zielOderTutorial(start); else start();
   };
   $('back').onclick = function () { persistRun(); show('menu'); };
   $('t-undo').onclick = undo;
@@ -1347,6 +1697,10 @@ h1 { margin: 0; font-size: 26px; }
   $('tut-ueberspringen').onclick = endTutorial;
 
   document.addEventListener('keydown', function (ev) {
+    if ($('ziel').classList.contains('on')) {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); zielZurueck(); }
+      return;
+    }
     if (!cur || !$('game').classList.contains('on')) return;
     if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); return; }
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -1394,7 +1748,9 @@ h1 { margin: 0; font-size: 26px; }
         plus: stufenListe(d.inhalte.plusStufen),
         mauer: d.inhalte.mal === false ? [] : [1, 2, 3, 4, 5],
         kaefige: stufenListe(d.inhalte.kaefige),
+        ziel: Array.isArray(d.inhalte.ziel) ? stufenListe(d.inhalte.ziel) : [],
       };
+      zielTagesraetsel = d.inhalte.zielTagesraetsel === true;
       if (!erlaubteModi().length) INHALTE.plus = [1];
       MODI.forEach(function (m) { if (INHALTE[m].length) gewaehlt[m] = erlaubteStufe(m, gewaehlt[m]); });
     }
@@ -1404,13 +1760,13 @@ h1 { margin: 0; font-size: 26px; }
   });
 
   // ===== Start =====
-  gewaehlt.plus = S.stufe.plus; gewaehlt.mauer = S.stufe.mauer; gewaehlt.kaefige = S.stufe.kaefige;
+  gewaehlt.plus = S.stufe.plus; gewaehlt.mauer = S.stufe.mauer; gewaehlt.kaefige = S.stufe.kaefige; gewaehlt.ziel = S.stufe.ziel;
   renderMenu();
   var dm = params.get('modus'), dseed = params.get('seed');
-  if (debug && dseed !== null && (dm === 'plus' || dm === 'mauer' || dm === 'kaefige')) {
+  if (debug && dseed !== null && (dm === 'plus' || dm === 'mauer' || dm === 'kaefige' || dm === 'ziel')) {
     startGame(dm, Math.max(1, Math.min(5, +params.get('stufe') || 1)), (+dseed) >>> 0);
   }
-  if (debug) window.__knobel = { get cur() { return cur; }, get S() { return S; }, L: L };
+  if (debug) window.__knobel = { get cur() { return cur; }, get Z() { return Z; }, zeichneZiel: zeichneZiel, get S() { return S; }, L: L };
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     try { navigator.serviceWorker.register('./sw.js').catch(function () {}); } catch (e) { /* egal */ }
