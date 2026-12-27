@@ -73,13 +73,13 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
-| `space-invader-revibed/` | Space shooter with touch controls. |
+| `space-invader-revibed/` | Only a redirect to the trainer for old links. The game itself lives in `1x1-trainer/index.html` (section SPACE INVADER). |
 | `vibe-coding-demo-4-timm/` | Space Explorer canvas game. |
 | `scripts/` | Helper scripts and `app-icon.svg`, the source of the trainer's icon (PNG sizes 180, 192 and 512 live in `1x1-trainer/`). |
 
 ## Architecture
 
-- `prime-empire/`, `space-invader-revibed/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
+- `prime-empire/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
 - `1x1-trainer/` keeps the UI in `index.html` and the testable logic in plain-script modules that Jest also requires:
   - `logic.js`: Leitner scheduling, XP, state migrations, streak protection, marathon save slots, multiplayer payloads.
   - `profil-logic.js` (`ProfilLogic`): grade profile, school year (starts 1 August; a choice in July counts for the coming year), the question about changing grade, content per grade.
