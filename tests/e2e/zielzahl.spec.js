@@ -224,6 +224,64 @@ test('Rückgängig bis zum Anfang, auch nach dem Neuladen', async ({ page }) => 
   expect(fehler).toEqual([]);
 });
 
+test('Die Regel steht am Anfang jedes Rätsels und verschwindet mit dem ersten Tipp auf eine Zahl', async ({ page }) => {
+  const REGEL = 'Baue die Zielzahl. Du musst nicht alle Zahlen benutzen.';
+  await ohneTutorial(page);
+  await auf(page, P52);
+  await expect(sagen(page)).toHaveText(REGEL);
+  await karte(page, 6).click();
+  await expect(sagen(page)).toHaveText('Jetzt ein Rechenzeichen.');
+  await karte(page, 6).click();
+  await expect(sagen(page)).toHaveText('Tipp auf eine Zahl.');
+  await zeichen(page, '+').click();
+  await expect(sagen(page)).toHaveText('Tipp zuerst eine Zahl an.');
+  // Fortsetzen: ohne Rechnung wieder die Regel, mit Rechnung nicht
+  const weiter = async () => { await page.goto('/knobel/index.html?debug=1'); await page.locator('#resume').click(); };
+  await weiter();
+  await expect(sagen(page)).toHaveText(REGEL);
+  await rechne(page, '6 + 7');
+  await weiter();
+  await expect(sagen(page)).toHaveText('Tipp auf eine Zahl.');
+});
+
+test('Ton aus im Menü: Die Zielzahl bleibt stumm', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.toene = 0;
+    const neu = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { window.toene++; return neu.call(this); };
+  });
+  await auf(page, P32);
+  await karte(page, 4).click();
+  expect(await page.evaluate(() => window.toene)).toBeGreaterThan(0);
+  await page.locator('#zl-menue').click();
+  await page.locator('#mute-menu').click();
+  await page.locator('#resume').click();
+  await page.evaluate(() => { window.toene = 0; });
+  await rechne(page, '6 ÷ 4'); // geht nicht auf
+  await page.locator('#zl-tipp').click();
+  await loese(page);
+  expect(await page.evaluate(() => window.toene)).toBe(0);
+});
+
+test('Ist das Tagesrätsel die erste Zielzahl, kommt zuerst das Tutorial', async ({ page }) => {
+  const [tag, naechster] = Array.from({ length: 90 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))
+    .filter(t => L.tagesModus(t, ['plus', 'mauer', 'kaefige', 'ziel']) === 'ziel');
+  await page.clock.setFixedTime(new Date(`${tag}T12:00:00`));
+  await page.goto('/knobel/index.html?debug=1');
+  await page.locator('#daily').click();
+  await expect(page.locator('#zl-titel')).toHaveText('So geht’s');
+  await page.locator('#zl-ueberspringen').click();
+  await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 1 · Tagesrätsel');
+  await expect(sagen(page)).toHaveText('Baue die Zielzahl. Du musst nicht alle Zahlen benutzen.');
+  expect(await page.evaluate(() => window.__knobel.Z.seed)).toBe(L.dailySeed(tag, 'ziel'));
+  await loese(page);
+  expect((await lies(page)).tagesraetsel).toEqual({ datum: tag, modus: 'ziel', geloest: true });
+  await page.clock.setFixedTime(new Date(`${naechster}T12:00:00`));
+  await page.goto('/knobel/index.html?debug=1');
+  await page.locator('#daily').click();
+  await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 1 · Tagesrätsel');
+});
+
 test('Tutorial: kommt einmal von selbst, wartet auf die richtige Karte, danach startet das Rätsel', async ({ page }) => {
   await page.goto('/knobel/index.html?debug=1');
   await page.locator('#start-ziel').click();

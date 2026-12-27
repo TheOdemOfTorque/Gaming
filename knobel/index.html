@@ -1328,14 +1328,14 @@ h1 { margin: 0; font-size: 26px; }
   // Z.schritte ist die ganze Wahrheit, Karten und Rechenweg folgen daraus.
   var Z = null;
   var ZL_OPS = [['+', 'plus'], ['−', 'minus'], ['×', 'mal'], ['÷', 'geteilt durch']];
-  var ZL_LEER = 'Tipp auf eine Zahl.';
+  var ZL_REGEL = 'Baue die Zielzahl. Du musst nicht alle Zahlen benutzen.', ZL_LEER = 'Tipp auf eine Zahl.';
   var ZL_TIPP1 = 'Baue die 17. Tipp auf die 3, dann auf ×, dann auf die 4.', ZL_TIPP2 = 'Aus 3 × 4 ist 12 geworden. Und jetzt 12 + 5!';
   // Tutorial auf dem echten Brett: nur der naechste Tipp wirkt.
   var ZL_TUTORIAL = [{ platz: 0, text: ZL_TIPP1 }, { op: '×', text: ZL_TIPP1 }, { platz: 1, text: ZL_TIPP1 },
     { platz: 1, text: ZL_TIPP2 }, { op: '+', text: ZL_TIPP2 }, { platz: 2, text: ZL_TIPP2 }];
 
   function neuesZiel(p, mehr) {
-    return Object.assign({ p: p, schritte: [], getippt: [], a: null, op: null, wink: {}, satz: ZL_LEER, art: '', tut: null,
+    return Object.assign({ p: p, schritte: [], getippt: [], a: null, op: null, wink: {}, satz: ZL_REGEL, art: '', tut: null,
       fertig: false, nochmal: false, frisch: null, zuletzt: -Infinity }, mehr);
   }
   function startZiel(stufe, seed, opt) {
@@ -1343,7 +1343,7 @@ h1 { margin: 0; font-size: 26px; }
     cur = null;
     Z = neuesZiel(L.generatePuzzle('ziel', stufe, seed), { modus: 'ziel', stufe: stufe, seed: seed, tagesraetsel: !!opt.tagesraetsel,
       schritte: opt.schritte || [], getippt: opt.getippt || [] });
-    zielNachSchritt();
+    if (Z.schritte.length) zielNachSchritt();
     speichereZiel();
     zeichneZiel();
     show('ziel');
