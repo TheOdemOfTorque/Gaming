@@ -5,11 +5,11 @@ const { frischerStart } = require('./helfer/start');
 
 const RUNDEN = [['blitz', 'einmaleins'], ['training', 'einmaleins'], ['turnier', 'einmaleins'], ['blitz', 'plus'], ['training', 'plus'], ['turnier', 'plus']];
 
-async function start(page, breite, hoehe) {
+async function start(page, breite, hoehe, klasse = 3) {
   // Als wäre die App schon installiert: Nur dann gibt es das Banner „Neue Version“.
   await page.addInitScript(() => { try { Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true, get: () => ({}) }); } catch (e) { /* kein Service Worker */ } });
   await page.route('**/api/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
-  await frischerStart(page, { klasse: 3 });
+  await frischerStart(page, { klasse });
   await page.setViewportSize({ width: breite, height: hoehe });
 }
 async function runde(page, modus, bereich, eingabe) {
@@ -21,9 +21,12 @@ async function runde(page, modus, bereich, eingabe) {
   }, [modus, bereich, eingabe]);
   await expect(page.locator('#screen-game')).toBeVisible();
 }
+const FEST = ['pinch-zoom', 'pinch-zoom', 'none']; // Vergrößern mit zwei Fingern bleibt erlaubt
 const neueVersion = page => page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
 // Rollt mit dem Mausrad so weit es geht und meldet, wo die Seite steht.
+// Mobile WebKit kennt kein Mausrad. Dort zeigen amFinger und die Lage des letzten Knopfs, dass die Seite feststeht.
 async function rolle(page) {
+  if (test.info().project.use.isMobile) return page.evaluate(() => Math.round(scrollY));
   const { width, height } = page.viewportSize();
   await page.mouse.move(width / 2, height - 20);
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 60); await page.waitForTimeout(40); }
@@ -38,22 +41,21 @@ const amFinger = page => page.evaluate(() => {
 for (const [breite, hoehe] of [[390, 659], [375, 553], [320, 568], [734, 343], [820, 1106]]) {
   for (const eingabe of ['tap', 'type']) {
     test(`Runde steht fest bei ${breite} × ${hoehe}, Eingabe ${eingabe}, auch wenn eine neue Version kommt`, async ({ page, isMobile }) => {
-      test.skip(!!isMobile, 'Mobile WebKit kennt kein Mausrad');
       test.setTimeout(90000);
       await start(page, breite, hoehe);
       for (const [modus, bereich] of RUNDEN) {
         await runde(page, modus, bereich, eingabe);
         await neueVersion(page);
         expect(await rolle(page), `${modus} ${bereich}`).toBe(0);
-        expect(await amFinger(page)).toEqual(['none', 'none', 'none']);
+        expect(await amFinger(page)).toEqual(FEST);
         const r = await page.locator('#runde-beenden-btn').boundingBox();
         expect(r.y + r.height).toBeLessThanOrEqual(hoehe);
         await expect(page.locator('#update-banner').first()).toBeHidden();
         await page.evaluate(() => { stoppeWeiterTimer?.(); game.active = false; clearInterval(game.timerInterval); loescheMarathon(game.bereich); showScreen('home'); });
       }
       await expect(page.locator('#update-banner').first()).toBeVisible();
-      if (hoehe < 700) expect(await rolle(page)).toBeGreaterThan(0);
-      expect(await amFinger(page)).not.toContain('none');
+      if (hoehe < 700 && !isMobile) expect(await rolle(page)).toBeGreaterThan(0);
+      expect(await amFinger(page)).toEqual(['auto', 'auto', 'auto']);
     });
   }
 }
@@ -66,10 +68,23 @@ test('Passt die Runde nicht ins Bild, bleibt „Runde beenden“ durch Scrollen 
   await expect(page.locator('#runde-beenden-btn')).toBeInViewport({ ratio: 1 });
   // Mehr Platz, zum Beispiel nach dem Drehen: Die Seite steht wieder oben und fest.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(() => amFinger(page)).toEqual(['none', 'none', 'none']);
+  await expect.poll(() => amFinger(page)).toEqual(FEST);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   expect(await rolle(page)).toBe(0);
 });
+
+// In Klasse 1 zeigt eine falsche Antwort das Zwanzigerfeld, und die Karte wird höher als das Bild.
+for (const modus of ['blitz', 'training', 'turnier']) {
+  test(`Auch während der Lösung mit Zwanzigerfeld steht die Seite fest: ${modus}`, async ({ page }) => {
+    await start(page, 390, 659, 1);
+    await runde(page, modus, 'plus', 'tap');
+    await page.evaluate(() => { selectAnswer(game.q.choices.findIndex(c => c !== game.q.ans)); });
+    await expect(page.locator('#zwanzigerfeld')).toBeVisible();
+    await page.waitForTimeout(100); // die Höhe ist gemessen
+    expect(await amFinger(page)).toEqual(FEST);
+    expect(await rolle(page)).toBe(0);
+  });
+}
 
 test('Beim allerersten Laden kommt kein Banner „Neue Version“', async ({ page }) => {
   await page.route('**/api/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
@@ -77,4 +92,7 @@ test('Beim allerersten Laden kommt kein Banner „Neue Version“', async ({ pag
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
   await neueVersion(page);
   await expect(page.locator('#update-banner')).toHaveCount(0);
+  // Wechselt der Service Worker danach noch einmal, ist es eine neue Version.
+  await neueVersion(page);
+  await expect(page.locator('#update-banner')).toBeVisible();
 });

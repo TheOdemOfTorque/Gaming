@@ -606,11 +606,11 @@
     /* ── Runde steht fest (Marco 27.12.2026): Kein Verrutschen bei einem Wisch aus Versehen. passeRundeEin setzt
        „fest“ nur, wenn alles ins Bild passt. Das Banner „Neue Version“ wartet, bis die Runde vorbei ist. ── */
     html.runde-fest { overflow: hidden; overscroll-behavior: none; }
-    html.runde-fest, html.runde-fest body { touch-action: none; }
+    html.runde-fest, html.runde-fest body { touch-action: pinch-zoom; }
     html.in-runde #update-banner { display: none !important; }
     /* Kleine Handys (iPhone SE in Safari: 375 × 553): enger, damit auch dort alles ins Bild passt. */
     @media (orientation: portrait) and (max-height: 640px) {
-      #screen-game.active { padding-top: 8px; }
+      #screen-game.active { padding-top: max(8px, env(safe-area-inset-top)); }
       #screen-game .game-topbar { margin: 0; }
       #screen-game .combo-badge { min-height: 20px; margin-bottom: 0; }
       #screen-game .question-card { padding-top: 14px; padding-bottom: 12px; margin: 4px 0; }
@@ -4355,7 +4355,7 @@ function passeAnTastaturAn() {
                    (vv.scale || 1) <= 1.01 && vv.height < layoutHoehe - 80);
   const vorher = sg.classList.contains('tastatur-offen');
   sg.classList.toggle('tastatur-offen', offen);
-  if (vorher !== offen) passeAufgabeEin(document.getElementById('question-text'));
+  if (vorher !== offen) { passeAufgabeEin(document.getElementById('question-text')); passeRundeEin(); }
   if (offen) {
     sg.style.setProperty('--sicht-hoehe', vv.height + 'px');
     sg.style.setProperty('--sicht-oben', vv.offsetTop + 'px');
@@ -4370,12 +4370,14 @@ function passeRundeEin() {
   const oben = sg.getBoundingClientRect().top;
   const unten = Math.max(...[...sg.children].map(el => el.getBoundingClientRect().bottom)) - oben;
   // Über der Tastatur liegt der Spielbildschirm schon fest (passeAnTastaturAn).
-  const fest = aktiv && (sg.classList.contains('tastatur-offen') || unten + 8 <= window.innerHeight);
-  if (fest && !seite.classList.contains('runde-fest')) window.scrollTo(0, 0);
+  const tastatur = sg.classList.contains('tastatur-offen');
+  const fest = aktiv && (tastatur || unten + 8 <= window.innerHeight);
+  if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
   seite.classList.toggle('runde-fest', fest);
 }
-// Aufgabe, Rückmeldung und Zwanzigerfeld ändern die Höhe während der Runde.
-const rundeBeobachter = new ResizeObserver(passeRundeEin);
+// Eine neue Aufgabe kann die Höhe ändern. Während der Lösung bleibt alles, wie es ist: Das Zwanzigerfeld schiebt
+// auf kleinen Geräten für ein paar Sekunden nur „Runde beenden“ aus dem Bild.
+const rundeBeobachter = new ResizeObserver(() => { if (!(game.active && game.answered)) passeRundeEin(); });
 [...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
 window.addEventListener('resize', passeRundeEin);
 // Nach Drehen oder Größenänderung die Schrift einer langen Aufgabe neu anpassen.
