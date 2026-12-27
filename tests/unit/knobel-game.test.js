@@ -120,6 +120,8 @@ describe('Standalone-Speicher', () => {
     expect(K.knobelMigration({ stufe: { mauer: null } }).stufe.mauer).toBe(1);
     expect(K.knobelMigration({ stufe: { mauer: 3.7 } }).stufe.mauer).toBe(1);
     expect(K.knobelMigration({ stufe: { mauer: 3 } }).stufe.mauer).toBe(3);
+    for (const kaputt of [0, 6, 2.5, 'x', null]) expect(K.knobelMigration({ stufe: { ziel: kaputt } }).stufe.ziel).toBe(1);
+    expect(K.knobelMigration({ stufe: { ziel: 4 } }).stufe.ziel).toBe(4);
   });
   test('knobelMigration verwirft ein laufendes Raetsel mit unbekanntem Modus oder Stufe', () => {
     const mitFoo = K.knobelMigration({ laufend: { modus: 'foo', stufe: 1, seed: 1 } });

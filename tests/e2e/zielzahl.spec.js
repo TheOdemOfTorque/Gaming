@@ -64,9 +64,9 @@ test('Tipps: nennen die Rechnung, zählen je Stand einmal und senken die XP', as
   await expect(page.locator('#ziel .wink')).toHaveCount(3);
   await page.locator('#zl-tipp').click();
   await expect(page.locator('#zl-tipp')).toHaveText('Tipp (1)');
-  await page.reload();
   await page.goto('/knobel/index.html?debug=1');
   await page.locator('#resume').click();
+  await expect(page.locator('#zl-tipp')).toHaveText('Tipp (1)');
   await page.locator('#zl-tipp').click();
   await expect(page.locator('#zl-tipp')).toHaveText('Tipp (1)');
   // Sackgasse: kostet nichts
@@ -91,6 +91,24 @@ test('Empfohlene Stufe: zwei saubere Lösungen führen eine höher, zwei verworf
   await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 2');
   for (let i = 0; i < 2; i++) { await page.locator('#zl-menue').click(); await page.locator('#start-ziel').click(); }
   expect((await lies(page)).stufe).toEqual({ mauer: 1, kaefige: 1, plus: 1, ziel: 1 });
+});
+
+test('Tagesrätsel: verwirft ein angefangenes Rätsel wie jedes neue, ändert selbst aber nie die empfohlene Stufe', async ({ page }) => {
+  const tag = Array.from({ length: 90 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))
+    .find(t => L.tagesModus(t, ['plus', 'mauer', 'kaefige', 'ziel']) === 'ziel');
+  await page.clock.setFixedTime(new Date(`${tag}T12:00:00`));
+  await ohneTutorial(page);
+  await page.goto('/knobel/index.html?debug=1');
+  await page.locator('#start-ziel').click();
+  await page.locator('#zl-menue').click();
+  await page.locator('#daily').click();
+  await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 1 · Tagesrätsel');
+  const verworfen = L.nextKnobelStufe(1, 0, false);
+  expect(verworfen.serie).not.toBe(0);
+  const stand = async () => { const s = await lies(page); return { stufe: s.stufe.ziel, serie: s.serie.ziel }; };
+  expect(await stand()).toEqual(verworfen);
+  await loese(page);
+  expect(await stand()).toEqual(verworfen);
 });
 
 test('Tagesgrenze gilt gemeinsam mit den anderen Rätseln', async ({ page }) => {
@@ -224,6 +242,15 @@ test('Rückgängig bis zum Anfang, auch nach dem Neuladen', async ({ page }) => 
   expect(fehler).toEqual([]);
 });
 
+test('Strg + Z und Cmd + Z nehmen die letzte Rechnung zurück', async ({ page }) => {
+  await auf(page, P52);
+  for (const taste of ['Control+z', 'Meta+z']) {
+    await rechne(page, '6 + 7');
+    await page.keyboard.press(taste);
+    expect(await karten(page)).toEqual(['4', '6', '7', '10']);
+  }
+});
+
 test('Die Regel steht am Anfang jedes Rätsels und verschwindet mit dem ersten Tipp auf eine Zahl', async ({ page }) => {
   const REGEL = 'Baue die Zielzahl. Du musst nicht alle Zahlen benutzen.';
   await ohneTutorial(page);
@@ -305,6 +332,16 @@ test('Tutorial: kommt einmal von selbst, wartet auf die richtige Karte, danach s
   await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 1');
 });
 
+test('Wer das erste Tutorial mit „Menü“ verlässt, bekommt es nicht noch einmal', async ({ page }) => {
+  await page.goto('/knobel/index.html?debug=1');
+  await page.locator('#start-ziel').click();
+  await expect(page.locator('#zl-titel')).toHaveText('So geht’s');
+  await page.locator('#zl-menue').click();
+  await page.reload();
+  await page.locator('#start-ziel').click();
+  await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 1');
+});
+
 test('Tutorial über „?“ lässt das laufende Rätsel unverändert, „Überspringen“ geht immer', async ({ page }) => {
   await auf(page, P52);
   await rechne(page, '6 + 7');
@@ -343,6 +380,16 @@ test.describe('Sichtbarkeit', () => {
     await init(page, basis);
     await expect(kachel(page)).toBeHidden();
     expect((await lies(page)).geloest.ziel).toBe(4);
+  });
+
+  test('eingebettet bleibt sie verborgen, bis die App sie nennt', async ({ page }) => {
+    await page.route('**/rahmen.html', r => r.fulfill({ contentType: 'text/html', body: '<iframe src="/knobel/index.html?debug=1" width="390" height="650"></iframe>' }));
+    await page.goto('/rahmen.html');
+    const spiel = page.frameLocator('iframe');
+    await expect(spiel.locator('.mode[data-modus="mauer"]')).toBeVisible();
+    await expect(spiel.locator('.mode[data-modus="ziel"]')).toBeHidden();
+    await page.evaluate(d => document.querySelector('iframe').contentWindow.postMessage(d, location.origin), { type: 'knobel:init', inhalte: { ...basis, ziel: [1] } });
+    await expect(spiel.locator('.mode[data-modus="ziel"]')).toBeVisible();
   });
 
   test('Tagesrätsel: in Klasse 3 mit Schalter nie die Zielzahl, in Klasse 5 an ihrem Tag', async ({ page }) => {

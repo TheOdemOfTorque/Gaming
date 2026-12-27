@@ -71,6 +71,10 @@ test('Ein Tipp zählt je Stand einmal, egal auf welchem Platz die Zahlen liegen;
   g = L.zielTippZaehlen(g, p52, [s(1, '+', 2)]);
   g = L.zielTippZaehlen(g, p52, [s(2, '+', 1)]);
   expect(g).toHaveLength(2);
+  // Hier liegen dieselben Zahlen nach 6 + 7 und 7 + 6 in anderer Reihenfolge
+  const gemischt = { zahlen: [6, 4, 7, 10], ziel: 52 };
+  g = L.zielTippZaehlen([], gemischt, [s(0, '+', 2)]);
+  expect(L.zielTippZaehlen(g, gemischt, [s(2, '+', 0)])).toHaveLength(1);
   expect(L.zielTippZaehlen([], { zahlen: [3, 5, 9], ziel: 50 }, [s(0, '×', 1)])).toEqual([]);
 });
 
