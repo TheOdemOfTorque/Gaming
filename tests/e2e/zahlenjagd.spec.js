@@ -187,6 +187,29 @@ test.describe('Falsche Zahl', () => {
     await weiter(page);
     expect(await page.evaluate(() => runde.fehler.length)).toBe(1);
   });
+
+  test('nach dem sechsten Fang zählt bis zur nächsten Welle kein Tipp mehr', async ({ page }) => {
+    await oeffne(page);
+    await starte(page);
+    for (let i = 0; i < 5; i++) await tippe(page, true);
+    await gefangen(page, 5);
+    const n = (await regel(page)).zahl;
+    // Sobald zwei passende und eine andere Zahl da sind: alle drei im selben Moment antippen
+    await expect.poll(async () => {
+      await page.clock.runFor(200);
+      return page.evaluate(n => {
+        const alle = [...document.querySelectorAll('#feld button[data-zahl]')];
+        const ja = alle.filter(b => +b.dataset.zahl % n === 0), nein = alle.filter(b => +b.dataset.zahl % n !== 0);
+        if (ja.length < 2 || !nein.length) return false;
+        [ja[0], ja[1], nein[0]].forEach(b => b.click());
+        return true;
+      }, n);
+    }, { intervals: [10], timeout: 15000 }).toBe(true);
+    await gefangen(page, 6);
+    expect(await page.evaluate(() => [runde.gefangen.length, runde.fehler.length, dialog])).toEqual([6, 0, null]);
+    await page.clock.runFor(1000);
+    expect(await page.evaluate(() => runde.nr)).toBe(1);
+  });
 });
 
 test.describe('Pause', () => {
