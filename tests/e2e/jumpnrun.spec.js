@@ -1284,7 +1284,7 @@ test.describe('jnr:aktiv an den Trainer (Stern-Zeit nur im aktiven Spiel)', () =
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.start('1-2'));
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
     await expect.poll(async () => (await fs(page)).mode).toBe('lost');
-    expect(await letztes(page)).toBe(false);
+    await expect.poll(() => letztes(page)).toBe(false);
 
     await page.evaluate(() => document.getElementById('f').contentWindow.__jnr.start('1-2'));
     await expect.poll(() => letztes(page)).toBe(true);
@@ -1335,12 +1335,12 @@ test.describe('jnr:aktiv mit Feld zeit (Stern-Zeit auch im Menü)', () => {
     await starte(page);
     await page.evaluate(() => { const j = document.getElementById('f').contentWindow.__jnr; j.debugSet({ leben: 1 }); j.debugFall(); });
     await expect.poll(async () => (await fs(page)).mode).toBe('lost');
-    expect(await letztes(page)).toBe(false); // Game Over
+    await expect.poll(() => letztes(page)).toBe(false); // Game Over
     await starte(page);
     await expect.poll(() => letztes(page)).toBe(true);
     await page.evaluate(() => { const w = document.getElementById('f').contentWindow; w.__jnr.teleport(w.__jnr.goal().tx, w.__jnr.goal().ty - 1); });
     await expect.poll(async () => (await fs(page)).mode).toBe('won');
-    expect(await letztes(page)).toBe(false); // Gewonnen
+    await expect.poll(() => letztes(page)).toBe(false); // Gewonnen
     await frame.locator('#msg').getByRole('button', { name: 'Zum Menü' }).click();
     await expect.poll(() => letztes(page)).toBe(true);
     await sendTo(page, { type: 'jnr:timeup' });

@@ -938,7 +938,9 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.locator('#pauseRestart').click(); // „Zum Menü“
     expect(await page.evaluate(() => invState)).toBe('menu');
     await page.evaluate(() => { state.gameSecondsLeft = 2; });
-    await page.clock.runFor(2500); // 2 s Spielzeit und ein Takt, unabhängig vom Tempo des Rechners
+    // 2 s Spielzeit und ein Takt in Takten des Stern-Timers. fastForward zeichnet je Takt nur ein Bild statt zwölf:
+    // WebKit auf GitHub brauchte mit runFor so lange, dass der Test an seine 60 s stieß.
+    for (let i = 0; i < 13; i++) await page.clock.fastForward(200);
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 5000 });
     await expect(page.locator('#star-expired-modal .modal-title')).toHaveText('Deine Spielzeit ist um!');
     // Taste 300 ms Spielzeit halten (die Invader-Schleife liest Tasten je Bild), dann Enter
