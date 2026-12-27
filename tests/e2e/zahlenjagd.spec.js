@@ -27,9 +27,7 @@ async function starte(page, n = 2) { await stufe(page, n).click(); await los(pag
 
 // Die Regel aus dem sichtbaren Satz, so wie das Kind sie liest
 async function regel(page) {
-  const t = await page.locator('#regel').innerText();
-  const m = /(\d+)er-Reihe|durch (\d+)/.exec(t);
-  return m[1] ? { art: 'reihe', zahl: +m[1] } : { art: 'teilbar', zahl: +m[2] };
+  return { art: 'reihe', zahl: +/(\d+)er-Reihe/.exec(await page.locator('#regel').innerText())[1] };
 }
 // Lässt die Uhr laufen, bis eine passende oder falsche Zahl ganz im Feld ist, und tippt mit der Maus darauf.
 async function tippe(page, passend) {
@@ -71,7 +69,7 @@ async function spieleRunde(page, fehler = 0) {
 }
 
 test.describe('Runde', () => {
-  for (const n of [1, 4]) {
+  for (const n of [1, 3]) {
     test(`T8: Stufe ${n} ohne Fehler: fünf Wellen, drei Medaillen, Rekord auch nach dem Neuladen`, async ({ page }) => {
       test.slow();
       await oeffne(page);
@@ -134,6 +132,65 @@ test.describe('Runde', () => {
   });
 });
 
+// Marcos Fund im Entwurf (27.12.2026): Nach dem Wechsel der Stufe standen alte Zahlen still und ließen sich antippen.
+test.describe('T8a: Neue Runde oder Welle ohne alte Zahlen', () => {
+  // Markiert alle Zahlen, die gerade da sind, und wartet dafür, bis es mindestens fünf sind.
+  const fuelle = page => expect.poll(async () => {
+    await page.clock.runFor(500);
+    return page.evaluate(() => { const l = document.querySelectorAll('#feld button[data-zahl]'); l.forEach(b => { b.dataset.alt = '1'; }); return l.length; });
+  }, { intervals: [10], timeout: 15000 }).toBeGreaterThanOrEqual(5);
+  async function pruefeNeu(page, bewegt = true) {
+    await expect(page.locator('#feld [data-alt]')).toHaveCount(0);
+    await gefangen(page, 0);
+    await los(page);
+    await page.clock.runFor(4000);
+    await expect(page.locator('#feld [data-alt]')).toHaveCount(0);
+    const vorher = Object.fromEntries((await orte(page)).map(([z, x, y]) => [z, y]));
+    expect(Object.keys(vorher).length).toBeGreaterThan(1);
+    await page.clock.runFor(1000);
+    for (const [z, , y] of await orte(page)) if (z in vorher) expect(vorher[z] - y > 0, `${z} bewegt sich`).toBe(bewegt);
+    await gefangen(page, 0);
+    await tippe(page, true);
+    await gefangen(page, 1);
+  }
+  const beende = async page => { await knopf(page, 'Pause').click(); await knopf(page, 'Runde beenden').click(); };
+
+  for (const ruhig of [false, true]) test(`„Runde beenden“ und andere Stufe${ruhig ? ', Bewegung reduziert' : ''}`, async ({ page }) => {
+    test.slow();
+    if (ruhig) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await oeffne(page);
+    await starte(page, 1);
+    for (const n of [3, 2]) {
+      await fuelle(page);
+      await beende(page);
+      await stufe(page, n).click();
+      await pruefeNeu(page, !ruhig);
+      expect(await page.evaluate(() => runde.fehler.length)).toBe(0);
+    }
+  });
+
+  test('nächste Welle, „Nochmal“ und „Andere Stufe“', async ({ page }) => {
+    test.slow();
+    await oeffne(page);
+    await starte(page, 1);
+    await tippe(page, false);
+    await weiter(page);
+    // Den letzten Fang erst, wenn das Feld voll ist
+    const letzter = async () => { for (let i = 0; i < 5; i++) await tippe(page, true); await fuelle(page); await tippe(page, true); await page.clock.runFor(1000); };
+    await letzter();
+    await pruefeNeu(page);
+    expect(await page.evaluate(() => runde.fehler.length)).toBe(1);
+    for (const weg of ['Nochmal', 'Andere Stufe']) {
+      await fuelle(page);
+      await page.evaluate(() => zeigeEnde());
+      await knopf(page, weg).click();
+      if (weg === 'Andere Stufe') await stufe(page, 3).click();
+      await pruefeNeu(page);
+      expect(await page.evaluate(() => runde.fehler.length)).toBe(0);
+    }
+  });
+});
+
 test.describe('Falsche Zahl', () => {
   test('T9: alles steht, bis „Weiter“ gedrückt ist, danach ist die Zahl weg', async ({ page }) => {
     await oeffne(page);
@@ -159,18 +216,14 @@ test.describe('Falsche Zahl', () => {
     for (const [n, , y] of nachher) { const v = vorher.find(o => o[0] === n); if (v) { expect(v[2] - y).toBeGreaterThan(0); expect(v[2] - y).toBeLessThan(40); } }
   });
 
-  // Je Art der Erklärung eine Zahl: Der Zufall ist hier egal, das Bild kommt direkt aus der Funktion der Seite.
-  for (const [r, z] of [[{ art: 'reihe', zahl: 3 }, 2], [{ art: 'teilbar', zahl: 9 }, 124], [{ art: 'teilbar', zahl: 2 }, 47]]) {
-    test(`T9: Bild und sichtbare Begründung, ${z} bei ${r.art} ${r.zahl}`, async ({ page }) => {
-      await oeffne(page);
-      await page.evaluate(([r, z]) => zeigeErklaerung(r, z), [r, z]);
-      const e = page.locator('#erklaerung'), t = J.erklaerungTeile(r, z);
-      await expect(e.getByText(t.begruendung, { exact: true })).toBeVisible();
-      if (t.art === 'strahl') await expect(e.locator('[data-teil="unten"]')).toHaveCount(0);
-      if (t.art === 'summe') { await expect(e.locator('[data-teil="ziffer"]')).toHaveText(t.ziffern.map(String)); await expect(e.locator('[data-teil="summe"]')).toHaveText(String(t.summe)); }
-      if (t.art === 'endziffer') await expect(e.locator('[data-teil="endziffer"]')).toHaveText(String(t.endziffer));
-    });
-  }
+  // Der Zufall ist hier egal, das Bild kommt direkt aus der Funktion der Seite.
+  test('T9: kleiner als die erste Zahl der Reihe: sichtbare Begründung, kein unterer Nachbar', async ({ page }) => {
+    await oeffne(page);
+    await page.evaluate(() => zeigeErklaerung({ art: 'reihe', zahl: 3 }, 2));
+    const e = page.locator('#erklaerung');
+    await expect(e.getByText('Die 3er-Reihe beginnt bei 3.', { exact: true })).toBeVisible();
+    await expect(e.locator('[data-teil="unten"]')).toHaveCount(0);
+  });
 
   test('T9: ein Doppeltipp zählt einmal, auch beim Fangen', async ({ page }) => {
     await oeffne(page);

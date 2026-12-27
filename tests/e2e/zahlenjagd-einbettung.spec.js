@@ -15,12 +15,13 @@ async function starteWelle(page, n = 1) {
 }
 
 test.describe('T16: Karte und Stufen je Klasse', () => {
-  for (const klasse of [1, 2]) test(`Klasse ${klasse}: keine Karte`, async ({ page }) => {
-    await frischerStart(page, { klasse });
+  for (const klasse of [1, 2, 5, null]) test(`Klasse ${klasse || 'nicht gewählt'}: keine Karte`, async ({ page }) => {
+    await frischerStart(page, { klasse: klasse || 5 });
+    if (!klasse) await page.evaluate(() => { state.profil.klasse = null; });
     await page.evaluate(() => showScreen('spiele'));
     expect(await karten(page)).toEqual(['invader', 'jnr']);
   });
-  for (const [klasse, stufen] of [[3, 3], [4, 3], [5, 4]]) test(`Klasse ${klasse}: Karte nach Lumo, ${stufen} Stufen`, async ({ page }) => {
+  for (const klasse of [3, 4]) test(`Klasse ${klasse}: Karte nach Lumo, drei Stufen`, async ({ page }) => {
     await frischerStart(page, { klasse });
     await page.evaluate(() => showScreen('spiele'));
     expect(await karten(page)).toEqual(['invader', 'jnr', 'jagd']);
@@ -30,7 +31,19 @@ test.describe('T16: Karte und Stufen je Klasse', () => {
     await expect(karte.locator('.spiel-symbol svg')).toBeVisible();
     await zuSpiel(page, 'jagd');
     await expect(spiel(page).locator('body')).toBeVisible();
-    await expect(spiel(page).locator('[data-stufe]')).toHaveCount(stufen);
+    await expect(spiel(page).locator('[data-stufe]')).toHaveCount(3);
+  });
+  test('Wechsel nach Klasse 5 und zurück: Karte weg und wieder da, Rekorde bleiben', async ({ page }) => {
+    await frischerStart(page, { klasse: 4 });
+    const alt = JSON.stringify({ v: 1, tutorialGesehen: true, rekorde: { 2: { medaillen: 2, fehler: 4 } } });
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [J.SPEICHER, alt]);
+    for (const [klasse, da] of [[5, false], [4, true]]) {
+      await page.evaluate(k => { state.profil.klasse = k; saveState(); }, klasse);
+      await page.reload();
+      await page.evaluate(() => showScreen('spiele'));
+      expect((await karten(page)).includes('jagd')).toBe(da);
+      expect(await page.evaluate(k => localStorage.getItem(k), J.SPEICHER)).toBe(alt);
+    }
   });
 });
 
@@ -41,19 +54,19 @@ test.describe('Kachel „Spiele“ auf der Startseite', () => {
     return page.locator('#kachel-spiele-sub').innerText();
   };
   const OHNE_SERIE = { streak: 0, stars: 0, gameSecondsLeft: 0 }, OHNE_STERNE = { ...OHNE_SERIE, streak: 5 };
-  test('Klasse 3: kein Schloss, solange die Zahlenjagd offen ist', async ({ page }) => {
-    expect(await sub(page, 3, OHNE_SERIE)).toBe('Zahlenjagd geht immer');
-    expect(await sub(page, 3, OHNE_STERNE)).toBe('Zahlenjagd geht immer');
-    expect(await sub(page, 3, { ...OHNE_STERNE, stars: 1 })).toBe('10 min Stern-Zeit');
+  for (const klasse of [3, 4]) test(`Klasse ${klasse}: kein Schloss, solange die Zahlenjagd offen ist`, async ({ page }) => {
+    expect(await sub(page, klasse, OHNE_SERIE)).toBe('Zahlenjagd geht immer');
+    expect(await sub(page, klasse, OHNE_STERNE)).toBe('Zahlenjagd geht immer');
+    expect(await sub(page, klasse, { ...OHNE_STERNE, stars: 1 })).toBe('10 min Stern-Zeit');
   });
   test('der Text folgt der Zugangsregel der Zahlenjagd', async ({ page }) => {
     await frischerStart(page, { klasse: 3 });
     await page.evaluate(() => { GAME_RULES.jagd.nachRundeHeute = true; state.lastRoundDate = null; updateHomeUI(); });
     await expect(page.locator('#kachel-spiele-sub')).toHaveText('🔒 ab 3 Tagen Serie');
   });
-  test('Klasse 2: wie bisher', async ({ page }) => {
-    expect(await sub(page, 2, OHNE_SERIE)).toBe('🔒 ab 3 Tagen Serie');
-    expect(await sub(page, 2, OHNE_STERNE)).toBe('🔒 keine Stern-Zeit');
+  for (const klasse of [1, 2, 5]) test(`Klasse ${klasse}: wie bisher`, async ({ page }) => {
+    expect(await sub(page, klasse, OHNE_SERIE)).toBe('🔒 ab 3 Tagen Serie');
+    expect(await sub(page, klasse, OHNE_STERNE)).toBe('🔒 keine Stern-Zeit');
   });
 });
 
@@ -82,7 +95,7 @@ for (const lage of ['in der laufenden Welle', 'bei offener Erklärung']) test(`T
 
 test.describe('T16: Thema', () => {
   for (const thema of ['tag', 'nacht', 'sterne', 'dino']) test(`${thema} wie in der App`, async ({ page }) => {
-    await frischerStart(page);
+    await frischerStart(page, { klasse: 3 });
     await page.evaluate(t => { state.settings.hintergrund = t; themaAnwenden(); }, thema);
     await zuSpiel(page, 'jagd');
     await expect(spiel(page).locator('html')).toHaveAttribute('data-thema', await page.locator('html').getAttribute('data-thema'));
@@ -92,7 +105,7 @@ test.describe('T16: Thema', () => {
     test.use({ autoThema: null });
     for (const [uhr, thema] of [['12:00', 'tag'], ['22:00', 'nacht']]) test(`um ${uhr}: ${thema}`, async ({ page }) => {
       await page.clock.install({ time: new Date(`2026-12-10T${uhr}:00`) });
-      await frischerStart(page, { klasse: 3 }); // ab Klasse 5 ist „Sterne“ voreingestellt
+      await frischerStart(page, { klasse: 3 });
       await zuSpiel(page, 'jagd');
       await expect(spiel(page).locator('html')).toHaveAttribute('data-thema', thema);
     });
@@ -104,7 +117,7 @@ test('T16: fremde und unsinnige Nachrichten ändern nichts, eine gültige wirkt 
   await page.evaluate(() => { state.settings.hintergrund = 'tag'; themaAnwenden(); });
   await zuSpiel(page, 'jagd');
   await expect(spiel(page).locator('[data-stufe]')).toHaveCount(3);
-  for (const stufen of ['1', [], [9]]) await page.evaluate(s => sendToGameFrame({ type: 'jagd:init', stufen: s, thema: 'dino' }), stufen);
+  for (const stufen of ['1', [], [4]]) await page.evaluate(s => sendToGameFrame({ type: 'jagd:init', stufen: s, thema: 'dino' }), stufen);
   // Fremde Adresse, richtige Quelle (nachgebaut, weil der Test nur localhost erreicht)
   await imSpiel(page, () => window.dispatchEvent(new MessageEvent('message', { origin: 'https://fremd.example', source: window.parent, data: { type: 'jagd:init', stufen: [1], thema: 'dino' } })));
   // Aus dem Spiel selbst statt vom Trainer: falsche Quelle
@@ -128,7 +141,7 @@ test('T17, T20: eine ganze Runde lässt den Spielstand der App unverändert und 
   const fremd = [];
   page.on('request', r => { if (new URL(r.url()).hostname !== 'localhost' && !r.url().startsWith('data:')) fremd.push(r.url()); });
   await page.clock.install();
-  await frischerStart(page);
+  await frischerStart(page, { klasse: 3 });
   await page.evaluate(() => { state.stars = 2; state.gameSecondsLeft = 300; state.streak = 4; saveState(); showScreen('spiele'); });
   const lies = () => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')));
   const vorher = await lies();
@@ -158,7 +171,7 @@ test('T17, T20: eine ganze Runde lässt den Spielstand der App unverändert und 
 });
 
 test('T17: mitten in der Runde schließen: neu geöffnet kommt die Stufenwahl, kein Rekord', async ({ page }) => {
-  await frischerStart(page);
+  await frischerStart(page, { klasse: 3 });
   await zuSpiel(page, 'jagd');
   await starteWelle(page);
   await page.locator('#game-overlay button').first().click();
@@ -166,7 +179,7 @@ test('T17: mitten in der Runde schließen: neu geöffnet kommt die Stufenwahl, k
   expect(await page.evaluate(() => document.getElementById('game-frame').src)).toBe('about:blank');
   await zuSpiel(page, 'jagd');
   await expect(spiel(page).locator('#stufen')).toBeVisible();
-  await expect(spiel(page).getByText('Noch nicht gespielt')).toHaveCount(4);
+  await expect(spiel(page).getByText('Noch nicht gespielt')).toHaveCount(3);
 });
 
 test('T19: „Alle Daten zurücksetzen“ löscht Rekorde und Tutorial-Merker, Abbrechen nicht', async ({ page }) => {

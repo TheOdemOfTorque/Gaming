@@ -70,7 +70,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Zahlenjagd, and opens Knobelwerkstatt. |
 | `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls and calculation cages, 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
-| `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table or are divisible by a number (from grade 3), logic in `jagd-logic.js`, own service worker. |
+| `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Space shooter with touch controls. |
@@ -111,7 +111,7 @@ Each service worker precaches its files under a versioned cache name (`const CAC
 - **Leitner system** drives question scheduling: questions move between boxes based on correct/wrong answers.
 - **Audio** uses the Web Audio API (`AudioContext`) synthesized entirely in JS. There are no audio files.
 - **Background** themes Auto, Tag, Nacht and Dino (setting `hintergrund`); the night theme draws twinkling stars on a `<canvas>`, separate from the UI layer.
-- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap; Zahlenjagd (from grade 3) is always free and grants no XP.
+- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap; Zahlenjagd (grades 3 and 4 only) is always free and grants no XP.
 
 ## prime-empire internals
 
