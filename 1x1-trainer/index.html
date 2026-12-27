@@ -769,6 +769,14 @@
     .defekt-text { color: var(--text2); font-size: 1.1rem; margin: 0; }
     .defekt-meldung { color: var(--schlecht-text); font-weight: 800; }
     .defekt-meldung:empty { display: none; }
+    #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
+    #sicherung-zeilen > div + div { margin-top: 8px; }
+    .sicherung-knoepfe { display: flex; gap: 10px; }
+    .sicherung-knoepfe .btn { flex: 1; min-width: 0; }
+    #sicherung-meldung { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 500;
+      width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 18px;
+      background: var(--dialog); color: var(--text); border: 2px solid var(--wahl-rand); font-weight: 800; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+    #sicherung-meldung:empty { display: none; }
     .frage-wrap h1 { font-size: 2rem; font-weight: 900; line-height: 1.15; margin: 0; }
     .klasse-hallo { font-size: 0.95rem; font-weight: 800; color: var(--text2); }
     .klasse-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
@@ -903,6 +911,7 @@
     </div>
     <input type="text" class="text-input" id="name-input" placeholder="Dein Name…" maxlength="20" autocomplete="off" style="text-align:center">
     <button class="btn btn-primary" onclick="saveName()">Los geht's! ▶</button>
+    <button class="btn btn-secondary" onclick="waehleSicherung(this)">Ich habe eine Sicherung</button>
   </div>
 </div>
 
@@ -912,7 +921,8 @@
     <h1>Dein Spielstand lässt sich nicht öffnen</h1>
     <p class="defekt-text">Hol am besten einen Erwachsenen dazu. Es wird nichts gelöscht.</p>
     <div class="defekt-meldung" id="defekt-meldung" role="alert"></div>
-    <button class="btn btn-primary" onclick="location.reload()">Noch einmal versuchen</button>
+    <button class="btn btn-primary" onclick="waehleSicherung(this)">Sicherung holen</button>
+    <button class="btn btn-secondary" onclick="location.reload()">Noch einmal versuchen</button>
     <button class="btn btn-secondary" onclick="neuAnfangen()">Neu anfangen</button>
   </div>
 </div>
@@ -1332,6 +1342,13 @@
   </div>
 
   <div class="settings-section">
+    <div class="settings-section-title">Spielstand</div>
+    <button class="btn btn-secondary" onclick="spielstandSichern(this)">Spielstand sichern</button>
+    <button class="btn btn-secondary mt-8" onclick="waehleSicherung(this)">Spielstand wiederherstellen</button>
+    <div class="settings-hinweis">Für Eltern: Die Sicherung enthält Name und Lernstand. Heb sie auf und gib sie nicht weiter.</div>
+  </div>
+
+  <div class="settings-section">
     <div class="settings-section-title">Zurücksetzen</div>
     <button class="btn btn-danger" onclick="resetHighscores()">🏆 Rekorde zurücksetzen</button>
     <button class="btn btn-danger mt-8" onclick="resetAll()">🗑️ Alle Daten zurücksetzen</button>
@@ -1507,6 +1524,20 @@
     <button class="btn btn-primary" onclick="dismissChangelog()">Verstanden! ⚡</button>
   </div>
 </div>
+
+<!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
+<input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this) schliesseSicherungDialog()">
+  <div class="modal-sheet">
+    <div class="modal-title" id="sicherung-titel"></div>
+    <div id="sicherung-zeilen"></div>
+    <div class="sicherung-knoepfe">
+      <button class="btn btn-secondary" id="sicherung-abbrechen" onclick="schliesseSicherungDialog()">Abbrechen</button>
+      <button class="btn btn-primary" id="sicherung-ja" onclick="sicherungDialogJa()"></button>
+    </div>
+  </div>
+</div>
+<div id="sicherung-meldung" role="alert"></div>
 
 <div class="modal-overlay" id="star-expired-modal">
   <div class="modal-sheet" id="star-expired-sheet" tabindex="-1" style="outline:none">
@@ -1758,6 +1789,7 @@
 <script src="unterstufe-logic.js"></script>
 <script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
+<script src="sicherung-logic.js"></script>
 <script>
 
 const ACHIEVEMENTS = [
@@ -2509,12 +2541,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) them
 
 function getName() { return state.name || ''; }
 
-function saveState() {
-  if (standDefekt) return;
+// Der Stand, wie er gespeichert und gesichert wird
+function standZumSpeichern() {
   state.trainedReihen = [...trainedSet];
   // URL-Param Dev-Overrides nie in localStorage schreiben — Original-Werte aus Snapshot verwenden
-  const toSave = (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
-  try { localStorage.setItem('henry_einmaleins', JSON.stringify(toSave)); } catch {}
+  return (_devMode && _devSnapshot) ? Object.assign({}, state, _devSnapshot) : state;
+}
+function saveState() {
+  if (standDefekt) return;
+  try { localStorage.setItem('henry_einmaleins', JSON.stringify(standZumSpeichern())); } catch {}
 }
 
 // ── AUDIO ──────────────────────────────────────────────
@@ -3032,6 +3067,155 @@ function neuAnfangen() {
   showScreen('name');
 }
 
+// ── SPIELSTAND SICHERN UND WIEDERHERSTELLEN ────────────
+// Reine Logik in sicherung-logic.js (SicherungLogic).
+// Spec: Vault dev/gaming/specs/Spielstand sichern und wiederherstellen Design.md
+let _sicherungJa = null;     // was „Ersetzen“, „Holen“ oder „Sichern“ im offenen Dialog macht
+let _sicherungKnopf = null;  // Knopf, der den Ablauf begonnen hat: bekommt den Fokus zurück
+let _sicherungMeldungTimer = null;
+
+function zeigeSicherungMeldung(text) {
+  clearTimeout(_sicherungMeldungTimer);
+  document.getElementById('sicherung-meldung').textContent = text;
+  if (text) _sicherungMeldungTimer = setTimeout(() => zeigeSicherungMeldung(''), 10000);
+}
+// Die Meldung bleibt, bis das Kind weitertippt (oder 10 s).
+document.addEventListener('pointerdown', () => zeigeSicherungMeldung(''), true);
+
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja }) {
+  document.getElementById('sicherung-titel').textContent = titel;
+  document.getElementById('sicherung-zeilen').replaceChildren(...zeilen.map(z => {
+    const div = document.createElement('div');
+    div.textContent = z;
+    return div;
+  }));
+  document.getElementById('sicherung-ja').textContent = knopf;
+  _sicherungJa = ja;
+  document.getElementById('sicherung-dialog').classList.add('active');
+  document.getElementById('sicherung-abbrechen').focus();
+}
+function schliesseSicherungDialog() {
+  _sicherungJa = null;
+  document.getElementById('sicherung-dialog').classList.remove('active');
+  if (_sicherungKnopf) _sicherungKnopf.focus();
+}
+// Doppeltipp: Der zweite findet keine Handlung mehr.
+function sicherungDialogJa() {
+  const ja = _sicherungJa;
+  if (!ja) return;
+  schliesseSicherungDialog();
+  ja();
+}
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('sicherung-dialog').classList.contains('active')) return;
+  if (e.key === 'Escape') { schliesseSicherungDialog(); return; }
+  if (e.key !== 'Tab') return;
+  e.preventDefault(); // nur die zwei Knöpfe des Dialogs
+  const nein = document.getElementById('sicherung-abbrechen');
+  (document.activeElement === nein ? document.getElementById('sicherung-ja') : nein).focus();
+});
+
+function spielstandSichern(knopf) {
+  _sicherungKnopf = knopf;
+  if (!SicherungLogic.istAngemeldet(state)) { sichereJetzt(); return; }
+  oeffneSicherungDialog({
+    titel: 'Für deine Gruppe',
+    zeilen: ['Auf einem neuen Gerät brauchst du Gruppen-Code, Spitzname und PIN. Schreib sie dir auf.',
+      `Gruppen-Code: ${state.mp.groupCode}`, `Spitzname: ${state.mp.nickname}`,
+      'Deine PIN zeigen wir hier nicht. Die kennst nur du.'],
+    knopf: 'Sichern', ja: sichereJetzt,
+  });
+}
+
+// Muss bis navigator.share ohne await laufen: Safari erlaubt das Teilen nur direkt im Antippen.
+function sichereJetzt() {
+  const jetzt = new Date();
+  let datei;
+  try {
+    const s = SicherungLogic.baueSicherung(standZumSpeichern(), k => localStorage.getItem(k), { appVersion: APP_VERSION, jetzt });
+    datei = new File([JSON.stringify(s)], SicherungLogic.dateiname(state.name, jetzt), { type: 'text/plain' });
+  } catch { zeigeSicherungMeldung(SICHERN_FEHLER); return; }
+  let teilbar = false;
+  try { teilbar = matchMedia('(pointer: coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [datei] }); } catch {}
+  if (!teilbar) { sichereAlsDownload(datei); return; }
+  navigator.share({ files: [datei] }).then(() => zeigeSicherungMeldung('Gesichert.'), e => {
+    // Abgebrochen, oder das Teilen-Menü ist nach einem Doppeltipp schon offen
+    if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) return;
+    sichereAlsDownload(datei);
+  });
+}
+const SICHERN_FEHLER = 'Das Sichern hat nicht geklappt. Versuch es noch einmal.';
+function sichereAlsDownload(datei) {
+  // In der App vom iPhone-Startbildschirm öffnet ein Download eine Seite ohne Rückweg.
+  if (navigator.standalone) { zeigeSicherungMeldung(SICHERN_FEHLER); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(datei);
+  a.download = datei.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  zeigeSicherungMeldung('Gesichert. Die Datei liegt bei deinen Downloads.');
+}
+
+function waehleSicherung(knopf) {
+  _sicherungKnopf = knopf;
+  document.getElementById('sicherung-datei').click();
+}
+async function sicherungGewaehlt(input) {
+  const datei = input.files[0];
+  if (!datei) return;
+  let text = '';
+  // Zu große Dateien gar nicht erst lesen
+  if (datei.size <= SicherungLogic.MAX_BYTES) { try { text = await datei.text(); } catch {} }
+  input.value = ''; // sonst meldet der Browser dieselbe Datei beim nächsten Mal nicht
+  const p = SicherungLogic.pruefeSicherung(text);
+  if (p.fehler) {
+    zeigeSicherungMeldung(p.fehler === 'neuer'
+      ? 'Diese Sicherung kommt aus einer neueren Version. Lade erst die neue Version von Rechenheld. Dein Spielstand ist unverändert.'
+      : 'Das ist keine Sicherung von Rechenheld, oder sie ist beschädigt. Dein Spielstand ist unverändert.');
+    return;
+  }
+  const wer = s => `${s.name}, ${getLevelInfo(s.xp || 0).title}, ${s.xp || 0} XP`; // der Titel beginnt mit dem Symbol
+  const wann = p.erstellt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' +
+    p.erstellt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const ersetzt = !standDefekt && state.name;
+  oeffneSicherungDialog({
+    titel: 'Diesen Spielstand holen?',
+    zeilen: [`Aus der Sicherung vom ${wann} Uhr: ${wer(p.spielstand)}`]
+      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : []),
+    knopf: ersetzt ? 'Ersetzen' : 'Holen', ja: () => holeSicherung(p),
+  });
+}
+
+// Ersetzt alles auf einmal und ohne Neuladen: Das klappt auch ohne Netz.
+function holeSicherung(p) {
+  // Ein zweiter Tab hat inzwischen gespeichert: siehe neuAnfangen()
+  if (standDefekt && localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
+  const gruppe = SicherungLogic.gruppeNachHolen(p, state);
+  const neu = Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION });
+  const ziel = Object.assign(standDefekt ? { [DEFEKT_KOPIE]: defekterText } : {},
+    { henry_einmaleins: JSON.stringify(neu) }, SicherungLogic.plaetze(p));
+  if (!SicherungLogic.schreibeAlles(localStorage, ziel)) {
+    zeigeSicherungMeldung('Auf dem Gerät ist kein Platz. Dein Spielstand ist unverändert.');
+    return;
+  }
+  // Nichts vom alten Stand darf im Speicher bleiben: Es würde beim nächsten Sichern zurückgeschrieben.
+  stoppeWeiterTimer();
+  if (game.timer) clearInterval(game.timer);
+  game = {};
+  state = neu;
+  trainedSet = new Set(state.trainedReihen || []);
+  standDefekt = false;
+  _devMode = false; _devSnapshot = null;
+  if (!state.mp.enabled) { _pendingChallenges = []; _outgoingChallenges = []; }
+  mpUpdateHomeButton(); mpUpdateChallengeBadge(); mpUpdateOutgoingBadge(); mpUpdateStatusPanel();
+  profilAnwenden();
+  _sicherungKnopf = null;
+  if (!profilFrageOffen()) showScreen('home');
+  zeigeSicherungMeldung(`Willkommen zurück, ${state.name}!` + (gruppe.neuAnmelden ? ' Melde dich in deiner Gruppe neu an.' : ''));
+}
+
 // ── NAME SCREEN ────────────────────────────────────────
 function saveName() {
   const input = document.getElementById('name-input');
@@ -3070,11 +3254,11 @@ function populateSettings() {
 // Aufgerufen bei jedem Settings-Open und nach jedem Kauf.
 function updateDiamondShopUI() {
   const count = state.diamonds || 0;
-  const xp    = state.xp || 0;
+  const xp    = zahl(state.xp);
   document.getElementById('diamond-shop-cap-info').textContent = `Maximum: ${DIAMOND_CAP}`;
   // Slots: gefüllte Diamanten + leere Kreise. Macht Cap UND aktueller Stand auf einen Blick lesbar.
   document.getElementById('diamond-shop-slots').textContent =
-    '💎'.repeat(count) + '○'.repeat(Math.max(0, DIAMOND_CAP - count));
+    '💎'.repeat(Math.max(0, zahl(count))) + '○'.repeat(Math.max(0, DIAMOND_CAP - count));
 
   const btn  = document.getElementById('diamond-buy-btn');
   const hint = document.getElementById('diamond-shop-hint');
@@ -3141,7 +3325,7 @@ function renderStepperGrid() {
   const grid = document.getElementById('stepper-grid');
   grid.innerHTML = '';
   for (let i = 1; i <= 20; i++) {
-    const val = state.settings.reiheMax[i] || 20;
+    const val = zahl(state.settings.reiheMax[i]) || 20;
     const cell = document.createElement('div');
     cell.className = 'stepper-cell';
     cell.innerHTML =
@@ -4028,7 +4212,7 @@ function renderBlitzHighscores() {
     return;
   }
   container.innerHTML = list.map((entry, i) => {
-    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + entry.reihen.join(', ');
+    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + htmlSicher([].concat(entry.reihen).join(', '));
     const inputText = entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen';
     const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
     const rText = rLabels[entry.rechenart || 'mult'];
@@ -4039,8 +4223,8 @@ function renderBlitzHighscores() {
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${entry.score} richtig</div>
-        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${entry.datum}</div>
+        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${zahl(entry.score)} richtig</div>
+        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${htmlSicher(entry.datum)}</div>
       </div>
     </div>`;
   }).join('');
@@ -4059,14 +4243,14 @@ function renderMarathonHighscores() {
   container.innerHTML = list.map((entry, i) => {
     const teile = [rLabels[entry.rechenart || 'mult']];
     if (entry.inputType) teile.push(entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen');
-    teile.push(entry.datum || 'früher');
+    teile.push(htmlSicher(entry.datum || 'früher'));
     const rank = i < 3 ? medals[i] : `<span style="color:var(--text2);font-size:0.9rem">${i+1}.</span>`;
     const highlight = i === 0 ? 'background:var(--karte2);border-color:var(--linie-stark)' : 'background:var(--karte);border-color:var(--linie)';
     const scoreColor = i === 0 ? '#93c5fd' : i < 3 ? '#e5e7eb' : '#9ca3af';
     return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
       <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
       <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor}">${entry.score} Fragen geschafft</div>
+        <div style="font-weight:800;color:${scoreColor}">${zahl(entry.score)} Fragen geschafft</div>
         <div style="font-size:0.72rem;color:var(--text2)">${teile.join(' · ')}</div>
       </div>
     </div>`;
@@ -4113,8 +4297,8 @@ function renderBereichRekorde() {
     const st = state.pm && state.pm[b];
     if (!st || !(st.blitzRekord || st.marathonRekord)) return '';
     const werte = [];
-    if (st.blitzRekord) werte.push(`⚡ Blitz ${st.blitzRekord}`);
-    if (st.marathonRekord) werte.push(`🏃 Marathon ${st.marathonRekord}`);
+    if (st.blitzRekord) werte.push(`⚡ Blitz ${zahl(st.blitzRekord)}`);
+    if (st.marathonRekord) werte.push(`🏃 Marathon ${zahl(st.marathonRekord)}`);
     return `<div class="bereich-rekord" data-bereich="${b}" style="border:1px solid var(--linie);background:var(--karte);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:12px">
       <span style="font-weight:800">${PAKET_BEREICHE[b].name}</span><span>${werte.join(' · ')}</span></div>`;
   }).join('');
@@ -5227,7 +5411,7 @@ function showReiheDetail(reihe) {
   grid.innerHTML = '';
   for (let f = 1; f <= maxF; f++) {
     const qs = state.questionStats[reihe]?.[f];
-    const cc  = qs?.consecutiveCorrect ?? 0;
+    const cc  = Math.max(0, zahl(qs?.consecutiveCorrect));
     const seen = qs && (qs.correct > 0 || qs.wrong > 0);
     let colorClass = 'unseen';
     if (seen) {
@@ -5277,9 +5461,9 @@ function renderStats() {
     const lastAcc = rs.lastAccuracy;
     const lastLine = untrained ? 'noch nicht geübt'
                    : (lastAcc === null || lastAcc === undefined) ? ''
-                   : `Letzte: ${lastAcc}%`;
+                   : `Letzte: ${zahl(lastAcc)}%`;
     const masteryLine = untrained ? '' : `${masteredFactors}/${maxF} sicher`;
-    const übungenLine = !rs.sessions ? '' : `${rs.sessions} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
+    const übungenLine = !rs.sessions ? '' : `${zahl(rs.sessions)} ${rs.sessions === 1 ? 'Übung' : 'Übungen'}`;
 
     const card = document.createElement('div');
     card.className = `stats-card ${colorClass}`;
@@ -5890,7 +6074,7 @@ function showHsOverlay(highlightName){
       const tr=document.createElement('tr');
       if(isNew) tr.className='new';
       else tr.style.color=i<3?['#ffd700','#c0c0c0','#cd7f32'][i]:'#bbb';
-      tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${e.name}</td><td class="hs-pts">${e.score.toLocaleString('de')}</td>`;
+      tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${htmlSicher(e.name)}</td><td class="hs-pts">${zahl(e.score).toLocaleString('de')}</td>`;
       tb.appendChild(tr);
     });
   }
