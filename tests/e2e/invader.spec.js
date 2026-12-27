@@ -91,6 +91,37 @@ test.describe('Rundenende', () => {
     expect(await liste(page, 4)).toEqual([]);
   });
 
+  test('Nur antippen zählt nicht: Wer mit der alten Schwierigkeit weiterspielt, wird mit ihr gewertet', async ({ page }) => {
+    await starte(page, { einstellungen: { puChance: 0.05, diff: 4 } });
+    await page.locator('#bPause').click();
+    await page.locator('#pauseSettings').click();
+    await page.locator('#diffRow button', { hasText: 'Sehr leicht' }).click();
+    await page.locator('#diffRow button', { hasText: 'Brutal' }).click();
+    await page.locator('#settBack').click();
+    await page.locator('#pauseResume').click();
+    await stirb(page, 400);
+    expect(await liste(page, 4)).toEqual([{ name: 'MIA', score: 400 }]);
+    expect(await liste(page, 0)).toEqual([]);
+  });
+
+  test('Punkte und Rekord stehen nur bei der Liste, zu der die Runde gehört', async ({ page }) => {
+    await starte(page);
+    await stirb(page, 500);
+    await expect(page.locator('#hsRecord')).toBeVisible();
+    const stufe = async (name) => {
+      await page.locator('#hsSettings').click();
+      await page.locator('#diffRow button', { hasText: name }).click();
+      await page.locator('#settBack').click();
+      await expect(page.locator('#hsOv')).toBeVisible();
+    };
+    await stufe('Brutal');
+    await expect(page.locator('#hsRecord')).toBeHidden();
+    await expect(page.locator('#hsScore')).toBeHidden();
+    await stufe(/^Leicht$/);
+    await expect(page.locator('#hsRecord')).toBeVisible();
+    await expect(page.locator('#hsTbody tr.new')).toHaveCount(1);
+  });
+
   test('Ein voller Speicher hält das Spiel nicht an', async ({ page }) => {
     await starte(page);
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('voll', 'QuotaExceededError'); }; });
@@ -99,7 +130,7 @@ test.describe('Rundenende', () => {
   });
 
   test('Unlesbare Bestenliste und Einstellungen werden ersetzt', async ({ page }) => {
-    await starte(page, { listen: { 1: { a: 1 } }, einstellungen: { puChance: 'x', diff: 9 } });
+    await starte(page, { listen: { 1: [null, { name: 'BEN' }] }, einstellungen: { puChance: 'x', diff: 9 } });
     expect(await page.evaluate(() => [SETTINGS.diff, SETTINGS.puChance])).toEqual([1, 0.05]);
     await stirb(page, 100);
     await expect(page.locator('#hsTbody .hs-name')).toHaveText(['MIA']);
@@ -125,9 +156,11 @@ test.describe('Ablauf und Eingabe', () => {
     await page.clock.install();
     await starte(page);
     await page.evaluate(() => { state.gameSecondsLeft = 1; starTimerSammelMs = 990; });
-    await expect(page.getByText('Zeit abgelaufen!')).toBeVisible();
-    await page.locator('#invader-exit-btn').click();
-    await page.evaluate(() => showScreen('home'));
+    // Im selben Zug verlassen: Auf einem langsamen Rechner wären die 1,5 s bis zum Klick sonst schon um
+    await page.waitForFunction(() => {
+      if (state.gameSecondsLeft > 0 || starTimerInterval) return false;
+      exitInvaderScreen(); showScreen('home'); return true;
+    });
     await page.clock.runFor(2000);
     await expect(page.locator('#screen-home')).toHaveClass(/active/);
   });
@@ -156,6 +189,18 @@ test.describe('Ablauf und Eingabe', () => {
     expect(await page.evaluate(() => isFire())).toBe(false);
   });
 
+  test('Enter auf „Zum Menü“ führt ins Menü und startet keine neue Runde', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'reine Tastaturbedienung');
+    await starte(page);
+    await page.locator('#bPause').click();
+    await page.locator('#pauseRestart').focus();
+    await page.keyboard.down('Enter');
+    await expect(page.locator('#menuBtns')).toBeVisible();
+    await page.waitForTimeout(200); // einige Bilder mit gehaltener Taste
+    expect(await page.evaluate(() => invState)).toBe('menu');
+    await page.keyboard.up('Enter');
+  });
+
   test('Verliert das Fenster den Fokus, bleibt keine Taste hängen', async ({ page }) => {
     await starte(page);
     await page.keyboard.down('ArrowRight');
@@ -180,9 +225,9 @@ test.describe('Ablauf und Eingabe', () => {
 test.describe('Spielregeln', () => {
   test.beforeEach(async ({ page }) => { await starte(page); await einzelschritte(page); });
 
-  test('Schuss und Gegner im selben Bild kosten nur ein Leben', async ({ page }) => {
+  test('Schuss und Landung im selben Bild kosten nur ein Leben', async ({ page }) => {
     expect(await page.evaluate(() => {
-      const e = enemies[0]; e.hx = player.x; e.hy = player.y; fX = fDrop = 0;
+      fDrop = 390;
       eBullets.push({ x: player.x, y: player.y });
       schritt(0.001);
       return lives;
@@ -215,6 +260,26 @@ test.describe('Spielregeln', () => {
       return Math.abs(e.x - vorher);
     });
     expect(sprung).toBeLessThan(2);
+  });
+
+  test('Der letzte Gegner bleibt auch im Sturzflug auf dem Bildschirm', async ({ page }) => {
+    const [links, rechts] = await page.evaluate(() => {
+      gameDiff = 4; level = 6; spawnWave(); lives = 99; puShield = 1e9;
+      enemies.splice(1); Object.assign(enemies[0], { entering: false, hp: 1e9 });
+      let min = W, max = 0;
+      for (let i = 0; i < 1800; i++) { schritt(1 / 60); min = Math.min(min, enemies[0].x); max = Math.max(max, enemies[0].x); if (fDrop > 200) fDrop = 0; }
+      return [min, max];
+    });
+    expect(links).toBeGreaterThan(0);
+    expect(rechts).toBeLessThan(360);
+  });
+
+  test('Zwischen zwei Wellen läuft die Zeit der Power-ups nicht ab', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      puShield = 5; enemies.length = 0; schritt(0.01);
+      const vorher = puShield; for (let i = 0; i < 20; i++) schritt(0.05);
+      return [clearTimer > 0, vorher - puShield];
+    })).toEqual([true, 0]);
   });
 
   test('Am Rand rückt die Formation genau einmal vor, auch wenn das nächste Bild kürzer ist', async ({ page }) => {

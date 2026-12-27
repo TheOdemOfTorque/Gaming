@@ -2746,7 +2746,6 @@ function enterInvaderScreen() {
   // Space Invader Screen aktivieren
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('space-invader').classList.add('active');
-  getAC();
   invStartGame();
   startInvaderTimer();
 }
@@ -5589,7 +5588,7 @@ function saveSettings() { try { localStorage.setItem('sb_settings', JSON.stringi
 let gameDiff = SETTINGS.diff; // Schwierigkeit der laufenden/letzten Partie
 
 function loadHs(d) {
-  try { const l = JSON.parse(localStorage.getItem('hiscores_'+d)); return Array.isArray(l) ? l : []; } catch { return []; }
+  try { const l = JSON.parse(localStorage.getItem('hiscores_'+d)); return Array.isArray(l) ? l.filter(e => Number.isFinite(e?.score)) : []; } catch { return []; }
 }
 // Liefert den Platz des neuen Eintrags ab 0, oder -1, wenn er nicht in der Liste steht.
 function saveHs(name, pts, d) {
@@ -5676,7 +5675,7 @@ const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
   // Nur im Spiel: Außerhalb gehören die Tasten den Textfeldern.
   if (!document.getElementById('space-invader').classList.contains('active')) return;
-  K[e.code]=true;
+  if (!e.repeat) K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();
 });
@@ -5834,6 +5833,7 @@ function tickPowerups(dt){
       addFloat(player.x,player.y-30,PU_ICON[p.type]+' '+p.type.toUpperCase(),PU_COLOR[p.type]);
     }
   }
+  if(clearTimer>0) return; // zwischen zwei Wellen läuft ihre Zeit nicht ab
   if(puShield>0) puShield=Math.max(0,puShield-dt);
   if(puRapid >0) puRapid =Math.max(0,puRapid -dt);
   if(puMulti >0) puMulti =Math.max(0,puMulti -dt);
@@ -5903,7 +5903,6 @@ function tickBoss(dt){
       eBullets.push({x:boss.x,y:boss.y+40,vx:Math.sin(ang)*spd,vy:Math.cos(ang)*spd});
     boss.fireCD=Math.max(0.55,1.4-level*0.06);
   }
-  if(player.inv<=0){const dx=boss.x-player.x,dy=boss.y-player.y;if(dx*dx+dy*dy<(38+20)*(38+20)) onHit();}
 }
 function drawBoss(b){
   ctx.save(); ctx.translate(b.x,b.y);
@@ -6029,6 +6028,7 @@ function hideAll(){
 function invShowMenu(){
   starTimerZwischenstand();
   rundeBeenden();
+  K.Enter=K.Space=false; // die Taste, die hierher geführt hat, startet keine Runde
   hideAll();
   document.getElementById('menuBtns').style.display='flex';
   invState='menu';
@@ -6042,7 +6042,10 @@ function showPause(){
   invState='paused';
 }
 function resumeGame(){
+  getAC();
   starTimerZwischenstand(); // die Pause zählt nicht
+  wertungDiff=Math.min(wertungDiff,gameDiff); // erst wer weiterspielt, hat die neue Stufe benutzt
+  hiScore=bestScore(wertungDiff);
   document.getElementById('pauseOv').classList.remove('show');
   document.getElementById('ui').style.display='flex';
   invState='playing';
@@ -6075,8 +6078,6 @@ function buildSettingsUI(){
       gameDiff=i; // sofort wirksam für nächste Welle
       saveSettings();
       buildSettingsUI();
-      if(rundeOffen) wertungDiff=Math.min(wertungDiff,i);
-      hiScore=bestScore(rundeOffen?wertungDiff:gameDiff); // HUD aktualisieren
     });
     diffRow.appendChild(btn);
   });
@@ -6111,9 +6112,11 @@ function rundeBeenden(){
   if(score>0) runde.platz=saveHs(state.name,score,gameDiff);
   hiScore=Math.max(bestScore(gameDiff),score);
 }
-function showHsOverlay(platz=-1){
+function showHsOverlay(){
+  const eigene=gameDiff===wertungDiff; // sonst steht hier die Liste einer anderen Schwierigkeit
   document.getElementById('hsScore').textContent='SCORE: '+score;
-  document.getElementById('hsRecord').style.display=runde.rekord?'block':'none';
+  document.getElementById('hsScore').style.display=eigene?'block':'none';
+  document.getElementById('hsRecord').style.display=eigene&&runde.rekord?'block':'none';
   const list=loadHs(gameDiff);
   document.getElementById('hsDiffLabel').textContent='Schwierigkeit: '+DIFF[gameDiff].label;
   const tb=document.getElementById('hsTbody');
@@ -6124,7 +6127,7 @@ function showHsOverlay(platz=-1){
   }else{
     list.forEach((e,i)=>{
       const tr=document.createElement('tr');
-      if(i===platz) tr.className='new';
+      if(eigene&&i===runde.platz) tr.className='new';
       else tr.style.color=i<3?['#ffd700','#c0c0c0','#cd7f32'][i]:'#bbb';
       tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${htmlSicher(e.name)}</td><td class="hs-pts">${zahl(e.score).toLocaleString('de')}</td>`;
       tb.appendChild(tr);
@@ -6136,7 +6139,7 @@ function showHsOverlay(platz=-1){
 }
 
 // ── Overlay button wiring ─────────────────────────────────────
-document.getElementById('btnPlay').addEventListener('click',()=>{getAC();invStartGame();});
+document.getElementById('btnPlay').addEventListener('click',()=>invStartGame());
 document.getElementById('btnSettings').addEventListener('click',()=>showSettings('menu'));
 
 document.getElementById('playAgain').addEventListener('click',()=>invStartGame());
@@ -6145,6 +6148,7 @@ document.getElementById('hsSettings').addEventListener('click',()=>showSettings(
 // ── Game logic ────────────────────────────────────────────────
 function invStartGame(){
   if (sternDialogFuer !== null) return; // unter dem Stern-Dialog startet kein Spiel (Review B2)
+  getAC();
   starTimerZwischenstand(); // Bestenliste zählte nicht, Menü schon
   score=0;lives=3;level=1;shake=0;clearTimer=0;goDelay=0;
   pBullets.length=0;parts.length=0;floats.length=0;powerups.length=0;
@@ -6189,11 +6193,11 @@ function invUpdate(dt){
 
   if(invState==='dying'){
     goDelay-=dt; if(shake>0) shake=Math.max(0,shake-dt*8);
-    if(goDelay<=0) showHsOverlay(runde.platz);
+    if(goDelay<=0) showHsOverlay();
     return;
   }
   if(invState==='menu'){
-    if(K['Space']||K['Enter']){getAC();invStartGame();}
+    if(K['Space']||K['Enter']) invStartGame();
     return;
   }
   if(invState!=='playing') return;
@@ -6285,13 +6289,10 @@ function invUpdate(dt){
 
   if(allIn()){
     fX+=fDir*fSpeed*dt;
-    const st=enemies.filter(e=>!e.diving);
-    if(st.length){
-      const minX=Math.min(...st.map(e=>e.hx+fX)),maxX=Math.max(...st.map(e=>e.hx+fX));
-      const drop=Math.max(5,14-level);
-      // nur beim Wechsel der Richtung vorrücken, sonst zählt der Rand bei kürzeren Bildern mehrfach
-      if(maxX>W-22&&fDir>0){fDir=-1;fDrop+=drop;} else if(minX<22&&fDir<0){fDir=1;fDrop+=drop;}
-    }
+    // Auch Gegner im Sturzflug zählen mit: Ihr Platz wandert mit der Formation.
+    const xs=enemies.map(e=>e.hx+fX),drop=Math.max(5,14-level);
+    // nur beim Wechsel der Richtung vorrücken, sonst zählt der Rand bei kürzeren Bildern mehrfach
+    if(Math.max(...xs)>W-22&&fDir>0){fDir=-1;fDrop+=drop;} else if(Math.min(...xs)<22&&fDir<0){fDir=1;fDrop+=drop;}
     diveCD-=dt;
     if(diveCD<=0&&!diver){
       const cd=enemies.filter(e=>!e.diving);
@@ -6325,7 +6326,6 @@ function invUpdate(dt){
   }
 
   pruefeFeindschuesse();
-  if(player.inv<=0&&enemies.some(e=>!e.entering&&(e.x-player.x)**2+(e.y-player.y)**2<14*14)) onHit();
 
   // Die Formation landet, sobald sie auf Höhe des Schiffs ist. e.y enthält fDrop schon.
   if(allIn()&&enemies.some(e=>!e.diving&&e.y>player.y-22)){onHit();fDrop=0;}
