@@ -5,6 +5,12 @@ const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
 const { uhrAnhalten, uhrBis, blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
 
 
+// Spielzeit in Takten des Stern-Timers (200 ms) vergehen lassen. fastForward zeichnet je Takt nur ein Bild
+// statt zwölf: WebKit auf GitHub kommt mit runFor oder in echter Zeit beim Invader nicht nach.
+async function sternTakte(page, takte) {
+  for (let i = 0; i < takte; i++) await page.clock.fastForward(200);
+}
+
 // Vollständiger State (über migrateState(defaultState()) statt eines handgebauten
 // Teil-Objekts — ein Teil-Objekt ohne z.B. `achievements` lässt updateHomeUI crashen,
 // ein vorbestehender Bug unabhängig von dieser Integration, siehe BERICHT.md).
@@ -646,7 +652,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
     expect(await page.evaluate(() => [invState, state.stars])).toEqual(['playing', 0]);
     await expect(page.locator('#pauseOv')).not.toHaveClass(/show/); // das Spiel läuft nicht hinter der Pause
-    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 3000 }).toBeLessThan(600);
+    await sternTakte(page, 7);
+    expect(await page.evaluate(() => state.gameSecondsLeft)).toBeLessThan(600);
   });
 
   test('Lumo in der letzten Sekunde schließen: kein Dialog, kein Timer, Stern bleibt', async ({ page }) => {
@@ -938,9 +945,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.locator('#pauseRestart').click(); // „Zum Menü“
     expect(await page.evaluate(() => invState)).toBe('menu');
     await page.evaluate(() => { state.gameSecondsLeft = 2; });
-    // 2 s Spielzeit und ein Takt in Takten des Stern-Timers. fastForward zeichnet je Takt nur ein Bild statt zwölf:
-    // WebKit auf GitHub brauchte mit runFor so lange, dass der Test an seine 60 s stieß.
-    for (let i = 0; i < 13; i++) await page.clock.fastForward(200);
+    await sternTakte(page, 13); // 2 s Spielzeit und ein Takt
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 5000 });
     await expect(page.locator('#star-expired-modal .modal-title')).toHaveText('Deine Spielzeit ist um!');
     // Taste 300 ms Spielzeit halten (die Invader-Schleife liest Tasten je Bild), dann Enter
@@ -963,7 +968,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await invaderAblaufImMenue(page);
     await page.getByRole('button', { name: /Stern einsetzen/ }).click();
     expect(await page.evaluate(() => [invState, state.stars])).toEqual(['menu', 0]);
-    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 5000 }).toBeLessThan(600);
+    await sternTakte(page, 7);
+    expect(await page.evaluate(() => state.gameSecondsLeft)).toBeLessThan(600);
   });
 
   test('Space Invader: bei 0:00 mit Stern „Stern einsetzen & weiterspielen“, Zeitanzeige ab 2 Minuten rot', async ({ page }) => {
