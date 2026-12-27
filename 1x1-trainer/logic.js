@@ -92,7 +92,7 @@ function defaultProfil() {
   return { klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] };
 }
 // Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
-var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'dezimalbrueche'];
+var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche'];
 function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
 function defaultPM() {
   const pm = {};
@@ -1001,21 +1001,29 @@ function resetActiveChallengeState(state) {
 
 // #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
 // Ohne eigene Wahl (null) gilt der Standard: 1 s, in Klasse 1 2 s (Marco, 08.12.2026).
+// Im Bruchrechnen wird ohne eigene Wahl nicht verdeckt: vier Zahlen lassen sich nicht in 1 s merken.
 var VERDECK_STUFEN = [0, 500, 1000, 2000];
-function standardVerdeckZeit(klasse) { return klasse === 1 ? 2000 : 1000; }
-function verdeckZeit(cfg, klasse) {
+function standardVerdeckZeit(klasse, bereich) {
+  if (bereich === 'bruchrechnen') return 0;
+  return klasse === 1 ? 2000 : 1000;
+}
+function verdeckZeit(cfg, klasse, bereich) {
   const ms = cfg ? cfg.verdecken : null;
-  return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse);
+  return VERDECK_STUFEN.includes(ms) ? ms : standardVerdeckZeit(klasse, bereich);
 }
 
 // Blitz: Aufgabe nach dieser Zeit ohne Antwort überspringen (Henry, Marco 14.12.2026); 0 = aus,
-// dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s.
+// dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s,
+// im Bruchrechnen 10 s.
 // Richtwerte: Schulmaterial nennt 4 bis 5 s als Ziel für Klasse 3, Einstiegsübungen bis 10 s.
 var UEBERSPRING_STUFEN = [0, 3000, 5000, 8000, 10000];
-function standardUeberspringZeit(klasse) { return klasse === 1 || klasse === 2 ? 8000 : 5000; }
-function ueberspringZeit(cfg, klasse) {
+function standardUeberspringZeit(klasse, bereich) {
+  if (bereich === 'bruchrechnen') return 10000;
+  return klasse === 1 || klasse === 2 ? 8000 : 5000;
+}
+function ueberspringZeit(cfg, klasse, bereich) {
   const ms = cfg ? cfg.ueberspringen : null;
-  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse);
+  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse, bereich);
 }
 
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
@@ -1197,9 +1205,10 @@ function marathonSofortOeffnen(s) {
 
 // Wie lange die Rückmeldung nach einer Antwort stehen bleibt (ms). Falsch im Training 4 s, damit
 // das Kind die Lösung lesen kann (Marco, 10.12.2026); Blitz und Marathon bleiben flott.
-function rueckmeldeZeit(ok, mode) {
+// Im Bruchrechnen steht der Rechenweg dabei, darum 6 s.
+function rueckmeldeZeit(ok, mode, bereich) {
   if (ok) return 600;
-  if (mode === 'training') return 4000;
+  if (mode === 'training') return bereich === 'bruchrechnen' ? 6000 : 4000;
   return mode === 'blitz' ? 1500 : 2000;
 }
 
