@@ -41,6 +41,7 @@
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
       --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
       --brueche: #ff9ad0; --brueche-grund: #5a2347; --brueche-text: #ff9ad0;
+      --bruchrechnen: #5eead4; --bruchrechnen-grund: #134e4a; --bruchrechnen-text: #5eead4;
       --dezimalbrueche: #c8e86a; --dezimalbrueche-grund: #36451a; --dezimalbrueche-text: #c8e86a;
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
@@ -66,6 +67,7 @@
       --quadrat: #f08a3c; --quadrat-grund: #ffe8d4; --quadrat-text: #9a4300;
       --komma: #3b82f6; --komma-grund: #dbeafe; --komma-text: #1d4ed8;
       --brueche: #e64a9a; --brueche-grund: #fce7f3; --brueche-text: #a3165f;
+      --bruchrechnen: #14b8a6; --bruchrechnen-grund: #ccfbf1; --bruchrechnen-text: #115e59;
       --dezimalbrueche: #84cc16; --dezimalbrueche-grund: #ecfccb; --dezimalbrueche-text: #3f6212;
       --einmaleins: #8b7cff; --einmaleins-grund: #ece8ff; --einmaleins-text: #5443cc;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #0b6b80;
@@ -693,6 +695,7 @@
     .k-quadrat, #screen-pm[data-bereich="quadrat"], #screen-game[data-bereich="quadrat"], #erklaer-modal[data-bereich="quadrat"] { --farbe: var(--quadrat); --farbe-grund: var(--quadrat-grund); --farbe-text: var(--quadrat-text); }
     .k-dezimalbrueche, #screen-pm[data-bereich="dezimalbrueche"], #screen-game[data-bereich="dezimalbrueche"], #erklaer-modal[data-bereich="dezimalbrueche"] { --farbe: var(--dezimalbrueche); --farbe-grund: var(--dezimalbrueche-grund); --farbe-text: var(--dezimalbrueche-text); }
     .k-brueche, #screen-pm[data-bereich="brueche"], #screen-game[data-bereich="brueche"], #erklaer-modal[data-bereich="brueche"] { --farbe: var(--brueche); --farbe-grund: var(--brueche-grund); --farbe-text: var(--brueche-text); }
+    .k-bruchrechnen, #screen-pm[data-bereich="bruchrechnen"], #screen-game[data-bereich="bruchrechnen"], #erklaer-modal[data-bereich="bruchrechnen"] { --farbe: var(--bruchrechnen); --farbe-grund: var(--bruchrechnen-grund); --farbe-text: var(--bruchrechnen-text); }
     /* Brüche gestapelt (Spec 5.4): passt in die feste Zeilenhöhe der Aufgabenkarte. */
     .bruch { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: 0.46em; line-height: 1; margin: 0 0.1em; }
     .bruch .z { border-bottom: 0.12em solid currentColor; padding: 0 0.15em 0.03em; }
@@ -700,11 +703,14 @@
     .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
     .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
-    .hub-unterstufe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+    .hub-unterstufe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
     .rechen-kachel.klein .rechen-zeichen { font-size: 52px; line-height: 1.1; }
-    /* „½ = 0,5“ ist breiter als die anderen Zeichen: kleiner, gleiche Zeilenhöhe, kein Umbruch. */
+    /* Fünf Kacheln in zwei Spalten: die letzte geht über beide, damit keine Lücke bleibt. */
+    .hub-unterstufe .rechen-kachel:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    /* „½ = 0,5“ und „¼ + ½“ sind breiter als die anderen Zeichen: kleiner, gleiche Zeilenhöhe, kein Umbruch. */
+    .rechen-kachel.klein.k-bruchrechnen .rechen-zeichen,
     .rechen-kachel.klein.k-dezimalbrueche .rechen-zeichen { font-size: 36px; line-height: 1.6; white-space: nowrap; }
     .pm-hilfe { margin-left: auto; width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--karte); color: var(--farbe-text); font-family: inherit; font-size: 1.4rem; font-weight: 900; cursor: pointer; flex: none; box-shadow: 0 3px 0 var(--schatten); }
     .pm-hilfe[hidden] { display: none; }
@@ -818,7 +824,10 @@
     .zf-punkt.weg::after { content: ''; position: absolute; left: -2px; right: -2px; top: 6px; height: 2px; background: var(--minus); transform: rotate(-45deg); }
     .zf-luecke { width: 8px; }
     .zf-weg { font-size: 0.95rem; font-weight: 800; color: var(--text); }
+    .zf-weg .bruch { font-size: 0.85em; }
     #frage-vorlesen { margin-top: 6px; padding: 6px 14px; font-size: 0.85rem; }
+    /* Kleines Handy mit Tastatur: Der Rechenweg bekommt den Platz des Vorlesen-Knopfs. */
+    @media (max-height: 600px) { #screen-game.tastatur-offen.mit-rechenweg #frage-vorlesen { display: none; } }
   
     /* ── ANGLEICHUNG AN DIE ENTWÜRFE (Marco, 08.12.2026) ──
        Kopf: Zurück und Titel in einer Zeile. Modi neutral (Karte ohne Rand, Strich-Symbol in Schriftfarbe);
@@ -992,6 +1001,7 @@
     <button class="rechen-kachel klein k-quadrat" id="kachel-quadrat" onclick="oeffnePM('quadrat')"><span class="rechen-zeichen" aria-hidden="true">x²</span><span class="rechen-wort">Quadratzahlen</span></button>
     <button class="rechen-kachel klein k-komma" id="kachel-komma" onclick="oeffnePM('komma')"><span class="rechen-zeichen" aria-hidden="true">0,5</span><span class="rechen-wort">Dezimalzahlen</span></button>
     <button class="rechen-kachel klein k-brueche" id="kachel-brueche" onclick="oeffnePM('brueche')"><span class="rechen-zeichen" aria-hidden="true">¾</span><span class="rechen-wort">Brüche</span></button>
+    <button class="rechen-kachel klein k-bruchrechnen" id="kachel-bruchrechnen" onclick="oeffnePM('bruchrechnen')"><span class="rechen-zeichen" aria-hidden="true">¼ + ½</span><span class="rechen-wort">Bruchrechnen</span></button>
     <button class="rechen-kachel klein k-dezimalbrueche" id="kachel-dezimalbrueche" onclick="oeffnePM('dezimalbrueche')"><span class="rechen-zeichen" aria-hidden="true">½ = 0,5</span><span class="rechen-wort">Dezimalbrüche</span></button>
   </div>
   <div class="hub-zwei">
@@ -1264,6 +1274,7 @@
       <button class="seg-btn" data-ms="1000" onclick="selectBlitzVerdecken(1000)">1 s</button>
       <button class="seg-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
     </div>
+    <div class="settings-hinweis" id="verdecken-bruchrechnen" hidden>Im Bruchrechnen: aus</div>
     <div class="settings-section-title">Blitz: Aufgabe überspringen</div>
     <div class="seg-control" id="ueberspringen-seg">
       <button class="seg-btn" data-ms="0" onclick="selectBlitzUeberspringen(0)">Aus</button>
@@ -1272,6 +1283,7 @@
       <button class="seg-btn" data-ms="8000" onclick="selectBlitzUeberspringen(8000)">8 s</button>
       <button class="seg-btn" data-ms="10000" onclick="selectBlitzUeberspringen(10000)">10 s</button>
     </div>
+    <div class="settings-hinweis" id="ueberspringen-bruchrechnen" hidden>Im Bruchrechnen: 10 s</div>
     <div class="settings-hinweis" id="verdecken-hinweis">Im Blitz siehst du die Aufgabe nur kurz. Ohne eigene Wahl: 1 s, in Klasse 1: 2 s.</div>
   </div>
 
@@ -3410,6 +3422,7 @@ const PAKET_BEREICHE = {
   quadrat: { name: 'Quadratzahlen', zeichen: 'x²', logik: UnterstufeLogic },
   komma:   { name: 'Dezimalzahlen', zeichen: '0,5', logik: UnterstufeLogic, kommaEingabe: true },
   brueche: { name: 'Brüche', zeichen: '¾', logik: UnterstufeLogic },
+  bruchrechnen: { name: 'Bruchrechnen', zeichen: '¼ + ½', logik: UnterstufeLogic },
   dezimalbrueche: { name: 'Dezimalbrüche', zeichen: '½ = 0,5', logik: UnterstufeLogic, kommaEingabe: true },
 };
 // Antworten mit Komma (Klasse 5 und 6): Anzeige, Eingabefeld mit Komma-Taste, Vergleich mit Toleranz.
@@ -3752,6 +3765,10 @@ function pmStatistik(q, ok) {
 function zeigeZwanzigerfeld(q) {
   const el = document.getElementById('zwanzigerfeld');
   const zf = q && istPM() && logikFuer(game.bereich).zwanzigerfeld ? logikFuer(game.bereich).zwanzigerfeld(q) : null;
+  // Bruchrechnen: statt der Punkte der Rechenweg. Im Blitz nicht, dort läuft die Uhr weiter.
+  const rechenweg = q && istPM() && game.mode !== 'blitz' && logikFuer(game.bereich).rechenweg ? logikFuer(game.bereich).rechenweg(q) : null;
+  document.getElementById('screen-game').classList.toggle('mit-rechenweg', !!rechenweg);
+  if (rechenweg) { el.innerHTML = `<div class="zf-weg">${UnterstufeLogic.bruchHtml(rechenweg)}</div>`; el.hidden = false; return; }
   if (!zf) { el.hidden = true; el.innerHTML = ''; return; }
   const punkte = [];
   for (let i = 0; i < 20; i++) {
@@ -4124,20 +4141,23 @@ function showBlitzPicker() {
 }
 
 // #47: Stufe für „Aufgabe verdecken“ markieren und wählen.
-// Eine Einstellung für jeden Blitz (Einmaleins, Plus, Minus); ohne eigene Wahl 1 s, in Klasse 1 2 s.
-function blitzVerdeckZeit() { return verdeckZeit(state.blitzConfig, state.profil && state.profil.klasse); }
+// Eine Einstellung für jeden Blitz; ohne eigene Wahl 1 s, in Klasse 1 2 s, im Bruchrechnen gar nicht.
+function blitzVerdeckZeit(bereich) { return verdeckZeit(state.blitzConfig, state.profil && state.profil.klasse, bereich); }
+// Einstellungen: Ist das Bruchrechnen sichtbar und nichts gewählt, steht dessen Standard darunter.
+function zeigeBruchrechnenZusatz(id, gewaehlt) { document.getElementById(id).hidden = gewaehlt || !inhalte().bruchrechnen.sichtbar.length; }
 function zeigeBlitzVerdecken() {
-  const ms = blitzVerdeckZeit();
-  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn, #pm-verdecken-toggle .rechenart-btn').forEach(b => {
-    b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms);
-  });
+  const ms = blitzVerdeckZeit(), imDialog = blitzVerdeckZeit(_pmBereich);
+  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn').forEach(b => b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms));
+  document.querySelectorAll('#pm-verdecken-toggle .rechenart-btn').forEach(b => b.classList.toggle('active-blitz', Number(b.dataset.ms) === imDialog));
+  zeigeBruchrechnenZusatz('verdecken-bruchrechnen', VERDECK_STUFEN.includes(state.blitzConfig.verdecken));
   document.querySelectorAll('#verdecken-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
 }
 
 // Blitz: Aufgabe nach x s ohne Antwort überspringen (Henry, 14.12.2026).
-function blitzUeberspringZeit() { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse); }
+function blitzUeberspringZeit(bereich) { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse, bereich); }
 function zeigeBlitzUeberspringen() {
   const ms = blitzUeberspringZeit();
+  zeigeBruchrechnenZusatz('ueberspringen-bruchrechnen', UEBERSPRING_STUFEN.includes(state.blitzConfig.ueberspringen));
   document.querySelectorAll('#ueberspringen-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
 }
 function selectBlitzUeberspringen(ms) {
@@ -4827,7 +4847,7 @@ function zeigeFrage(q) {
 // ist sie bis dahin schon beantwortet oder eine andere Aufgabe dran, entfällt das Verdecken.
 function planeVerdecken(q) {
   if (game.verdeckTimer) { clearTimeout(game.verdeckTimer); game.verdeckTimer = null; }
-  const ms = game.mode === 'blitz' ? blitzVerdeckZeit() : 0;
+  const ms = game.mode === 'blitz' ? blitzVerdeckZeit(game.bereich) : 0;
   if (!ms) return;
   game.verdeckTimer = setTimeout(fuerRunde(() => {
     game.verdeckTimer = null;
@@ -4840,7 +4860,7 @@ function planeVerdecken(q) {
 // Blitz: ohne Antwort nach der eingestellten Zeit weiter. Zählt wie falsch (Lösung kurz, Serie bricht).
 function planeUeberspringen(q) {
   if (game.ueberspringTimer) { clearTimeout(game.ueberspringTimer); game.ueberspringTimer = null; }
-  const ms = game.mode === 'blitz' ? blitzUeberspringZeit() : 0;
+  const ms = game.mode === 'blitz' ? blitzUeberspringZeit(game.bereich) : 0;
   if (!ms) return;
   game.ueberspringTimer = setTimeout(fuerRunde(() => {
     game.ueberspringTimer = null;
@@ -5016,7 +5036,7 @@ function processAnswer(ok, xpX, xpY) {
     game.weiterTimer = setTimeout(()=>endGame('no-lives'), 2000); return; // gemerkt: stoppeWeiterTimer
   }
   // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
-  game.weiterTimer = setTimeout(nextQuestion, rueckmeldeZeit(ok, game.mode));
+  game.weiterTimer = setTimeout(nextQuestion, rueckmeldeZeit(ok, game.mode, game.bereich));
 }
 
 // Bindet einen verspäteten Schritt nach dem Rundenende (Rangliste, Duell-Ergebnis) an die
