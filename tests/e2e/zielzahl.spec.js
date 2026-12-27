@@ -358,7 +358,7 @@ test.describe('Sichtbarkeit', () => {
 });
 
 // In der App nimmt die Leiste oben 56 px weg.
-for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [734, 287], [667, 319], [667, 275], [568, 264], [1280, 800]]) {
+for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [734, 287], [667, 319], [667, 275], [568, 264], [1024, 560], [1024, 600], [1024, 640], [1024, 700], [1024, 740], [1280, 800]]) {
   test(`${breite} × ${hoehe}: alles im Bild und groß genug, auch mit fünf vierstelligen Zahlen`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: hoehe });
     await auf(page, [5, 40]);
