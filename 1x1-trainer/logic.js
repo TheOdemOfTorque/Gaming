@@ -291,7 +291,8 @@ var STATE_MIGRATIONS = [
     return s;
   },
   // v19 → v20: Dino-Sammelalbum. null: Beim Start rechnet die App den Lernstand einmal um (album-logic.js).
-  (s) => { s.album = null; return s; },
+  // Ein vorhandenes Album bleibt: Nach einem Rückweg auf 2.18 steht es im Stand, trägt aber wieder Fassung 19.
+  (s) => { if (s.album === undefined) s.album = null; return s; },
 ];
 
 function migrateState(s) {

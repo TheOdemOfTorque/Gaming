@@ -170,6 +170,13 @@ describe('Spielstand', () => {
     expect([neu._version, neu.album, neu.xp]).toEqual([20, null, 321]);
     expect(L.defaultState().album).toBeNull();
   });
+
+  // Rückweg auf 2.18: Die ältere App setzt die Fassung auf 19 zurück und lässt das Album stehen.
+  test('Ein vorhandenes Album übersteht die Umstellung von Fassung 19', () => {
+    const mitPunkten = { eingefuehrt: true, faecher: { 'plus:P4': fach(4, { tag: TAG1, heute: 4 }) } };
+    const neu = L.migrateState({ ...L.defaultState(), _version: 19, album: JSON.parse(JSON.stringify(mitPunkten)) });
+    expect(neu.album).toEqual(mitPunkten);
+  });
   test('Die Marathon-Sicherung nimmt die Fehler der Runde mit, eine alte ohne sie bleibt gültig', () => {
     const spiel = { mode: 'turnier', active: true, bereich: 'einmaleins', rechenart: 'mult', inputType: 'tap', lives: 2, answered: true, q: null,
       correct: 1, wrong: 1, combo: 0, maxCombo: 1, xpEarned: 5, score: 10, qCount: 2, difficulty: 1, albumRunde: { falsch: ['reihe:7x4'] } };
