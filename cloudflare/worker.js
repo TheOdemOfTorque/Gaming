@@ -8,6 +8,7 @@ export default {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, X-Player-Token, X-Admin-Pin',
+      'Access-Control-Expose-Headers': NEUE_ANMELDUNG,
     };
 
     // Ohne Max-Age fragt der Browser vor jedem Abruf erneut um Erlaubnis.
@@ -17,12 +18,13 @@ export default {
       const res = await route(request, url, method, path, env);
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+      if (verlaengert.has(request)) headers.set(NEUE_ANMELDUNG, verlaengert.get(request));
       return new Response(res.body, { status: res.status, headers });
     } catch (err) {
       if (err.retryAfter) {
         return json({ error: err.message, retryAfter: err.retryAfter }, 429, { ...cors, 'Retry-After': String(err.retryAfter) });
       }
-      return json({ error: err.message }, err.status || 500, cors);
+      return json({ error: err.message, code: err.code }, err.status || 500, cors);
     }
   }
 };
@@ -37,31 +39,35 @@ function now() {
   return Math.floor(Date.now() / 1000);
 }
 
-async function createToken(playerId, secret) {
+const fehler = (status, text, mehr) => Object.assign(new Error(text), { status, ...mehr });
+
+async function hmac(secret, text) {
   const key = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
   );
-  const ts = Date.now();
-  const msg = `${playerId}:${ts}`;
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg));
-  const hmac = btoa(String.fromCharCode(...new Uint8Array(sig)));
-  return `${msg}:${hmac}`;
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+  return btoa(String.fromCharCode(...new Uint8Array(sig)));
+}
+function gleich(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
 }
 
+// Eine Anmeldung ist „Kind:Zeitpunkt in ms:Unterschrift“.
+async function createToken(playerId, secret, zeit) {
+  const msg = `${playerId}:${zeit}`;
+  return `${msg}:${await hmac(secret, msg)}`;
+}
+
+const VORAUS_MS = 5 * 60000; // so viel darf die Uhr eines anderen Servers vorgehen
 async function verifyToken(token, secret) {
-  if (!token) return null;
-  const parts = token.split(':');
-  if (parts.length !== 3) return null;
-  const [playerId, ts, sig] = parts;
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-  );
-  const expected = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${playerId}:${ts}`));
-  const expectedSig = btoa(String.fromCharCode(...new Uint8Array(expected)));
-  if (sig !== expectedSig) return null;
-  return playerId;
+  const [playerId, zeit, sig, ...rest] = (token || '').split(':');
+  if (!sig || rest.length || !/^\d{1,15}$/.test(zeit)) return null;
+  if (!gleich(sig, await hmac(secret, `${playerId}:${zeit}`))) return null;
+  return Number(zeit) > Date.now() + VORAUS_MS ? null : { playerId, zeit: Number(zeit) };
 }
 
 async function getBody(request) {
@@ -85,13 +91,120 @@ function wocheVon(datum) {
 
 // ── Auth middleware ────────────────────────────────────────────────────────
 
+// Übergang für ältere Apps: Vor dem Zeitpunkt in PHASE_B_AB (Phase A) gilt alles wie bei 2.17, danach
+// kommt die Rangliste nur mit Anmeldung, und Anmeldungen laufen ab. Leer oder unlesbar: Phase A.
+function phaseBSeit(env) {
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})$/.exec(env.PHASE_B_AB || '');
+  if (!m) return null;
+  const ortszeit = new Date(m[1] + 'Z'), ab = Date.parse(m[0]);
+  // Einen Tag, den es nicht gibt, rechnet Date in den nächsten Monat um.
+  if (isNaN(ortszeit) || isNaN(ab) || ortszeit.toISOString().slice(0, 19) !== m[1]) return null;
+  return ab <= Date.now() ? ab : null;
+}
+
+// Anmeldungen gelten 90 Tage, solche von vor Phase B ab deren Beginn. Nutzt das Kind die Gruppe, bekommt
+// es höchstens einmal am Tag eine neue (Kopfzeile X-Neue-Anmeldung). Die alte läuft normal aus.
+const NEUE_ANMELDUNG = 'X-Neue-Anmeldung';
+const ANMELDUNG_MS = 90 * 86400000, VERLAENGERN_NACH_MS = 86400000;
+const verlaengert = new WeakMap(); // Anfrage → neue Anmeldung
+
+// App 2.16 und 2.17 verwerfen eine Blitz-Runde bei 400 bis 499, bei 503 heben sie sie auf.
+const anmeldungAbgelaufen = request => fehler(new URL(request.url).pathname === '/api/blitz-runden' ? 503 : 401,
+  'Login expired', { code: 'anmeldung_abgelaufen' });
+
+// Die Reihenfolge ist festgelegt: Unterschrift, Kind vorhanden, durch „Neue PIN“ beendet, Alter.
 async function requirePlayer(request, env) {
-  const token = request.headers.get('X-Player-Token');
-  const playerId = await verifyToken(token, env.TOKEN_SECRET);
-  if (!playerId) throw Object.assign(new Error('Unauthorized'), { status: 401 });
-  const player = await env.DB.prepare('SELECT id, group_id FROM players WHERE id = ?').bind(playerId).first();
-  if (!player) throw Object.assign(new Error('Player not found'), { status: 404 });
+  if (!env.TOKEN_SECRET) throw einrichtungsFehler();
+  const beginn = Date.now();
+  const anmeldung = await verifyToken(request.headers.get('X-Player-Token'), env.TOKEN_SECRET);
+  if (!anmeldung) throw fehler(401, 'Unauthorized');
+  const player = await env.DB.prepare('SELECT id, group_id, anmeldung_ab FROM players WHERE id = ?').bind(anmeldung.playerId).first();
+  if (!player) throw fehler(404, 'Player not found', { code: 'kind_geloescht' });
+  if (anmeldung.zeit < player.anmeldung_ab) throw anmeldungAbgelaufen(request);
+  const phaseB = phaseBSeit(env);
+  if (phaseB !== null && beginn - Math.max(anmeldung.zeit, phaseB) >= ANMELDUNG_MS) throw anmeldungAbgelaufen(request);
+  if (beginn - anmeldung.zeit >= VERLAENGERN_NACH_MS) verlaengert.set(request, await neueAnmeldung(env, player, beginn));
   return player;
+}
+// beginn: Zeitpunkt, bevor das Kind aus der Datenbank gelesen wurde. Setzt der Admin gleichzeitig eine
+// neue PIN, ist die Anmeldung damit schon beendet. Sofort nach „Neue PIN“ gilt sie dagegen.
+const neueAnmeldung = (env, player, beginn) =>
+  createToken(player.id, env.TOKEN_SECRET, Math.max(beginn, player.anmeldung_ab || 0));
+
+// ── PIN-Prüfwerte ─────────────────────────────────────────────────────────
+// Die App schickt den SHA-256-Wert der PIN. Früher stand er so in der Datenbank (pin_hash, admin_pin_hash);
+// bei 10.000 PINs verrät er die PIN. Jetzt steht in pin_wert ein HMAC mit PIN_SECRET und Zufallswert je Zeile.
+// Der alte Wert bleibt für den Rückweg zum Server von 2.17 stehen, bis ihn jemand mit der Master-PIN leert.
+const einrichtungsFehler = () => fehler(500, 'Server is not set up correctly');
+const KONTROLLTEXT = 'kontrolle';
+
+// Vor jedem Zählen und Vergleichen einer PIN. true: Es gibt neue Prüfwerte, und PIN_SECRET ist das richtige.
+// false: Die Datenbank ist noch nicht umgestellt. Ein falsches Geheimnis sähe sonst aus wie lauter falsche PINs.
+async function pruefePinStand(env) {
+  if (!env.TOKEN_SECRET) throw einrichtungsFehler();
+  const kontrolle = await env.DB.prepare("SELECT wert FROM einstellungen WHERE name = 'pin_kontrolle'").first();
+  if (kontrolle) {
+    if (!env.PIN_SECRET || !gleich(kontrolle.wert, await hmac(env.PIN_SECRET, KONTROLLTEXT))) throw einrichtungsFehler();
+    return true;
+  }
+  const neue = await env.DB.prepare(
+    `SELECT EXISTS (SELECT 1 FROM players WHERE pin_wert IS NOT NULL)
+         OR EXISTS (SELECT 1 FROM groups WHERE pin_wert IS NOT NULL) AS da`
+  ).first();
+  if (neue.da) throw einrichtungsFehler();
+  return false;
+}
+async function pinWert(env, altwert, zufall = uuid()) {
+  if (!env.PIN_SECRET) throw einrichtungsFehler();
+  return `${zufall}:${await hmac(env.PIN_SECRET, `${zufall}:${altwert}`)}`;
+}
+// Hat die Zeile einen neuen Wert, zählt nur er. Ein leerer alter Wert passt nie.
+async function pinPasst(env, neu, alt, eingabe) {
+  if (typeof eingabe !== 'string' || !eingabe) return false;
+  if (neu !== null) return gleich(neu, await pinWert(env, eingabe, neu.split(':')[0]));
+  return gleich(alt, eingabe);
+}
+// Alter Wert beim Schreiben, zusammen mit dem neuen ?neu. Leer, sobald die alten Werte geleert sind.
+const altwertSql = (neu, alt) => `CASE WHEN ${neu} IS NOT NULL
+  AND EXISTS (SELECT 1 FROM einstellungen WHERE name = 'pin_alt_geleert') THEN '' ELSE ${alt} END`;
+
+const PORTION = 20; // Cloudflare erlaubt im freien Tarif 50 Datenbankbefehle je Aufruf
+const FEHLEN_SQL = `(SELECT COUNT(*) FROM players WHERE pin_wert IS NULL)
+  + (SELECT COUNT(*) FROM groups WHERE pin_wert IS NULL)`;
+const pinWerteFehlen = async env => (await env.DB.prepare(`SELECT ${FEHLEN_SQL} AS n`).first()).n;
+
+// Stellt eine Portion um und meldet, wie viele Zeilen noch fehlen. So oft aufrufen, bis es 0 sind.
+async function handlePinUmstellung(request, env) {
+  if (!env.PIN_SECRET) throw einrichtungsFehler();
+  await requireMaster(request, env);
+  await env.DB.prepare("INSERT INTO einstellungen (name, wert) VALUES ('pin_kontrolle', ?) ON CONFLICT(name) DO NOTHING")
+    .bind(await hmac(env.PIN_SECRET, KONTROLLTEXT)).run();
+  const zeilen = await env.DB.prepare(
+    `SELECT 'players' AS tabelle, id, pin_hash AS alt FROM players WHERE pin_wert IS NULL
+     UNION ALL SELECT 'groups', id, admin_pin_hash FROM groups WHERE pin_wert IS NULL LIMIT ?`
+  ).bind(PORTION).all();
+  // Setzt jemand gerade eine neue PIN, passt der gelesene alte Wert nicht mehr, und die Zeile bleibt stehen.
+  const befehle = await Promise.all(zeilen.results.map(async z => env.DB.prepare(z.tabelle === 'players'
+    ? 'UPDATE players SET pin_wert = ? WHERE id = ? AND pin_wert IS NULL AND pin_hash = ?'
+    : 'UPDATE groups SET pin_wert = ? WHERE id = ? AND pin_wert IS NULL AND admin_pin_hash = ?'
+  ).bind(await pinWert(env, z.alt), z.id, z.alt)));
+  const ergebnis = befehle.length ? await env.DB.batch(befehle) : [];
+  return json({ umgestellt: ergebnis.reduce((n, r) => n + r.meta.changes, 0), fehlen: await pinWerteFehlen(env) });
+}
+
+// Danach führt kein Weg mehr zum Server von 2.17 zurück. Alles in einer Transaktion.
+async function handlePinAltwerteLeeren(request, env) {
+  const umgestellt = await requireMaster(request, env);
+  if (umgestellt) {
+    const bedingung = `WHERE ${FEHLEN_SQL} = 0`;
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO einstellungen (name, wert) SELECT 'pin_alt_geleert', ? ${bedingung} ON CONFLICT(name) DO NOTHING`).bind(String(now())),
+      env.DB.prepare(`UPDATE players SET pin_hash = '' ${bedingung}`),
+      env.DB.prepare(`UPDATE groups SET admin_pin_hash = '' ${bedingung}`),
+    ]);
+  }
+  const fehlen = await pinWerteFehlen(env);
+  return umgestellt && !fehlen ? json({ geleert: true }) : json({ error: 'Not all PINs are converted yet', fehlen }, 409);
 }
 
 // ── Begrenzung falscher PIN-Versuche (16.12.2026) ─────────────────────────
@@ -118,14 +231,15 @@ function adresse(request) {
 function sperrFehler(sekunden) {
   return Object.assign(new Error('Too many wrong PINs, try again later'), { status: 429, retryAfter: Math.max(1, sekunden) });
 }
+const alteZaehlerLoeschen = (env, t) =>
+  env.DB.prepare('DELETE FROM fehlversuche WHERE gesperrt_bis <= ?1 AND seit <= ?1 - ?2').bind(t, LAENGSTES_FENSTER);
 // zaehler: [{ k, regel }]. Zählt den Versuch für alle Schlüssel; wirft 429, wenn einer gesperrt
 // oder über der Grenze ist. Liefert die Stände für fehlversuch().
 async function versuch(env, zaehler) {
   const t = now();
   // Zeilen, deren längstes Fenster abgelaufen und die nicht gesperrt sind, wirken nicht mehr:
   // weg damit, sie enthalten Internet-Adressen (Befund 5 der Hilfeseite, Marco, 16.12.2026).
-  await env.DB.prepare('DELETE FROM fehlversuche WHERE gesperrt_bis <= ?1 AND seit <= ?1 - ?2')
-    .bind(t, LAENGSTES_FENSTER).run();
+  await alteZaehlerLoeschen(env, t).run();
   const staende = [];
   for (const { k, regel } of zaehler) {
     const z = await env.DB.prepare(
@@ -162,10 +276,57 @@ async function erfolg(env, ziel, ip) {
   await env.DB.prepare('UPDATE fehlversuche SET anzahl = MAX(anzahl - 1, 0) WHERE schluessel = ?')
     .bind(schluesselIp(ip)).run();
 }
+
+// Falsche Gruppen-Codes: 40 in 15 Minuten je Adresse, dann 15 Minuten Sperre auch für richtige, sonst ließe
+// sich weiter raten. Zählen und Nachschlagen laufen in einer Transaktion: So zählt ein richtiger Code nie,
+// auch nicht vorübergehend, und gleichzeitige Anfragen kommen nicht über die Grenze.
+const CODE_REGEL = { max: 40, fenster: 900 };
+// Bei IPv6 gehört einem Anschluss meist ein ganzes /64-Netz: Nur die ersten 64 Bit zählen.
+function netz(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [vorn, hinten] = ip.split('::').map(t => (t ? t.split(':') : []));
+  const alle = hinten ? [...vorn, ...Array(Math.max(0, 8 - vorn.length - hinten.length)).fill('0'), ...hinten] : vorn;
+  return alle.slice(0, 4).map(t => parseInt(t, 16).toString(16)).join(':') + '::/64';
+}
+async function sucheGruppe(request, env, code) {
+  const k = JSON.stringify(['codes', netz(adresse(request))]), t = now(), { max, fenster } = CODE_REGEL;
+  const [, vorher, , , gruppe] = await env.DB.batch([
+    alteZaehlerLoeschen(env, t),
+    env.DB.prepare('SELECT gesperrt_bis FROM fehlversuche WHERE schluessel = ?').bind(k),
+    env.DB.prepare(
+      `INSERT INTO fehlversuche (schluessel, anzahl, seit, gesperrt_bis)
+       SELECT ?1, 1, ?2, 0 WHERE NOT EXISTS (SELECT 1 FROM groups WHERE code = ?4)
+       ON CONFLICT(schluessel) DO UPDATE SET
+         anzahl = CASE WHEN ?2 - seit < ?3 THEN anzahl + 1 ELSE 1 END,
+         seit   = CASE WHEN ?2 - seit < ?3 THEN seit ELSE ?2 END
+       WHERE gesperrt_bis <= ?2`
+    ).bind(k, t, fenster, code),
+    env.DB.prepare('UPDATE fehlversuche SET anzahl = 0, seit = ?1, gesperrt_bis = ?1 + ?2 WHERE schluessel = ?3 AND anzahl >= ?4')
+      .bind(t, fenster, k, max),
+    env.DB.prepare('SELECT id, beitritt_zu FROM groups WHERE code = ?').bind(code),
+  ]);
+  const rest = (vorher.results[0]?.gesperrt_bis ?? 0) - t;
+  if (rest > 0) throw fehler(429, 'Too many wrong group codes, try again later', { retryAfter: rest });
+  return gruppe.results[0] ?? null;
+}
+// Die Gruppe des angemeldeten Kindes, wenn der Code zu ihr gehört, sonst null (auch ohne gültige Anmeldung).
+async function eigeneGruppe(request, env, code) {
+  if (!request.headers.get('X-Player-Token')) return null;
+  try {
+    const player = await requirePlayer(request, env);
+    return await env.DB.prepare('SELECT id FROM groups WHERE id = ? AND code = ?').bind(player.group_id, code).first();
+  } catch (e) {
+    if (e.status) return null;
+    throw e;
+  }
+}
+
 // Schlüssel als JSON-Liste mit Art davor: kein Name oder Code kann so den Schlüssel eines
 // anderen Zählers ergeben (ziel ist selbst eine Liste, z. B. ['spieler', 'TEST-01', 'Anna']).
 const schluesselPaar = (ziel, ip) => JSON.stringify(['paar', ...ziel, ip]);
 const schluesselZiel = (ziel) => JSON.stringify(['ziel', ...ziel]);
+// Anfang aller „paar“-Schlüssel eines Ziels, bis vor die Adresse
+const anfangPaar = (ziel) => JSON.stringify(['paar', ...ziel]).slice(0, -1) + ',';
 const schluesselIp   = (ip) => JSON.stringify(['ip', ip]);
 function zaehlerFuer(ziel, ip, regel = SPERR_REGELN.ziel, globalRegel = SPERR_REGELN.global) {
   return [
@@ -178,16 +339,17 @@ function zaehlerFuer(ziel, ip, regel = SPERR_REGELN.ziel, globalRegel = SPERR_RE
 async function requireAdmin(request, env, groupCode) {
   const adminPinHash = request.headers.get('X-Admin-Pin');
   if (!adminPinHash) throw Object.assign(new Error('Admin PIN required'), { status: 401 });
+  await pruefePinStand(env);
   const code = groupCode.toUpperCase();
   const ziel = ['admin', code], ip = adresse(request);
   const staende = await versuch(env, zaehlerFuer(ziel, ip));
-  const group = await env.DB.prepare('SELECT id, admin_pin_hash, name FROM groups WHERE code = ?')
+  const group = await env.DB.prepare('SELECT id, code, admin_pin_hash, pin_wert, name, beitritt_zu FROM groups WHERE code = ?')
     .bind(code).first();
   if (!group) {
     await fehlversuch(env, staende);
     throw Object.assign(new Error('Group not found'), { status: 404 });
   }
-  if (group.admin_pin_hash !== adminPinHash) {
+  if (!await pinPasst(env, group.pin_wert, group.admin_pin_hash, adminPinHash)) {
     await fehlversuch(env, staende);
     throw Object.assign(new Error('Invalid admin PIN'), { status: 403 });
   }
@@ -197,39 +359,49 @@ async function requireAdmin(request, env, groupCode) {
 
 // ── Handlers ──────────────────────────────────────────────────────────────
 
-// Neue Gruppen nur mit der Master-PIN (15.12.2026): Die Admin-Seite schickt ihren SHA-256-Hash
-// als masterPinHash, der Server vergleicht mit dem Geheimwert MASTER_ADMIN_PIN_HASH.
-// Fehlt der Geheimwert, wird keine Gruppe angelegt.
-function gleich(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-
-async function handleCreateGroup(request, env) {
-  const { name, groupCode, adminPinHash, masterPinHash } = await getBody(request);
-  const master = env.MASTER_ADMIN_PIN_HASH;
-  const ip = adresse(request);
+// Für den Betreiber (15.12.2026): Die Admin-Seite schickt den SHA-256-Wert der Master-PIN als masterPinHash,
+// der Server vergleicht mit dem Geheimwert MASTER_ADMIN_PIN_HASH. Fehlt er, geht nichts.
+// Liefert, ob die PIN-Prüfwerte schon umgestellt sind.
+async function requireMaster(request, env) {
+  const { masterPinHash } = await getBody(request.clone());
+  const umgestellt = await pruefePinStand(env);
+  const master = env.MASTER_ADMIN_PIN_HASH, ip = adresse(request);
   const staende = await versuch(env, zaehlerFuer(['master'], ip, SPERR_REGELN.master, SPERR_REGELN.masterGlobal));
   if (!master || !gleich(String(masterPinHash ?? '').toLowerCase(), String(master).toLowerCase())) {
     await fehlversuch(env, staende);
-    return json({ error: 'Master PIN required' }, 403);
+    throw fehler(403, 'Master PIN required');
   }
   await erfolg(env, ['master'], ip);
-  if (!name || !groupCode || !adminPinHash) {
-    return json({ error: 'name, groupCode, adminPinHash required' }, 400);
+  return umgestellt;
+}
+
+// Der Server würfelt den Code, die Person wählt höchstens den Anfang: IGEL-7KM4XP. Kein 0, O, 1, I.
+const CODE_ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen: Jedes ist gleich wahrscheinlich
+const zufallsCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => CODE_ZEICHEN[b % 32]).join('');
+function codeAnfang(wunsch) {
+  const umlaute = { Ä: 'AE', Ö: 'OE', Ü: 'UE' };
+  return String(wunsch ?? '').normalize('NFC').toUpperCase().split('-')[0]
+    .replace(/[ÄÖÜ]/g, u => umlaute[u]).replace(/[^A-Z0-9]/g, '').slice(0, 10);
+}
+
+async function handleCreateGroup(request, env) {
+  const umgestellt = await requireMaster(request, env);
+  // groupCode: Admin-Seite bis 2.17
+  const { name, anfang, groupCode, adminPinHash } = await getBody(request);
+  if (!name || !adminPinHash || typeof adminPinHash !== 'string') {
+    return json({ error: 'name, adminPinHash required' }, 400);
   }
-  const code = groupCode.toUpperCase();
-  const existing = await env.DB.prepare('SELECT id FROM groups WHERE code = ?').bind(code).first();
-  if (existing) return json({ error: 'Group code already taken' }, 409);
-
-  const id = uuid();
-  await env.DB.prepare(
-    'INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES (?, ?, ?, ?, ?)'
-  ).bind(id, code, name, adminPinHash, now()).run();
-
-  return json({ id, code, name });
+  const vorn = codeAnfang(anfang ?? groupCode);
+  const id = uuid(), neu = umgestellt ? await pinWert(env, adminPinHash) : null;
+  for (let i = 0; i < 5; i++) {
+    const code = (vorn && vorn + '-') + zufallsCode();
+    const r = await env.DB.prepare(
+      `INSERT INTO groups (id, code, name, admin_pin_hash, created_at, pin_wert)
+       VALUES (?1, ?2, ?3, ${altwertSql('?6', '?4')}, ?5, ?6) ON CONFLICT(code) DO NOTHING`
+    ).bind(id, code, name, adminPinHash, now(), neu).run();
+    if (r.meta.changes) return json({ id, code, name });
+  }
+  throw new Error('No free group code found');
 }
 
 // Spielernamen (15.12.2026): höchstens 20 Zeichen, keine Zeichen für HTML oder Code
@@ -256,28 +428,34 @@ function pruefeName(n) {
 async function handlePlayerJoin(request, env) {
   const body = await getBody(request);
   const { groupCode, pinHash } = body;
-  if (!groupCode || !body.nickname || !pinHash) {
+  if (!groupCode || !body.nickname || !pinHash || typeof pinHash !== 'string') {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const nickname = pruefeName(body.nickname);
   if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} letters, digits, spaces, . - _ or emoji` }, 400);
-  const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
-    .bind(groupCode.toUpperCase()).first();
+  const umgestellt = await pruefePinStand(env);
+  const code = String(groupCode).toUpperCase();
+  const group = await sucheGruppe(request, env, code);
   if (!group) return json({ error: 'Group not found' }, 404);
+  // Die App zeigt den Text an, auch schon 2.16.
+  if (group.beitritt_zu) {
+    return json({
+      error: 'Diese Gruppe nimmt gerade niemanden auf. Frag die Person, von der du den Code hast.', code: 'beitritt_geschlossen',
+    }, 403);
+  }
 
-  const existing = await env.DB.prepare(
-    'SELECT id FROM players WHERE group_id = ? AND nickname = ?'
-  ).bind(group.id, nickname).first();
-  if (existing) return json({ error: 'Nickname already taken in this group' }, 409);
-
-  const id = uuid();
-  await env.DB.prepare(
-    'INSERT INTO players (id, group_id, nickname, pin_hash, created_at) VALUES (?, ?, ?, ?, ?)'
-  ).bind(id, group.id, nickname, pinHash, now()).run();
-
-  const token = await createToken(id, env.TOKEN_SECRET);
-  return json({ id, nickname, groupCode: groupCode.toUpperCase(), token });
+  const id = uuid(), neu = umgestellt ? await pinWert(env, pinHash) : null;
+  // Zuerst die Anmeldung: Scheitert sie, bleibt der Name frei.
+  const token = await createToken(id, env.TOKEN_SECRET, Date.now());
+  const r = await env.DB.prepare(
+    `INSERT INTO players (id, group_id, nickname, pin_hash, created_at, pin_wert)
+     VALUES (?1, ?2, ?3, ${altwertSql('?6', '?4')}, ?5, ?6) ON CONFLICT(group_id, nickname) DO NOTHING`
+  ).bind(id, group.id, nickname, pinHash, now(), neu).run();
+  if (!r.meta.changes) return json({ error: 'Nickname already taken in this group' }, 409);
+  return json({ id, nickname, groupCode: code, token });
 }
+
+const zielKind = (code, nickname) => ['spieler', code, nickname];
 
 async function handlePlayerAuth(request, env) {
   const body = await getBody(request);
@@ -286,7 +464,9 @@ async function handlePlayerAuth(request, env) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const nickname = body.nickname.normalize('NFC').trim().replace(/ {2,}/g, ' ');
-  const ziel = ['spieler', groupCode.toUpperCase(), nickname], ip = adresse(request);
+  await pruefePinStand(env);
+  const beginn = Date.now();
+  const ziel = zielKind(groupCode.toUpperCase(), nickname), ip = adresse(request);
   const staende = await versuch(env, zaehlerFuer(ziel, ip));
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
     .bind(groupCode.toUpperCase()).first();
@@ -296,24 +476,24 @@ async function handlePlayerAuth(request, env) {
   }
 
   const player = await env.DB.prepare(
-    'SELECT id, pin_hash FROM players WHERE group_id = ? AND nickname = ?'
+    'SELECT id, pin_hash, pin_wert, anmeldung_ab FROM players WHERE group_id = ? AND nickname = ?'
   ).bind(group.id, nickname).first();
-  if (!player || player.pin_hash !== pinHash) {
+  if (!player || !await pinPasst(env, player.pin_wert, player.pin_hash, pinHash)) {
     await fehlversuch(env, staende);
     return json({ error: 'Invalid nickname or PIN' }, 401);
   }
   await erfolg(env, ziel, ip);
 
-  const token = await createToken(player.id, env.TOKEN_SECRET);
+  const token = await neueAnmeldung(env, player, beginn);
   return json({ id: player.id, nickname, groupCode: groupCode.toUpperCase(), token });
 }
 
-async function handleGetChallenge(url, env) {
+async function handleGetChallenge(request, url, env) {
   const groupCode = url.searchParams.get('group');
   if (!groupCode) return json({ error: 'group param required' }, 400);
 
-  const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
-    .bind(groupCode.toUpperCase()).first();
+  const code = groupCode.toUpperCase();
+  const group = await eigeneGruppe(request, env, code) || await sucheGruppe(request, env, code);
   if (!group) return json({ error: 'Group not found' }, 404);
 
   const date = todayUTC();
@@ -398,11 +578,21 @@ async function handlePostBlitzRunde(request, env) {
   return json({ id, bereich, score, correctCount });
 }
 
-async function handleLeaderboard(url, path, env) {
+// In Phase B nur für Kinder der Gruppe. Eine fremde und eine unbekannte Gruppe bekommen dieselbe Antwort.
+async function gruppeDerRangliste(request, env, code) {
+  if (request.headers.get('X-Admin-Pin')) return requireAdmin(request, env, code);
+  if (phaseBSeit(env) === null) return await eigeneGruppe(request, env, code) || sucheGruppe(request, env, code);
+  const player = await requirePlayer(request, env);
+  const group = await env.DB.prepare('SELECT id FROM groups WHERE id = ? AND code = ?').bind(player.group_id, code).first();
+  if (!group) throw fehler(403, 'Not your group');
+  return group;
+}
+
+async function handleLeaderboard(request, url, path, env) {
   const groupCode = path.split('/api/leaderboard/')[1]?.toUpperCase();
   if (!groupCode) return json({ error: 'groupCode required' }, 400);
 
-  const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?').bind(groupCode).first();
+  const group = await gruppeDerRangliste(request, env, groupCode);
   if (!group) return json({ error: 'Group not found' }, 404);
 
   const date = url.searchParams.get('date') || todayUTC();
@@ -482,7 +672,7 @@ async function handleAdmin(request, url, path, method, env) {
     const players = await env.DB.prepare(
       'SELECT id, nickname, created_at FROM players WHERE group_id = ? ORDER BY created_at'
     ).bind(group.id).all();
-    return json({ code: code.toUpperCase(), name: group.name, players: players.results });
+    return json({ code: code.toUpperCase(), name: group.name, beitrittZu: !!group.beitritt_zu, players: players.results });
   }
 
   if (method === 'GET' && path.startsWith('/api/admin/players/')) {
@@ -522,6 +712,16 @@ async function handleAdmin(request, url, path, method, env) {
     }
     return json({ players: result });
   }
+
+  if (method === 'POST' && path.startsWith('/api/admin/beitritt/')) {
+    const group = await requireAdmin(request, env, path.split('/api/admin/beitritt/')[1]);
+    const { zu } = await getBody(request);
+    if (typeof zu !== 'boolean') return json({ error: 'zu must be true or false' }, 400);
+    await env.DB.prepare('UPDATE groups SET beitritt_zu = ? WHERE id = ?').bind(zu ? 1 : 0, group.id).run();
+    return json({ beitrittZu: zu });
+  }
+
+  if (method === 'POST' && /^\/api\/admin\/players\/[^/]+\/pin$/.test(path)) return handleNeuePin(request, url, path, env);
 
   if (method === 'DELETE' && path.startsWith('/api/admin/group/')) {
     const code = path.split('/api/admin/group/')[1];
@@ -571,6 +771,33 @@ async function handleAdmin(request, url, path, method, env) {
   }
 
   return json({ error: 'Not Found' }, 404);
+}
+
+// „Neue PIN“ (G-18): Alle Anmeldungen des Kindes enden, eine Sperre nach falschen PINs ebenso.
+// Die Grenze je Adresse bleibt, sonst ließe sie sich hiermit umgehen.
+async function handleNeuePin(request, url, path, env) {
+  const code = url.searchParams.get('group');
+  if (!code) return json({ error: 'group query param required for auth' }, 400);
+  const group = await requireAdmin(request, env, code);
+  const { pinHash } = await getBody(request);
+  if (typeof pinHash !== 'string' || !/^[0-9a-f]{64}$/.test(pinHash)) return json({ error: 'pinHash: SHA-256 as hex required' }, 400);
+  const player = await env.DB.prepare('SELECT id, nickname FROM players WHERE id = ? AND group_id = ?')
+    .bind(path.split('/')[4], group.id).first();
+  if (!player) return json({ error: 'Player not found' }, 404);
+
+  // Vor der Umstellung bleibt der neue Wert leer. Läuft sie gerade an, stellt der nächste Aufruf die Zeile um.
+  const neu = await pruefePinStand(env) ? await pinWert(env, pinHash) : null;
+  const ziel = zielKind(group.code, player.nickname), anfang = anfangPaar(ziel);
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE players SET pin_hash = ${altwertSql('?1', '?2')}, pin_wert = ?1,
+         anmeldung_ab = MAX(?3, COALESCE(anmeldung_ab, 0)) + 1 WHERE id = ?4`
+    ).bind(neu, pinHash, Date.now(), player.id),
+    // Nicht mit LIKE: „_“ ist im Spitznamen erlaubt und dort ein Platzhalter.
+    env.DB.prepare('DELETE FROM fehlversuche WHERE schluessel = ?1 OR substr(schluessel, 1, length(?2)) = ?2')
+      .bind(schluesselZiel(ziel), anfang),
+  ]);
+  return json({ ok: true });
 }
 
 // ── Direct Challenges ─────────────────────────────────────────────────────
@@ -767,10 +994,10 @@ async function route(request, url, method, path, env) {
   if (method === 'POST' && path === '/api/groups')               return handleCreateGroup(request, env);
   if (method === 'POST' && path === '/api/players/join')         return handlePlayerJoin(request, env);
   if (method === 'POST' && path === '/api/players/auth')         return handlePlayerAuth(request, env);
-  if (method === 'GET'  && path === '/api/challenge/today')      return handleGetChallenge(url, env);
+  if (method === 'GET'  && path === '/api/challenge/today')      return handleGetChallenge(request, url, env);
   if (method === 'POST' && path === '/api/scores')               return handlePostScore(request, env);
   if (method === 'POST' && path === '/api/blitz-runden') return handlePostBlitzRunde(request, env);
-  if (method === 'GET'  && path.startsWith('/api/leaderboard/')) return handleLeaderboard(url, path, env);
+  if (method === 'GET'  && path.startsWith('/api/leaderboard/')) return handleLeaderboard(request, url, path, env);
   if (method === 'POST' && path === '/api/progress')                          return handlePostProgress(request, env);
   if (method === 'POST' && path === '/api/sessions')                          return handlePostSession(request, env);
   if (method === 'GET'  && path === '/api/players')                           return handleGetGroupPlayers(request, env);
@@ -781,6 +1008,8 @@ async function route(request, url, method, path, env) {
   if (method === 'POST' && path === '/api/challenges/gesehen')                return handleDuelleGesehen(request, env);
   if (method === 'POST' && /^\/api\/challenges\/[^/]+\/ablehnen$/.test(path)) return handleDeclineChallenge(request, path, env);
   if (method === 'POST' && path.startsWith('/api/challenges/') && path.endsWith('/respond')) return handleRespondToChallenge(request, path, env);
+  if (method === 'POST' && path === '/api/admin/pin-umstellung')              return handlePinUmstellung(request, env);
+  if (method === 'POST' && path === '/api/admin/pin-altwerte-leeren')         return handlePinAltwerteLeeren(request, env);
   if (path.startsWith('/api/admin/'))                                         return handleAdmin(request, url, path, method, env);
   return json({ error: 'Not Found' }, 404);
 }

@@ -26,7 +26,10 @@ function d1(db) {
       async first() { return db.prepare(sql).get(...args) ?? null; },
       async all() { return { results: db.prepare(sql).all(...args) }; },
       async run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
-      _sync() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
+      _sync() {
+        if (/^\s*SELECT/i.test(sql)) return { success: true, results: db.prepare(sql).all(...args), meta: { changes: 0 } };
+        const r = db.prepare(sql).run(...args); return { success: true, results: [], meta: { changes: r.changes } };
+      },
     };
     return st;
   };
@@ -45,14 +48,14 @@ function neueUmgebung(ordner = ROOT) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(fs.readFileSync(path.join(ordner, 'schema.sql'), 'utf8'));
-  const env = { DB: d1(db), TOKEN_SECRET: 'nur-test' };
+  const env = { DB: d1(db), TOKEN_SECRET: 'nur-test', PIN_SECRET: 'nur-test-pin' };
   const worker = ladeWorker(ordner);
   async function anfrage(methode, pfad, body, headers = {}) {
     const res = await worker.fetch(new Request(`https://api.test${pfad}`, {
       method: methode, headers: { 'Content-Type': 'application/json', ...headers },
       body: body ? JSON.stringify(body) : undefined,
     }), env);
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await res.json(), headers: res.headers };
   }
   return { db, env, worker, anfrage };
 }

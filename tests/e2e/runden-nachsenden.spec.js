@@ -9,7 +9,7 @@ test.use({ serviceWorkers: 'block' });
 let server, token, gesendet, regel;
 test.beforeEach(async () => {
   server = neueUmgebung(); gesendet = []; regel = null;
-  server.db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','admin',0)").run();
+  server.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','admin',0)").run();
   token = (await server.anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Mia', pinHash: 'p' })).body.token;
 });
 const runde = (n) => ({ type: 'blitz-runden', createdAt: n,

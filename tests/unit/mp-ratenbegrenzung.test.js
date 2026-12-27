@@ -15,8 +15,8 @@ beforeEach(async () => {
   env.MASTER_ADMIN_PIN_HASH = 'master-ok';
   jetzt = Date.UTC(2026, 11, 16, 9, 0, 0);
   jest.spyOn(Date, 'now').mockImplementation(() => jetzt);
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','admin-ok',0)").run();
-  db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','admin-ok',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','admin-ok',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g2','ANDR-0002','Andere','admin-ok',0)").run();
   await anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Anna', pinHash: 'pin-ok' });
   await anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Ben', pinHash: 'pin-ok' });
 });

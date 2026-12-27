@@ -7,7 +7,7 @@ let anfrage, tokenA, tokenB;
 beforeEach(async () => {
   const u = neueUmgebung();
   anfrage = u.anfrage;
-  u.db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','admin',0)").run();
+  u.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','admin',0)").run();
   tokenA = (await anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Anna', pinHash: 'p' })).body.token;
   tokenB = (await anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Ben', pinHash: 'p' })).body.token;
 });
