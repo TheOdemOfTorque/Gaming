@@ -47,7 +47,8 @@ async function rundeBeenden(page) {
   await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
   await expect.poll(() => page.evaluate(() => game.correct)).toBe(1);
   await page.evaluate(() => { game.timeLeft = 1; });
-  await expect(page.locator('#screen-results')).toBeVisible();
+  // Der Ergebnisbildschirm steht nur 1,5 s, dann kommt die Rangliste: auf das Ende der Runde warten, nicht auf ihn.
+  await expect.poll(() => page.evaluate(() => game.active)).toBe(false);
 }
 const wartend = page => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp.pendingUploads.length);
 const zeige = (page, name) => page.evaluate(n => showScreen(n), name);
@@ -93,7 +94,7 @@ test('Angemeldet bleibt angemeldet, der offene Stand der Duelle kommt nach der P
     reihenConfig: { alleReihen: true, rechenart: 'mult' } });
   w.env.PAUSE = '1';
   await oeffne(page, 'Mia');
-  await expect.poll(() => w.antworten.length).toBeGreaterThan(0);
+  await expect.poll(() => w.status('/stand')).toContain(503);
   expect(await page.evaluate(() => state.mp.token)).toBe(w.token.Mia);
   await pauseAus(page);
   await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
