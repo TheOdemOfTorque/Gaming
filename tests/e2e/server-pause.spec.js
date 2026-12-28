@@ -97,7 +97,7 @@ test('Angemeldet bleibt angemeldet, der offene Stand der Duelle kommt nach der P
   await expect.poll(() => w.status('/stand')).toContain(503);
   expect(await page.evaluate(() => state.mp.token)).toBe(w.token.Mia);
   await pauseAus(page);
-  await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+  await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 an dich');
 });
 
 test('Ein Duell, das in der Pause gespielt wird, bleibt offen und kann danach gespielt werden', async ({ page }) => {
