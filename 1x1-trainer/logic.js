@@ -309,7 +309,7 @@ function ordneRekorde(s) {
     const st = s.pm[b];
     ['blitz', 'marathon'].forEach(art => {
       let liste = ordne(st[art + 'Liste']);
-      if (typeof st[art + 'Rekord'] !== 'number') st[art + 'Rekord'] = liste.length ? liste[0].score : 0;
+      if (!Number.isInteger(st[art + 'Rekord']) || st[art + 'Rekord'] < 0) st[art + 'Rekord'] = liste.length ? liste[0].score : 0;
       // 2.19 setzt beim Zurücksetzen nur den Bestwert auf 0: Was darüber liegt, ist von davor.
       liste = liste.filter(e => e.score <= st[art + 'Rekord']);
       st[art + 'Liste'] = ergaenze(liste, st[art + 'Rekord']);

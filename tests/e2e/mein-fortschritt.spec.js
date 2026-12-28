@@ -1,5 +1,7 @@
 // Karte auf der Startseite und Seite „Mein Fortschritt“ (Spec „Schlanke Startseite Design“, F1 bis F21;
 // Fälle SSB1 bis SSB28). Ersetzt rekorde.spec.js und rekorde-startseite.spec.js.
+// SSB2 und SSB26 brauchen die echten Dateien von 2.19 und liefen einmal vor dem Pull Request. SSB24 steht in
+// spielstand-sichern.spec.js, der Kontrast zu SSB17 in themen.spec.js, was ein Duell sendet in duell-vertrag.spec.js.
 const { test, expect } = require('./fixtures');
 const { frischerStart, klasseWaehlen, zuModus } = require('./helfer/start');
 const { laeuft } = require('./helfer/runde-starten');
@@ -244,6 +246,13 @@ test.describe('Mein Fortschritt', () => {
     await expect(page.locator(TROPHAEEN)).toHaveAttribute('aria-selected', 'false');
     await expect(page.locator('#fs-trophaeen')).toBeHidden();
     await klappe('#fs-rekorde .fs-mehr', 'Space');
+    await expect(page.locator('#fs-rekorde .fs-mehr')).toHaveAccessibleDescription('Plus');
+    await page.locator(REKORDE).focus();
+    for (const [taste, ziel] of [['ArrowLeft', TROPHAEEN], ['ArrowRight', REKORDE], ['ArrowRight', TROPHAEEN]]) {
+      await page.keyboard.press(taste);
+      await expect(page.locator(ziel)).toBeFocused();
+      await expect(page.locator(ziel)).toHaveAttribute('aria-selected', 'true');
+    }
   });
 
   for (const [width, height] of [[320, 568], [390, 760], [734, 343], [1100, 800]]) {
@@ -409,6 +418,15 @@ test.describe('Runden und Spielstand', () => {
         await expect(neu, `${b} ${m} ${rechenart || ''} ${n}`).toHaveCount(erwartet);
       }
     }
+    // Im Einmaleins-Marathon zählt der gleiche Wert schon in 2.19 als neuer Rekord.
+    for (const [n, erwartet] of [[10, 1], [10, 1], [9, 0], [11, 1]]) {
+      await runde(page, 'einmaleins', 'turnier', n);
+      await expect(neu, `Einmaleins-Marathon ${n}`).toHaveCount(erwartet);
+    }
+    await page.evaluate(() => { state.blitzConfig.rechenart = 'mult'; showScreen('home'); });
+    await zuModus(page, 'blitz');
+    await page.click('#blitz-modal .btn-secondary');
+    await expect(page.locator('#blitz-rekord-label')).toHaveText('Rekord 11 (×)');
     await page.evaluate(() => showScreen('home'));
     await page.click('#kachel-plus');
     await expect(page.locator('#pm-marathon-rekord')).toHaveText('🏆 Rekord: 11');

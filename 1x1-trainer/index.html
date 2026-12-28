@@ -38,7 +38,7 @@
       --karte: #4242a0; --karte2: #3a3a94; --schatten: #1f1f61; --dialog: #2b2b7c; --dialog-hinten: rgba(15,15,50,0.75);
       --linie: rgba(255,255,255,0.14); --linie-stark: rgba(255,255,255,0.3); --flaeche: rgba(255,255,255,0.1); --spur: rgba(255,255,255,0.22);
       --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #5f56f2; --haupt-schatten: #17174f; --haupt-text: #ffffff;
-      --plus: #5ee8b0; --plus-grund: #1f5f86; --plus-text: #5ee8b0;
+      --plus: #5ee8b0; --plus-grund: #1e5d84; --plus-text: #5ee8b0;
       --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
       --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
@@ -48,7 +48,7 @@
       --einmaleins: #cfc4ff; --einmaleins-grund: #4c45b4; --einmaleins-text: #cfc4ff;
       --knobeln: rgba(34,211,238,0.8); --knobeln-text: #7cecff;
       --spiele: rgba(251,191,36,0.8); --spiele-text: #ffd75e; --spiele-grund: #5a4a80;
-      --gut: #5ee8b0; --gut-grund: #1f5f86; --gut-text: #5ee8b0; --gut-voll-text: #0d0d2b;
+      --gut: #5ee8b0; --gut-grund: #1e5d84; --gut-text: #5ee8b0; --gut-voll-text: #0d0d2b;
       --schlecht: #ffa3b4; --schlecht-grund: #70307a; --schlecht-text: #ffa3b4;
       --gold: #ffd75e; --gold-grund: #5a4a80;
       --abzeichen: #c4b5fd; --abzeichen-text: #0d0d2b; --xp: #cfc4ff;
@@ -1419,7 +1419,7 @@
     <h1 class="bereich-titel">Mein Fortschritt</h1>
   </div>
   <div class="fs-karte" id="fs-level"></div>
-  <div class="fs-schalter" role="tablist" aria-label="Trophäen oder Rekorde">
+  <div class="fs-schalter" role="tablist" onkeydown="fsPfeil(event)" aria-label="Trophäen oder Rekorde">
     <button type="button" role="tab" id="fs-tab-trophaeen" aria-controls="fs-trophaeen" onclick="fsReiter('trophaeen')"></button>
     <button type="button" role="tab" id="fs-tab-rekorde" aria-controls="fs-rekorde" onclick="fsReiter('rekorde')"></button>
   </div>
@@ -4664,6 +4664,14 @@ function fsReiter(reiter) {
     document.getElementById('fs-tab-' + r).setAttribute('aria-selected', r === reiter);
   });
 }
+// Pfeiltasten wechseln den Reiter, wie es Vorlesehilfen bei role="tab" ansagen.
+function fsPfeil(ev) {
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+  ev.preventDefault();
+  const ziel = ev.target.closest('[role="tab"]').id === 'fs-tab-rekorde' ? 'trophaeen' : 'rekorde';
+  fsReiter(ziel);
+  document.getElementById('fs-tab-' + ziel).focus();
+}
 function fsKlappe(knopf) {
   const offen = knopf.getAttribute('aria-expanded') !== 'true';
   knopf.setAttribute('aria-expanded', offen);
@@ -4701,9 +4709,9 @@ function renderFsRekorde() {
   const kaesten = FortschrittLogic.rekorde(state, Object.keys(PAKET_BEREICHE)).map(({ bereich, blitz, marathon }) => {
     const { name, zeichen } = PAKET_BEREICHE[bereich] || { name: 'Einmaleins', zeichen: '×÷' };
     return `<div class="fs-rek k-${bereich}" data-bereich="${bereich}">
-      <div class="fs-rek-kopf"><span class="fs-zeichen" aria-hidden="true">${zeichen}</span><span class="fs-rek-name">${name}</span></div>
+      <div class="fs-rek-kopf"><span class="fs-zeichen" aria-hidden="true">${zeichen}</span><span class="fs-rek-name" id="fs-name-${bereich}">${name}</span></div>
       <div class="fs-werte">${best(blitz, '⚡ Blitz')}${best(marathon, '🏃 Marathon')}</div>
-      <button type="button" class="fs-mehr" aria-expanded="false" onclick="fsKlappe(this)"><span data-text>Deine besten 5 Runden</span> <span data-pfeil aria-hidden="true">▾</span></button>
+      <button type="button" class="fs-mehr" aria-expanded="false" aria-describedby="fs-name-${bereich}" onclick="fsKlappe(this)"><span data-text>Deine besten 5 Runden</span> <span data-pfeil aria-hidden="true">▾</span></button>
       <div class="fs-liste" hidden>${runden(blitz, 'blitz', '⚡ Blitz')}${runden(marathon, 'marathon', '🏃 Marathon')}</div></div>`;
   });
   document.getElementById('fs-rekorde').innerHTML = kaesten.length ? `<p class="fs-hinweis">So viele Aufgaben hattest du in einer Runde richtig.</p>${kaesten.join('')}`

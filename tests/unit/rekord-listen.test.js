@@ -164,3 +164,12 @@ test('SSU20: Sichern und Holen erhält gefüllte Listen', () => {
   const p = S.pruefeSicherung(JSON.stringify(S.baueSicherung(s, () => null, { appVersion: '2.20', jetzt: new Date() })));
   expect(p.spielstand.pm).toEqual(s.pm);
 });
+
+// Review: Ein Bestwert, der keine ganze Zahl ab 0 ist, darf keinen brauchbaren Eintrag kosten.
+test.each([2.5, -3, Infinity, NaN, '12', null])('Unbrauchbarer Bestwert %p: Die Einträge bleiben, der höchste gilt', wert => {
+  const s = L.defaultState();
+  const liste = [{ score: 12, datum: '05.12.2026' }, { score: 2, datum: '04.12.2026' }];
+  Object.assign(s.pm.plus, { blitzRekord: wert, blitzListe: liste, marathonRekord: wert, marathonListe: [] });
+  const p = L.migrateState(s).pm.plus;
+  expect([p.blitzRekord, p.blitzListe, p.marathonRekord, p.marathonListe]).toEqual([12, liste, 0, []]);
+});

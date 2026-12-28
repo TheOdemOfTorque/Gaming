@@ -109,7 +109,7 @@ const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'setti
 // Trophäen-Daten der Seite (ACHIEVEMENTS), damit die Liste nicht doppelt gepflegt wird.
 const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   home: ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
-  'fortschritt (Trophäen)': ['span.fs-avatar „🚀“: nur Emoji', ...gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`)],
+  'fortschritt (Trophäen)': ['span.fs-avatar „🚀“: nur Emoji', 'span.trophy-icon „🌟“: nur Emoji', ...gesperrteTrophaeen.slice(1).map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`)],
   'fortschritt (Rekorde)': ['span.fs-avatar „🚀“: nur Emoji'],
   'mp-join': ['span „💡“: nur Emoji'],
   'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
@@ -134,7 +134,7 @@ const ERWARTET_AUSGENOMMEN = {
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
-  stats: 28, 'fortschritt (Trophäen)': 104, 'fortschritt (Rekorde)': 38, 'mp-join': 10, 'space-invader': 2,
+  stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 10, 'space-invader': 2,
   'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 22,
 });
 
@@ -183,12 +183,14 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
         }, { s, wurzel });
         await messe(s, wurzel);
       }
-      // Im Spielstand ist keine Trophäe freigeschaltet: alle Symbole sind gesperrt.
-      const gesperrteTrophaeen = await page.evaluate(() => ACHIEVEMENTS.filter((a) => !state.achievements.includes(a.id)).map((a) => a.icon));
+      // Die Symbole in der Reihenfolge der Seite: erst „noch schaffen“, dann „Für später“.
+      const gesperrteTrophaeen = await page.evaluate(() => Object.values(FortschrittLogic.trophaeen(state.achievements, inhalte().einmaleins)).flat().map((a) => a.icon));
       expect(gesperrteTrophaeen).toHaveLength(await page.evaluate(() => ACHIEVEMENTS.length));
-      // „Mein Fortschritt“ mit offenen Klappen, einmal mit Trophäen, einmal mit Rekorden in zwei Bereichen.
+      // „Mein Fortschritt“ mit offenen Klappen, einmal mit Trophäen, einmal mit Rekorden in allen Bereichen.
+      // Eine Trophäe ist geschafft (goldene Karte), alle anderen Symbole sind gesperrt.
       await page.evaluate(() => {
-        [state.highScores, state.pm.plus].forEach((p) => { p.blitzListe = [{ score: 9, datum: '05.12.2026' }, { score: 4, datum: null }]; });
+        state.achievements = ['first'];
+        [state.highScores, ...Object.values(state.pm)].forEach((p) => { p.blitzListe = [{ score: 9, datum: '05.12.2026' }, { score: 4, datum: null }]; });
         zeigeFortschritt('home');
       });
       await page.click('.fs-spaeter');
@@ -196,6 +198,7 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
       await page.click('#fs-tab-rekorde');
       for (const k of await page.locator('.fs-mehr').all()) await k.click();
       await messe('fortschritt (Rekorde)', '#screen-fortschritt');
+      await page.reload(); // der gespeicherte Stand kennt davon nichts
 
       // Spiele freigeschaltet: Karten .ready, Knobeln offen. Den Verlauf von .game-card.ready
       // überdeckt auf der Spiele-Seite „#spiele-karten .spiel-karte“ (Hintergrund --karte).
