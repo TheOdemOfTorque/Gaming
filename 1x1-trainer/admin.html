@@ -181,8 +181,10 @@ async function adminLogin() {
       headers: { 'X-Admin-Pin': pinHash }
     });
     if (!res.ok) {
-      const d = res.status === 429 ? await res.json().catch(() => ({})) : {};
-      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter) : 'Falscher Code oder PIN.';
+      const d = await res.json().catch(() => ({}));
+      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter)
+        : res.status >= 500 ? d.error || 'Der Server hat gerade eine Störung. Versuch es später nochmal.'
+        : 'Falscher Code oder PIN.';
       return;
     }
     const data = await res.json();
@@ -253,8 +255,7 @@ async function removePlayer(playerId, nickname) {
       const groupRes = await fetch(`${MP_API}/api/admin/group/${adminState.code}`, {
         headers: { 'X-Admin-Pin': adminState.pinHash }
       });
-      const data = await groupRes.json();
-      _players = data.players || [];
+      _players = groupRes.ok ? (await groupRes.json()).players || [] : _players.filter(p => p.id !== playerId);
       renderPlayers(_players);
       loadPlayerStats();
     } else {
@@ -391,6 +392,7 @@ async function loadPlayerStats() {
     const res = await fetch(`${MP_API}/api/admin/players/${adminState.code}`, {
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     _playerStats = data.players || [];
     renderPlayers(_players);  // re-render mit Risiko-Badges nachdem activeDays30d da ist
@@ -398,6 +400,7 @@ async function loadPlayerStats() {
     renderUsage();
   } catch (e) {
     document.getElementById('reihenpower-container').textContent = 'Fehler beim Laden.';
+    document.getElementById('usage-body').innerHTML = '<tr><td colspan="5" style="color:#c0392b">Fehler beim Laden.</td></tr>';
   }
 }
 

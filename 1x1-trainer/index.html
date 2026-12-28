@@ -2477,6 +2477,9 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     }
     if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
   } catch (e) {
+    if (angefragt !== _ranglisteBereich) return;
+    if (myCorrect != null) rankEl.textContent = `Diese Runde: ${myCorrect} Aufgaben`;
+    if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">Rangliste konnte nicht geladen werden.</td></tr>';
   }
 }
