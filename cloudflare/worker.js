@@ -13,6 +13,10 @@ export default {
     // Ohne Max-Age fragt der Browser vor jedem Abruf erneut um Erlaubnis.
     if (method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'Access-Control-Max-Age': '7200' } });
 
+    // Pausenschalter für den Umzug der Datenbank (PAUSE in wrangler.toml): vor jeder Anmeldung und jedem Datenbankzugriff.
+    // Den Text zeigt die App beim Beitreten und Anmelden. Blitz-Runden behält sie bei 503 und schickt sie später.
+    if (env.PAUSE) return json({ error: 'Die Gruppen machen gerade Pause. Versuch es später nochmal.' }, 503, cors);
+
     try {
       const res = await route(request, url, method, path, env);
       const headers = new Headers(res.headers);
