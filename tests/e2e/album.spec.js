@@ -108,26 +108,35 @@ test('DB4: schnelle Tipps nach dem dritten lösen keinen Knopf aus', async ({ pa
 });
 
 const JE_BEREICH = ['plus:P4', 'minus:P5', 'reihe:7', 'quadrat:Q2', 'komma:D3', 'brueche:B2', 'bruchrechnen:R4', 'dezimalbrueche:U4'];
-test('DB5, DB6: „Jetzt üben“ übt nur dieses Ei, die gespeicherte Auswahl bleibt', async ({ page }) => {
+const inRunde = page => page.evaluate(() => [...new Set(game.sequence.map(q => game.bereich === 'einmaleins' ? 'reihe:' + q.a : `${game.bereich}:${q.paket}`))]);
+const auswahl = async page => { const s = await lies(page); return JSON.stringify([Object.values(s.pm).map(b => [b.pakete, b.klasse]), s.trainingConfig]); };
+async function startMitAuswahl(page) {
   await start(page, { klasse: 5, uhr: true });
   await page.evaluate(() => {
     PM_BEREICHE.forEach(b => { state.pm[b].pakete = inhalte()[b].sichtbar.slice(0, 1); });
     Object.assign(state.trainingConfig, { reihen: [2, 3], alleReihen: false });
     saveState();
   });
-  const auswahl = async () => { const s = await lies(page); return JSON.stringify([Object.values(s.pm).map(b => [b.pakete, b.klasse]), s.trainingConfig]); };
-  const vorher = await auswahl();
-  const inRunde = () => page.evaluate(() => [...new Set(game.sequence.map(q => game.bereich === 'einmaleins' ? 'reihe:' + q.a : `${game.bereich}:${q.paket}`))]);
+  return auswahl(page);
+}
+test('DB5, DB6: „Jetzt üben“ übt nur dieses Ei, die gespeicherte Auswahl bleibt', async ({ page }) => {
+  const vorher = await startMitAuswahl(page);
   for (const id of JE_BEREICH) {
     await oeffneAlbum(page);
     await ei(page, id).last().click();
     await page.locator('#ei-ueben').click();
     await offen(page);
     expect(await page.evaluate(() => game.mode)).toBe('training');
-    expect(await inRunde()).toEqual([id]);
+    expect(await inRunde(page)).toEqual([id]);
     await page.locator('#runde-beenden-btn').click();
     await expect(page.locator('#screen-album')).toBeVisible();
   }
+  expect(await auswahl(page)).toBe(vorher);
+});
+
+test('DB5, DB6: „Nochmal“ nach einer ganzen Runde übt wieder nur dieses Ei, die Auswahl bleibt', async ({ page }) => {
+  const vorher = await startMitAuswahl(page);
+  await oeffneAlbum(page);
   await uhrAnhalten(page);
   for (const id of ['minus:P5', 'reihe:7']) {
     await ausgeruht(page);
@@ -136,10 +145,10 @@ test('DB5, DB6: „Jetzt üben“ übt nur dieses Ei, die gespeicherte Auswahl b
     await page.locator('#ei-ueben').click();
     await rundeZuEnde(page);
     await page.locator('#results-again-btn').click();
-    expect(await inRunde()).toEqual([id]);
+    expect(await inRunde(page)).toEqual([id]);
     await page.locator('#runde-beenden-btn').click();
   }
-  expect(await auswahl()).toBe(vorher);
+  expect(await auswahl(page)).toBe(vorher);
 });
 
 test('„Jetzt üben“ fragt nach der Antwortart, wenn beide eingestellt sind; Abbrechen führt ins Album zurück', async ({ page }) => {
