@@ -103,13 +103,14 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'space-invader'];
 
 // Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
-// 55 Emoji-Texte, davon 45 gesperrte Trophäen.
+// 57 Emoji-Texte, davon 45 gesperrte Trophäen.
 // Emoji-Glyphen bringen ihre eigenen Farben mit; color und damit der Kontrast nach WCAG sagen
 // über ihre Lesbarkeit nichts aus. Die Symbole der gesperrten Trophäen kommen aus den
 // Trophäen-Daten der Seite (ACHIEVEMENTS), damit die Liste nicht doppelt gepflegt wird.
 const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   home: ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
-  'fortschritt (Trophäen)': gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`),
+  'fortschritt (Trophäen)': ['span.fs-avatar „🚀“: nur Emoji', ...gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`)],
+  'fortschritt (Rekorde)': ['span.fs-avatar „🚀“: nur Emoji'],
   'mp-join': ['span „💡“: nur Emoji'],
   'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
