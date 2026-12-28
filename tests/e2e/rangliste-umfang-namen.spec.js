@@ -29,8 +29,8 @@ async function appMock(page, eintraege = []) {
       return antwort(route, { players: [{ nickname: BOESE }, { nickname: LANG }] });
     }
     if (u.pathname === '/api/challenges' && req.method() === 'POST') { api.herausforderungen.push(JSON.parse(req.postData())); return antwort(route, { id: 'c1' }); }
-    if (u.pathname === '/api/challenges/pending') {
-      return antwort(route, { challenges: [{ id: 'p1', challenger_nickname: BOESE, challenger_score: 100, seed: 5,
+    if (u.pathname === '/api/challenges/stand') {
+      return antwort(route, { ausgehend: [], ergebnisse: [], eingehend: [{ id: 'p1', challenger_nickname: BOESE, challenger_score: 100, seed: 5,
         seed_date: '<b>x</b>', reihen_config: { alleReihen: false, reihen: ['<i>7</i>', 3], rechenart: 'mult' } }] });
     }
     return antwort(route, { challenges: [], ok: true });

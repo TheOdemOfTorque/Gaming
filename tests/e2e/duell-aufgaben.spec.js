@@ -21,8 +21,7 @@ async function kind(browser, { klasse, datum = DEZEMBER, blitz = {}, settings = 
   await page.route(`${API}/**`, route => {
     const pfad = new URL(route.request().url()).pathname;
     if (route.request().method() === 'POST') (post[pfad] = post[pfad] || []).push(route.request().postDataJSON());
-    if (pfad === '/api/challenges/pending') return route.fulfill(json({ challenges: eingang }));
-    if (pfad === '/api/challenges/outgoing') return route.fulfill(json({ challenges: [] }));
+    if (pfad === '/api/challenges/stand') return route.fulfill(json({ eingehend: eingang, ausgehend: [], ergebnisse: [] }));
     if (pfad === '/api/players') return route.fulfill(json({ players: [{ nickname: 'Ben' }] }));
     if (pfad.endsWith('/respond')) return route.fulfill(json({ result: 'won', myScore: 1, theirScore: 1, myCorrect: 1, theirCorrect: 1, theirNickname: 'Anna' }));
     return route.fulfill(json({ ok: true, id: 'neu', leaderboard: [] }));

@@ -28,6 +28,7 @@ npm run test:e2e       # Playwright, localhost only (own http.server on port 808
 
 - `npm run test:e2e` runs four projects: `chromium`, `firefox`, `webkit` and `iphone` (see Browser compatibility). At most three workers run at once over all projects (`workers: 3` in `playwright.config.js`; `webkit` 3, `iphone` 2), because WebKit workers need a lot of memory (five took about 2 GB and pushed the Air into full swap on 08.12.2026). The `iphone` project alone takes about 13 minutes with two workers on the Mini (December 2026); check memory before a full run on the Air.
 
+- **How much to run (Marco, December 28, 2026):** per pull request only the unit tests, the specs it changes and the short core list (`npm run test:e2e:kern`); the full suite runs once at the end of a release. GitHub does the same: pull requests into a release branch and drafts run the small set in `chromium` and `iphone`, a pull request into `main` runs everything once it is no longer a draft. Keep the release pull request a draft until everything is in. `--only-changed` finds changed specs and specs that import a changed file, not specs that merely open a changed page: run the specs for the area you touched locally. Start a full run by hand with "Run workflow" when `playwright.config.js` or `package-lock.json` changes.
 - Jest ignores `tests/e2e/` and `.worktrees/` via the `jest` block in `package.json`.
 - The default E2E run reaches only localhost: `playwright.config.js` sends every other host to a closed proxy port, and `tests/e2e/netz-sperre.spec.js` checks that. `multiplayer.mocked.spec.js` uses `page.route` mocks.
 - `tests/e2e/multiplayer.spec.js` writes to the real multiplayer backend and is skipped by default. Run it only on purpose and always with the file filter: `PW_PROD=1 npx playwright test multiplayer.spec` (without the filter the whole suite runs without the host lock).
@@ -71,11 +72,12 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
+| `ios-app/` | Rechenheld as an iOS app: Capacitor shell that bundles the trainer and its games offline. `kopiere-web.js` copies the web files into `www/` before each build; build steps are in `ios-app/README.md`. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Only a redirect to the trainer for old links. The game itself lives in `1x1-trainer/index.html` (section SPACE INVADER). |
 | `vibe-coding-demo-4-timm/` | Space Explorer canvas game. |
-| `scripts/` | Helper scripts and `app-icon.svg`, the source of the trainer's icon (PNG sizes 180, 192 and 512 live in `1x1-trainer/`). |
+| `scripts/` | Helper scripts and the sources of the app icons: `app-icon.svg` (trainer) and `knobel-icon.svg` (Knobelwerkstatt). The PNG sizes 180, 192 and 512 live in the app folders. |
 
 ## Architecture
 
@@ -86,6 +88,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
   - `plusminus-logic.js` (`PlusMinusLogic`): addition and subtraction task packs P1 to P10, distractors, weighting.
   - `thema-logic.js`: background themes Auto, Tag, Nacht, Dino (Auto shows day from 7 to 19 o'clock).
   - `sicherung-logic.js` (`SicherungLogic`): save file for backup and restore: build, check, replace all storage keys or none. A new storage key that belongs to a child's progress must be added here and to `resetAll`; nothing from `state.mp` may enter the file.
+  - `album-logic.js` (`AlbumLogic`): rules of the dino album: which egg belongs to which task pack or times table, points per day, cracks, hatching, converting existing progress. `dinos.js` (`DINOS`) holds the drawings and facts. A new task pack needs its own dino.
   - Pure functions go into these modules so Jest can cover them. A new module must also be listed in `ASSETS` of `1x1-trainer/sw.js`.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
 - The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Bruchrechnen, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js`, `index.html`, `admin.html` and the server's `BLITZ_BEREICHE` (`cloudflare/worker.js`) in step. A new area must reach the server before the app; an older server rejects its Blitz rounds with 400 and they are lost.

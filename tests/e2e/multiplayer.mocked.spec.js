@@ -54,11 +54,6 @@ function loggedInMpState(profil, over = {}) {
 // ist optional und wird NUR aufgerufen wenn der Test keine eigenen Routen
 // registriert hat (sessions / fallback-Endpoints).
 async function setupBaseMocks(page) {
-  // mpCheckPendingChallenges holt eingehend UND ausgehend per Promise.all. Ohne Mock für
-  // /outgoing ging der Aufruf an den echten Worker (oder scheiterte bei gesperrtem Netz, dann
-  // fehlte das ganze Ergebnis). Tests mit eigenem /pending-Mock brauchen hier nichts zu tun.
-  await page.route(/\/api\/challenges\/outgoing$/, route =>
-    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) }));
   await page.route(`${API_HOST}/api/sessions`, route =>
     route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }));
   await page.route(`${API_HOST}/api/progress`, route =>
@@ -113,11 +108,11 @@ test.describe('Issue #20 — Rangliste-Race', () => {
     await page.evaluate(() => { game.timeLeft = 1; });
   }
   const PENDING_LEER = route =>
-    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) });
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ eingehend: [], ausgehend: [], ergebnisse: [] }) });
 
   test('Runden-Upload ist abgeschlossen, bevor die Rangliste geladen wird', async ({ page }) => {
     const ablauf = [];
-    await page.route(/\/api\/challenges\/pending$/, PENDING_LEER);
+    await page.route(/\/api\/challenges\/stand$/, PENDING_LEER);
     // Der Server antwortet erst nach 3 s, also deutlich später als die 1,5 s, die die App nach dem
     // Upload bis zur Rangliste wartet. Öffnete die App die Rangliste ohne auf den Upload zu warten,
     // käme der Ranglisten-Abruf vor dem Upload-Ende.
@@ -143,7 +138,7 @@ test.describe('Issue #20 — Rangliste-Race', () => {
 
   test('Rangliste öffnet sich auch bei fehlgeschlagenem Runden-Upload, die Runde wartet', async ({ page }) => {
     const ablauf = [];
-    await page.route(/\/api\/challenges\/pending$/, PENDING_LEER);
+    await page.route(/\/api\/challenges\/stand$/, PENDING_LEER);
     await page.route(/\/api\/blitz-runden$/, route => { ablauf.push('upload'); return route.abort('failed'); });
     await page.route(/\/api\/leaderboard\//, route => {
       ablauf.push('rangliste');
@@ -163,20 +158,20 @@ test.describe('Issue #20 — Rangliste-Race', () => {
 });
 
 test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
-  // Beim Start holt die App /pending genau zweimal: showScreen('home') und der Startblock.
-  const START_AUFRUFE = 2;
+  // Beim Start holt die App den Stand genau einmal: showScreen('home').
+  const START_AUFRUFE = 1;
 
   test('Inbox-Open triggert frischen Fetch (nicht nur Cache-Render)', async ({ page }) => {
     let aufrufe = 0;
-    await page.route(/\/api\/challenges\/pending$/, route => {
+    await page.route(/\/api\/challenges\/stand$/, route => {
       aufrufe++;
-      // Erst der Aufruf nach dem Start kennt Annas Herausforderung.
-      const challenges = aufrufe > START_AUFRUFE
+      // Erst der Aufruf beim Öffnen der Inbox kennt Annas Herausforderung.
+      const eingehend = aufrufe > START_AUFRUFE + 1
         ? [{ id: 'c1', challenger_nickname: 'Anna', challenger_score: 42,
              seed: 7, seed_date: '2026-05-17',
              reihen_config: { alleReihen: true, rechenart: 'mult' } }]
         : [];
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges }) });
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ eingehend, ausgehend: [], ergebnisse: [] }) });
     });
 
     await loginMocked(page);
@@ -185,31 +180,31 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
     // Über die Gruppen-Seite zur Inbox, wie ein Kind.
     await page.locator('#mp-home-card').click();
     await expect(page.locator('#screen-mp-join')).toHaveClass(/active/);
-    expect(aufrufe, 'die Gruppen-Seite selbst holt nichts').toBe(START_AUFRUFE);
+    await expect.poll(() => aufrufe, 'die Gruppen-Seite fragt sofort nach').toBe(START_AUFRUFE + 1);
     await page.locator('#mp-inbox-btn').click();
 
     await expect(page.locator('#challenge-inbox-list')).toContainText('Anna');
-    expect(aufrufe).toBe(START_AUFRUFE + 1);
+    expect(aufrufe).toBe(START_AUFRUFE + 2);
   });
 
   test('visibilitychange-Event triggert Refetch wenn App wieder sichtbar wird', async ({ page }) => {
     let aufrufe = 0;
-    await page.route(/\/api\/challenges\/pending$/, route => {
+    await page.route(/\/api\/challenges\/stand$/, route => {
       aufrufe++;
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) });
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ eingehend: [], ausgehend: [], ergebnisse: [] }) });
     });
 
     await loginMocked(page);
     await expect.poll(() => aufrufe).toBe(START_AUFRUFE);
 
-    // Zählt in der Seite, wie oft das Ereignis /pending anfragt. mpCheckPendingChallenges ruft
+    // Zählt in der Seite, wie oft das Ereignis den Stand anfragt. mpCheckPendingChallenges ruft
     // fetch vor dem ersten await auf, also noch innerhalb von dispatchEvent: ein zweiter
     // Listener mit demselben Abruf fiele hier als 2 auf. Genau ein Listener (Startblock) holt
-    // /pending; der allgemeine Listener für Timer und Updates holt nichts.
+    // ihn; der allgemeine Listener für Timer und Updates holt nichts.
     const imEreignis = await page.evaluate(() => {
       let n = 0;
       const original = window.fetch;
-      window.fetch = (url, opt) => { if (String(url).endsWith('/api/challenges/pending')) n++; return original(url, opt); };
+      window.fetch = (url, opt) => { if (String(url).endsWith('/api/challenges/stand')) n++; return original(url, opt); };
       Object.defineProperty(document, 'hidden', { value: false, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
       window.fetch = original;
@@ -220,9 +215,9 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
   });
 
   test('Home-Card-Badge UND Gruppe-Inbox-Button werden beide aktualisiert', async ({ page }) => {
-    await page.route(/\/api\/challenges\/pending$/, route =>
+    await page.route(/\/api\/challenges\/stand$/, route =>
       route.fulfill({ contentType: 'application/json',
-        body: JSON.stringify({ challenges: [
+        body: JSON.stringify({ ausgehend: [], ergebnisse: [], eingehend: [
           { id: 'c1', challenger_nickname: 'Anna', challenger_score: 30,
             seed: 1, seed_date: '2026-05-17',
             reihen_config: { alleReihen: true, rechenart: 'mult' } },
@@ -238,7 +233,7 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
     await expect(badge).toBeVisible();
     await expect(badge).toContainText('2');
 
-    // Gruppe-Screen → Inbox-Button zeigt "Offene Herausforderungen (2)"
+    // Gruppe-Screen → Inbox-Button zeigt "Herausforderungen an dich (2)"
     await page.evaluate(() => showScreen('mp-join'));
     await expect(page.locator('#mp-inbox-btn')).toContainText('(2)');
   });
@@ -327,8 +322,8 @@ test.describe('Issue #26 — Nickname-Prefill', () => {
 });
 
 test('Rangliste offline ohne gespielte Runde: kein „null“ und keine Ergebnis-Meldung', async ({ page, context }) => {
-  await page.route(/\/api\/challenges\/pending$/, route =>
-    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ challenges: [] }) }));
+  await page.route(/\/api\/challenges\/stand$/, route =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ eingehend: [], ausgehend: [], ergebnisse: [] }) }));
   await loginMocked(page);
   await context.setOffline(true);
   await page.evaluate(() => mpShowLeaderboard(null));
