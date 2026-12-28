@@ -154,6 +154,60 @@
     .stat-label { font-size: 0.65rem; color: var(--text2); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
 
     .level-card { margin: 4px 0; }
+    /* Startseite: Level, XP und Serie als Knopf zu „Mein Fortschritt“ */
+    button.level-card { display: block; width: 100%; font: inherit; color: var(--text); text-align: left; cursor: pointer; border: 0; -webkit-appearance: none; appearance: none; }
+    button.level-card > span { display: block; }
+    button.level-card > .level-header { display: flex; }
+    button.level-card:active { transform: translateY(3px); }
+    .level-card .xp-fill, .fs-karte .xp-fill { display: block; }
+    .screen button.level-card { padding: 16px 18px 0; }
+    button.level-card > .level-fuss { display: flex; align-items: center; gap: 8px 18px; border-top: 2px solid var(--linie); margin: 12px -18px 0; padding: 11px 18px 12px; font-size: 1rem; font-weight: 800; }
+    .level-fuss span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .level-fuss svg { flex: none; color: var(--einmaleins-text); }
+    .level-fuss .leer { white-space: normal; }
+    .level-fuss i { margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--haupt); color: var(--haupt-text); display: grid; place-items: center; }
+    .level-fuss i svg { color: inherit; }
+    @media (max-width: 350px) { button.level-card > .level-fuss { gap: 6px 10px; padding: 11px 12px 12px; font-size: 0.88rem; } .level-fuss span { gap: 5px; } .level-fuss svg { width: 18px; } .level-fuss i { width: 30px; height: 30px; } }
+    /* Mein Fortschritt */
+    .fs-karte { background: var(--karte); border-radius: 22px; box-shadow: 0 4px 0 var(--schatten); padding: 16px 18px; width: 100%; }
+    .fs-oben { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .fs-avatar { width: 60px; height: 60px; border-radius: 30px; background: var(--einmaleins-grund); display: grid; place-items: center; font-size: 32px; flex: none; }
+    .fs-name { font-size: 1.3rem; font-weight: 900; line-height: 1.15; }
+    .fs-stufe { color: var(--text2); font-size: 0.95rem; margin-top: 2px; }
+    .fs-weiter { margin-top: 9px; font-size: 0.95rem; font-weight: 700; }
+    .fs-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .fs-zwei div { background: var(--flaeche); border-radius: 14px; padding: 10px 12px; font-size: 0.88rem; line-height: 1.25; color: var(--text2); }
+    .fs-zwei b { display: block; font-size: 1.25rem; font-weight: 900; color: var(--text); }
+    .fs-schalter { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; margin: 16px 0 14px; background: var(--karte2); border-radius: 18px; padding: 6px; }
+    .fs-schalter button { font: inherit; font-weight: 900; font-size: 1rem; min-height: 48px; border: 0; border-radius: 13px; background: none; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
+    .fs-schalter button[aria-selected="true"] { background: var(--haupt); color: var(--haupt-text); }
+    .fs-inhalt { width: 100%; }
+    .fs-hinweis { color: var(--text2); margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; }
+    .trophies-grid + .fs-hinweis { margin-top: 18px; }
+    .fs-spaeter { font: inherit; font-weight: 800; width: 100%; min-height: 52px; margin-top: 14px; border: 2px dashed var(--linie); border-radius: 16px; background: var(--karte2); color: var(--text); cursor: pointer; }
+    .fs-spaeter + .trophies-grid { margin-top: 12px; }
+    #fs-trophaeen [hidden], #fs-rekorde [hidden] { display: none; }
+    #screen-fortschritt .trophies-grid { gap: 10px; }
+    #screen-fortschritt .trophy-card { background: var(--karte); border-width: 2px; min-width: 0; overflow-wrap: anywhere; }
+    #screen-fortschritt .trophy-card.unlocked { background: var(--gold-grund); border-color: var(--spiele); }
+    #screen-fortschritt .trophy-name { font-size: 0.95rem; font-weight: 800; }
+    #screen-fortschritt .trophy-desc { font-size: 0.82rem; }
+    .fs-rek { background: var(--karte); border-radius: 18px; box-shadow: 0 3px 0 var(--schatten); margin-bottom: 10px; padding: 12px 14px; width: 100%; }
+    .fs-rek-kopf { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 1.05rem; margin-bottom: 9px; }
+    .fs-zeichen { min-width: 44px; height: 36px; border-radius: 11px; padding: 0 8px; display: grid; place-items: center; background: var(--farbe-grund); color: var(--farbe-text); font-weight: 900; white-space: nowrap; }
+    .fs-werte { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fs-werte div { background: var(--flaeche); border-radius: 12px; padding: 8px 11px; font-size: 0.86rem; color: var(--text2); }
+    .fs-werte b { display: block; font-size: 1.3rem; font-weight: 900; color: var(--text); line-height: 1.15; }
+    .fs-werte .ohne b { color: var(--text2); font-size: 1rem; line-height: 1.5; }
+    .fs-mehr { font: inherit; font-weight: 800; color: var(--text); background: none; border: 0; min-height: 44px; width: 100%; margin-top: 4px; cursor: pointer; }
+    .fs-liste { display: grid; gap: 14px; padding-top: 6px; }
+    .fs-liste h3 { font-size: 0.95rem; font-weight: 900; margin: 0 0 4px; }
+    .fs-liste ol { margin: 0; padding: 0; list-style: none; }
+    .fs-liste li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--linie); font-size: 0.92rem; }
+    .fs-liste li b { min-width: 88px; }
+    .fs-liste li span { color: var(--text2); min-width: 0; overflow-wrap: anywhere; }
+    .level-card:focus-visible, .fs-schalter button:focus-visible, .fs-mehr:focus-visible, .fs-spaeter:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+    @media (min-width: 700px) and (max-height: 560px) { #screen-fortschritt .trophies-grid { grid-template-columns: repeat(3, 1fr); } }
     .level-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .level-title-text { font-size: 1rem; font-weight: 700; }
     .level-xp-text { font-size: 0.8rem; color: var(--text2); }
@@ -266,9 +320,6 @@
     .results-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 8px; }
 
     /* TROPHIES */
-    .trophies-header { text-align: center; padding: 20px 0 16px; }
-    .trophies-header h1 { font-size: 1.8rem; font-weight: 900; }
-    .trophies-header p { color: var(--text2); font-size: 0.85rem; }
     .trophies-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
     .trophy-card { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 16px 12px; text-align: center; position: relative; }
     .trophy-card.unlocked { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.4); }
@@ -579,7 +630,6 @@
     .turnier-wartet { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(59,130,246,0.6); background: rgba(59,130,246,0.12); }
     .pm-wartet { border-color: var(--pm-farbe); background: transparent; }
     .turnier-wartet-hinweis { font-size: 0.78rem; text-align: center; color: var(--text2); }
-    .rekorde-titel { align-self: flex-start; font-size: 1.05rem; font-weight: 800; margin: 14px 0 8px; }
     /* ── Spielbildschirm bei offener Bildschirmtastatur (Gerätecheck 02.12.) ──
        iOS rollt sonst die ganze Seite, und die Aufgabe rutscht oben aus dem Bild. Der Spielbildschirm
        liegt dann fest im sichtbaren Bereich über der Tastatur (visualViewport, passeAnTastaturAn). */
@@ -870,7 +920,6 @@
     .modus-rekord:empty { display: none; }
     .screen .mode-card.modus-breit { grid-column: 1 / -1; min-height: 84px; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0 20px; }
     .modus-text { display: flex; flex-direction: column; align-items: flex-start; }
-    .hub-fortschritt { width: 100%; display: flex; flex-direction: column; margin-top: 4px; }
     .fortschritt-titel { align-self: flex-start; font-size: 0.95rem; font-weight: 800; color: var(--text2); margin: 14px 0 8px; }
     .screen .mode-card.fortschritt-zeile { width: 100%; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 14px 16px;
       border-radius: 20px; background-color: var(--karte2); box-shadow: 0 4px 0 var(--schatten); margin-bottom: 10px; text-align: left; }
@@ -1143,14 +1192,15 @@
     <div class="marathon-wartet-stand" id="marathon-wartet-stand"></div>
     <button class="btn btn-primary marathon-wartet-btn" id="marathon-weiter-btn" onclick="marathonWeiterspielen()">▶ Weiterspielen</button>
   </div>
-  <div class="card level-card">
-    <div class="level-header">
+  <button type="button" class="card level-card" id="level-karte" onclick="zeigeFortschritt('home')">
+    <span class="level-header">
       <span class="level-title-text" id="level-title-home">⭐ Anfänger</span>
       <span class="level-xp-text" id="level-xp-home">0 / 100 XP</span>
-    </div>
-    <div class="xp-bar"><div class="xp-fill" id="xp-fill-home" style="width:0%"></div></div>
-    <div class="home-serie" id="home-serie"></div>
-  </div>
+    </span>
+    <span class="xp-bar"><span class="xp-fill" id="xp-fill-home" style="width:0%"></span></span>
+    <span class="home-serie" id="home-serie"></span>
+    <span class="level-fuss" id="level-fuss"></span>
+  </button>
   <div class="hub-titel">Rechnen</div>
   <div class="hub-rechnen">
     <button class="rechen-kachel k-plus" id="kachel-plus" onclick="oeffnePM('plus')"><span class="rechen-zeichen" aria-hidden="true">+</span><span class="rechen-wort">Plus</span></button>
@@ -1170,11 +1220,6 @@
     <button type="button" class="hub-kachel" id="kachel-spiele" onclick="showScreen('spiele')"><span class="hub-symbol" id="kachel-spiele-symbol"></span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
   </div>
   <button type="button" class="kachel-album" id="kachel-album" onclick="oeffneAlbum()"></button>
-  <!-- Rekorde und Trophäen auf der Startseite (Marco, 14.12.2026) -->
-  <div class="hub-fortschritt">
-    <button class="mode-card fortschritt-zeile" id="home-rekorde" onclick="zeigeFortschritt('blitz-highscores', 'home')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde</span><span class="mode-desc" id="home-rekorde-desc">Noch keine Runden gespielt</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
-    <button class="mode-card trophies fortschritt-zeile" id="home-trophaeen" onclick="zeigeFortschritt('trophies', 'home')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8 3l2 7M16 3l-2 7"/></svg><span class="zeile-text"><span class="zeile-name">Trophäen</span><span class="mode-desc" id="home-trophaeen-desc">0 / 12</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
-  </div>
   <!-- MULTIPLAYER GRUPPE BUTTON -->
   <div class="mode-card" id="mp-home-card" onclick="showScreen('mp-join')" style="grid-column:1/-1;border-color:rgba(139,92,246,0.35);flex-direction:row;justify-content:flex-start;gap:14px;padding:14px 20px;text-align:left;margin-top:8px">
     <span style="font-size:2rem">👥</span>
@@ -1217,8 +1262,7 @@
   </div>
   <div class="fortschritt-titel">Dein Fortschritt</div>
   <button class="mode-card fortschritt-zeile" onclick="showScreen('stats')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span class="zeile-text"><span class="zeile-name">Reihen-Power</span><span class="mode-desc" id="stats-home-desc">0 von 12 Reihen gemeistert</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
-  <button class="mode-card fortschritt-zeile" onclick="zeigeFortschritt('blitz-highscores', 'einmaleins')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde</span><span class="mode-desc" id="blitz-highscores-nav-desc">Noch keine Runden gespielt</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
-  <button class="mode-card trophies fortschritt-zeile" onclick="zeigeFortschritt('trophies', 'einmaleins')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8 3l2 7M16 3l-2 7"/></svg><span class="zeile-text"><span class="zeile-name">Trophäen</span><span class="mode-desc" id="trophy-progress">0 / 12</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
+  <button class="mode-card fortschritt-zeile" id="einmaleins-fortschritt" onclick="zeigeFortschritt('einmaleins')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde und Trophäen</span><span class="mode-desc">Alles, was du geschafft hast</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
 </div>
 
 <!-- PLUS- UND MINUS-SEITE (#37) -->
@@ -1368,31 +1412,19 @@
   </div>
 </div>
 
-<!-- TROPHIES -->
-<div id="screen-trophies" class="screen">
+<!-- MEIN FORTSCHRITT: Level, Trophäen und Rekorde -->
+<div id="screen-fortschritt" class="screen">
   <div class="seiten-kopf">
     <button class="btn btn-secondary zurueck-oben" onclick="showScreen(_fortschrittZurueck)">← Zurück</button>
-    <h1 class="bereich-titel">Trophäen</h1>
+    <h1 class="bereich-titel">Mein Fortschritt</h1>
   </div>
-  <div class="seiten-unterzeile" id="trophies-subtitle">0 von 12 freigeschaltet
+  <div class="fs-karte" id="fs-level"></div>
+  <div class="fs-schalter" role="tablist" aria-label="Trophäen oder Rekorde">
+    <button type="button" role="tab" id="fs-tab-trophaeen" aria-controls="fs-trophaeen" onclick="fsReiter('trophaeen')"></button>
+    <button type="button" role="tab" id="fs-tab-rekorde" aria-controls="fs-rekorde" onclick="fsReiter('rekorde')"></button>
   </div>
-  <div class="trophies-grid" id="trophies-grid"></div>
-</div>
-
-<!-- BLITZ HIGHSCORES -->
-<div id="screen-blitz-highscores" class="screen">
-  <div class="seiten-kopf">
-    <button class="btn btn-secondary zurueck-oben" onclick="showScreen(_fortschrittZurueck)">← Zurück</button>
-    <h1 class="bereich-titel">Rekorde</h1>
-  </div>
-  <div class="seiten-unterzeile">Deine besten 5 Runden je Spiel
-  </div>
-  <h2 class="rekorde-titel">⚡ Einmaleins-Blitz</h2>
-  <div id="blitz-highscores-list" style="width:100%"></div>
-  <h2 class="rekorde-titel">🏃 Einmaleins-Marathon</h2>
-  <div id="marathon-highscores-list" style="width:100%"></div>
-  <h2 class="rekorde-titel" id="bereich-rekorde-titel">Weitere Bereiche</h2>
-  <div id="bereich-rekorde-list" style="width:100%"></div>
+  <div class="fs-inhalt" role="tabpanel" id="fs-trophaeen" aria-labelledby="fs-tab-trophaeen"></div>
+  <div class="fs-inhalt" role="tabpanel" id="fs-rekorde" aria-labelledby="fs-tab-rekorde"></div>
 </div>
 
 <!-- STATS SCREEN -->
@@ -3408,10 +3440,9 @@ function showScreen(name) {
   if (name === 'home' || name === 'einmaleins') updateHomeUI();
   if (name === 'spiele')           renderSpieleSeite();
   if (name === 'album')            renderAlbum();
-  if (name === 'trophies')         renderTrophies();
+  if (name === 'fortschritt')      renderFortschritt();
   if (name === 'settings')         populateSettings();
   if (name === 'stats')            renderStats();
-  if (name === 'blitz-highscores') renderBlitzHighscores();
   if (name !== 'mp-leaderboard') { _ranglisteRunde = null; zeigeDuellMeldung(''); }
   if (name === 'mp-join')           { mpUpdateStatusPanel(); mpPrefillNickname(); }
   if (name === 'mp-challenge-send')   mpShowChallengeSend();
@@ -3754,7 +3785,7 @@ function resetHighscores() {
   state.highScores = { blitz: 0, turnier: 0, blitzListe: [], marathonListe: [],
                        blitzDiv: 0, blitzGemischt: 0,
                        turnierDiv: 0, turnierGemischt: 0 };
-  Object.keys(state.pm || {}).forEach(b => { state.pm[b].blitzRekord = 0; state.pm[b].marathonRekord = 0; });
+  Object.keys(state.pm || {}).forEach(b => { Object.assign(state.pm[b], { blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] }); });
   saveState();
   updateHomeUI();
 }
@@ -4267,7 +4298,7 @@ function updateHomeUI() {
   document.getElementById('level-title-home').textContent = info.title;
   document.getElementById('level-xp-home').textContent   = `${info.xpIn} / ${info.xpNeed} XP`;
   document.getElementById('xp-fill-home').style.width    = (info.progress * 100) + '%';
-  document.getElementById('trophy-progress').textContent = `${state.achievements.length} / ${ACHIEVEMENTS.length}`;
+  renderLevelFuss();
   const maxReihe = getMaxReihe(state.settings);
   const masteredCount = gemeisterteReihen(state.questionStats, state.settings);
   document.getElementById('stats-home-desc').textContent = `${masteredCount} von ${maxReihe} Reihen gemeistert`;
@@ -4297,7 +4328,6 @@ function updateHomeUI() {
     }
   }
   updateBlitzRekordLabel();
-  updateBlitzHighscoresNavDesc();
   mpUpdateHomeButton();
 }
 
@@ -4602,19 +4632,82 @@ function albumHilfeEnde() {
   document.getElementById('hilfe-weiter').focus({ preventScroll: true });
 }
 
-// ── TROPHIES SCREEN ────────────────────────────────────
-function renderTrophies() {
-  document.getElementById('trophies-subtitle').textContent =
-    `${state.achievements.length} von ${ACHIEVEMENTS.length} freigeschaltet`;
-  document.getElementById('trophies-grid').innerHTML = ACHIEVEMENTS.map(a => {
-    const ok = state.achievements.includes(a.id);
-    return `<div class="trophy-card ${ok?'unlocked':''}">
-      ${ok?'<span class="trophy-badge">✓</span>':''}
-      <span class="trophy-icon ${ok?'':'trophy-locked'}">${a.icon}</span>
-      <div class="trophy-name">${a.name}</div>
-      <div class="trophy-desc">${a.desc}</div>
-    </div>`;
-  }).join('');
+// ── MEIN FORTSCHRITT ───────────────────────────────────
+// Zählen und Ordnen in fortschritt-logic.js (FortschrittLogic).
+// Spec: Vault dev/gaming/specs/Schlanke Startseite Design.md
+const FS_POKAL = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg>`;
+const FS_MEDAILLE = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5"/><path d="M8 3l2 7M16 3l-2 7"/></svg>`;
+const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+const rekordZahl = () => FortschrittLogic.rekordZahl(state, Object.keys(PAKET_BEREICHE));
+const trophaeenGruppen = () => FortschrittLogic.trophaeen(state.achievements, inhalte().einmaleins);
+let _fortschrittZurueck = 'home';
+
+// Fußzeile der Level-Karte auf der Startseite
+function renderLevelFuss() {
+  const rekorde = rekordZahl(), trophaeen = trophaeenGruppen().geschafft.length;
+  const teile = [];
+  if (rekorde) teile.push(`<span>${FS_POKAL}${mehrzahl(rekorde, 'Rekord', 'Rekorde')}</span>`);
+  if (trophaeen) teile.push(`<span>${FS_MEDAILLE}${mehrzahl(trophaeen, 'Trophäe', 'Trophäen')}</span>`);
+  document.getElementById('level-fuss').innerHTML = (teile.join('') || '<span class="leer">Hier sammelst du Rekorde und Trophäen</span>')
+    + '<i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></i>';
+}
+// Von der Startseite oder der Einmaleins-Seite; „Zurück“ führt dorthin, woher das Kind kam.
+function zeigeFortschritt(von) {
+  _fortschrittZurueck = von;
+  showScreen('fortschritt');
+  fsReiter('trophaeen');
+}
+// Umschalten und Aufklappen blenden nur ein und aus: So bleibt der Tastaturfokus auf dem Knopf.
+function fsReiter(reiter) {
+  ['trophaeen', 'rekorde'].forEach(r => {
+    document.getElementById('fs-' + r).hidden = r !== reiter;
+    document.getElementById('fs-tab-' + r).setAttribute('aria-selected', r === reiter);
+  });
+}
+function fsKlappe(knopf) {
+  const offen = knopf.getAttribute('aria-expanded') !== 'true';
+  knopf.setAttribute('aria-expanded', offen);
+  knopf.nextElementSibling.hidden = !offen;
+  knopf.querySelector('[data-pfeil]').textContent = offen ? '▴' : '▾';
+  const text = knopf.querySelector('[data-text]');
+  if (text) text.textContent = offen ? 'Weniger zeigen' : 'Deine besten 5 Runden';
+}
+function renderFortschritt() {
+  const info = getLevelInfo(state.xp), naechstes = LEVELS[info.level], tage = state.streak || 0, diamanten = state.diamonds || 0;
+  document.getElementById('fs-level').innerHTML = `<div class="fs-oben"><span class="fs-avatar" aria-hidden="true">${info.avatar}</span>
+      <div><div class="fs-name">${info.title.replace(/^\S+ /, '')}</div><div class="fs-stufe">Level ${info.level} von ${LEVELS.length}</div></div></div>
+    <div class="xp-bar"><div class="xp-fill" style="width:${info.progress * 100}%"></div></div>
+    <div class="fs-weiter">${naechstes ? `Noch ${zahl(naechstes.xp - state.xp)} XP bis ${naechstes.title}` : 'Du hast das höchste Level erreicht!'}</div>
+    <div class="fs-zwei"><div><b>${mehrzahl(zahl(tage), 'Tag', 'Tage')}</b>hintereinander geübt</div><div><b>💎 ${zahl(diamanten)}</b>${diamanten === 1 ? 'rettet' : 'retten'} deine Serie</div></div>`;
+  const g = trophaeenGruppen();
+  document.getElementById('fs-tab-trophaeen').innerHTML = `${FS_MEDAILLE}Trophäen ${g.geschafft.length}`;
+  document.getElementById('fs-tab-rekorde').innerHTML = `${FS_POKAL}Rekorde ${rekordZahl()}`;
+  renderFsTrophaeen(g);
+  renderFsRekorde();
+}
+function renderFsTrophaeen(g) {
+  const gitter = (liste, geschafft, zu) => `<div class="trophies-grid"${zu ? ' hidden' : ''}>${liste.map(a => `<div class="trophy-card ${geschafft ? 'unlocked' : ''}">
+      ${geschafft ? '<span class="trophy-badge">✓</span>' : ''}<span class="trophy-icon ${geschafft ? '' : 'trophy-locked'}">${a.icon}</span>
+      <div class="trophy-name">${a.name}</div><div class="trophy-desc">${a.desc}</div></div>`).join('')}</div>`;
+  const teil = (titel, liste, geschafft) => liste.length ? `<h2 class="fs-hinweis">${titel}</h2>${gitter(liste, geschafft)}` : '';
+  document.getElementById('fs-trophaeen').innerHTML = teil('Geschafft', g.geschafft, true)
+    + teil(g.geschafft.length ? 'Das kannst du noch schaffen' : 'Diese Trophäen kannst du sammeln', g.offen, false)
+    + (g.spaeter.length ? `<button type="button" class="fs-spaeter" aria-expanded="false" onclick="fsKlappe(this)">Für später (${g.spaeter.length}) <span data-pfeil aria-hidden="true">▾</span></button>${gitter(g.spaeter, false, true)}` : '');
+}
+function renderFsRekorde() {
+  const best = (liste, was) => liste.length ? `<div><b>${zahl(liste[0].score)}</b>${was}</div>` : `<div class="ohne"><b>noch offen</b>${was}</div>`;
+  const runden = (liste, art, was) => liste.length ? `<div data-art="${art}"><h3>${was}</h3><ol>${liste.map(r =>
+    `<li><b>${zahl(r.score)} richtig</b><span>${typeof r.datum === 'string' && r.datum ? htmlSicher(r.datum) : 'früher'}</span></li>`).join('')}</ol></div>` : '';
+  const kaesten = FortschrittLogic.rekorde(state, Object.keys(PAKET_BEREICHE)).map(({ bereich, blitz, marathon }) => {
+    const { name, zeichen } = PAKET_BEREICHE[bereich] || { name: 'Einmaleins', zeichen: '×÷' };
+    return `<div class="fs-rek k-${bereich}" data-bereich="${bereich}">
+      <div class="fs-rek-kopf"><span class="fs-zeichen" aria-hidden="true">${zeichen}</span><span class="fs-rek-name">${name}</span></div>
+      <div class="fs-werte">${best(blitz, '⚡ Blitz')}${best(marathon, '🏃 Marathon')}</div>
+      <button type="button" class="fs-mehr" aria-expanded="false" onclick="fsKlappe(this)"><span data-text>Deine besten 5 Runden</span> <span data-pfeil aria-hidden="true">▾</span></button>
+      <div class="fs-liste" hidden>${runden(blitz, 'blitz', '⚡ Blitz')}${runden(marathon, 'marathon', '🏃 Marathon')}</div></div>`;
+  });
+  document.getElementById('fs-rekorde').innerHTML = kaesten.length ? `<p class="fs-hinweis">So viele Aufgaben hattest du in einer Runde richtig.</p>${kaesten.join('')}`
+    : '<div class="fs-karte"><b>Noch keine Rekorde</b><p style="margin-top:6px">Spiel eine Runde Blitz oder Marathon. Dein bester Wert steht dann hier.</p></div>';
 }
 
 // ── TRAINING MODAL ─────────────────────────────────────
@@ -4887,112 +4980,6 @@ function updateBlitzRekordLabel() {
   }
 }
 
-// Rekorde-Seite: Blitz- und Marathon-Liste untereinander, je die besten 5 Runden.
-function renderBlitzHighscores() {
-  renderMarathonHighscores();
-  renderBereichRekorde();
-  const list = state.highScores.blitzListe || [];
-  const container = document.getElementById('blitz-highscores-list');
-  if (!container) return;
-  const medals = ['🥇','🥈','🥉'];
-  if (!list.length) {
-    container.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px 0">Noch keine Blitz-Runde gespielt</div>';
-    return;
-  }
-  container.innerHTML = list.map((entry, i) => {
-    const reihenText = entry.alleReihen ? 'Alle Reihen' : 'Reihen: ' + htmlSicher([].concat(entry.reihen).join(', '));
-    const inputText = entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen';
-    const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
-    const rText = rLabels[entry.rechenart || 'mult'];
-    const rank = i < 3 ? medals[i] : `<span style="color:var(--text3);font-size:0.9rem">${i+1}.</span>`;
-    const highlight = i === 0 ? 'background:var(--gold-grund);border-color:var(--spiele)' : 'background:var(--karte);border-color:var(--linie)';
-    const scoreColor = i === 0 ? '#fbbf24' : i < 3 ? '#e5e7eb' : '#9ca3af';
-    const scoreSize = i === 0 ? '1.15rem' : i < 3 ? '1rem' : '0.9rem';
-    return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
-      <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
-      <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor};font-size:${scoreSize}">${zahl(entry.score)} richtig</div>
-        <div style="font-size:0.72rem;color:var(--text2)">${reihenText} · ${rText} · ${inputText} · ${htmlSicher(entry.datum)}</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function renderMarathonHighscores() {
-  const list = state.highScores.marathonListe || [];
-  const container = document.getElementById('marathon-highscores-list');
-  if (!container) return;
-  const medals = ['🥇','🥈','🥉'];
-  if (!list.length) {
-    container.innerHTML = '<div style="text-align:center;color:var(--text2);padding:24px 0">Noch keine Marathon-Runde gespielt</div>';
-    return;
-  }
-  const rLabels = { mult: '×', div: '÷', gemischt: '× ÷' };
-  container.innerHTML = list.map((entry, i) => {
-    const teile = [rLabels[entry.rechenart || 'mult']];
-    if (entry.inputType) teile.push(entry.inputType === 'type' ? '⌨️ Eintippen' : '👆 Antippen');
-    teile.push(htmlSicher(entry.datum || 'früher'));
-    const rank = i < 3 ? medals[i] : `<span style="color:var(--text2);font-size:0.9rem">${i+1}.</span>`;
-    const highlight = i === 0 ? 'background:var(--karte2);border-color:var(--linie-stark)' : 'background:var(--karte);border-color:var(--linie)';
-    const scoreColor = i === 0 ? '#93c5fd' : i < 3 ? '#e5e7eb' : '#9ca3af';
-    return `<div style="border:1px solid;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;${highlight}">
-      <div style="font-size:${i < 3 ? '1.3rem' : '1rem'};min-width:28px;text-align:center">${rank}</div>
-      <div style="flex:1">
-        <div style="font-weight:800;color:${scoreColor}">${zahl(entry.score)} Fragen geschafft</div>
-        <div style="font-size:0.72rem;color:var(--text2)">${teile.join(' · ')}</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// Rekorde und Trophäen erreicht man von der Startseite und von der Einmaleins-Seite;
-// „Zurück“ führt dorthin, woher man kam (Marco, 14.12.2026).
-let _fortschrittZurueck = 'home';
-function zeigeFortschritt(seite, von) {
-  _fortschrittZurueck = von;
-  showScreen(seite);
-}
-
-// Kurzfassung der Rekorde für die Zeilen auf Startseite und Einmaleins-Seite: höchstens zwei Bestwerte.
-function rekordeKurz() {
-  const blitz = state.highScores.blitzListe || [];
-  const marathon = state.highScores.marathonListe || [];
-  const teile = [];
-  if (blitz.length) teile.push(`Blitz: ${blitz[0].score}`);
-  if (marathon.length) teile.push(`Marathon: ${marathon[0].score}`);
-  Object.keys(PAKET_BEREICHE).forEach(b => {
-    const st = state.pm && state.pm[b];
-    if (!st) return;
-    if (st.blitzRekord) teile.push(`${PAKET_BEREICHE[b].name}-Blitz: ${st.blitzRekord}`);
-    if (st.marathonRekord) teile.push(`${PAKET_BEREICHE[b].name}-Marathon: ${st.marathonRekord}`);
-  });
-  return teile.length ? teile.slice(0, 2).join(' · ') : 'Noch keine Runden gespielt';
-}
-function updateBlitzHighscoresNavDesc() {
-  const text = rekordeKurz();
-  ['blitz-highscores-nav-desc', 'home-rekorde-desc'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  });
-  const tr = document.getElementById('home-trophaeen-desc');
-  if (tr) tr.textContent = `${state.achievements.length} / ${ACHIEVEMENTS.length}`;
-}
-
-// Rekorde aus Plus, Minus und den Themen ab Klasse 5 (Bestwert richtiger Aufgaben je Spiel).
-function renderBereichRekorde() {
-  const box = document.getElementById('bereich-rekorde-list');
-  const zeilen = Object.keys(PAKET_BEREICHE).map(b => {
-    const st = state.pm && state.pm[b];
-    if (!st || !(st.blitzRekord || st.marathonRekord)) return '';
-    const werte = [];
-    if (st.blitzRekord) werte.push(`⚡ Blitz ${zahl(st.blitzRekord)}`);
-    if (st.marathonRekord) werte.push(`🏃 Marathon ${zahl(st.marathonRekord)}`);
-    return `<div class="bereich-rekord" data-bereich="${b}" style="border:1px solid var(--linie);background:var(--karte);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:12px">
-      <span style="font-weight:800">${PAKET_BEREICHE[b].name}</span><span>${werte.join(' · ')}</span></div>`;
-  }).join('');
-  box.innerHTML = zeilen;
-  document.getElementById('bereich-rekorde-titel').hidden = !zeilen;
-}
 
 function closeBlitzModal() {
   document.getElementById('blitz-modal').classList.remove('active');
@@ -5806,6 +5793,9 @@ function earnStars() {
   if (neu) showToast('⭐ Neuer Stern! Du hast 10 Minuten Spielzeit verdient!');
 }
 
+// Datum eines Eintrags in den Listen der besten 5 Runden
+const rekordDatum = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
 // ── END GAME ───────────────────────────────────────────
 function endGame(reason) {
   resetRNG();
@@ -5836,12 +5826,14 @@ function endGame(reason) {
     const pmStand = state.pm[game.bereich];
     game.rekordVorher = pmStand.blitzRekord || 0;
     if (game.correct > pmStand.blitzRekord) pmStand.blitzRekord = game.correct;
+    if (game.correct > 0) pmStand.blitzListe = addBlitzListeEntry(pmStand.blitzListe, { score: game.correct, datum: rekordDatum() });
   }
   if (pmRunde && game.mode === 'turnier') {
     // Plus/Minus-Marathon: eigener Rekord je Bereich, nicht in Rangliste und Herausforderungen (#51)
     const pmStand = state.pm[game.bereich];
     game.rekordVorher = pmStand.marathonRekord || 0;
     if (game.correct > game.rekordVorher) pmStand.marathonRekord = game.correct;
+    if (game.correct > 0) pmStand.marathonListe = addBlitzListeEntry(pmStand.marathonListe, { score: game.correct, datum: rekordDatum() });
   }
   if (!pmRunde && game.mode === 'blitz') {
     const hsKey = game.rechenart === 'div' ? 'blitzDiv'
@@ -5856,7 +5848,7 @@ function endGame(reason) {
         alleReihen: auswahl.alleReihen || !auswahl.reihen.length,
         inputType: game.inputType,
         rechenart: game.rechenart,
-        datum: new Date().toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'})
+        datum: rekordDatum()
       };
       state.highScores.blitzListe = addBlitzListeEntry(state.highScores.blitzListe, entry);
     }
@@ -5870,7 +5862,7 @@ function endGame(reason) {
     if (game.correct > 0) {
       state.highScores.marathonListe = addBlitzListeEntry(state.highScores.marathonListe || [], {
         score: game.correct, rechenart: game.rechenart, inputType: game.inputType,
-        datum: new Date().toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'}),
+        datum: rekordDatum(),
       });
     }
   }

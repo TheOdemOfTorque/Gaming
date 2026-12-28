@@ -100,7 +100,7 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 // Hintergrundmotiv die ungünstigste Motivfarbe unter dem Element (auch beim Rollen), bei
 // pulsierender Deckkraft der ungünstigste Keyframe.
 // Bildschirme in der Reihenfolge, in der der Test sie öffnet; Telefonformat wie im Entwurf (390 × 844).
-const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'trophies', 'blitz-highscores', 'mp-join', 'space-invader'];
+const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'space-invader'];
 
 // Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
 // 55 Emoji-Texte, davon 45 gesperrte Trophäen.
@@ -109,7 +109,7 @@ const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'setti
 // Trophäen-Daten der Seite (ACHIEVEMENTS), damit die Liste nicht doppelt gepflegt wird.
 const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   home: ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
-  trophies: gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`),
+  'fortschritt (Trophäen)': gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`),
   'mp-join': ['span „💡“: nur Emoji'],
   'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
@@ -132,9 +132,9 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 4, klasse: 9, home: 27, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
-  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
-  'home (Spiele offen)': 27, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 22,
+  name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
+  stats: 28, 'fortschritt (Trophäen)': 104, 'fortschritt (Rekorde)': 38, 'mp-join': 10, 'space-invader': 2,
+  'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 22,
 });
 
 // Rangliste ohne Server: zwei Einträge, einer davon das Kind selbst (hervorgehobene Zeile),
@@ -185,6 +185,16 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
       // Im Spielstand ist keine Trophäe freigeschaltet: alle Symbole sind gesperrt.
       const gesperrteTrophaeen = await page.evaluate(() => ACHIEVEMENTS.filter((a) => !state.achievements.includes(a.id)).map((a) => a.icon));
       expect(gesperrteTrophaeen).toHaveLength(await page.evaluate(() => ACHIEVEMENTS.length));
+      // „Mein Fortschritt“ mit offenen Klappen, einmal mit Trophäen, einmal mit Rekorden in zwei Bereichen.
+      await page.evaluate(() => {
+        [state.highScores, state.pm.plus].forEach((p) => { p.blitzListe = [{ score: 9, datum: '05.12.2026' }, { score: 4, datum: null }]; });
+        zeigeFortschritt('home');
+      });
+      await page.click('.fs-spaeter');
+      await messe('fortschritt (Trophäen)', '#screen-fortschritt');
+      await page.click('#fs-tab-rekorde');
+      for (const k of await page.locator('.fs-mehr').all()) await k.click();
+      await messe('fortschritt (Rekorde)', '#screen-fortschritt');
 
       // Spiele freigeschaltet: Karten .ready, Knobeln offen. Den Verlauf von .game-card.ready
       // überdeckt auf der Spiele-Seite „#spiele-karten .spiel-karte“ (Hintergrund --karte).

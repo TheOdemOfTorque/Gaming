@@ -62,7 +62,8 @@ test('Letzte Konfiguration wird beim erneuten Öffnen wiederhergestellt', async 
 
 test('Highscore-Seite ist über Hauptmenü erreichbar', async ({ page }) => {
   await zuEinmaleins(page);
-  await page.click('#screen-einmaleins .mode-card:has-text("Rekorde")'); // seit 01.12. gemeinsame Seite „Rekorde“
-  await expect(page.locator('#screen-blitz-highscores')).toBeVisible();
-  await expect(page.locator('text=Noch keine Blitz-Runde gespielt')).toBeVisible();
+  await page.click('#einmaleins-fortschritt');
+  await page.click('#fs-tab-rekorde');
+  await expect(page.locator('#screen-fortschritt')).toBeVisible();
+  await expect(page.locator('text=Noch keine Rekorde')).toBeVisible();
 });
