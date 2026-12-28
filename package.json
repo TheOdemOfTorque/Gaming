@@ -9,7 +9,8 @@
   "scripts": {
     "test": "jest",
     "test:unit": "TZ=Europe/Berlin jest tests/unit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:kern": "playwright test /refactoring-smoke /blitz.spec /plus-minus /spiele-seite /iphone-touch /multiplayer.mocked /modal-querformat"
   },
   "repository": {
     "type": "git",
