@@ -103,11 +103,11 @@ test('Duell mit zwei Reihen, Mal und Geteilt: beide rechnen dieselben 40 Aufgabe
   expect(new Set(d.folgeAnna.map((f) => f.rechenart))).toEqual(new Set(['mult', 'div']));
   expect(sicht(d.folgeBen)).toEqual(sicht(d.folgeAnna));
   await rundeZuEnde(d.ben.page);
-  await expect(d.ben.page.locator('#mp-own-rank')).toHaveText('😅 Verloren!');
+  await expect(d.ben.page.locator('#mp-own-rank')).toHaveText('💪 Anna war diesmal besser.');
   const zeilen = d.ben.page.locator('#mp-leaderboard-body tr');
   await expect(zeilen.nth(0)).toContainText('Ben');
-  await expect(zeilen.nth(0).locator('td').nth(2)).toHaveText('27');
-  await expect(zeilen.nth(1).locator('td').nth(2)).toHaveText('40');
+  await expect(zeilen.nth(0).locator('td').filter({ visible: true }).nth(1)).toHaveText('27');
+  await expect(zeilen.nth(1).locator('td').filter({ visible: true }).nth(1)).toHaveText('40');
   expect(server.db.prepare('SELECT status FROM direct_challenges').all().map((z) => z.status)).toEqual(['completed']);
   await d.anna.context.close(); await d.ben.context.close();
 });

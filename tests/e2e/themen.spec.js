@@ -134,7 +134,7 @@ const ERWARTET_AUSGENOMMEN = {
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 27, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
   stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 10, 'space-invader': 2,
-  'home (Spiele offen)': 27, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
+  'home (Spiele offen)': 27, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 22,
 });
 
 // Rangliste ohne Server: zwei Einträge, einer davon das Kind selbst (hervorgehobene Zeile),

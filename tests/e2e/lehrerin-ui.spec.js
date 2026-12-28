@@ -945,7 +945,7 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
     expect(await durchsichtigeStellen(page, '#screen-mp-challenge-send')).toEqual([]);
   });
 
-  test('Deine Herausforderungen: Einträge deckend', async ({ page }) => {
+  test('Herausforderungen von dir: Einträge deckend', async ({ page }) => {
     await einloggen(page);
     await page.evaluate(() => { showScreen('mp-challenge-outgoing'); mpShowOutgoingChallenges(); });
     // Erst der echte Eintrag zählt, nicht der Platzhalter „Lade…“.

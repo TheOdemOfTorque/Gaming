@@ -233,7 +233,7 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
     await expect(badge).toBeVisible();
     await expect(badge).toContainText('2');
 
-    // Gruppe-Screen → Inbox-Button zeigt "Offene Herausforderungen (2)"
+    // Gruppe-Screen → Inbox-Button zeigt "Herausforderungen an dich (2)"
     await page.evaluate(() => showScreen('mp-join'));
     await expect(page.locator('#mp-inbox-btn')).toContainText('(2)');
   });

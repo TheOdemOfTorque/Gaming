@@ -28,6 +28,7 @@ npm run test:e2e       # Playwright, localhost only (own http.server on port 808
 
 - `npm run test:e2e` runs four projects: `chromium`, `firefox`, `webkit` and `iphone` (see Browser compatibility). At most three workers run at once over all projects (`workers: 3` in `playwright.config.js`; `webkit` 3, `iphone` 2), because WebKit workers need a lot of memory (five took about 2 GB and pushed the Air into full swap on 08.12.2026). The `iphone` project alone takes about 13 minutes with two workers on the Mini (December 2026); check memory before a full run on the Air.
 
+- **How much to run (Marco, December 28, 2026):** per pull request only the unit tests, the specs it changes and the short core list (`npm run test:e2e:kern`); the full suite runs once at the end of a release. GitHub does the same: pull requests into a release branch and drafts run the small set in `chromium` and `iphone`, a pull request into `main` runs everything once it is no longer a draft. Keep the release pull request a draft until everything is in. `--only-changed` finds changed specs and specs that import a changed file, not specs that merely open a changed page: run the specs for the area you touched locally. Start a full run by hand with "Run workflow" when `playwright.config.js` or `package-lock.json` changes.
 - Jest ignores `tests/e2e/` and `.worktrees/` via the `jest` block in `package.json`.
 - The default E2E run reaches only localhost: `playwright.config.js` sends every other host to a closed proxy port, and `tests/e2e/netz-sperre.spec.js` checks that. `multiplayer.mocked.spec.js` uses `page.route` mocks.
 - `tests/e2e/multiplayer.spec.js` writes to the real multiplayer backend and is skipped by default. Run it only on purpose and always with the file filter: `PW_PROD=1 npx playwright test multiplayer.spec` (without the filter the whole suite runs without the host lock).
@@ -71,6 +72,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
+| `ios-app/` | Rechenheld as an iOS app: Capacitor shell that bundles the trainer and its games offline. `kopiere-web.js` copies the web files into `www/` before each build; build steps are in `ios-app/README.md`. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Space shooter with touch controls. |
