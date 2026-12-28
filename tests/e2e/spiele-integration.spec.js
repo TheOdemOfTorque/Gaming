@@ -724,7 +724,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 3000 }).toBeLessThan(600);
   });
 
-  // Marco 31.10.2026: bei beiden Spielen steht die Zeit in Gewonnen, Game Over, Namenseingabe und
+  // Marco 31.10.2026: bei beiden Spielen steht die Zeit in Gewonnen, Game Over und
   // Bestenliste. Sie darf dort nicht ablaufen, und kein Stern-Dialog geht darüber auf.
   // Diese Tests installieren page.clock vor dem Laden; stehtFuer und keinAblaufHier spulen damit vor.
   const sekundenVon = (page) => page.evaluate(() => state.gameSecondsLeft);
@@ -746,7 +746,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.evaluate(() => { state.gameSecondsLeft = 600; starTimerSammelMs = 0; });
   };
 
-  test('Space Invader: Zeit steht in Game Over, Namenseingabe, Bestenliste und Einstellungen daraus, nach „Nochmal“ läuft sie', async ({ page }) => {
+  test('Space Invader: Zeit steht in Game Over, Bestenliste und Einstellungen daraus, nach „Nochmal“ läuft sie', async ({ page }) => {
     await page.clock.install();
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
     await zuSpiel(page, 'invader');
@@ -754,12 +754,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.evaluate(() => { lives = 1; puShield = 0; onHit(); }); // letztes Leben weg
     expect(await page.evaluate(() => invState)).toBe('dying');
     await stehtFuer(page, 1000); // Game-Over-Einblendung
-    await expect(page.locator('#goOv')).toHaveClass(/show/, { timeout: 4000 });
-    expect(await page.evaluate(() => invState)).toBe('entering');
-    await stehtFuer(page, 1500); // Namenseingabe
-    await keinAblaufHier(page);
-    await page.locator('#goSkip').click();
-    await expect(page.locator('#hsOv')).toHaveClass(/show/);
+    await expect(page.locator('#hsOv')).toHaveClass(/show/, { timeout: 4000 });
     await stehtFuer(page, 1500); // Bestenliste
     await keinAblaufHier(page);
     await page.locator('#hsSettings').click();
@@ -782,9 +777,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     // Rechner langsam (WebKit ohne Grafikkarte), dauert sie in echter Zeit länger. Deshalb Uhr der Seite,
     // mit einem Bild je 50 ms: runFor zeichnet dreimal so viele und brauchte dort eine halbe Minute.
     for (let i = 0; i < 50; i++) await page.clock.fastForward(50);
-    await expect(page.locator('#goOv')).toHaveClass(/show/);
+    await expect(page.locator('#hsOv')).toHaveClass(/show/);
     expect(await tr(page)).toMatchObject({ sek: 0, stars: 1, dialog: null, modal: false });
-    await page.locator('#goSkip').click();
     await sternTakte(page, 10);
     expect(await tr(page)).toMatchObject({ dialog: null, modal: false });
     await page.locator('#playAgain').click();
