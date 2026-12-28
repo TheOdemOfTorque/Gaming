@@ -340,9 +340,12 @@ test.describe('Knobelwerkstatt ohne XP', () => {
       const lage = await lobsatz(spiel(page), art).evaluate(el => {
         const r = document.createRange(); r.selectNodeContents(el);
         const zeilen = new Set([...r.getClientRects()].map(x => Math.round(x.top))).size, b = r.getBoundingClientRect();
-        return { zeilen, drin: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight };
+        // Schriften laufen je Gerät etwas anders: 5 % Luft, damit der Satz nirgends umbricht.
+        const k = getComputedStyle(el.parentElement), platz = el.parentElement.clientWidth - parseFloat(k.paddingLeft) - parseFloat(k.paddingRight);
+        const luft = b.width * 1.05 <= platz || `${Math.round(b.width)} von ${platz}`;
+        return { zeilen, luft, drin: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight };
       });
-      expect(lage).toEqual({ zeilen: 1, drin: true });
+      expect(lage).toEqual({ zeilen: 1, luft: true, drin: true });
       for (const id of art === 'ziel' ? ['#zl-weiter', '#zl-menue', '#zl-nochmal'] : ['#s-next', '#s-menu']) await expect(spiel(page).locator(id)).toBeInViewport({ ratio: 1 });
       await zumMenue(spiel(page), art);
       await expect(spiel(page).locator('#menu')).toBeVisible();
