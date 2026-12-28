@@ -20,7 +20,7 @@ test.each(SPIELE)('%s: jede eingebundene Datei liegt in der App', spiel => {
   const verweise = [
     ...[...html.matchAll(/<(?:script|link|img)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map(m => m[1]),
     ...[...html.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)].map(m => m[1]),
-    ...[...html.matchAll(/'(\.\.\/\w+\/index\.html)'/g)].map(m => m[1]),
+    ...[...html.matchAll(/'(\.\.\/[\w-]+\/index\.html)'/g)].map(m => m[1]),
   ].filter(v => !/^(data:|#|https?:)/.test(v));
   expect(verweise.length).toBeGreaterThan(0);
   const fehlend = verweise.filter(v => !fs.existsSync(path.join(ziel, spiel, v.split(/[?#]/)[0])));
@@ -50,4 +50,11 @@ test('Dateien aus einem früheren Bau verschwinden', () => {
 test('meldet die Version der Web-App', () => {
   const html = fs.readFileSync(path.join(REPO, '1x1-trainer/index.html'), 'utf8');
   expect(kopiereWeb(REPO, ziel)).toBe(html.match(/const APP_VERSION\s*=\s*['"]([\d.]+)['"]/)[1]);
+});
+
+// „Spielstand wiederherstellen“ öffnet das iOS-Menü, das auch die Kamera anbietet. Ohne diese Texte
+// beendet iOS die App beim Zugriff.
+test.each(['NSCameraUsageDescription', 'NSMicrophoneUsageDescription'])('Info.plist erklärt %s', schluessel => {
+  const plist = fs.readFileSync(path.join(REPO, 'ios-app/ios/App/App/Info.plist'), 'utf8');
+  expect(plist).toMatch(new RegExp(`<key>${schluessel}</key>\\s*<string>[^<]{10,}</string>`));
 });

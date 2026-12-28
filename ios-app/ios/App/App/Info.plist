@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Nur nötig, wenn du beim Auswählen einer Datei die Kamera öffnest.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nur nötig, wenn du beim Auswählen einer Datei ein Video aufnimmst.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -20,5 +20,5 @@ xcrun devicectl device install app --device "$IPHONE_UDID" build/Build/Products/
 - Mit kostenloser Apple-ID läuft die App 7 Tage, danach neu bauen und darüber installieren. Der
   Spielstand bleibt, solange die App nicht gelöscht wird.
 - Der Spielstand der Web-App kommt nicht von selbst mit: dort „Spielstand sichern“, hier
-  „Spielstand holen“.
+  beim ersten Start „Ich habe eine Sicherung“ oder in den Einstellungen „Spielstand wiederherstellen“.
 - Neue Fassungen der Web-App erscheinen in der iOS-App erst nach einem neuen Bau.

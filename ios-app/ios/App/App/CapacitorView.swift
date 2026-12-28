@@ -18,14 +18,21 @@ final class Themenfarbe: ObservableObject {
 
 final class RechenheldViewController: CAPBridgeViewController {
     var themenfarbe: Themenfarbe?
-    private var beobachter: NSKeyValueObservation?
+    private var beobachter: [NSKeyValueObservation] = []
 
     override func capacitorDidLoad() {
-        beobachter = webView?.observe(\.themeColor, options: [.new]) { [weak self] webView, _ in
-            // Während eine Seite lädt, meldet WebKit kurz keine Farbe: die letzte behalten.
-            guard let farbe = webView.themeColor else { return }
-            DispatchQueue.main.async { self?.themenfarbe?.farbe = farbe }
-        }
+        guard let webView else { return }
+        beobachter = [
+            webView.observe(\.themeColor) { [weak self] webView, _ in self?.uebernimmFarbe(webView) },
+            webView.observe(\.isLoading) { [weak self] webView, _ in self?.uebernimmFarbe(webView) },
+        ]
+    }
+
+    /// Beim Laden steht im HTML noch die Nachtfarbe, erst danach setzt die Web-App die richtige.
+    /// Ohne Farbe bleibt die letzte stehen.
+    private func uebernimmFarbe(_ webView: WKWebView) {
+        guard !webView.isLoading, let farbe = webView.themeColor else { return }
+        DispatchQueue.main.async { [weak self] in self?.themenfarbe?.farbe = farbe }
     }
 }
 
