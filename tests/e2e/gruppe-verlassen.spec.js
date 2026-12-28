@@ -63,6 +63,7 @@ async function abgemeldet(page) {
   await expect.poll(() => angemeldet(page)).toEqual([false, null]);
   await expect(knopf(page)).toBeHidden();
   await expect(page.locator('#mp-form-panel')).toBeVisible();
+  await expect(page.locator('#mp-tab-join')).toBeFocused();
   await expect(dialog(page)).toBeHidden();
   expect(await warten(page)).toEqual([]);
 }
@@ -71,6 +72,7 @@ async function fragt(page, [titel, zeile]) {
   await expect(page.locator('#sicherung-titel')).toHaveText(titel);
   await expect(page.locator('#sicherung-zeilen')).toHaveText(zeile);
   await expect(bleiben(page)).toBeFocused();
+  await expect(dialog(page)).toHaveAccessibleDescription(zeile);
   expect(await angemeldet(page)).toEqual([true, 'Mia']);
 }
 async function inGruppe(page) {
@@ -329,6 +331,24 @@ for (const [width, height] of [[320, 568], [390, 844]]) for (const ziel of ['Tro
     expect((await angemeldet(page))[0]).toBe(ziel !== 'Trotzdem verlassen');
   });
 }
+
+test('GV18 (V7) Doppelte Eingabetaste ohne Netz, auch nach schnellem Schließen und erneutem Öffnen', async ({ page }) => {
+  await start(page, 2);
+  await netz(page, false);
+  await knopf(page).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await fragt(page, mehr(2));
+  await page.clock.runFor(350);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(200); // Der Schutz vom ersten Öffnen wäre jetzt abgelaufen.
+  await page.keyboard.press('Enter');
+  await fragt(page, mehr(2));
+  await page.clock.runFor(400);
+  await page.keyboard.press('Enter');
+  await inGruppe(page);
+});
 
 for (const wohin of ['Zurück', 'Rangliste']) for (const status of [200, 500]) {
   test(`GV19 (V8) Während des Sendens weg (${wohin}, dann ${status}): bleibt in der Gruppe`, async ({ page }) => {

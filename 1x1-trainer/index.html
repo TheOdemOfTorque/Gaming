@@ -842,7 +842,6 @@
     .defekt-meldung:empty { display: none; }
     #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
     #sicherung-zeilen > div + div { margin-top: 8px; }
-    .modal-overlay.frisch button { pointer-events: none; } /* gegenDoppeltipp */
     #mp-verlassen-text { margin: 10px 0 0; text-align: center; line-height: 1.45; color: var(--text); background: var(--karte); border-radius: 14px; padding: 10px 12px; }
     #mp-verlassen-text:empty { margin: 0; padding: 0; }
     .sicherung-knoepfe { display: flex; gap: 10px; }
@@ -1762,7 +1761,7 @@
 
 <!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
 <input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
-<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this && !this.classList.contains('frisch')) schliesseSicherungDialog()">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" aria-describedby="sicherung-zeilen" onclick="if (event.target === this) schliesseSicherungDialog()">
   <div class="modal-sheet">
     <div class="modal-title" id="sicherung-titel"></div>
     <div id="sicherung-zeilen"></div>
@@ -3570,13 +3569,17 @@ function schliesseSicherungDialog() {
 // Öffnet sich ein Dialog durch einen Tipp, liegt dort vielleicht schon einer seiner Knöpfe: Der zweite Tipp eines
 // Doppeltipps soll weder ihn auslösen noch den Dialog schließen.
 const DOPPELTIPP_MS = 500;
+let _frischTimer = null;
 function gegenDoppeltipp(id) {
   const dialog = document.getElementById(id);
   dialog.classList.add('frisch');
-  setTimeout(() => dialog.classList.remove('frisch'), DOPPELTIPP_MS);
+  clearTimeout(_frischTimer);
+  _frischTimer = setTimeout(() => dialog.classList.remove('frisch'), DOPPELTIPP_MS);
 }
-// Der Fokus bleibt dabei auf dem Knopf des Dialogs.
-document.addEventListener('mousedown', e => { if (e.target.closest('.modal-overlay.frisch')) e.preventDefault(); });
+// mousedown: Der Fokus bleibt auf dem Knopf des Dialogs. click: auch über die Eingabetaste.
+for (const art of ['mousedown', 'click']) document.addEventListener(art, e => {
+  if (e.target.closest('.modal-overlay.frisch')) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 // Doppeltipp: Der zweite findet keine Handlung mehr.
 function sicherungDialogJa() {
   const ja = _sicherungJa;

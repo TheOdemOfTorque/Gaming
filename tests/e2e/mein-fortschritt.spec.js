@@ -330,6 +330,15 @@ test.describe('Runden und Spielstand', () => {
     }
     const p = (await gespeichert(page)).pm.plus;
     expect([p.blitzListe, p.marathonListe, p.blitzRekord, p.marathonRekord]).toEqual([[], [], 0, 0]);
+    // Das Einmaleins hat in endGame einen eigenen Zweig.
+    for (const m of ['blitz', 'turnier']) {
+      await page.evaluate((modus) => startGame(modus), m);
+      await laeuft(page);
+      await page.evaluate(() => { game.correct = 6; });
+      await page.click('#runde-beenden-btn');
+    }
+    const h = (await gespeichert(page)).highScores;
+    expect([h.blitzListe, h.marathonListe, h.blitz, h.turnier]).toEqual([[], [], 0, 0]);
   });
 
   test('SSB20: Ein unterbrochener Marathon ergibt einen Eintrag mit der Gesamtzahl', async ({ page }) => {
