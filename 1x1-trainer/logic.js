@@ -968,7 +968,7 @@ function duellRundenCfg(reihenConfig, eigeneSettings) {
   return cfg;
 }
 
-// Umfang eines Duells in Worten, für die Seite „Offene Herausforderungen“.
+// Umfang eines Duells in Worten, für die Seite „Herausforderungen an dich“.
 function duellUmfangText(cfg) {
   const { alleReihen, reihen: liste } = duellReihen(cfg);
   const reihen = alleReihen ? 'alle Reihen' : `Reihen: ${liste.join(', ')}`;
