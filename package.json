@@ -10,7 +10,7 @@
     "test": "jest",
     "test:unit": "TZ=Europe/Berlin jest tests/unit",
     "test:e2e": "playwright test",
-    "test:e2e:kern": "playwright test /refactoring-smoke /blitz.spec /plus-minus /spiele-seite /iphone-touch /multiplayer.mocked /modal-querformat"
+    "test:e2e:kern": "playwright test /spielstand-sichern /defekter-spielstand /runden-nachsenden /multiplayer.mocked /duell-vertrag /klassenfrage /refactoring-smoke /blitz.spec /plus-minus /spiele-seite /modal-querformat /iphone-touch /netz-sperre /testbedingungen /offline"
   },
   "repository": {
     "type": "git",
