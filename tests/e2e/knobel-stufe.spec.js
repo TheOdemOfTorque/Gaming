@@ -23,7 +23,12 @@ async function start(page, stufe, zuletztGespielt) {
 async function oeffne(page) {
   const init = page.evaluate(() => new Promise(fertig => {
     const frame = document.getElementById('game-frame');
-    frame.addEventListener('load', () => frame.contentWindow.addEventListener('message', e => { if (e.data?.type === 'knobel:init') fertig(e.data); }), { once: true });
+    frame.addEventListener('load', function geladen() {
+      // Nach dem Schließen lädt der Rahmen about:blank, manchmal erst jetzt. Die App überspringt das auch.
+      if (frame.contentWindow.location.href === 'about:blank') return;
+      frame.removeEventListener('load', geladen);
+      frame.contentWindow.addEventListener('message', e => { if (e.data?.type === 'knobel:init') fertig(e.data); });
+    });
   }));
   await page.locator('#kachel-knobeln').click();
   await expect(spiel(page).locator('#menu')).toBeVisible();

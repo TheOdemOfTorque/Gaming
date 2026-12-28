@@ -48,14 +48,21 @@ test('JDB2: ein Fehler sperrt die Aufgabe auch nach dem Fortsetzen des Marathons
 test('JDB2: ein Marathon aus einer älteren Fassung ohne Fehlerliste geht weiter', async ({ page }) => {
   await start(page);
   await runde(page, 'turnier', 'plus', 'P4');
+  const q = await page.evaluate(() => game.q);
   await antworte(page, false);
-  await page.evaluate(() => {
+  // Beim Verlassen sichert die App den Marathon noch einmal. Deshalb erst beim nächsten Start umschreiben.
+  await page.addInitScript(() => {
     const s = JSON.parse(localStorage.getItem('henry_marathon_plus'));
+    if (!s) return;
     delete s.falsch;
     localStorage.setItem('henry_marathon_plus', JSON.stringify(s));
   });
   await neuLaden(page);
   await page.locator('#weiter-btn').click();
+  await offen(page);
+  // Der alte Stand muss wirklich angekommen sein: Ohne Fehlerliste zählt auch die eben falsch beantwortete Aufgabe.
+  expect(await page.evaluate(() => game.albumRunde.falsch)).toEqual([]);
+  await page.evaluate(q => { game.q = q; zeigeFrage(q); }, q);
   await antworte(page, true);
   expect(await punkte(page, 'plus:P4')).toBe(1);
 });
