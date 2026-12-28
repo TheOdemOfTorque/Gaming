@@ -72,6 +72,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
+| `ios-app/` | Rechenheld as an iOS app: Capacitor shell that bundles the trainer and its games offline. `kopiere-web.js` copies the web files into `www/` before each build; build steps are in `ios-app/README.md`. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
 | `space-invader-revibed/` | Only a redirect to the trainer for old links. The game itself lives in `1x1-trainer/index.html` (section SPACE INVADER). |
