@@ -1,8 +1,9 @@
-const CACHE = 'knobel-v14'; // bei jedem Release hochzählen
+const CACHE = 'knobel-v15'; // bei jedem Release hochzählen
 // Ändert sich knobel-logic.js, auch CACHE in 1x1-trainer/sw.js hochzählen: der Trainer lädt die Datei selbst.
 // Alle SWs des Origins teilen sich den CacheStorage: nur eigene alte Versionen löschen.
 const PRAEFIX = CACHE.replace(/v\d+$/, '');
-const ASSETS = ['./', './index.html', './knobel-logic.js', './manifest.json', './icon-192.png', './icon-512.png',
+const ASSETS = ['./', './index.html', './knobel-logic.js', './manifest.json', './favicon.svg', './favicon-32.png',
+  './icon-180.png', './icon-192.png', './icon-512.png',
   './fonts/AtkinsonHyperlegible-Regular.woff2', './fonts/AtkinsonHyperlegible-Bold.woff2'];
 
 self.addEventListener('install', e => {

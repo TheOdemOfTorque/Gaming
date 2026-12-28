@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 19;
+var STATE_VERSION = 20;
 // Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
 // zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
 var STERN_UEBUNG_SEK = 1800;
@@ -85,7 +85,8 @@ function defaultState() {
                   options: { steuerung: 'standard', mathe: 'ziel', farbhilfe: true, musik: true },
                   tutorialGesehen: false },
            // v16: Klassenstufen-Profil (#37, profil-logic.js) und Stand der Plus/Minus-Trainer
-           profil: defaultProfil(), pm: defaultPM() };
+           profil: defaultProfil(), pm: defaultPM(),
+           album: null }; // v20: Dino-Sammelalbum
 }
 
 function defaultProfil() {
@@ -289,6 +290,9 @@ var STATE_MIGRATIONS = [
     delete s.sternBasis;
     return s;
   },
+  // v19 → v20: Dino-Sammelalbum. null: Beim Start rechnet die App den Lernstand einmal um (album-logic.js).
+  // Ein vorhandenes Album bleibt: Nach einem Rückweg auf 2.18 steht es im Stand, trägt aber wieder Fassung 19.
+  (s) => { if (s.album === undefined) s.album = null; return s; },
 ];
 
 function migrateState(s) {
@@ -1012,7 +1016,7 @@ function duellRundenCfg(reihenConfig, eigeneSettings) {
   return cfg;
 }
 
-// Umfang eines Duells in Worten, für die Seite „Offene Herausforderungen“.
+// Umfang eines Duells in Worten, für die Seite „Herausforderungen an dich“.
 function duellUmfangText(cfg) {
   const { alleReihen, reihen: liste } = duellReihen(cfg);
   const reihen = alleReihen ? 'alle Reihen' : `Reihen: ${liste.join(', ')}`;
@@ -1157,6 +1161,50 @@ function formatOutgoingChallengeRow(challenge, nowSec) {
   };
 }
 
+// ── Duelle: Texte und Regeln (Spec „Duelle rund machen Design“, Abschnitt 5) ──
+function duellAusgangText(result, name) {
+  return result === 'won' ? `🏆 Gewonnen gegen ${name}!`
+    : result === 'tied' ? `🤝 Unentschieden mit ${name}!`
+    : `💪 ${name} war diesmal besser.`;
+}
+
+// Zahlen beider Kinder. Die Punkte stehen nur dabei, wenn sie den Ausgang erklären.
+function duellZahlen(e, name) {
+  const mitPunkten = e.myCorrect === e.theirCorrect && e.myScore !== e.theirScore;
+  const wer = (n, richtig, punkte) => `${n} ${richtig} richtig` + (mitPunkten ? `, ${punkte} Punkte` : '');
+  return { mitPunkten, ich: wer('Du', e.myCorrect, e.myScore), anderes: wer(name, e.theirCorrect, e.theirScore) };
+}
+
+// Eintrag unter „Ergebnisse“ aus GET /api/challenges/stand.
+function duellErgebnisZeilen(e, nowSec) {
+  const name = e.challenged_nickname;
+  const alter = formatChallengeAge(nowSec - e.responded_at);
+  if (e.status === 'declined') return { titel: `${name} möchte gerade nicht spielen.`, zeile: alter };
+  const z = duellZahlen(e, name);
+  return { titel: duellAusgangText(e.result, name), zeile: `${z.ich} · ${z.anderes} · ${alter}` };
+}
+
+// Einblendung für ein angenommenes Duell, wenn das Kind den Ergebnisbildschirm schon verlassen hat.
+function duellEinblendung(e) {
+  const z = duellZahlen(e, e.theirNickname);
+  return `${duellAusgangText(e.result, e.theirNickname)} ${z.ich}${z.mitPunkten ? ' ·' : ','} ${z.anderes}.`;
+}
+
+// Zweite Zeile in der Auswahlliste „Wen willst du herausfordern?“, null ohne offenes Duell.
+// Dieselbe Grenze prüft der Server beim Anlegen (cloudflare/worker.js).
+const DUELLE_OFFEN_MAX = 3;
+const DUELLE_OFFEN_SEK = 7 * 86400;
+function duellAuswahlHinweis(name, eingehend, ausgehend, nowSec) {
+  const eigene = ausgehend.filter(c => c.challenged_nickname === name);
+  if (eigene.filter(c => nowSec - c.created_at < DUELLE_OFFEN_SEK).length >= DUELLE_OFFEN_MAX)
+    return { text: `📤 Warte, bis ${name} gespielt hat`, gesperrt: true };
+  if (eingehend.some(c => c.challenger_nickname === name)) return { text: '📬 wartet auf dich', gesperrt: false };
+  return eigene.length ? { text: '📤 hat noch nicht gespielt', gesperrt: false } : null;
+}
+
+// Pause bis zur nächsten Nachfrage nach dem Stand der Duelle, in Millisekunden.
+function duellStandAbstand(fehler) { return Math.min(2 ** fehler, 10) * 60000; }
+
 // Liste ohne genau diesen Eintrag (derselbe, kein gleicher). Steht er nicht darin, bleibt alles stehen.
 function ohneEintrag(liste, eintrag) { return liste.filter(x => x !== eintrag); }
 
@@ -1221,6 +1269,7 @@ function marathonSicherung(game, jetzt) {
   s.ersterFehlerNach = Number.isInteger(game.ersterFehlerNach) ? game.ersterFehlerNach : null;
   // In der Rückmeldephase ist die Aufgabe schon gewertet: nach dem Fortsetzen kommt eine neue.
   s.q = game.answered ? null : (game.q || null);
+  s.falsch = game.albumRunde ? game.albumRunde.falsch.slice() : []; // geben in dieser Runde keinen Punkt fürs Album
   // Schon geübte Zeit der offenen Aufgabe (Sterne für Übungszeit): zählt nach dem Fortsetzen weiter.
   s.frageMs = s.q && typeof game.frageMs === 'number' && isFinite(game.frageMs) && game.frageMs > 0 ? game.frageMs : 0;
   return s;
@@ -1256,7 +1305,7 @@ function marathonWiederherstellen(s) {
   }
   const game = { mode: 'turnier', reihen: null, inputType: s.inputType, sequence: null, perReihe: {}, bereich, pakete,
                  lives: s.lives, timeLeft: 60, timer: null, answered: false, active: true, q,
-                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null,
+                 rechenart: s.rechenart, pausiert: true, frageWartet: q === null, falsch: Array.isArray(s.falsch) ? s.falsch : [],
                  frageMs: q && typeof s.frageMs === 'number' && isFinite(s.frageMs) && s.frageMs > 0 ? s.frageMs : 0,
                  // Alte Sicherung ohne das Feld, aber mit Fehlern: Zeitpunkt unbekannt, also 0
                  // (sonst könnte „Perfekter Marathon“ zu Unrecht kommen).
@@ -1387,6 +1436,7 @@ if (typeof module !== 'undefined') {
                      resolveRechenart, shuffle, rnd,
                      compareVersion, changelogSince,
                      formatChallengeAge, formatOutgoingChallengeRow,
+                     duellErgebnisZeilen, duellEinblendung, duellAuswahlHinweis, duellStandAbstand,
                      resetActiveChallengeState, shouldSubmitOutgoingChallenge,
                      formatChallengeResultLabels,
                      STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,

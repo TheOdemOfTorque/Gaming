@@ -482,9 +482,8 @@ test.describe('F6a Duell-Starts', () => {
       await expect(knopf).toBeVisible();
       return klickUndFokus(knopf);
     }
-    await page.route(/\/api\/challenges\/pending$/, json({ challenges: [{ id: 'mock-duell', challenger_nickname: 'Gegner',
+    await page.route(/\/api\/challenges\/stand$/, json({ ausgehend: [], ergebnisse: [], eingehend: [{ id: 'mock-duell', challenger_nickname: 'Gegner',
       challenger_score: 5, seed: 7654321, seed_date: '2026-01-01', reihen_config: { alleReihen: true, rechenart: 'mult' } }] }));
-    await page.route(/\/api\/challenges\/outgoing$/, json({ challenges: [] }));
     await page.evaluate(() => { showScreen('mp-challenge-inbox'); mpShowChallengeInbox(); });
     const knopf = page.locator('#challenge-inbox-list button', { hasText: 'Annehmen' });
     await expect(knopf).toBeVisible();

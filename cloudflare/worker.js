@@ -10,7 +10,8 @@ export default {
       'Access-Control-Allow-Headers': 'Content-Type, X-Player-Token, X-Admin-Pin',
     };
 
-    if (method === 'OPTIONS') return new Response(null, { headers: cors });
+    // Ohne Max-Age fragt der Browser vor jedem Abruf erneut um Erlaubnis.
+    if (method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'Access-Control-Max-Age': '7200' } });
 
     try {
       const res = await route(request, url, method, path, env);
@@ -617,57 +618,112 @@ async function handleCreateDirectChallenge(request, env) {
   if (!challenged) return json({ error: 'Player not found in group' }, 404);
   if (challenged.id === player.id) return json({ error: 'Cannot challenge yourself' }, 400);
 
-  const id = uuid();
+  const id = uuid(), jetzt = now();
   const configJson = JSON.stringify(reihenConfig || { alleReihen: true, rechenart: 'mult' });
-  await env.DB.prepare(
+  // Zählen und Anlegen in einem Befehl: Zwei gleichzeitige Anfragen kommen so nicht über die Grenze.
+  const r = await env.DB.prepare(
     `INSERT INTO direct_challenges
      (id, group_id, challenger_id, challenged_id, seed, seed_date, reihen_config, challenger_score, challenger_correct, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(id, player.group_id, player.id, challenged.id, seed, seedDate, configJson, score, correctCount, now()).run();
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM direct_challenges
+            WHERE challenger_id = ? AND challenged_id = ? AND status = 'pending' AND created_at > ?) < ?`
+  ).bind(id, player.group_id, player.id, challenged.id, seed, seedDate, configJson, score, correctCount, jetzt,
+    player.id, challenged.id, jetzt - OFFEN_FENSTER_S, OFFEN_MAX).run();
+  if (!r.meta.changes) return json({ error: 'Too many open challenges' }, 409);
   return json({ id, status: 'pending' });
 }
+// Höchstens so viele offene Duelle gegen dasselbe Kind; ältere zählen nicht, damit niemand dauerhaft gesperrt ist.
+const OFFEN_MAX = 3, OFFEN_FENSTER_S = 7 * 86400;
 
-// Ausgehende Challenges: ich bin der Challenger, Status='pending' (Empfänger hat
-// noch nicht gespielt). Im Frontend sichtbar als „Meine ausgehenden Challenges"
-// — Counter neben dem Standard-Inbox-Button (Bug 2 Fix Variante B).
+// Offene Duelle eines Kindes. ich: Spalte mit dem fragenden Kind, andere: mit dem Gegenüber
+async function offeneDuelle(env, playerId, ich, andere) {
+  const rows = await env.DB.prepare(
+    `SELECT dc.id, dc.seed, dc.seed_date, dc.reihen_config, dc.challenger_score, dc.challenger_correct, dc.created_at,
+            p.nickname AS ${andere}_nickname
+     FROM direct_challenges dc
+     JOIN players p ON p.id = dc.${andere}_id
+     WHERE dc.${ich}_id = ? AND dc.status = 'pending'
+     ORDER BY dc.created_at DESC`
+  ).bind(playerId).all();
+  // reihen_config ist JSON-Text, die App bekommt ein Objekt
+  return (rows.results || []).map(c => ({
+    ...c,
+    reihen_config: JSON.parse(c.reihen_config || '{"alleReihen":true,"rechenart":"mult"}'),
+  }));
+}
+const ausgehendeDuelle = (env, playerId) => offeneDuelle(env, playerId, 'challenger', 'challenged');
+const eingehendeDuelle = (env, playerId) => offeneDuelle(env, playerId, 'challenged', 'challenger');
+
+// Bis App 2.17; neuere Apps fragen /api/challenges/stand.
 async function handleGetOutgoingChallenges(request, env) {
   const player = await requirePlayer(request, env);
-  const rows = await env.DB.prepare(
-    `SELECT dc.id, dc.seed, dc.seed_date, dc.reihen_config, dc.challenger_score, dc.challenger_correct, dc.created_at,
-            p.nickname AS challenged_nickname
-     FROM direct_challenges dc
-     JOIN players p ON p.id = dc.challenged_id
-     WHERE dc.challenger_id = ? AND dc.status = 'pending'
-     ORDER BY dc.created_at DESC`
-  ).bind(player.id).all();
-  const challenges = (rows.results || []).map(c => ({
-    ...c,
-    reihen_config: JSON.parse(c.reihen_config || '{"alleReihen":true,"rechenart":"mult"}'),
-  }));
-  return json({ challenges });
+  return json({ challenges: await ausgehendeDuelle(env, player.id) });
 }
-
 async function handleGetPendingChallenges(request, env) {
   const player = await requirePlayer(request, env);
-  const rows = await env.DB.prepare(
-    `SELECT dc.id, dc.seed, dc.seed_date, dc.reihen_config, dc.challenger_score, dc.challenger_correct, dc.created_at,
-            p.nickname AS challenger_nickname
-     FROM direct_challenges dc
-     JOIN players p ON p.id = dc.challenger_id
-     WHERE dc.challenged_id = ? AND dc.status = 'pending'
-     ORDER BY dc.created_at DESC`
-  ).bind(player.id).all();
-  // reihen_config ist JSON-String — parsen für den Client
-  const challenges = (rows.results || []).map(c => ({
-    ...c,
-    reihen_config: JSON.parse(c.reihen_config || '{"alleReihen":true,"rechenart":"mult"}'),
-  }));
-  return json({ challenges });
+  return json({ challenges: await eingehendeDuelle(env, player.id) });
 }
+
+// Beendete Duelle, die das Kind gestartet hat: 14 Tage lang, ungesehene auch danach noch.
+const ERGEBNIS_FENSTER_S = 14 * 86400, ERGEBNIS_MAX = 20;
+async function duellErgebnisse(env, playerId) {
+  const rows = await env.DB.prepare(
+    `SELECT dc.id, dc.status, dc.responded_at, dc.gesehen_at, p.nickname AS challenged_nickname,
+            dc.challenger_score, dc.challenger_correct, dc.challenged_score, dc.challenged_correct
+     FROM direct_challenges dc
+     JOIN players p ON p.id = dc.challenged_id
+     WHERE dc.challenger_id = ? AND dc.status IN ('completed', 'declined')
+       AND (dc.gesehen_at IS NULL OR dc.responded_at > ?)
+     ORDER BY dc.responded_at DESC, dc.created_at DESC
+     LIMIT ?`
+  ).bind(playerId, now() - ERGEBNIS_FENSTER_S, ERGEBNIS_MAX).all();
+  return (rows.results || []).map(d => {
+    const e = {
+      id: d.id, challenged_nickname: d.challenged_nickname, status: d.status,
+      myCorrect: d.challenger_correct, myScore: d.challenger_score,
+      responded_at: d.responded_at, neu: d.gesehen_at == null,
+    };
+    if (d.status === 'completed') {
+      Object.assign(e, {
+        result: duellAusgang(d.challenger_correct, d.challenger_score, d.challenged_correct, d.challenged_score),
+        theirCorrect: d.challenged_correct, theirScore: d.challenged_score,
+      });
+    }
+    return e;
+  });
+}
+async function handleDuellStand(request, env) {
+  const player = await requirePlayer(request, env);
+  const [eingehend, ausgehend, ergebnisse] = await Promise.all(
+    [eingehendeDuelle, ausgehendeDuelle, duellErgebnisse].map(f => f(env, player.id)));
+  return json({ eingehend, ausgehend, ergebnisse });
+}
+
+async function handleDuelleGesehen(request, env) {
+  const player = await requirePlayer(request, env);
+  const { ids } = (await getBody(request)) || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every(id => typeof id === 'string')) {
+    return json({ error: 'ids: 1 to 50 strings required' }, 400);
+  }
+  await env.DB.prepare(
+    `UPDATE direct_challenges SET gesehen_at = ?
+     WHERE challenger_id = ? AND status != 'pending' AND gesehen_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})`
+  ).bind(now(), player.id, ...ids).run();
+  return json({ ok: true });
+}
+
+// Sieger nach richtigen Aufgaben, bei Gleichstand nach Punkten (Marco, 16.12.2026); aus Sicht des ersten Kindes
+function duellAusgang(meineRichtig, meinePunkte, andereRichtig, anderePunkte) {
+  const vergleich = (meineRichtig - andereRichtig) || (meinePunkte - anderePunkte);
+  return vergleich > 0 ? 'won' : vergleich < 0 ? 'lost' : 'tied';
+}
+// code: So unterscheidet die App das vom 404, wenn es das angemeldete Kind nicht mehr gibt.
+const duellBeendet = () => json({ error: 'Challenge not found or already completed', code: 'duell_beendet' }, 404);
+const duellId = path => path.split('/')[3];
 
 async function handleRespondToChallenge(request, path, env) {
   const player = await requirePlayer(request, env);
-  const id = path.split('/api/challenges/')[1].replace('/respond', '');
+  const id = duellId(path);
   const { score, correctCount } = await getBody(request);
   if (score == null || correctCount == null) return json({ error: 'score, correctCount required' }, 400);
   if (!punkteGueltig(score, correctCount)) return json({ error: 'Score implausible' }, 400);
@@ -678,26 +734,33 @@ async function handleRespondToChallenge(request, path, env) {
      JOIN players p ON p.id = dc.challenger_id
      WHERE dc.id = ? AND dc.challenged_id = ? AND dc.status = ?`
   ).bind(id, player.id, 'pending').first();
-  if (!challenge) return json({ error: 'Challenge not found or already completed' }, 404);
+  if (!challenge) return duellBeendet();
 
-  await env.DB.prepare(
+  // Ein anderes Gerät kann das Duell seit der Abfrage oben gespielt oder abgelehnt haben.
+  const r = await env.DB.prepare(
     `UPDATE direct_challenges
      SET challenged_score = ?, challenged_correct = ?, status = 'completed', responded_at = ?
-     WHERE id = ?`
+     WHERE id = ? AND status = 'pending'`
   ).bind(score, correctCount, now(), id).run();
+  if (!r.meta.changes) return duellBeendet();
 
-  // Sieger nach richtigen Aufgaben, bei Gleichstand nach Punkten (Marco, 16.12.2026)
-  const vergleich = (correctCount - challenge.challenger_correct) || (score - challenge.challenger_score);
-  const won = vergleich > 0;
-  const tied = vergleich === 0;
   return json({
-    result: won ? 'won' : tied ? 'tied' : 'lost',
+    result: duellAusgang(correctCount, score, challenge.challenger_correct, challenge.challenger_score),
     myScore: score,
     theirScore: challenge.challenger_score,
     myCorrect: correctCount,
     theirCorrect: challenge.challenger_correct,
     theirNickname: challenge.challenger_nickname,  // Bug 4: Empfänger-Sicht braucht Sender-Name
   });
+}
+
+async function handleDeclineChallenge(request, path, env) {
+  const player = await requirePlayer(request, env);
+  const r = await env.DB.prepare(
+    `UPDATE direct_challenges SET status = 'declined', responded_at = ?
+     WHERE id = ? AND challenged_id = ? AND status = 'pending'`
+  ).bind(now(), duellId(path), player.id).run();
+  return r.meta.changes ? json({ ok: true }) : duellBeendet();
 }
 
 async function route(request, url, method, path, env) {
@@ -714,6 +777,9 @@ async function route(request, url, method, path, env) {
   if (method === 'POST' && path === '/api/challenges')                        return handleCreateDirectChallenge(request, env);
   if (method === 'GET'  && path === '/api/challenges/pending')                return handleGetPendingChallenges(request, env);
   if (method === 'GET'  && path === '/api/challenges/outgoing')               return handleGetOutgoingChallenges(request, env);
+  if (method === 'GET'  && path === '/api/challenges/stand')                  return handleDuellStand(request, env);
+  if (method === 'POST' && path === '/api/challenges/gesehen')                return handleDuelleGesehen(request, env);
+  if (method === 'POST' && /^\/api\/challenges\/[^/]+\/ablehnen$/.test(path)) return handleDeclineChallenge(request, path, env);
   if (method === 'POST' && path.startsWith('/api/challenges/') && path.endsWith('/respond')) return handleRespondToChallenge(request, path, env);
   if (path.startsWith('/api/admin/'))                                         return handleAdmin(request, url, path, method, env);
   return json({ error: 'Not Found' }, 404);
