@@ -842,6 +842,9 @@
     .defekt-meldung:empty { display: none; }
     #sicherung-zeilen { margin: 12px 0 18px; line-height: 1.45; overflow-wrap: anywhere; }
     #sicherung-zeilen > div + div { margin-top: 8px; }
+    .modal-overlay.frisch button { pointer-events: none; } /* gegenDoppeltipp */
+    #mp-verlassen-text { margin: 10px 0 0; text-align: center; line-height: 1.45; color: var(--text); background: var(--karte); border-radius: 14px; padding: 10px 12px; }
+    #mp-verlassen-text:empty { margin: 0; padding: 0; }
     .sicherung-knoepfe { display: flex; gap: 10px; }
     .sicherung-knoepfe .btn { flex: 1; min-width: 0; }
     #sicherung-meldung { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 500;
@@ -1599,7 +1602,8 @@
       <div style="font-size:1.1rem;font-weight:700;margin-top:8px" id="mp-status-name"></div>
       <div style="font-size:0.8rem;color:var(--text2);margin-top:4px" id="mp-status-group"></div>
     </div>
-    <button class="btn btn-danger mt-16" onclick="mpLogout()">Gruppe verlassen</button>
+    <button class="btn btn-danger mt-16" id="mp-verlassen" onclick="gruppeVerlassen()">Gruppe verlassen</button>
+    <p id="mp-verlassen-text" role="status"></p>
   </div>
 
   <!-- Tab: beitreten / einloggen -->
@@ -1758,7 +1762,7 @@
 
 <!-- SPIELSTAND SICHERN UND WIEDERHERSTELLEN -->
 <input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
-<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this) schliesseSicherungDialog()">
+<div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" onclick="if (event.target === this && !this.classList.contains('frisch')) schliesseSicherungDialog()">
   <div class="modal-sheet">
     <div class="modal-title" id="sicherung-titel"></div>
     <div id="sicherung-zeilen"></div>
@@ -2184,10 +2188,14 @@ async function mpUploadProgress() {
 // nicht mehr in der Liste, hat sich das Kind abgemeldet: Der Lauf hört auf und lässt die neue Liste in Ruhe.
 // (state.mp selbst taugt nicht als Merkmal: Jede gespielte Runde ersetzt es durch eine Kopie.)
 const MP_SENDE_LIMIT_MS = 20000;
-let mpSendet = false;
-async function mpSyncPending() {
-  if (mpSendet || !navigator.onLine || !state.mp.token || !state.mp.pendingUploads.length) return;
-  mpSendet = true;
+let _sendelauf = null;
+function mpSyncPending() {
+  if (!_sendelauf && navigator.onLine && state.mp.token && state.mp.pendingUploads.length) {
+    _sendelauf = sendeWartende().finally(() => { _sendelauf = null; });
+  }
+  return _sendelauf;
+}
+async function sendeWartende() {
   try {
     for (const upload of [...state.mp.pendingUploads]) {
       const res = await mpSendeRunde(upload, state.mp.token);
@@ -2198,8 +2206,7 @@ async function mpSyncPending() {
         saveState();
       }
     }
-  } catch (e) { // kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf
-  } finally { mpSendet = false; }
+  } catch (e) { /* kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf */ }
 }
 const mpSendeRunde = (upload, token) => mpSende(upload.type, token, upload.payload);
 const mpSende = (pfad, token, body) => mpRuf(pfad, {
@@ -2347,6 +2354,50 @@ function mpLogout() {
   duelleVergessen();
   saveState();
   mpUpdateHomeButton();
+}
+
+// „Gruppe verlassen“ schickt vorher, was noch wartet. Das Kind wartet darauf höchstens 5 Sekunden.
+const ABMELDEN_WARTEN_MS = 5000;
+let _verlaesst = null; // läuft das Verlassen gerade?
+function zeigeVerlassen(sendet) {
+  document.getElementById('mp-verlassen').disabled = sendet;
+  document.getElementById('mp-verlassen-text').textContent = sendet ? 'Deine Ergebnisse werden noch geschickt …' : '';
+}
+// Jeder Wechsel des Bildschirms bricht das Verlassen ab. Was noch gesendet wird, kommt trotzdem an.
+function brichVerlassenAb() {
+  if (!_verlaesst) return;
+  _verlaesst = null;
+  zeigeVerlassen(false);
+}
+async function gruppeVerlassen() {
+  if (_verlaesst) return;
+  const lauf = _verlaesst = {};
+  if (state.mp.pendingUploads.length && navigator.onLine) {
+    zeigeVerlassen(true);
+    let limit;
+    await Promise.race([sendeAlles(), new Promise(r => { limit = setTimeout(r, ABMELDEN_WARTEN_MS); })]);
+    clearTimeout(limit);
+  }
+  if (_verlaesst !== lauf) return;
+  brichVerlassenAb();
+  abmeldenOderFragen();
+}
+async function sendeAlles() {
+  await _sendelauf; // Ein Lauf von vorher kennt die neuesten Ergebnisse vielleicht noch nicht.
+  await mpSyncPending();
+}
+function abmeldenOderFragen() {
+  // Der Knopf ist danach weg: Der Fokus geht an den Anfang des Formulars.
+  const abmelden = () => { mpLogout(); document.getElementById('mp-tab-join').focus(); };
+  const n = state.mp.pendingUploads.length;
+  if (!n) return abmelden();
+  _sicherungKnopf = document.getElementById('mp-verlassen');
+  oeffneSicherungDialog({
+    titel: n === 1 ? '1 Ergebnis ist noch nicht in der Gruppe angekommen.' : `${n} Ergebnisse sind noch nicht in der Gruppe angekommen.`,
+    zeilen: [`Wenn du jetzt gehst, ${n === 1 ? 'ist es' : 'sind sie'} dort weg. Dein Spielstand auf diesem Gerät bleibt.`],
+    knopf: 'Trotzdem verlassen', zurueck: 'Noch bleiben', lieberZurueck: true, ja: abmelden,
+  });
+  gegenDoppeltipp('sicherung-dialog');
 }
 
 function mpUpdateStatusPanel() {
@@ -3430,6 +3481,7 @@ window.addEventListener('message', (e) => {
 
 // ── NAVIGATION ─────────────────────────────────────────
 function showScreen(name) {
+  brichVerlassenAb();
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
@@ -3493,7 +3545,11 @@ function zeigeSicherungMeldung(text) {
 let _meldungBleibtBis = 0;
 document.addEventListener('pointerdown', () => { if (Date.now() >= _meldungBleibtBis) zeigeSicherungMeldung(''); }, true);
 
-function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zurueck = 'Abbrechen' }) {
+// lieberZurueck: Der Zurück-Knopf ist der hervorgehobene.
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zurueck = 'Abbrechen', lieberZurueck = false }) {
+  for (const [id, betont] of [['sicherung-abbrechen', lieberZurueck], ['sicherung-ja', !lieberZurueck]]) {
+    document.getElementById(id).className = 'btn ' + (betont ? 'btn-primary' : 'btn-secondary');
+  }
   document.getElementById('sicherung-titel').textContent = titel;
   document.getElementById('sicherung-zeilen').replaceChildren(...zeilen.map(z => {
     const div = document.createElement('div');
@@ -3511,6 +3567,16 @@ function schliesseSicherungDialog() {
   document.getElementById('sicherung-dialog').classList.remove('active');
   if (_sicherungKnopf) _sicherungKnopf.focus();
 }
+// Öffnet sich ein Dialog durch einen Tipp, liegt dort vielleicht schon einer seiner Knöpfe: Der zweite Tipp eines
+// Doppeltipps soll weder ihn auslösen noch den Dialog schließen.
+const DOPPELTIPP_MS = 500;
+function gegenDoppeltipp(id) {
+  const dialog = document.getElementById(id);
+  dialog.classList.add('frisch');
+  setTimeout(() => dialog.classList.remove('frisch'), DOPPELTIPP_MS);
+}
+// Der Fokus bleibt dabei auf dem Knopf des Dialogs.
+document.addEventListener('mousedown', e => { if (e.target.closest('.modal-overlay.frisch')) e.preventDefault(); });
 // Doppeltipp: Der zweite findet keine Handlung mehr.
 function sicherungDialogJa() {
   const ja = _sicherungJa;
