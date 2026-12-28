@@ -183,6 +183,7 @@ test.describe('Wiederherstellen', () => {
     const plaetze = { ...speicherVoll(), henry_knobel_ui: '{"dubletteWarnung":true}', sb_settings: '{"x":1}' };
     await oeffne(page, { plaetze });
     await einstellungen(page);
+    await page.evaluate(() => saveState()); // älterer Stand: erst auf die heutige Fassung gehoben speichern
     const vorher = await speicher(page);
     const { text } = await mitDownload(page, () => knopf(page, 'Spielstand sichern').click());
     // Neues Gerät; die Anzeige-Einstellungen der Spiele bleiben, wie sie auf dem Gerät sind

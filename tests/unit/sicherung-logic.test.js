@@ -146,7 +146,7 @@ test('W1: Rundreise mit 200 zufällig gefüllten Ständen', () => {
     for (let k = 0; k < 20; k++) stand.questionStats[z(20) + 1] = { [z(20)]: { correct: z(50), wrong: z(9), consecutiveCorrect: z(8) } };
     const sp = speicherVoll();
     const p = S.pruefeSicherung(JSON.stringify(baue(stand, sp)));
-    expect(ohne(p.spielstand, 'mp')).toEqual(ohne(stand, 'mp'));
+    expect(ohne(p.spielstand, 'mp')).toEqual({ ...ohne(stand, 'mp'), _version: defaultState()._version });
     const pl = S.plaetze(p);
     ['henry_knobel', 'henry_zahlenjagd', 'hiscores_0', 'hiscores_3'].forEach(k => expect(JSON.parse(pl[k])).toEqual(JSON.parse(sp[k])));
   }

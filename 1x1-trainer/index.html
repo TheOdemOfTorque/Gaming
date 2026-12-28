@@ -929,6 +929,146 @@
     .btn-training { background: var(--haupt); color: var(--haupt-text); box-shadow: 0 4px 0 var(--haupt-schatten); }
     .screen .mode-card#mp-home-card { min-height: 0; }
     #screen-results .divider { display: none; }
+
+    /* ── DINO-SAMMELALBUM (Marco, 27.12.2026: Entwurf und Einbettung ok) ──
+       Spec: Vault dev/gaming/specs/Dino-Sammelalbum Design.md. Zeichnungen: dinos.js */
+    :root { --album-gold: #fbbf24; --album-nest: #c79a6b; }
+    html[data-thema="nacht"], html[data-thema="sterne"] { --album-nest: #8a6a4c; }
+    #screen-album svg, .album-dialog svg, .ei-karte svg, .kachel-album svg, .auswahl-ei svg { display: block; width: 100%; height: auto; }
+    .kachel-album { display: flex; align-items: center; gap: 8px; width: 100%; margin: 12px 0 2px; padding: 12px 14px 12px 16px; border-radius: 22px; border: 3px solid var(--album-gold);
+      background: var(--karte); box-shadow: 0 4px 0 var(--schatten); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+    .kachel-album:active { transform: scale(0.97); }
+    .kachel-album:focus-visible, #screen-album button:focus-visible, .album-dialog button:focus-visible, .ei-karte button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+    .kachel-album-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; color: var(--text2); }
+    .kachel-album-text b { font-size: 1.1rem; font-weight: 900; color: var(--text); }
+    .kachel-album-bild { flex: none; display: flex; align-items: flex-end; }
+    .kachel-album-bild .dino { width: 92px; }
+    .kachel-album-bild .ei { width: 40px; }
+    /* Kopf: Landschaft und nächstes Ei */
+    .screen#screen-album.active { display: block; }
+    #screen-album .pm-hilfe { color: var(--text); flex: none; }
+    #screen-album .bereich-titel { font-size: min(1.6rem, 6vw); white-space: nowrap; }
+    .album-szene { position: relative; overflow: hidden; height: 196px; border-radius: 26px; background: linear-gradient(#a9dcff, #dff3ff 70%); color: #23402f; box-shadow: 0 4px 0 var(--schatten); }
+    html[data-thema="nacht"] .album-szene, html[data-thema="sterne"] .album-szene { background: linear-gradient(#3f49b8, #5a60c4 75%); color: #ffffff; }
+    #screen-album .album-land { position: absolute; inset: 0; height: 100%; }
+    .album-steht { position: absolute; bottom: 6px; width: 36%; max-width: 150px; }
+    .album-steht:nth-of-type(1) { left: 34%; } .album-steht:nth-of-type(2) { left: 2%; } .album-steht:nth-of-type(3) { left: 63%; }
+    .album-steht.ei { left: 41%; width: 18%; max-width: 66px; bottom: 14px; }
+    #album-kopf { position: absolute; left: 16px; top: 12px; font-weight: 800; line-height: 1.1; }
+    #album-kopf b { display: block; font-size: 2.3rem; font-weight: 900; line-height: 1; }
+    #album-naechstes { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 14px; align-items: center; width: 100%; margin-top: 14px; padding: 13px; border-radius: 22px; border: 3px solid var(--album-gold);
+      background: var(--karte); box-shadow: 0 4px 0 var(--schatten); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+    #album-naechstes .titel { display: block; font-size: 1.2rem; font-weight: 900; line-height: 1.15; }
+    #album-naechstes .aufgabe { display: block; margin: 2px 0 8px; font-size: 1rem; font-weight: 700; color: var(--text2); }
+    .album-punkte { display: flex; gap: 5px; }
+    .album-punkte i { flex: 1; max-width: 22px; height: 14px; border-radius: 7px; background: var(--spur); }
+    .album-punkte i.an { background: var(--gut); }
+    /* Fächer */
+    #album-filter { display: flex; gap: 8px; overflow-x: auto; margin: 18px -16px 0; padding: 4px 16px 6px; scrollbar-width: none; touch-action: pan-x pan-y; }
+    #album-filter::-webkit-scrollbar { display: none; }
+    #album-filter button { flex: none; min-height: 44px; padding: 8px 16px; border-radius: 22px; border: 2px solid var(--linie-stark); background: var(--karte); color: var(--text); font-family: inherit; font-size: 0.95rem; font-weight: 800; cursor: pointer; }
+    #album-filter button[aria-pressed="true"] { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); }
+    .album-gruppe { margin-top: 18px; }
+    .album-gruppe h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 7px 14px; border-radius: 14px; background: var(--karte); font-size: 1.2rem; font-weight: 900; color: var(--farbe-text); }
+    .album-gruppe h2 span:last-child { margin-left: auto; font-size: 1rem; color: var(--text); }
+    .album-gruppe h2 span { white-space: nowrap; }
+    .album-raster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .album-fach { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; min-height: 136px; min-width: 0; padding: 8px 5px; border-radius: 20px; border: 3px solid transparent;
+      background: var(--farbe-grund); box-shadow: 0 4px 0 var(--schatten); color: var(--text); font-family: inherit; font-size: 0.85rem; font-weight: 800; line-height: 1.15; text-align: center; cursor: pointer; }
+    .album-fach:active { transform: scale(0.96); }
+    .album-fach .name { display: grid; place-items: center; width: 100%; min-height: 2.3em; hyphens: manual; overflow-wrap: break-word; }
+    .album-fach .beispiel { margin-top: -3px; font-weight: 900; white-space: nowrap; }
+    .album-fach .bruch, .album-dialog .beispiel .bruch { font-size: 0.8em; }
+    .album-fach.da { background: var(--karte); border-color: var(--farbe); }
+    .album-foto { flex: 1; display: grid; align-items: end; width: 100%; padding: 4px 0 2px; border-radius: 13px; background: linear-gradient(#cdeaff 0 68%, #b9e08f 68%); }
+    .album-nestei { position: relative; display: block; width: 62px; margin-top: auto; }
+    .album-nestei svg { position: relative; z-index: 1; }
+    .album-nestei::after { content: ''; position: absolute; z-index: 2; left: -14px; right: -14px; bottom: -5px; height: 32%; max-height: 46px; border-radius: 12px 12px 50% 50% / 10px 10px 90% 90%;
+      background: repeating-linear-gradient(74deg, transparent 0 7px, rgba(0,0,0,0.13) 7px 9px), repeating-linear-gradient(-68deg, transparent 0 9px, rgba(255,255,255,0.2) 9px 11px), var(--album-nest); }
+    .album-fach.reif { border-color: var(--album-gold); background: var(--gold-grund); }
+    .album-fach.reif .album-nestei svg { animation: ei-wackeln 1.6s infinite; }
+    .album-marke { position: absolute; right: -4px; top: -8px; padding: 3px 10px; border-radius: 12px; background: var(--album-gold); color: #3a2700; font-weight: 900; }
+    @keyframes ei-wackeln { 0%,60%,100% { transform: none; } 66% { transform: rotate(-9deg); } 74% { transform: rotate(8deg); } 82% { transform: rotate(-6deg); } 90% { transform: rotate(4deg); } }
+    @keyframes ei-stoss { 25% { transform: rotate(-10deg); } 55% { transform: rotate(10deg); } 80% { transform: rotate(-5deg); } }
+    /* Dialoge */
+    .album-dialog .modal-sheet { display: grid; gap: 12px; text-align: center; font-size: 1.1rem; font-weight: 700; line-height: 1.35; }
+    .album-dialog [hidden] { display: none; }
+    .ruht * { pointer-events: none !important; }
+    .album-dialog h2 { font-size: 1.6rem; font-weight: 900; line-height: 1.15; }
+    .album-dialog .album-nestei { width: 120px; margin: 4px auto 10px; }
+    .album-dialog .beispiel { margin-top: -8px; font-size: 1.35rem; font-weight: 900; }
+    .album-dialog .album-punkte, .ei-karte .album-punkte { justify-content: center; }
+    .album-dialog .album-punkte i { max-width: 28px; height: 18px; border-radius: 9px; }
+    .album-ei-knopf { padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+    .album-ei-knopf.stoss { animation: ei-stoss 0.35s; }
+    .uebungs-platz { display: grid; align-items: end; justify-content: center; height: 170px; }
+    #uebungs-ei { width: 120px; }
+    .uebungs-platz > .dino { width: 230px; max-width: 100%; }
+    .umriss svg { filter: brightness(0); opacity: 0.35; }
+    html[data-thema="nacht"] .umriss svg, html[data-thema="sterne"] .umriss svg { filter: brightness(0) invert(1); opacity: 0.45; }
+    /* Steckbrief */
+    .portrait { position: relative; padding: 10px 6% 6px; border-radius: 22px; background: linear-gradient(#a9dcff, #e3f5ff 70%, #b9e08f 70%); }
+    .album-dialog .portrait svg { max-width: 300px; max-height: 40vh; max-height: 40dvh; margin: 0 auto; }
+    .portrait button { position: absolute; top: calc(50% - 24px); width: 48px; height: 48px; border: 0; border-radius: 24px; background: #ffffff; color: #23402f; box-shadow: 0 3px 0 rgba(0,0,0,0.18); font-family: inherit; font-size: 1.6rem; font-weight: 900; line-height: 1; cursor: pointer; }
+    .portrait button:first-of-type { left: 8px; } .portrait button:last-of-type { right: 8px; }
+    .album-dialog .portrait button:focus-visible, #schluepfen button:focus-visible { outline-color: #23402f; }
+    .fakten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; text-align: left; }
+    .fakten > div { padding: 10px 14px; border-radius: 16px; background: var(--karte); box-shadow: 0 3px 0 var(--schatten); font-size: 1.05rem; font-weight: 900; overflow-wrap: break-word; }
+    .fakten small { display: block; font-size: 0.9rem; font-weight: 700; color: var(--text2); }
+    .fakten .breit { grid-column: 1 / -1; }
+    .album-dialog .mass { display: flex; gap: 4px; margin-top: 6px; color: var(--einmaleins-text); }
+    .album-dialog .mass svg { flex: 0 1 44px; width: auto; min-width: 0; }
+    .album-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+    .album-zwei .btn { padding: 16px 8px; }
+    .album-zwei .vorlesen-btn { width: 100%; min-height: 56px; justify-content: center; border-radius: 16px; font-size: 1.1rem; }
+    /* Schlüpfen: ganzes Bild, in jedem Thema hell */
+    #schluepfen { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: max(24px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); overflow: hidden;
+      background: linear-gradient(#8fd0ff, #dcf2ff 62%, #b4de88 62%, #9ccb70); color: #23402f; text-align: center; }
+    #schluepf-titel { display: grid; place-content: center; min-height: 2.4em; font-size: 2rem; outline: none; }
+    #schluepf-buehne { position: relative; flex: 1; display: grid; place-items: end center; width: 100%; max-width: 480px; min-height: 0; margin: 0 auto; }
+    #schluepf-ei { width: min(210px, 38vh); }
+    #schluepf-buehne .neu { width: min(340px, 60vh, 100%); animation: dino-auf 0.7s cubic-bezier(0.3, 1.5, 0.5, 1); }
+    #schluepf-buehne .deckel { position: absolute; bottom: 40%; left: calc(50% - 60px); width: 120px; animation: deckel-weg 0.9s ease-out forwards; pointer-events: none; }
+    #schluepf-buehne .rest { position: absolute; left: 4px; bottom: -4px; width: 86px; }
+    #schluepf-buehne .konfetti { position: absolute; left: 50%; top: 55%; width: 12px; height: 18px; border-radius: 3px; animation: ei-konfetti 1.3s ease-out forwards; pointer-events: none; }
+    @keyframes dino-auf { from { transform: translateY(60px) scale(0.3); } }
+    @keyframes deckel-weg { to { transform: translate(130px, -240px) rotate(140deg); opacity: 0; } }
+    @keyframes ei-konfetti { to { transform: translate(var(--x), var(--y)) rotate(520deg); opacity: 0; } }
+    #schluepf-unten { display: grid; align-content: end; gap: 10px; width: 100%; max-width: 480px; min-height: 132px; margin: 18px auto 0; }
+    #schluepf-album { background: #ffffff; color: #23402f; border: 0; box-shadow: 0 4px 0 rgba(30,60,30,0.25); }
+    /* Karte nach der Runde und Eier in der Auswahl */
+    .ei-karte { display: grid; justify-items: center; gap: 10px; width: 100%; margin: 4px 0 12px; padding: 16px; border-radius: 22px; border: 3px solid var(--album-gold); background: var(--karte); box-shadow: 0 4px 0 var(--schatten); text-align: center; font-weight: 700; }
+    .ei-karte[hidden] { display: none; }
+    .ei-karte .album-nestei { width: 100px; margin-bottom: 8px; }
+    .ei-karte h2 { font-size: 1.3rem; font-weight: 900; line-height: 1.15; }
+    .ei-karte .album-punkte { width: 100%; }
+    .auswahl-ei { flex: none; width: 30px; }
+    .auswahl-ei.dino { width: 42px; }
+    .paket-btn .auswahl-ei + span { flex: 1; min-width: 0; }
+    .training-reihe-btn.mit-ei { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; align-items: center; }
+    .training-reihe-btn .auswahl-ei { grid-row: 1 / 4; justify-self: center; }
+    .training-reihe-btn .auswahl-ei.dino { width: 38px; }
+    @media (max-width: 359px) { .album-gruppe h2 { font-size: 1.05rem; gap: 8px; } .album-fach { padding: 8px 2px; font-size: 0.79rem; } .album-raster { gap: 8px; } }
+    @media (min-width: 640px) {
+      #screen-album { max-width: 820px; }
+      .album-raster { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+      .album-kopfzeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+      #album-naechstes { margin-top: 0; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      #steckbrief .modal-sheet { max-width: 760px; grid-template-columns: 1fr 1.1fr; align-items: start; }
+      #steckbrief .portrait { grid-row: 1 / 9; }
+      .album-dialog .portrait svg { max-height: 62vh; }
+      #ei-blatt .modal-sheet, #album-hilfe .modal-sheet { max-width: 640px; grid-template-columns: 210px minmax(0, 1fr); column-gap: 22px; align-items: center; }
+      #ei-blatt .modal-sheet > *, #album-hilfe .modal-sheet > * { grid-column: 2; }
+      #ei-blatt .modal-sheet > :first-child, #album-hilfe .modal-sheet > :first-child { grid-column: 1; grid-row: 1 / 7; }
+      #schluepf-titel { min-height: 0; font-size: 1.5rem; }
+      #schluepf-unten { min-height: 0; grid-auto-flow: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #screen-album *, .album-dialog, .album-dialog *, .ei-karte * { animation: none !important; transition: none !important; }
+      #schluepf-buehne .deckel, #schluepf-buehne .konfetti { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -1032,6 +1172,7 @@
     <button type="button" class="hub-kachel game-card" id="kachel-knobeln" data-game="knobel" onclick="openGame('knobel')"><span class="hub-symbol" id="kachel-knobeln-symbol"></span><span class="game-card-title">Knobeln</span><span class="game-card-sub" id="kachel-knobeln-sub"></span></button>
     <button type="button" class="hub-kachel" id="kachel-spiele" onclick="showScreen('spiele')"><span class="hub-symbol" id="kachel-spiele-symbol"></span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
   </div>
+  <button type="button" class="kachel-album" id="kachel-album" onclick="oeffneAlbum()"></button>
   <!-- Rekorde und Trophäen auf der Startseite (Marco, 14.12.2026) -->
   <div class="hub-fortschritt">
     <button class="mode-card fortschritt-zeile" id="home-rekorde" onclick="zeigeFortschritt('blitz-highscores', 'home')"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><span class="zeile-text"><span class="zeile-name">Rekorde</span><span class="mode-desc" id="home-rekorde-desc">Noch keine Runden gespielt</span></span><span class="zeile-pfeil" aria-hidden="true">›</span></button>
@@ -1107,6 +1248,26 @@
       <span class="modus-text"><span class="mode-name">Marathon</span><span class="mode-desc">Wie weit kommst du?</span><span class="modus-rekord" id="pm-marathon-rekord"></span></span>
     </button>
   </div>
+</div>
+
+<!-- DINO-SAMMELALBUM -->
+<div id="screen-album" class="screen">
+  <div class="seiten-kopf">
+    <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
+    <h1 class="bereich-titel">Dino-Album</h1>
+    <button type="button" class="pm-hilfe" id="album-fragezeichen" onclick="zeigeAlbumHilfe()" aria-label="So geht's">?</button>
+  </div>
+  <div class="album-kopfzeile" id="album-oben"></div>
+  <div id="album-filter" role="group" aria-label="Bereich wählen"></div>
+  <div id="album-faecher"></div>
+</div>
+<div class="modal-overlay album-dialog" id="ei-blatt" role="dialog" aria-modal="true" aria-labelledby="ei-titel"><div class="modal-sheet"></div></div>
+<div class="modal-overlay album-dialog" id="steckbrief" role="dialog" aria-modal="true" aria-labelledby="steckbrief-titel"><div class="modal-sheet"></div></div>
+<div class="modal-overlay album-dialog" id="album-hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel"><div class="modal-sheet"></div></div>
+<div class="modal-overlay album-dialog" id="schluepfen" role="dialog" aria-modal="true" aria-labelledby="schluepf-titel">
+  <h2 id="schluepf-titel" tabindex="-1" aria-live="polite"></h2>
+  <div id="schluepf-buehne"></div>
+  <div id="schluepf-unten"></div>
 </div>
 
 <!-- SPIELE-SEITE (#37): Space Invader und Lumo -->
@@ -1199,6 +1360,7 @@
       <div class="result-stat-label">⭐ Punkte</div>
     </div>
   </div>
+  <div class="ei-karte" id="ei-karte" hidden></div>
   <div class="new-achievements" id="new-achievements" style="display:none">
     <div class="new-ach-title">Neue Trophäe</div>
     <div id="new-ach-list"></div>
@@ -1826,6 +1988,8 @@
 <script src="thema-logic.js"></script>
 <script src="plusminus-logic.js"></script>
 <script src="unterstufe-logic.js"></script>
+<script src="album-logic.js"></script>
+<script src="dinos.js"></script>
 <script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
 <script src="sicherung-logic.js"></script>
@@ -2727,13 +2891,18 @@ function zeigeDuellMeldung(text) {
 const DEFEKT_KOPIE = 'henry_einmaleins_defekt';
 let standDefekt = false;
 let defekterText = null;
+// Kein lesbares Album im Stand (Fassung vor dem Album, alte Sicherung): einmal aus dem Lernstand umrechnen.
+function mitAlbum(s) {
+  s.album = AlbumLogic.ladeAlbum(s.album) || AlbumLogic.umrechnen(s);
+  return s;
+}
 let state = (() => {
   let text = null;
   try { text = localStorage.getItem('henry_einmaleins'); } catch {}
   const geladen = ladeSpielstand(text);
   standDefekt = geladen.defekt;
   if (standDefekt) defekterText = text;
-  return geladen.state || defaultState();
+  return mitAlbum(geladen.state || defaultState());
 })();
 
 let trainedSet = new Set(state.trainedReihen || []);
@@ -3277,6 +3446,7 @@ function showScreen(name) {
   passeRundeEin();
   if (name === 'home' || name === 'einmaleins') updateHomeUI();
   if (name === 'spiele')           renderSpieleSeite();
+  if (name === 'album')            renderAlbum();
   if (name === 'trophies')         renderTrophies();
   if (name === 'settings')         populateSettings();
   if (name === 'stats')            renderStats();
@@ -3445,7 +3615,7 @@ function holeSicherung(p) {
   // Ein zweiter Tab hat inzwischen gespeichert: siehe neuAnfangen()
   if (standDefekt && localStorage.getItem('henry_einmaleins') !== defekterText) { location.reload(); return; }
   const gruppe = SicherungLogic.gruppeNachHolen(p, state);
-  const neu = Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION });
+  const neu = mitAlbum(Object.assign({}, p.spielstand, { mp: gruppe.mp, changelogSeenVersion: APP_VERSION }));
   const ziel = Object.assign(standDefekt ? { [DEFEKT_KOPIE]: defekterText } : {},
     { henry_einmaleins: JSON.stringify(neu) }, SicherungLogic.plaetze(p));
   if (!SicherungLogic.schreibeAlles(localStorage, ziel)) {
@@ -3630,7 +3800,7 @@ function resetHighscores() {
 
 function resetAll() {
   if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.')) return;
-  state = defaultState();
+  state = mitAlbum(defaultState());
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
   try { ['henry_zahlenjagd', 'henry_knobel', 'henry_knobel_ui', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}
@@ -3905,7 +4075,7 @@ function paketKnopf(p, bereich) {
   b.className = 'paket-btn' + (_pmAuswahl.includes(p) ? ' selected' : '');
   b.dataset.paket = p;
   b.setAttribute('aria-pressed', _pmAuswahl.includes(p) ? 'true' : 'false');
-  b.innerHTML = `<span>${info.titel}</span><span class="paket-bsp">${UnterstufeLogic.bruchHtml(info.beispiel[bereich])}</span>`;
+  b.innerHTML = `${_pmModus === 'blitz' ? '' : auswahlEi(bereich + ':' + p)}<span>${info.titel}</span><span class="paket-bsp">${UnterstufeLogic.bruchHtml(info.beispiel[bereich])}</span>`;
   b.onclick = () => {
     _pmAuswahl = _pmAuswahl.includes(p) ? _pmAuswahl.filter(x => x !== p) : _pmAuswahl.concat(p);
     const reihenfolge = inhalte()[bereich].sichtbar;
@@ -4039,6 +4209,7 @@ function serieText() {
 }
 function renderHubKacheln() {
   const inh = inhalte();
+  renderAlbumKachel();
   const k = state.profil && state.profil.klasse;
   const badge = document.getElementById('home-klasse');
   badge.textContent = k ? klassenText(k) : '';
@@ -4174,6 +4345,307 @@ function updateHomeUI() {
   mpUpdateHomeButton();
 }
 
+// ── DINO-SAMMELALBUM ───────────────────────────────────
+// Regeln in album-logic.js (AlbumLogic), Zeichnungen und Steckbriefe in dinos.js (DINOS).
+// Spec: Vault dev/gaming/specs/Dino-Sammelalbum Design.md
+const ALBUM_LAND = '<svg class="album-land" viewBox="0 0 360 196" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M236 150L286 66h26l48 84z" fill="#b98a6b"/><path d="M286 66h26l10 18-10 8-9-7-10 11-8-9-10 3z" fill="#ff7d4d"/><circle cx="296" cy="46" r="10" fill="#fff" opacity=".9"/><circle cx="312" cy="36" r="13" fill="#fff" opacity=".9"/><path d="M0 146c60-22 120 4 190-4s110-14 170 0v60H0z" fill="#9fd070"/><path d="M0 168c80-14 150 8 220 0s90-8 140 2v30H0z" fill="#84bf58"/><path d="M22 170c-2-22-14-30-24-30 10 8 16 18 18 30M22 170c0-26 6-36 16-42 0 14-6 30-10 42M338 172c0-20 6-28 14-34 0 14-6 24-10 34" fill="#4d9a45"/></svg>';
+const MASS_BILD = {
+  auto: '<svg viewBox="0 0 44 20" aria-hidden="true"><path d="M2 14c0-4 2-5 6-6l5-5c1-1 2-1 4-1h10c2 0 3 0 5 2l4 4c5 0 7 2 7 6 0 1-1 2-2 2H4c-1 0-2-1-2-2z" fill="currentColor"/><circle cx="12" cy="16" r="4" fill="var(--karte)" stroke="currentColor" stroke-width="2.4"/><circle cx="33" cy="16" r="4" fill="var(--karte)" stroke="currentColor" stroke-width="2.4"/></svg>',
+  bett: '<svg viewBox="0 0 44 20" aria-hidden="true"><path d="M2 2v17M42 11v8M2 15h40" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M5 12V8h9c2 0 3 1 3 4zM19 12V7h18c3 0 4 2 4 5z" fill="currentColor"/></svg>',
+};
+const FUTTER = { p: 'Pflanzen', f: 'Fleisch', u: 'Das ist noch ein Rätsel' };
+const SCHLUEPF_TIPPS = ['Tipp auf das Ei!', 'Nochmal!', 'Gleich ist es da!'];
+const SATT_SATZ = 'Für heute ist das Ei satt. Morgen geht es weiter.';
+let _albumFilter = 'alle';
+let _albumEi = null;        // Ei oder Dino im offenen Dialog
+let _albumTipps = 0;
+let _schluepfTimer = null;
+
+function albumIds() { return AlbumLogic.sichtbareEier(inhalte(), state.album); }
+function eiPunkte(id) { return AlbumLogic.punkteVon(state.album, id); }
+function eiBereich(id) { return AlbumLogic.EI[id].zeichnung; } // wie die Bereiche der App: 'einmaleins' statt 'reihe'
+function bereichName(b) { return b === 'einmaleins' ? 'Einmaleins' : PM_NAMEN[b]; }
+function dinoVon(id) { return DINOS.L[eiBereich(id)][AlbumLogic.EI[id].nr]; }
+function dinoBild(id) { return DINOS.dino(dinoVon(id)); }
+function eiBild(id, risse = AlbumLogic.risse(eiPunkte(id))) { return DINOS.ei(eiBereich(id), AlbumLogic.EI[id].nr, risse); }
+function nestEi(id) { return `<span class="album-nestei">${eiBild(id)}</span>`; }
+function beispielHtml(id) { return UnterstufeLogic.bruchHtml(AlbumLogic.EI[id].beispiel); }
+function punkteLeiste(id) {
+  const p = eiPunkte(id);
+  return `<span class="album-punkte" role="img" aria-label="${p} von 10 geschafft">${Array.from({ length: 10 }, (_, i) => `<i${i < p ? ' class="an"' : ''}></i>`).join('')}</span>`;
+}
+// Trennstellen für die schmalen Fächer
+function mitTrennstellen(t) {
+  return t.replace(/(saurus|saura|ceratops|cephalus|lophus|mimus|raptor|nychus|gnathus)$/, '\u00ad$1').replace('Pachycephalo', 'Pachy\u00adcephalo').replace(/^Zweistellige /, 'Zwei\u00adstellige ');
+}
+
+// Kachel auf der Startseite
+function renderAlbumKachel() {
+  const ids = albumIds(), da = AlbumLogic.zuletztGeschluepft(state.album), naechstes = AlbumLogic.naechstesEi(state.album, ids);
+  document.getElementById('kachel-album').innerHTML = `<span class="kachel-album-text"><b>Dino-Album</b><span>${
+    da.length ? `${da.length} von ${ids.length} geschlüpft` : `${ids.length} Eier warten auf dich`}</span></span>
+    <span class="kachel-album-bild">${da.length ? `<span class="dino">${dinoBild(da[0])}</span>` : ''}${naechstes ? `<span class="ei">${eiBild(naechstes)}</span>` : ''}</span>`;
+}
+// Ei oder Dino neben einem Paket oder einer Reihe in der Auswahl; Reihen über 10 haben keins.
+function auswahlEi(id) {
+  if (!AlbumLogic.EI[id]) return '';
+  return AlbumLogic.istDa(state.album, id) ? `<span class="auswahl-ei dino">${dinoBild(id)}</span>` : `<span class="auswahl-ei">${eiBild(id)}</span>`;
+}
+
+function oeffneAlbum() {
+  _albumFilter = 'alle';
+  showScreen('album');
+  ruheVorTipps(document.getElementById('screen-album'));
+  if (!state.album.eingefuehrt) zeigeAlbumHilfe();
+}
+function renderAlbum() {
+  const album = state.album, ids = albumIds(), neueste = AlbumLogic.zuletztGeschluepft(album), naechstes = AlbumLogic.naechstesEi(album, ids);
+  const bereiche = [...new Set(ids.map(eiBereich))];
+  if (!bereiche.includes(_albumFilter)) _albumFilter = 'alle';
+  document.getElementById('album-oben').innerHTML = `<div class="album-szene">${ALBUM_LAND}${
+    neueste.slice(0, 3).map(id => `<div class="album-steht">${dinoBild(id)}</div>`).join('') || `<div class="album-steht ei">${DINOS.ei('plus', 0, 0)}</div>`
+    }<p id="album-kopf"><b>${neueste.length} von ${ids.length}</b>${!naechstes ? 'Alle sind geschlüpft!' : neueste.length ? 'Dinos geschlüpft' : 'Welcher schlüpft zuerst?'}</p></div>${naechstes ? naechstesHtml(naechstes) : ''}`;
+  document.getElementById('album-filter').innerHTML = ['alle', ...bereiche].map(b =>
+    `<button type="button" data-filter="${b}" aria-pressed="${b === _albumFilter}">${b === 'alle' ? 'Alle' : bereichName(b)}</button>`).join('');
+  document.getElementById('album-faecher').innerHTML = bereiche.filter(b => _albumFilter === 'alle' || _albumFilter === b).map(b => {
+    const eier = ids.filter(id => eiBereich(id) === b);
+    return `<section class="album-gruppe" style="--farbe:var(--${b});--farbe-grund:var(--${b}-grund);--farbe-text:var(--${b}-text)"><h2><span aria-hidden="true">${b === 'einmaleins' ? '×÷' : PM_ZEICHEN[b]}</span>${bereichName(b)}<span>${
+      eier.filter(id => AlbumLogic.istDa(album, id)).length} von ${eier.length}</span></h2><div class="album-raster">${eier.map(albumFach).join('')}</div></section>`;
+  }).join('');
+}
+function naechstesHtml(id) {
+  const p = eiPunkte(id), voll = AlbumLogic.istVoll(state.album, id);
+  return `<button type="button" id="album-naechstes" data-ei="${id}"><span>${eiBild(id)}</span><span><span class="titel">${
+    voll ? 'Ein Dino will raus!' : p ? 'Schlüpft als Nächstes' : 'Fang hier an'}</span><span class="aufgabe">${
+    voll ? 'Tipp auf das Ei' : `${bereichName(eiBereich(id))}: ${AlbumLogic.EI[id].titel}`}</span>${voll ? '' : punkteLeiste(id)}</span></button>`;
+}
+function albumFach(id) {
+  if (AlbumLogic.istDa(state.album, id)) {
+    return `<button type="button" class="album-fach da" data-ei="${id}"><span class="album-foto">${dinoBild(id)}</span><span class="name">${mitTrennstellen(dinoVon(id)[0])}</span></button>`;
+  }
+  const { titel } = AlbumLogic.EI[id], voll = AlbumLogic.istVoll(state.album, id);
+  return `<button type="button" class="album-fach${voll ? ' reif' : ''}" data-ei="${id}" aria-label="Ei: ${titel}, ${eiPunkte(id)} von 10 geschafft${voll ? ', schlüpft jetzt' : ''}">${
+    nestEi(id)}<span class="name">${mitTrennstellen(titel)}</span><span class="beispiel">${beispielHtml(id)}</span>${voll ? '<span class="album-marke">Tipp!</span>' : ''}</button>`;
+}
+document.getElementById('screen-album').addEventListener('click', e => {
+  const filter = e.target.closest('[data-filter]');
+  if (filter) {
+    const leiste = document.getElementById('album-filter'), links = leiste.scrollLeft;
+    _albumFilter = filter.dataset.filter;
+    renderAlbum();
+    leiste.scrollLeft = links;
+    leiste.querySelector(`[data-filter="${_albumFilter}"]`).focus({ preventScroll: true });
+    return;
+  }
+  const ei = e.target.closest('[data-ei]');
+  if (ei) oeffneEi(ei.dataset.ei);
+});
+
+// Karte auf der Ergebnisseite: was die Runde an den Eiern verändert hat. Im Blitz gibt es keine Punkte, also keine Karte.
+const EI_KARTE = { voll: 'Dein Dino will raus!', riss: 'Dein Ei hat einen neuen Riss!', waermer: 'Dein Ei wird wärmer!', satt: 'Dein Ei ruht sich aus' };
+function zeigeEiKarte() {
+  const karte = AlbumLogic.karte(state.album, game.albumRunde, albumIds(), ProfilLogic.ymd(heuteDatum())), box = document.getElementById('ei-karte');
+  box.hidden = !karte;
+  if (!karte) { box.innerHTML = ''; return; }
+  const { ei, art, weitere, satt } = karte;
+  box.innerHTML = `${nestEi(ei)}<h2>${EI_KARTE[art]}</h2>${punkteLeiste(ei)}<p>${AlbumLogic.EI[ei].titel}: ${eiPunkte(ei)} von 10 geschafft</p>${
+    art === 'voll' ? `<button type="button" class="btn btn-primary" id="ei-oeffnen" onclick="oeffneEi('${ei}')">Ei öffnen</button>` : ''}${
+    satt ? `<p>${SATT_SATZ}</p>` : ''}${
+    weitere ? `<button type="button" class="btn btn-secondary" id="ei-weitere" onclick="oeffneAlbum()">${weitere === 1 ? '1 weiteres Ei hat' : `${weitere} weitere Eier haben`} neue Punkte</button>` : ''}`;
+}
+
+// ── Dialoge: Fokus bleibt im Dialog und kehrt danach zurück, Escape schließt ──
+// Ein Doppeltipp soll nicht den Knopf treffen, der gerade an derselben Stelle erschienen ist:
+// Eine neue Ansicht nimmt kurz keine Tipps an. Die Tastatur bleibt frei.
+function ruheVorTipps(el) {
+  el.classList.add('ruht');
+  clearTimeout(el._ruhe);
+  el._ruhe = setTimeout(() => el.classList.remove('ruht'), 350);
+}
+let _albumZurueck = null; // Selektor des Knopfs, der den ersten Dialog geöffnet hat
+function albumDialog(id, fokus) {
+  const war = document.activeElement;
+  if (!document.querySelector('.album-dialog.active') && war) _albumZurueck = war.id ? '#' + war.id : war.dataset && war.dataset.ei ? `.album-fach[data-ei="${war.dataset.ei}"]` : null;
+  albumDialogeZu();
+  const dialog = document.getElementById(id);
+  dialog.classList.add('active');
+  ruheVorTipps(dialog);
+  dialog.scrollTop = 0;
+  const blatt = dialog.querySelector('.modal-sheet');
+  if (blatt) blatt.scrollTop = 0;
+  dialog.querySelector(fokus).focus({ preventScroll: true });
+}
+function albumDialogeZu() {
+  ruheVorTipps(document.getElementById('screen-album'));
+  clearTimeout(_schluepfTimer);
+  stoppeSteckbriefAnsage();
+  document.querySelectorAll('.album-dialog.active').forEach(d => d.classList.remove('active'));
+}
+// Vor dem Ersetzen des Steckbriefs aufrufen: Danach hängt der Knopf der Ansage nicht mehr in der Seite.
+function stoppeSteckbriefAnsage() {
+  if (_vorleseKnopf && _vorleseKnopf.closest('#steckbrief') && window.speechSynthesis) speechSynthesis.cancel();
+}
+function schliesseAlbumDialog() {
+  const offen = document.querySelector('.album-dialog.active');
+  if (!offen) return;
+  if (offen.id === 'album-hilfe') { state.album.eingefuehrt = true; saveState(); }
+  if (offen.id === 'steckbrief' || (offen.id === 'schluepfen' && AlbumLogic.istDa(state.album, _albumEi))) { insAlbum(); return; }
+  albumDialogeZu();
+  const ziel = _albumZurueck && document.querySelector(_albumZurueck);
+  (ziel && ziel.offsetParent ? ziel : document.getElementById('album-fragezeichen')).focus({ preventScroll: true });
+}
+// „Ins Album“: Nach dem Schlüpfen und von der Ergebnisseite beginnt es oben, wo das nächste Ei steht.
+function insAlbum() {
+  const geblaettert = seiteAktiv('screen-album') && !_geradeGeschluepft;
+  albumDialogeZu();
+  _geradeGeschluepft = false;
+  if (geblaettert) {
+    const fach = () => document.querySelector(`.album-fach[data-ei="${_albumEi}"]`);
+    if (!fach()) { _albumFilter = 'alle'; renderAlbum(); } // in einen anderen Bereich geblättert
+    fach().focus({ preventScroll: true });
+  } else {
+    _albumFilter = 'alle';
+    showScreen('album');
+    (document.getElementById('album-naechstes') || document.getElementById('album-fragezeichen')).focus({ preventScroll: true });
+    if (!state.album.eingefuehrt) zeigeAlbumHilfe();
+  }
+}
+let _geradeGeschluepft = false;
+document.addEventListener('keydown', e => {
+  const dialog = document.querySelector('.album-dialog.active');
+  if (!dialog) return;
+  if (e.key === 'Escape') { schliesseAlbumDialog(); return; }
+  if (e.key !== 'Tab') return;
+  const knoepfe = [...dialog.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled);
+  if (!knoepfe.length) { e.preventDefault(); return; }
+  const rand = e.shiftKey ? knoepfe[0] : knoepfe[knoepfe.length - 1];
+  if (document.activeElement !== rand && knoepfe.includes(document.activeElement)) return;
+  e.preventDefault();
+  (e.shiftKey ? knoepfe[knoepfe.length - 1] : knoepfe[0]).focus();
+});
+document.querySelectorAll('.album-dialog:not(#schluepfen)').forEach(d => d.addEventListener('click', e => { if (e.target === d && !d.classList.contains('ruht')) schliesseAlbumDialog(); }));
+
+function oeffneEi(id) {
+  if (AlbumLogic.istDa(state.album, id)) return zeigeSteckbrief(id);
+  if (AlbumLogic.istVoll(state.album, id)) return zeigeSchluepfen(id);
+  _albumEi = id;
+  const p = eiPunkte(id);
+  document.querySelector('#ei-blatt .modal-sheet').innerHTML = `${nestEi(id)}<h2 id="ei-titel">${AlbumLogic.EI[id].titel}</h2><p class="beispiel">${beispielHtml(id)}</p>${punkteLeiste(id)}
+    <p id="ei-text">${p ? `${p} von 10 geschafft. Noch ${10 - p}, dann schlüpft dein Dino!` : 'Übe hier, dann bekommt das Ei Risse.'}</p>
+    <button type="button" class="btn btn-primary" id="ei-ueben" onclick="uebeEi(_albumEi)">Jetzt üben</button><button type="button" class="btn btn-secondary" onclick="schliesseAlbumDialog()">Zurück</button>`;
+  albumDialog('ei-blatt', '#ei-ueben');
+}
+// Training nur mit diesem Paket oder dieser Reihe; die gespeicherte Auswahl bleibt, wie sie ist.
+function uebeEi(id) {
+  albumDialogeZu();
+  const { bereich, paket } = AlbumLogic.EI[id];
+  if (bereich === 'reihe') startGame('training', [paket], 'einmaleins', id);
+  else startGame('training', null, bereich, id);
+}
+
+// ── Schlüpfen: drei Tipps, erst der dritte zählt ──
+function zeigeSchluepfen(id) {
+  _albumEi = id; _albumTipps = 0;
+  document.getElementById('schluepf-titel').textContent = SCHLUEPF_TIPPS[0];
+  document.getElementById('schluepf-buehne').innerHTML = `<button type="button" class="album-ei-knopf" id="schluepf-ei" onclick="tippeSchluepfEi()" aria-label="Ei antippen">${eiBild(id, 2)}</button>`;
+  document.getElementById('schluepf-unten').innerHTML = '';
+  albumDialog('schluepfen', '#schluepf-ei');
+}
+function stosseAn(ei) {
+  ei.classList.remove('stoss');
+  void ei.offsetWidth; // startet die Bewegung neu
+  ei.classList.add('stoss');
+}
+function tippeSchluepfEi() {
+  _albumTipps++;
+  const titel = document.getElementById('schluepf-titel');
+  if (_albumTipps < 3) {
+    const ei = document.getElementById('schluepf-ei');
+    titel.textContent = SCHLUEPF_TIPPS[_albumTipps];
+    ei.innerHTML = eiBild(_albumEi, 2 + _albumTipps);
+    stosseAn(ei);
+    return;
+  }
+  if (!AlbumLogic.schluepfen(state.album, _albumEi, ProfilLogic.ymd(heuteDatum()))) return;
+  saveState();
+  _geradeGeschluepft = true;
+  const farben = ['#5f56f2', '#fbbf24', '#1fae78', '#ee7a92', '#3b82f6'], b = eiBereich(_albumEi);
+  document.getElementById('schluepf-buehne').innerHTML = `<div class="neu">${dinoBild(_albumEi)}</div><div class="deckel">${DINOS.schale(b, true)}</div><div class="rest">${DINOS.schale(b, false)}</div>${
+    Array.from({ length: 22 }, (_, i) => `<i class="konfetti" style="background:${farben[i % 5]};--x:${Math.cos(i * 0.9) * (90 + i * 5)}px;--y:${Math.sin(i * 0.9) * (80 + i * 5) - 70}px"></i>`).join('')}`;
+  titel.textContent = dinoVon(_albumEi)[0] + '!';
+  titel.focus({ preventScroll: true });
+  wartetAufRuhe();
+}
+// Die Knöpfe kommen erst, wenn das Kind kurz nicht mehr tippt: Sonst träfe ein schneller vierter Tipp einen davon.
+function wartetAufRuhe() {
+  clearTimeout(_schluepfTimer);
+  _schluepfTimer = setTimeout(() => {
+    document.getElementById('schluepf-unten').innerHTML = `<button type="button" class="btn btn-primary" id="schluepf-kennen" onclick="zeigeSteckbrief(_albumEi)">Kennenlernen</button>
+      <button type="button" class="btn" id="schluepf-album" onclick="insAlbum()">Ins Album</button>`;
+    document.getElementById('schluepf-kennen').focus({ preventScroll: true });
+  }, 900);
+}
+['pointerdown', 'keydown'].forEach(art => document.getElementById('schluepfen').addEventListener(art, () => {
+  if (_albumTipps >= 3 && !document.getElementById('schluepf-kennen')) wartetAufRuhe();
+}));
+
+// ── Steckbrief ──
+function zeigeSteckbrief(id) {
+  stoppeSteckbriefAnsage();
+  _albumEi = id;
+  const d = dinoVon(id), l = AlbumLogic.laenge(d[7]), mehrere = AlbumLogic.zuletztGeschluepft(state.album).length > 1;
+  document.querySelector('#steckbrief .modal-sheet').innerHTML = `<div class="portrait">${dinoBild(id)}${mehrere
+    ? '<button type="button" onclick="blaettereDino(-1)" aria-label="Vorheriger Dino">‹</button><button type="button" onclick="blaettereDino(1)" aria-label="Nächster Dino">›</button>' : ''}</div>
+    <h2 id="steckbrief-titel">${mitTrennstellen(d[0])}</h2><p>${d[9]}</p>
+    <div class="fakten"><div class="breit"><small>Länge</small>${l.text}${l.art ? `<div class="mass">${MASS_BILD[l.art].repeat(l.anzahl)}</div>` : ''}</div>
+      <div><small>Futter</small>${FUTTER[d[6]]}</div><div><small>Name heißt</small>${d[8]}</div>
+      <div class="breit"><small>Geschlüpft, weil du das kannst</small>${bereichName(eiBereich(id))}: ${AlbumLogic.EI[id].titel}</div></div>
+    <div class="album-zwei"><div><button type="button" class="vorlesen-btn" id="steckbrief-vorlesen" onclick="vorlesen(dinoVon(_albumEi)[0] + '. ' + dinoVon(_albumEi)[9], this)">Vorlesen</button></div>
+      <button type="button" class="btn btn-primary" id="steckbrief-album" onclick="insAlbum()">Ins Album</button></div>`;
+  albumDialog('steckbrief', '#steckbrief-album');
+}
+function blaettereDino(schritt) {
+  const da = albumIds().filter(id => AlbumLogic.istDa(state.album, id));
+  zeigeSteckbrief(da[(da.indexOf(_albumEi) + schritt + da.length) % da.length]);
+  document.querySelectorAll('.portrait button')[schritt < 0 ? 0 : 1].focus({ preventScroll: true });
+  document.getElementById('steckbrief').classList.remove('ruht'); // schnelles Blättern ist gewollt
+}
+
+// ── Einführung zum Mitmachen; das Übungs-Ei ändert nichts am Stand ──
+const UEBUNG = [['Hier ist ein Übungs-Ei', 'Tipp auf das Ei!'], ['Es knackt!', 'Nochmal!'], ['Gleich!', 'Noch einmal!'],
+  ['So knackt ein Ei!', 'Deine Eier knacken, wenn du rechnest. Je mehr Aufgaben du schaffst, desto mehr Risse.']];
+function zeigeAlbumHilfe() {
+  _albumTipps = 0;
+  document.querySelector('#album-hilfe .modal-sheet').innerHTML = `<div class="uebungs-platz"><button type="button" class="album-ei-knopf" id="uebungs-ei" onclick="tippeUebungsEi()" aria-label="Übungs-Ei antippen">${DINOS.ei('plus', 0, 0)}</button></div>
+    <h2 id="hilfe-titel" aria-live="polite">${UEBUNG[0][0]}</h2><p id="hilfe-text" aria-live="polite">${UEBUNG[0][1]}</p>
+    <button type="button" class="btn btn-primary" id="hilfe-weiter" onclick="albumHilfeEnde()" hidden>Weiter</button><button type="button" class="btn btn-secondary" id="hilfe-ueberspringen" onclick="schliesseAlbumDialog()">Überspringen</button>`;
+  albumDialog('album-hilfe', '#uebungs-ei');
+}
+function tippeUebungsEi() {
+  if (_albumTipps >= 3) return;
+  _albumTipps++;
+  const ei = document.getElementById('uebungs-ei');
+  ei.innerHTML = DINOS.ei('plus', 0, [0, 1, 3, 4][_albumTipps]);
+  stosseAn(ei);
+  document.getElementById('hilfe-titel').textContent = UEBUNG[_albumTipps][0];
+  document.getElementById('hilfe-text').textContent = UEBUNG[_albumTipps][1];
+  if (_albumTipps < 3) return;
+  ei.disabled = true;
+  document.getElementById('hilfe-weiter').hidden = false;
+  document.getElementById('hilfe-ueberspringen').hidden = true;
+  document.getElementById('hilfe-weiter').focus({ preventScroll: true });
+}
+function albumHilfeEnde() {
+  ruheVorTipps(document.getElementById('album-hilfe'));
+  const da = AlbumLogic.zuletztGeschluepft(state.album);
+  document.querySelector('#album-hilfe .modal-sheet').innerHTML = `<div class="uebungs-platz"><span class="dino${da.length ? '' : ' umriss'}">${dinoBild(da[0] || albumIds()[0])}</span></div>
+    <h2 id="hilfe-titel">Ist das Ei voll, schlüpft ein Dino</h2><p>${da.length
+      ? `${da.length} ${da.length === 1 ? 'Dino ist' : 'Dinos sind'} schon da, weil du so viel kannst. ${da.length === 1 ? 'Er bleibt' : 'Sie bleiben'}, auch wenn du mal Fehler machst.`
+      : 'Dein Dino bleibt, auch wenn du mal Fehler machst.'}</p>
+    <button type="button" class="btn btn-primary" id="hilfe-weiter" onclick="schliesseAlbumDialog()">Los geht's</button>`;
+  document.getElementById('hilfe-weiter').focus({ preventScroll: true });
+}
+
 // ── TROPHIES SCREEN ────────────────────────────────────
 function renderTrophies() {
   document.getElementById('trophies-subtitle').textContent =
@@ -4236,11 +4708,14 @@ function showTrainingPicker() {
     else if (fp.geuebt) classes.push('has-progress');
     if (selected)         classes.push('selected');
 
+    const ei = auswahlEi('reihe:' + i);
+    if (ei) classes.push('mit-ei');
+
     const btn = document.createElement('button');
     btn.dataset.reihe = i;
     btn.className = classes.join(' ');
     const anteil = fp.gemeistert ? 100 : fp.gesamt ? Math.round(fp.sicher / fp.gesamt * 100) : 0;
-    btn.innerHTML = `<div class="reihe-name">${i}er-Reihe</div>
+    btn.innerHTML = `${ei}<div class="reihe-name">${i}er-Reihe</div>
       <span class="reihe-balken"><span style="width:${anteil}%"></span></span>
       <div class="reihe-stand">${fortschritt}</div>`;
     btn.onclick = () => toggleTrainingReihe(i);
@@ -4570,6 +5045,7 @@ function closeBlitzModal() {
 // Nach einer Runde eine Ebene hoch (Marco, 09.12.2026): zur Seite des Bereichs, von der die Runde
 // kam; Herausforderungen kommen aus der Gruppe. Von dort führt „Zurück“ zur Startseite.
 function zurueckNachRunde() {
+  if (game.ei) return showScreen('album');
   if (istPaketBereich(game.bereich)) return oeffnePM(game.bereich);
   showScreen(game.ausGruppe ? 'mp-join' : 'einmaleins');
 }
@@ -4691,16 +5167,17 @@ function makeQuestion() {
 }
 
 // ── START GAME ─────────────────────────────────────────
-let _pendingMode = null, _pendingReihen = null, _pendingBereich = 'einmaleins';
+let _pendingMode = null, _pendingReihen = null, _pendingBereich = 'einmaleins', _pendingEi = null;
 
-function startGame(mode, reihen = null, bereich = 'einmaleins') {
+// ei: „Jetzt üben“ im Dino-Album, dann kommt das Paket aus dem Ei statt aus der gespeicherten Auswahl
+function startGame(mode, reihen = null, bereich = 'einmaleins', ei = null) {
   const im = state.settings.inputMode;
   if (im === 'both') {
-    _pendingMode = mode; _pendingReihen = reihen; _pendingBereich = bereich;
+    _pendingMode = mode; _pendingReihen = reihen; _pendingBereich = bereich; _pendingEi = ei;
     document.getElementById('input-type-modal').classList.add('active');
     return;
   }
-  _doStartGame(mode, reihen, im, bereich);
+  _doStartGame(mode, reihen, im, bereich, ei);
 }
 
 // Antwortart-Dialog verlassen: zurück zum Dialog des Modus, ohne Spiel. Eine angenommene
@@ -4714,7 +5191,7 @@ function abbrechenEingabeart() {
   _challengeConfig = null;
   resetRNG();
   saveState();
-  if (warChallenge) return;
+  if (warChallenge || _pendingEi) return; // das Album oder die Ergebnisseite ist noch offen
   if (_pendingBereich !== 'einmaleins') { zeigePMPicker(_pendingMode); return; }
   if (_pendingMode === 'training') showTrainingPicker();
   else if (_pendingMode === 'blitz') showBlitzPicker();
@@ -4728,7 +5205,7 @@ document.getElementById('input-type-modal').addEventListener('click', function(e
 function pickInputType(type) {
   document.getElementById('input-type-modal').classList.remove('active');
   const resolved = type === 'random' ? (Math.random() < 0.5 ? 'tap' : 'type') : type;
-  _doStartGame(_pendingMode, _pendingReihen, resolved, _pendingBereich);
+  _doStartGame(_pendingMode, _pendingReihen, resolved, _pendingBereich, _pendingEi);
 }
 
 // Label-Helper: Single-Row "7er-Reihe", Mix "Mix · 3 Reihen", Alle "Alle Reihen".
@@ -4740,7 +5217,7 @@ function formatReihenLabel(reihen, settings) {
   return `Mix · ${reihen.length} Reihen`;
 }
 
-function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
+function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null) {
   const pm = bereich !== 'einmaleins';
   stoppeWeiterTimer();
   // Ein neuer Marathon ersetzt einen wartenden (er sichert sich gleich selbst); andere Spiele
@@ -4749,7 +5226,7 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   // Training-Modus: reihen muss ein Array sein. Fallback: scalar → [scalar] (BC für ggf. übersehene Callsites).
   if (!pm && mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
-  const pakete = pm ? (state.pm[bereich].pakete || inhalte()[bereich].voreingestellt).slice() : null;
+  const pakete = !pm ? null : ei ? [AlbumLogic.EI[ei].paket] : (state.pm[bereich].pakete || inhalte()[bereich].voreingestellt).slice();
   const sequence = mode !== 'training' ? null
     : pm ? logikFuer(bereich).erzeugeSequenz(bereich, pakete, state.pm[bereich].stats, 10, _rng)
     : generateTrainingSequence(state.questionStats, state.settings, reihen);
@@ -4760,11 +5237,11 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins') {
   // Blitz: Umfang dieser Runde, einmal festgelegt. Im angenommenen Duell der des herausfordernden Kindes.
   const blitzCfg = !pm && mode === 'blitz'
     ? _challengeConfig ?? blitzRundenCfg(state.blitzConfig, state.settings, inhalte().einmaleins) : null;
-  game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ausGruppe: !!state.mp._activeChallengeId,
+  game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ei, ausGruppe: !!state.mp._activeChallengeId,
            blitzCfg, umfang: blitzUmfang(blitzCfg),
            score:0, correct:0, wrong:0, combo:0, maxCombo:0,
            lives:3, timeLeft:60, timer:null, xpEarned:0, qCount:0,
-           answered:false, active:true, q:null,
+           answered:false, active:true, q:null, albumRunde: AlbumLogic.neueRunde(),
            rechenart: (() => {
              if (blitzCfg) return blitzCfg.rechenart;
              if (bereich !== 'einmaleins') return bereich;
@@ -4980,6 +5457,7 @@ function setzeMarathonFort(bereich = 'einmaleins') {
   if (!g) { loescheMarathon(bereich); return false; }
   stoppeWeiterTimer();
   game = g;
+  game.albumRunde = AlbumLogic.neueRunde(g.falsch);
   richteSpielAnzeigeEin('turnier', null);
   renderCombo();
   showScreen('game');
@@ -5280,6 +5758,9 @@ function processAnswer(ok, xpX, xpY) {
     const pr = game.perReihe[game.q.a] || (game.perReihe[game.q.a] = { correct: 0, wrong: 0 });
     if (ok) pr.correct++; else pr.wrong++;
   }
+  AlbumLogic.antwort(state.album, game.albumRunde, Object.assign({}, game.q,
+    { bereich: game.bereich, ok, modus: game.mode, tag: ProfilLogic.ymd(heuteDatum()) }));
+  if (game.mode !== 'blitz') saveState(); // Punkte fürs Album überstehen auch ein Neuladen mitten in der Runde
 
   game.qCount++;
   renderCombo();
@@ -5660,6 +6141,7 @@ function showResults(reason, leveledUp, newAchs) {
   document.getElementById('results-again-btn').textContent =
     game.mode==='training' && !istPM() ? `${formatReihenLabel(game.reihen, state.settings)} nochmal` : 'Nochmal spielen';
 
+  zeigeEiKarte();
   const achBox  = document.getElementById('new-achievements');
   const achList = document.getElementById('new-ach-list');
   if (newAchs.length > 0) {
@@ -5678,8 +6160,8 @@ function showResults(reason, leveledUp, newAchs) {
 }
 
 function playAgain() {
-  if (istPM()) startGame(game.mode, null, game.bereich);
-  else if (game.mode === 'training') startGame('training', game.reihen);
+  if (istPM()) startGame(game.mode, null, game.bereich, game.ei);
+  else if (game.mode === 'training') startGame('training', game.reihen, 'einmaleins', game.ei);
   else startGame(game.mode);
 }
 

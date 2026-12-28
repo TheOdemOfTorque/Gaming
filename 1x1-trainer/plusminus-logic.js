@@ -199,7 +199,7 @@
   }
 
   var api = { PAKETE: PAKETE, PAKET_INFO: PAKET_INFO, erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker,
-              gewicht: gewicht, erzeugeSequenz: erzeugeSequenz, zwanzigerfeld: zwanzigerfeld,
+              gewicht: gewicht, ausSchluessel: ausSchluessel, erzeugeSequenz: erzeugeSequenz, zwanzigerfeld: zwanzigerfeld,
               auswahlBeimOeffnen: auswahlBeimOeffnen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PlusMinusLogic = api;

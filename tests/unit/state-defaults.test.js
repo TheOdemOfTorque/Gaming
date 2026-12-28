@@ -33,7 +33,7 @@ describe('defaultState', () => {
     const s = defaultState();
     // Neues Feld im State? Dann hier eintragen und an eine Migration denken.
     expect(Object.keys(s).sort()).toEqual([
-      '_version', 'achievements', 'blitzConfig', 'changelogSeenVersion', 'diamonds', 'gameSecondsLeft',
+      '_version', 'achievements', 'album', 'blitzConfig', 'changelogSeenVersion', 'diamonds', 'gameSecondsLeft',
       'highScores', 'jnr', 'knobel', 'lastPlayDate', 'lastRoundDate', 'mp', 'name', 'pm', 'profil',
       'questionStats', 'reiheStats', 'settings', 'stars', 'streak', 'streakFreezeTotal',
       'streakFreezeUsedDate', 'totalCorrect', 'totalGames', 'trainedReihen', 'trainingConfig',
