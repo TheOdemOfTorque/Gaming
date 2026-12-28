@@ -2921,7 +2921,9 @@ let state = (() => {
   const geladen = ladeSpielstand(text);
   standDefekt = geladen.defekt;
   if (standDefekt) defekterText = text;
-  return mitAlbum(geladen.state || defaultState());
+  const s = mitAlbum(geladen.state || defaultState());
+  // Wer mitten im Duell neu lädt, hat es abgebrochen: Sonst gälte die nächste Runde als Duell-Runde.
+  return s.mp && s.mp._activeChallengeId ? resetActiveChallengeState(s) : s;
 })();
 
 let trainedSet = new Set(state.trainedReihen || []);
@@ -6121,7 +6123,8 @@ function showResults(reason, leveledUp, newAchs) {
     if (!rundeHatAntworten(game)) {
       // Nichts beantwortet: kein Lob, sondern eine freundliche Einladung (#50).
       emoji = '⏰'; title = 'Die Zeit ist um!';
-      sub   = `Probier's gleich nochmal! · Rekord: ${rekord}`;
+      // Ein Duell spielt jedes Kind nur einmal, dort bleibt es bei der Zeile von oben.
+      if (!game.ausGruppe) sub = `Probier's gleich nochmal! · Rekord: ${rekord}`;
     }
   } else if (reason === 'no-lives') {
     if (game.mode === 'turnier') {

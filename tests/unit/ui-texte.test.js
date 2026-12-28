@@ -19,6 +19,8 @@ const WEG = [
   'Keine Updates gespeichert',
   'Sie können neue Gruppen einrichten',
   'Offene Challenges',
+  'Offene Herausforderungen',
+  'Deine Herausforderungen',
   'Ausgehende Challenges',
   'Keine ausgehenden Challenges',
   'Keine offenen Challenges',

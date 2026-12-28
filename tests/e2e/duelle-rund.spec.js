@@ -33,7 +33,7 @@ async function gruppe() {
     token[nickname] = (await ruf(null, 'POST', '/api/players/join', { groupCode: 'TEST-0001', nickname, pinHash: 'x' })).body.token;
   }
   const w = {
-    db, env, worker, token, ruf, anfragen: [], stoerung: null,
+    db, env, worker, token, ruf, anfragen: [], stoerung: null, unterwegs: 0,
     fordere: async (von, an, richtig = 12, punkte = 180) => (await ruf(von, 'POST', '/api/challenges',
       { challengedNickname: an, seed: 1, seedDate: '2026-12-27', score: punkte, correctCount: richtig, reihenConfig: { alleReihen: true, rechenart: 'mult' } })).body.id,
     spiele: (wer, id, richtig = 9, punkte = 130) => ruf(wer, 'POST', `/api/challenges/${id}/respond`, { score: punkte, correctCount: richtig }),
@@ -49,18 +49,26 @@ async function gruppe() {
 
 // ── Seite ──
 // w.stoerung(pfad, methode) gibt eine Antwort, 'netz' (kein Netz), ein Promise darauf oder undefined (echter Server) zurück.
+const server = new WeakMap(); // Seite → ihr Server
 async function verbinde(page, w) {
+  server.set(page, w);
   await page.route(`${API}/**`, async route => {
-    const r = route.request();
-    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: KOPF });
-    const pfad = new URL(r.url()).pathname;
-    w.anfragen.push(`${r.method()} ${pfad}`);
-    const s = w.stoerung && await w.stoerung(pfad, r.method());
-    if (s === 'netz') return route.abort().catch(() => {});
-    if (s) return route.fulfill(s).catch(() => {});
-    const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);
-    await route.fulfill({ status: res.status, headers: { ...Object.fromEntries(res.headers), ...KOPF }, body: await res.text() }).catch(() => {});
+    w.unterwegs++;
+    try { await beantworte(w, route); } finally { w.unterwegs--; }
   });
+}
+async function beantworte(w, route) {
+  const r = route.request();
+  if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: KOPF });
+  const pfad = new URL(r.url()).pathname;
+  w.anfragen.push(`${r.method()} ${pfad}`);
+  w.unterwegs--; // was der Test absichtlich hält, zählt nicht
+  let s;
+  try { s = w.stoerung && await w.stoerung(pfad, r.method()); } finally { w.unterwegs++; }
+  if (s === 'netz') return route.abort().catch(() => {});
+  if (s) return route.fulfill(s).catch(() => {});
+  const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);
+  await route.fulfill({ status: res.status, headers: { ...Object.fromEntries(res.headers), ...KOPF }, body: await res.text() }).catch(() => {});
 }
 const mp = (w, wer) => ({ enabled: true, groupCode: 'TEST-0001', nickname: wer, token: w.token[wer], pinHash: 'x', pendingUploads: [] });
 
@@ -109,9 +117,14 @@ async function springe(page, ms) {
     await page.evaluate(() => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }));
   }
 }
-// Lässt die Uhr laufen, bis die Prüfung stimmt.
+// Lässt die Uhr laufen, bis die Prüfung stimmt. Antworten des Servers brauchen echte Zeit: Auf langsamen
+// Rechnern wartet die angehaltene Uhr auf sie.
 async function laufeBis(page, pruefe, maxMs = 6000) {
-  for (let t = 0; t <= maxMs; t += 250) { if (await pruefe()) return; await laufe(page, 250); }
+  for (let t = 0; t <= maxMs; t += 250) {
+    if (await pruefe()) return;
+    await expect.poll(() => server.get(page)?.unterwegs ?? 0, { timeout: 15000 }).toBe(0);
+    await laufe(page, 250);
+  }
   throw new Error('laufeBis: Bedingung nicht erfüllt: ' + pruefe);
 }
 
@@ -816,19 +829,59 @@ test('HB25: Duell-Runde ganz ohne Netz: kein „Nochmal“', async ({ page, cont
   await zeige(page, 'mp-challenge-inbox');
   await expect(karten(page)).toHaveCount(1);
   await context.setOffline(true);
+  w.stoerung = () => 'netz'; // page.route antwortet sonst auch ohne Netz
   await karten(page).first().getByRole('button', { name: /Annehmen/ }).click();
   await page.clock.runFor(200);
   await rundeBeenden(page);
   await ergebnisOhneNochmal(page);
   await zurRangliste(page);
+  await expect(zeile(page)).toHaveText('Dein Ergebnis ist nicht angekommen. Die Herausforderung ist noch offen.');
+  await expect(text(page, 'mp-leaderboard-body')).toContainText('Offline: keine Rangliste');
   await seiteOhneNochmal(page);
+});
+
+test('HB23: Nichts beantwortet: der Ergebnisbildschirm lädt nicht zu „nochmal“ ein, nach einem normalen Blitz schon', async ({ page }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  await nimmAn(page, false);
+  await expect(page.locator('#screen-results')).toContainText('Die Zeit ist um!');
+  await expect(page.locator('#screen-results')).toContainText('Rekord: 0');
+  await expect(page.locator('#screen-results').getByText(/nochmal/i).filter({ visible: true })).toHaveCount(0);
+  await zurRangliste(page);
+  await page.clock.resume();
+  await page.evaluate(() => startBlitz());
+  await rundeBeenden(page, false);
+  await expect(page.locator('#screen-results')).toContainText("Probier's gleich nochmal!");
+});
+
+test('HB23: „← Zurück“ auf dem Ergebnisbildschirm führt zur Gruppe, „Menü“ auf dem Duell-Ergebnis zur Startseite', async ({ page }) => {
+  const w = await gruppe();
+  for (let i = 0; i < 2; i++) await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  const los = halte(w, p => p.endsWith('/respond'));
+  await nimmAn(page);
+  await page.locator('#screen-results').getByRole('button', { name: '← Zurück' }).click();
+  expect(await aktiv(page)).toBe('screen-mp-join');
+  los();
+  await expect.poll(() => w.db.prepare("SELECT COUNT(*) AS n FROM direct_challenges WHERE status = 'completed'").get().n).toBe(1);
+  await laufe(page, 1000);
+  expect(await aktiv(page)).toBe('screen-mp-join');
+  w.stoerung = null;
+  await page.clock.resume();
+  await zeige(page, 'mp-challenge-inbox');
+  await expect(karten(page)).toHaveCount(1);
+  await nimmAn(page);
+  await zurRangliste(page);
+  await page.locator('#screen-mp-leaderboard').getByRole('button', { name: /Menü/ }).click();
+  expect(await aktiv(page)).toBe('screen-home');
 });
 
 const RUNDEN = [
   ['Blitz', () => startGame('blitz'), 'Nochmal spielen', ['blitz', undefined]],
   ['Plus-Blitz', () => startGame('blitz', null, 'plus'), 'Nochmal spielen', ['blitz', 'plus']],
   ['Training', () => startGame('training', [7]), /nochmal/, ['training', undefined]],
-  ['Marathon', () => startGame('marathon'), 'Nochmal spielen', ['marathon', undefined]],
+  ['Marathon', () => startGame('turnier'), 'Nochmal spielen', ['turnier', undefined]],
 ];
 for (const seite of ['angenommen', 'verschickt']) {
   test(`HB26: Nach einem Duell (${seite}) hat jede andere Runde wieder „Nochmal“`, async ({ page }) => {
@@ -837,21 +890,24 @@ for (const seite of ['angenommen', 'verschickt']) {
     await oeffne(page, w, seite === 'angenommen' ? 'Mia' : 'Tom');
     if (seite === 'angenommen') await nimmAn(page); else await fordereHeraus(page, 'Mia');
     await zurRangliste(page);
-    for (const [name, starte, beschriftung, [modus, bereich]] of RUNDEN) {
-      await page.evaluate(starte);
-      await page.clock.runFor(200);
-      await laeuft(page);
-      await page.evaluate(() => { endGame(); });
-      await page.clock.runFor(1000);
-      await expect(page.locator('#screen-results'), name).toBeVisible();
-      await expect(nochmal(page), name).toHaveText(beschriftung);
-      await nochmal(page).click();
-      await page.clock.runFor(200);
-      await laeuft(page);
-      expect(await page.evaluate(() => [game.mode, istPM() ? game.bereich : undefined]), name).toEqual([modus, bereich]);
-      await page.evaluate(() => { quitGame(); });
-    }
+    await jedeRundeMitNochmal(page);
   });
+}
+async function jedeRundeMitNochmal(page, runden = RUNDEN) {
+  for (const [name, starte, beschriftung, [modus, bereich]] of runden) {
+    await page.evaluate(starte);
+    await page.clock.runFor(200);
+    await laeuft(page);
+    await page.evaluate(() => { endGame(); });
+    await page.clock.runFor(1000);
+    await expect(page.locator('#screen-results'), name).toBeVisible();
+    await expect(nochmal(page), name).toHaveText(beschriftung);
+    await nochmal(page).click();
+    await page.clock.runFor(200);
+    await laeuft(page);
+    expect(await page.evaluate(() => [game.mode, istPM() ? game.bereich : undefined]), name).toEqual([modus, bereich]);
+    await page.evaluate(() => { quitGame(); });
+  }
 }
 
 test('HB27: Nach dem Duell über die Gruppen-Seite in die Rangliste: „Nochmal“ startet einen normalen Blitz', async ({ page }) => {
@@ -876,7 +932,8 @@ for (const [name, abbruch] of [
   ['„Runde beenden“', page => page.evaluate(() => quitGame())],
   ['Neuladen', page => neuLaden(page)],
 ]) {
-  test(`HB28: Duell abgebrochen (${name}): der nächste Blitz hat „Nochmal“, das Duell ist noch offen`, async ({ page }) => {
+  // Jede Art als erste Runde danach: Eine frühere Runde würde Reste des Duells wegräumen.
+  for (const runde of RUNDEN) test(`HB28: Duell abgebrochen (${name}), danach ${runde[0]}: „Nochmal“ ist da, das Duell noch offen`, async ({ page }) => {
     const w = await gruppe();
     const id = await w.fordere('Tom', 'Mia');
     await oeffne(page, w, 'Mia');
@@ -885,6 +942,7 @@ for (const [name, abbruch] of [
     await page.clock.runFor(200);
     await laeuft(page);
     await abbruch(page);
+    await jedeRundeMitNochmal(page, [runde]);
     await blitz(page);
     await expect(nochmal(page)).toBeVisible();
     await zurRangliste(page);
@@ -909,6 +967,7 @@ test('HB28: Duell abgebrochen (Dialog für die Antwortart geschlossen): der näc
   await blitz(page);
   await expect(nochmal(page)).toBeVisible();
   expect(w.status(id)).toBe('pending');
+  expect(w.zahl('/respond')).toBe(0);
 });
 
 test('HB29: Verlorenes Duell, danach ein besserer normaler Blitz: das Duell bleibt verloren, für beide', async ({ page }) => {
