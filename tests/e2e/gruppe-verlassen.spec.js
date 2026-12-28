@@ -208,6 +208,17 @@ for (const [n, frage] of [[1, EINS], [2, mehr(2)]]) test(`GV11 (V4) Ohne Netz, $
   expect(gesendet).toEqual([]);
 });
 
+test('GV11a (V4) Ein Lauf hängt, dann fällt das Netz weg: Rückfrage sofort, nicht erst nach 5 Sekunden', async ({ page }) => {
+  await start(page, 2);
+  regel = () => new Promise(() => {});
+  await sichtbar(page);
+  await expect.poll(nr).toEqual([1]);
+  await netz(page, false);
+  await knopf(page).click(); // die Uhr steht, es vergeht keine Zeit
+  await fragt(page, mehr(2));
+  expect(await warten(page)).toEqual([1, 2]);
+});
+
 test('GV12 (V4) Der Server lehnt die Anmeldung ab: beide warten weiter', async ({ page }) => {
   await start(page, 2);
   regel = () => 401;
