@@ -19,6 +19,7 @@ const ASSETS = [
   './album-logic.js',
   './dinos.js',
   './sicherung-logic.js',
+  './fortschritt-logic.js',
   './fonts/nunito.woff2',
   // Von der Trainer-Seite selbst per <script> geladen (Fortschritt in Lumo):
   '../jumpnrun/core/rewards.js',

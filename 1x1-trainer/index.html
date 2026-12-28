@@ -1979,48 +1979,10 @@
 <script src="dinos.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
 <script src="sicherung-logic.js"></script>
+<script src="fortschritt-logic.js"></script>
 <script>
 
-const ACHIEVEMENTS = [
-  // ── Erste Schritte ──
-  { id: 'first',       icon: '🌟', name: 'Erster Schritt',       desc: 'Erste richtige Antwort!' },
-  { id: 'games10',     icon: '🎮', name: '10 Spiele',             desc: '10 Übungen gespielt' },
-  { id: 'total100',    icon: '🎓', name: '100 Richtige',          desc: '100 richtige Antworten' },
-  { id: 'total500',    icon: '📚', name: '500 Richtige',          desc: '500 richtige Antworten' },
-  { id: 'total1000',   icon: '🏅', name: '1000 Richtige',         desc: '1000 richtige Antworten' },
-  // ── Combos ──
-  { id: 'combo5',      icon: '🔥', name: 'Heiße Reihe',          desc: '5 richtig in Folge' },
-  { id: 'combo10',     icon: '⚡', name: 'Unaufhaltbar',          desc: '10 richtig in Folge' },
-  { id: 'combo20',     icon: '💥', name: 'Nicht zu bremsen',      desc: '20 richtig in Folge' },
-  // ── Modi ──
-  { id: 'perfect',     icon: '💎', name: 'Perfekter Marathon',    desc: 'Die ersten 10 Marathon-Aufgaben ohne Fehler' },
-  { id: 'blitz30',     icon: '🚀', name: 'Blitzschnell',          desc: '30+ richtig im Blitz-Modus' },
-  { id: 'blitz50',     icon: '🌠', name: 'Blitz-Meister',         desc: '50+ richtig im Blitz-Modus' },
-  { id: 'typemaster',  icon: '⌨️', name: 'Tipp-Profi',           desc: 'Übung im Eintippen-Modus abgeschlossen' },
-  // ── Ausdauer ──
-  { id: 'streak3',     icon: '📅', name: 'Fleißig dabei',         desc: '3 Tage hintereinander' },
-  { id: 'streak7',     icon: '💪', name: 'Eine Woche',            desc: '7 Tage hintereinander' },
-  { id: 'streak14',    icon: '📆', name: 'Zwei Wochen',           desc: '14 Tage hintereinander' },
-  { id: 'streak21',    icon: '🔥', name: 'Drei Wochen',           desc: '21 Tage hintereinander' },
-  { id: 'streak30',    icon: '🌟', name: 'Ein Monat',             desc: '30 Tage hintereinander' },
-  { id: 'streak60',    icon: '💎', name: 'Zwei Monate',           desc: '60 Tage hintereinander' },
-  { id: 'streak100',   icon: '👑', name: '100 Tage',              desc: '100 Tage hintereinander' },
-  { id: 'freezeused',  icon: '🧊', name: 'Serie gerettet',        desc: 'Diamant hat die Tage-Serie gerettet' },
-  // ── Level ──
-  { id: 'level5',      icon: '🎖️', name: 'Halbzeit',             desc: 'Stufe 5 erreicht' },
-  { id: 'level10',     icon: '👑', name: 'Legende',               desc: 'Stufe 10 erreicht' },
-  // ── Reihen gemeistert ──
-  { id: 'allreihen',   icon: '📊', name: 'Alle Reihen trainiert', desc: 'Jede Aufgabe aller Reihen einmal geübt' },
-  { id: 'kleines1x1',  icon: '🏅', name: 'Kleines 1×1 Experte',  desc: 'Alle Reihen 1–10 gemeistert' },
-  { id: 'grosses1x1',  icon: '🏆', name: 'Großes 1×1 Meister',   desc: 'Alle Reihen 1–20 gemeistert' },
-  // ── Einzel-Reihen (1–20) ──
-  ...Array.from({length: 20}, (_, i) => {
-    const n = i + 1;
-    const icons = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟',
-                   '⭐','⭐','💫','💫','🌙','🌙','☀️','☀️','🌠','👑'];
-    return { id: `reihe${n}`, icon: icons[i], name: `${n}er-Reihe gemeistert`, desc: `Jede Aufgabe der ${n}er-Reihe 6× in Folge richtig` };
-  }),
-];
+const ACHIEVEMENTS = FortschrittLogic.TROPHAEEN;
 
 // ── STATE ──────────────────────────────────────────────
 

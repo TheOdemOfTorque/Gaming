@@ -18,7 +18,7 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 20;
+var STATE_VERSION = 21;
 // Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
 // zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
 var STERN_UEBUNG_SEK = 1800;
@@ -94,7 +94,9 @@ function defaultProfil() {
 }
 // Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
 var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche'];
-function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
+function defaultPMBereich() {
+  return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] };
+}
 function defaultPM() {
   const pm = {};
   PM_BEREICHE.forEach(b => { pm[b] = defaultPMBereich(); });
@@ -292,7 +294,33 @@ var STATE_MIGRATIONS = [
   // v19 → v20: Dino-Sammelalbum. null: Beim Start rechnet die App den Lernstand einmal um (album-logic.js).
   // Ein vorhandenes Album bleibt: Nach einem Rückweg auf 2.18 steht es im Stand, trägt aber wieder Fassung 19.
   (s) => { if (s.album === undefined) s.album = null; return s; },
+  // v20 → v21: Listen der besten 5 Runden in allen Bereichen. Das erledigt ordneRekorde bei jedem Laden.
+  (s) => s,
 ];
+
+// Bringt die Listen der besten 5 Runden in Ordnung und trägt einen Bestwert, der darin fehlt, ohne Datum
+// nach (angezeigt als „früher“). Läuft bei jedem Laden und ändert beim zweiten Mal nichts mehr.
+function ordneRekorde(s) {
+  const ordne = liste => (Array.isArray(liste) ? liste : [])
+    .filter(e => istObjekt(e) && Number.isInteger(e.score) && e.score >= 1).sort((a, b) => b.score - a.score);
+  const ergaenze = (liste, best) => (best > (liste.length ? liste[0].score : 0)
+    ? addBlitzListeEntry(liste, { score: best, datum: null }) : liste.slice(0, 5));
+  PM_BEREICHE.forEach(b => {
+    const st = s.pm[b];
+    ['blitz', 'marathon'].forEach(art => {
+      let liste = ordne(st[art + 'Liste']);
+      if (typeof st[art + 'Rekord'] !== 'number') st[art + 'Rekord'] = liste.length ? liste[0].score : 0;
+      // 2.19 setzt beim Zurücksetzen nur den Bestwert auf 0: Was darüber liegt, ist von davor.
+      liste = liste.filter(e => e.score <= st[art + 'Rekord']);
+      st[art + 'Liste'] = ergaenze(liste, st[art + 'Rekord']);
+    });
+  });
+  if (!istObjekt(s.highScores)) return;
+  [['blitzListe', ['blitz', 'blitzDiv', 'blitzGemischt']], ['marathonListe', ['turnier', 'turnierDiv', 'turnierGemischt']]].forEach(([liste, werte]) => {
+    const best = Math.max(0, ...werte.map(k => s.highScores[k]).filter(Number.isInteger));
+    s.highScores[liste] = ergaenze(ordne(s.highScores[liste]), best);
+  });
+}
 
 function migrateState(s) {
   const fromVersion = s._version || 0;
@@ -304,8 +332,9 @@ function migrateState(s) {
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
   // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
-  if (!s.pm || typeof s.pm !== 'object') s.pm = {};
-  PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
+  if (!istObjekt(s.pm)) s.pm = {};
+  PM_BEREICHE.forEach(b => { if (!istObjekt(s.pm[b])) s.pm[b] = defaultPMBereich(); });
+  ordneRekorde(s);
   return s;
 }
 
