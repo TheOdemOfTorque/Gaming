@@ -254,18 +254,13 @@
   @media (max-height: 420px) { .lvl { padding-top: 6px; padding-bottom: 6px; } .lvl small { font-size: 11px; } h2 { margin-bottom: 4px; } }
   /* Menü: Tastatur-Hinweis nur mit Maus/Trackpad; Hilfe und Tutorial nebeneinander (B8).
      Bei flachem Fenster (Trainer-iframe quer, rund 340 px) bleibt er auch mit Maus weg, sonst
-     schiebt er „Zurück zum Trainer“ unter den Rand (K1). */
+     schiebt er die Knöpfe „Hilfe“ und „Tutorial“ unter den Rand (K1). */
   #tasten-hinweis { display: none; }
   @media (pointer: fine) and (min-height: 421px) { #tasten-hinweis { display: block; } }
-  /* „Zurück zum Trainer“ steht in derselben Reihe und bricht als eigene volle Zeile darunter um;
-     nur im sehr flachen Fenster stehen alle drei Knöpfe nebeneinander (siehe unten). */
-  .menu-row { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  .menu-row { display: flex; gap: 0 8px; }
   .menu-row .big { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
-  .menu-row #btn-trainer { flex-basis: 100%; padding-left: 14px; padding-right: 14px; }
   /* Sehr flaches Fenster: Trainer-iframe quer in Safari auf dem iPhone (sichtbar 734×343, iframe rund
-     290 px hoch). Ohne diese Regel liegt „Zurück zum Trainer“ unter dem Rand (Karte 331 px Inhalt, 267 px
-     sichtbar). Engere Abstände, kleinere Überschrift, die drei Menüknöpfe in einer Reihe. Ab 331 px
-     Höhe passt das normale Layout (Knopf endet bei 321 px), dort bleibt alles wie bisher. */
+     290 px hoch). Engere Abstände und eine kleinere Überschrift halten „Hilfe“ und „Tutorial“ im Bild. */
   @media (max-height: 330px) {
     #menu.overlay { padding-top: calc(4px + var(--sat)); padding-bottom: calc(4px + var(--sab)); }
     #menu .card { padding-top: 8px; padding-bottom: 8px; }
@@ -275,7 +270,6 @@
     #menu .lvl { min-height: 44px; margin-bottom: 4px; padding-top: 4px; padding-bottom: 4px; }
     #menu label.opt { min-height: 32px; }
     #menu .menu-row .big { min-height: 44px; margin-bottom: 0; padding: 4px 6px; font-size: 15px; line-height: 1.15; text-align: center; }
-    .menu-row #btn-trainer { flex-basis: 0; }
   }
 </style>
 </head>
@@ -325,9 +319,8 @@
           <label class="opt"><input type="checkbox" id="opt-farbhilfe"> Farbhilfe (goldene Kristalle sind richtig)</label>
           <p class="sub" id="tasten-hinweis" style="margin-top:8px">Tastatur: Pfeile oder A/D laufen, Leertaste springt, P pausiert.</p>
           <div class="menu-row">
-            <button class="big" id="btn-hilfe">? So spielst du</button>
+            <button class="big" id="btn-hilfe">Hilfe</button>
             <button class="big" id="btn-tutorial">Tutorial</button>
-            <button class="big hidden" id="btn-trainer">Zurück zum Trainer</button>
           </div>
         </div>
       </div>
@@ -622,13 +615,11 @@
   bindOpt('opt-mathe', function (v) { jnr.options.mathe = v ? 'ziel' : 'aus'; });
   bindOpt('opt-farbhilfe', function (v) { jnr.options.farbhilfe = v; });
 
-  // "Zurück zum Trainer": nur eingebettet (jnr:beenden, Vertrag core/host.js); der Trainer schließt das Overlay.
+  // Nur eingebettet: jnr:beenden (Vertrag core/host.js), der Trainer schließt das Overlay.
   function zurueckZumTrainer() {
     if (!embedded) return;
     try { window.parent.postMessage(H.buildBeendenMessage(), location.origin); } catch (e) { /* kein Parent */ }
   }
-  if (embedded) $('btn-trainer').classList.remove('hidden');
-  $('btn-trainer').addEventListener('click', function () { $('btn-trainer').blur(); zurueckZumTrainer(); });
 
   function showMenu() {
     stopTipp(); tutAus();
@@ -807,7 +798,7 @@
   function showHilfe(back, ausMenue) {
     var btns = [{ text: 'Verstanden', main: true, fn: back }];
     if (ausMenue) btns.push({ text: 'Tutorial', fn: function () { startTutorial(null); } });
-    showMsg('So spielst du', HILFE, btns);
+    showMsg('Hilfe', HILFE, btns);
   }
   $('btn-hilfe').addEventListener('click', function () {
     ensureAudio(); $('btn-hilfe').blur();
@@ -953,7 +944,7 @@
     showMsg('Pause', 'Lumo wartet auf dich.', [
       { text: 'Weiter', main: true, fn: resume },
       { text: 'Nochmal', fn: nochmal },
-      { text: '? So spielst du', fn: function () { showHilfe(showPauseMsg, false); } },
+      { text: 'Hilfe', fn: function () { showHilfe(showPauseMsg, false); } },
       { text: 'Zum Menü', fn: showMenu }
     ]);
   }
@@ -967,7 +958,7 @@
   // neuer Landschaft (neuer Seed, B5). Die Reihe wechselt das Kind über "Zum Menü" und das Level.
   // Ohne Zahlen-Modus ist aktReihe null, dann startet das Level wie bisher ohne Reihe.
   function nochmal() { startLevel(meta.id, aktReihe); }
-  // Stern-Zeit abgelaufen (jnr:timeup): Spiel steht, ein Knopf "Zurück zum Trainer" sendet jnr:beenden,
+  // Stern-Zeit abgelaufen (jnr:timeup): Spiel steht, ein Knopf "Zurück" sendet jnr:beenden,
   // erst dann schließt der Trainer das Overlay (B1, Vertrag core/host.js).
   function endByTime() {
     stopTipp(); tutAus();
@@ -975,7 +966,7 @@
     if (actx && actx.state === 'running') actx.suspend();
     $('hud').classList.add('hidden'); $('reihenwahl').classList.add('hidden'); $('ziel-intro').classList.add('hidden');
     showMsg('Deine Stern-Zeit ist vorbei', 'Lumo macht Feierabend. Bis zum nächsten Mal!', [
-      { text: 'Zurück zum Trainer', main: true, fn: zurueckZumTrainer }
+      { text: 'Zurück', main: true, fn: zurueckZumTrainer }
     ]);
     // Dialog steht: dem Trainer melden, damit er auf den Knopf wartet statt nach dem Fallback zu schließen
     if (embedded) { try { window.parent.postMessage(H.buildZeitendeMessage(), location.origin); } catch (e) { /* kein Parent */ } }

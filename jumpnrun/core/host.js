@@ -38,17 +38,17 @@
 //
 //   Spiel -> Trainer, wenn das Kind Lumo verlassen will (buildBeendenMessage):
 //     parent.postMessage({ type: 'jnr:beenden' }, location.origin)
-//       Gesendet vom Knopf "Zurueck zum Trainer" im Lumo-Menue (nur eingebettet sichtbar) und vom Dialog
-//       "Deine Stern-Zeit ist vorbei" nach jnr:timeup. Der Trainer schliesst daraufhin das Overlay
+//       Gesendet vom Knopf "Zurueck" im Dialog "Deine Stern-Zeit ist vorbei" nach jnr:timeup. Bis 2.19
+//       sendete es auch der Knopf "Zurueck zum Trainer" im Lumo-Menue. Der Trainer schliesst daraufhin das Overlay
 //       (closeGame). Ablauf bei Zeitablauf: Trainer sendet jnr:timeup -> Lumo haelt an (mode 'ended'),
 //       zeigt den Dialog mit genau einem Knopf und bestaetigt sofort mit jnr:zeitende -> Knopf sendet
 //       jnr:beenden -> Trainer schliesst.
-//       Standalone (ohne Parent) gibt es den Menue-Knopf nicht und jnr:timeup kommt nie.
+//       Standalone (ohne Parent) kommt jnr:timeup nie.
 //
 //   Spiel -> Trainer, sofort als Antwort auf jnr:timeup (buildZeitendeMessage):
 //     parent.postMessage({ type: 'jnr:zeitende' }, location.origin)
 //       Bestaetigt, dass der Dialog "Deine Stern-Zeit ist vorbei" steht und das Kind ihn selbst mit
-//       "Zurueck zum Trainer" (jnr:beenden) schliesst; der Trainer wartet dann beliebig lange.
+//       "Zurueck" (jnr:beenden) schliesst; der Trainer wartet dann beliebig lange.
 //       Fallback im Trainer: kommt innerhalb von LUMO_BEENDEN_FALLBACK_MS (5 s, 1x1-trainer/logic.js)
 //       nach jnr:timeup weder jnr:zeitende noch jnr:beenden (altes Lumo aus dem Cache, das den Dialog
 //       ohne Knopf zeigt), schliesst der Trainer von selbst.
@@ -76,7 +76,7 @@
 //                             (resume), sonst nichts. Ein altes Lumo ignoriert die Nachricht, das Kind
 //                             tippt dann selbst „Weiter“.
 //     { type: 'jnr:timeup' }  Stern-Zeit abgelaufen und keine Sterne mehr: Spiel stoppt sauber (Loop aus, Ton aus) und zeigt
-//                             "Deine Stern-Zeit ist vorbei" mit dem Knopf "Zurueck zum Trainer" (jnr:beenden),
+//                             "Deine Stern-Zeit ist vorbei" mit dem Knopf "Zurueck" (jnr:beenden),
 //                             antwortet sofort mit jnr:zeitende, bleibt in mode 'ended' haengen, bis ein erneutes jnr:init kommt (Reset-Pfad,
 //                             z.B. nach Einloesen eines neuen Sterns); ein jnr:init aus mode 'won' wirkt genauso
 //
@@ -99,7 +99,7 @@
 
   function buildTutorialMessage() { return { type: 'jnr:tutorial', gesehen: true }; }
 
-  // "Zurueck zum Trainer" (Menue, nur eingebettet) und "Deine Stern-Zeit ist vorbei": der Trainer schliesst Lumo.
+  // "Zurueck" im Dialog "Deine Stern-Zeit ist vorbei": der Trainer schliesst Lumo.
   function buildBeendenMessage() { return { type: 'jnr:beenden' }; }
   // Antwort auf jnr:timeup: der Dialog steht, der Trainer soll auf jnr:beenden warten (kein Fallback).
   function buildZeitendeMessage() { return { type: 'jnr:zeitende' }; }
