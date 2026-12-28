@@ -1,4 +1,4 @@
-// Duelle rund machen (Spec „Duelle rund machen Design“, Testfälle HB1 bis HB19).
+// Duelle rund machen (Spec „Duelle rund machen Design“, Testfälle HB1 bis HB34).
 // Hinter der Seite läuft der echte Server-Code (cloudflare/worker.js) mit einer Datenbank im Speicher.
 // Reine Texte und Regeln prüft tests/unit/duelle-anzeige.test.js, den Server tests/unit/mp-duelle-rund.test.js.
 const { test, expect } = require('./fixtures');
@@ -7,6 +7,7 @@ const { neueUmgebung } = require('../unit/helfer/worker-d1');
 const { frischerStart } = require('./helfer/start');
 const { laeuft, trainingStarten } = require('./helfer/runde-starten');
 const { uhrAnhalten } = require('./helfer/uhr-schritte');
+const { pruefeKontrast } = require('./helfer/bild-kontrast');
 
 const API = 'https://1x1-api.marco-moebus.workers.dev';
 const STAND = '/api/challenges/stand', GESEHEN = '/api/challenges/gesehen';
@@ -153,7 +154,7 @@ test('HB1: Ablehnen nimmt genau dieses Duell weg, auch nach dem Neuladen', async
   const w = await gruppe();
   const a = await w.fordere('Tom', 'Mia'), b = await w.fordere('Ben', 'Mia');
   await oeffne(page, w, 'Mia');
-  await zeigt(eingehend(page), '⚔️ 2 eingehend');
+  await zeigt(eingehend(page), '⚔️ 2 an dich');
   const vorher = await lernstand(page);
   await zeige(page, 'mp-challenge-inbox');
   await expect(karten(page)).toHaveCount(2);
@@ -167,12 +168,12 @@ test('HB1: Ablehnen nimmt genau dieses Duell weg, auch nach dem Neuladen', async
   await expect(karten(page)).toContainText('Ben');
   expect([w.status(a), w.status(b)]).toEqual(['declined', 'pending']);
   await zeige(page, 'mp-join');
-  await expect(text(page, 'mp-inbox-btn')).toHaveText('📬 Offene Herausforderungen (1)');
+  await expect(text(page, 'mp-inbox-btn')).toHaveText('📬 Herausforderungen an dich (1)');
   await zeige(page, 'home');
-  await zeigt(eingehend(page), '⚔️ 1 eingehend');
+  await zeigt(eingehend(page), '⚔️ 1 an dich');
   expect(await lernstand(page)).toBe(vorher);
   await neuLaden(page);
-  await zeigt(eingehend(page), '⚔️ 1 eingehend');
+  await zeigt(eingehend(page), '⚔️ 1 an dich');
   expect(await lernstand(page)).toBe(vorher);
 });
 
@@ -288,7 +289,7 @@ test('HB4: neue Ergebnisse auf Startseite und Gruppen-Seite, gesehen erst beim �
   const w = await gruppe();
   await w.fordere('Tom', 'Ben');
   await oeffne(page, w, 'Tom');
-  await zeigt(ausgehend(page), '📤 1 ausgehend');
+  await zeigt(ausgehend(page), '📤 1 von dir');
   await w.ergebnis();
   await neuLaden(page);
   await zeigt(ausgehend(page), '🏁 1 Ergebnis');
@@ -296,15 +297,15 @@ test('HB4: neue Ergebnisse auf Startseite und Gruppen-Seite, gesehen erst beim �
   await neuLaden(page);
   await zeigt(ausgehend(page), '🏁 2 Ergebnisse');
   await zeige(page, 'mp-join');
-  await expect(text(page, 'mp-outgoing-btn')).toHaveText('📤 Deine Herausforderungen (2 neu)');
+  await expect(text(page, 'mp-outgoing-btn')).toHaveText('📤 Herausforderungen von dir (2 neu)');
   expect(w.zahl(GESEHEN)).toBe(0);
   await text(page, 'mp-outgoing-btn').click();
   await expect(page.locator('.duell-neu')).toHaveCount(2);
   await expect.poll(() => w.zahl(GESEHEN)).toBe(1);
   await knopf(page.locator('#screen-mp-challenge-outgoing'), '← Gruppe').click();
-  await expect(text(page, 'mp-outgoing-btn')).toHaveText('📤 Deine Herausforderungen');
+  await expect(text(page, 'mp-outgoing-btn')).toHaveText('📤 Herausforderungen von dir');
   await neuLaden(page);
-  await zeigt(ausgehend(page), '📤 1 ausgehend');
+  await zeigt(ausgehend(page), '📤 1 von dir');
   await ausgehend(page).click();
   await expect(page.locator('#challenge-outgoing-list')).toContainText('Gewonnen gegen Mia!');
   await expect(page.locator('.duell-neu')).toHaveCount(0);
@@ -325,14 +326,14 @@ test('HB4: Ergebnisse, die im Hintergrund geladen wurden, gelten erst bei der R�
   await expect.poll(() => w.zahl(GESEHEN)).toBe(1);
 });
 
-for (const [schild, ziel] of [['eingehend', 'screen-mp-challenge-inbox'], ['Ergebnis', 'screen-mp-challenge-outgoing']]) {
+for (const [schild, ziel] of [['an dich', 'screen-mp-challenge-inbox'], ['Ergebnis', 'screen-mp-challenge-outgoing']]) {
   test(`HB4: Antippen von „${schild}“ öffnet die Liste, die Karte daneben die Gruppen-Seite`, async ({ page }) => {
     const w = await gruppe();
     await w.ergebnis();
     await w.fordere('Mia', 'Tom');
     await oeffne(page, w, 'Tom');
     await zeigt(ausgehend(page), '🏁 1 Ergebnis');
-    await (schild === 'eingehend' ? eingehend(page) : ausgehend(page)).click();
+    await (schild === 'an dich' ? eingehend(page) : ausgehend(page)).click();
     expect(await aktiv(page)).toBe(ziel);
     await zeige(page, 'home');
     await text(page, 'mp-home-desc').click();
@@ -387,7 +388,7 @@ for (const [was, pfad] of [['Gesehen', GESEHEN], ['Ablehnen', '/ablehnen']]) {
 
 for (const [seite, liste, leer, frueher] of [
   ['mp-challenge-outgoing', 'challenge-outgoing-list', 'Du hast gerade niemanden herausgefordert.', 'Gewonnen gegen Mia!'],
-  ['mp-challenge-inbox', 'challenge-inbox-list', 'Keine offenen Herausforderungen', 'Ben fordert dich heraus!'],
+  ['mp-challenge-inbox', 'challenge-inbox-list', 'Gerade keine offenen Herausforderungen an dich.', 'Ben fordert dich heraus!'],
 ]) {
   for (const art of ['kein Netz', '500', 'keine Antwort']) {
     test(`HB22: „${seite}“ ohne geladenen Stand (${art})`, async ({ page }) => {
@@ -434,7 +435,7 @@ test('HB5: Melden scheitert: keine Meldung, nach dem Neuladen wieder neu', async
   await zeigt(ausgehend(page), '🏁 1 Ergebnis');
 });
 
-test('HB6: „Deine Herausforderungen“ mit beiden Abschnitten, allen Ausgängen und Einzelfällen', async ({ page }) => {
+test('HB6: „Herausforderungen von dir“ mit beiden Abschnitten, allen Ausgängen und Einzelfällen', async ({ page }) => {
   const w = await gruppe();
   const liste = page.locator('#challenge-outgoing-list');
   await oeffne(page, w, 'Tom');
@@ -444,7 +445,7 @@ test('HB6: „Deine Herausforderungen“ mit beiden Abschnitten, allen Ausgänge
   const offen = await w.fordere('Tom', 'Ben', 9, 130);
   w.vor(offen, 7200 + 60, 'created_at');
   await zeige(page, 'mp-challenge-outgoing');
-  await expect(liste.getByRole('heading')).toHaveText(['Warten noch']);
+  await expect(liste.getByRole('heading')).toHaveText(['Wartet auf Antwort']);
   await expect(liste).toContainText('Du hast Ben herausgefordert');
   await expect(liste).toContainText('vor 2 Stunden · 130 Punkte, 9 richtig');
 
@@ -459,7 +460,7 @@ test('HB6: „Deine Herausforderungen“ mit beiden Abschnitten, allen Ausgänge
   await w.lehneAb('Mia', nein);
   w.vor(nein, 7200 + 60);
   await zeige(page, 'mp-challenge-outgoing');
-  await expect(liste.getByRole('heading')).toHaveText(['Ergebnisse', 'Warten noch']);
+  await expect(liste.getByRole('heading')).toHaveText(['Ergebnisse', 'Wartet auf Antwort']);
   await expect(liste.locator('.duell-titel')).toHaveText(['Mia möchte gerade nicht spielen. neu', ...faelle.map(f => f[2] + ' neu'), 'Du hast Ben herausgefordert']);
   await expect(liste.locator('.duell-zeile')).toHaveText(['vor 2 Stunden', ...faelle.map(f => f[3]), 'vor 2 Stunden · 130 Punkte, 9 richtig']);
 
@@ -477,7 +478,7 @@ test('HB7: vier Knöpfe auf der Gruppen-Seite bei 390 px', async ({ page }) => {
   await oeffne(page, w, 'Tom');
   await zeige(page, 'mp-join');
   const knoepfe = page.locator('#mp-group-actions button');
-  await expect(knoepfe).toHaveText(['⚡ Rangliste anzeigen', '⚔️ Jemanden herausfordern', '📬 Offene Herausforderungen (1)', '📤 Deine Herausforderungen (1 neu)']);
+  await expect(knoepfe).toHaveText(['⚡ Rangliste anzeigen', '⚔️ Jemanden herausfordern', '📬 Herausforderungen an dich (1)', '📤 Herausforderungen von dir (1 neu)']);
   for (const k of await knoepfe.all()) {
     const b = await k.boundingBox();
     expect(b.height).toBeGreaterThanOrEqual(44);
@@ -540,7 +541,7 @@ for (const seite of ['home', 'mp-join']) {
     await standDa(page);
     await w.fordere('Tom', 'Mia');
     await springe(page, MIN);
-    await expect(seite === 'home' ? eingehend(page) : text(page, 'mp-inbox-btn')).toContainText(seite === 'home' ? '1 eingehend' : '(1)');
+    await expect(seite === 'home' ? eingehend(page) : text(page, 'mp-inbox-btn')).toContainText(seite === 'home' ? '1 an dich' : '(1)');
     await standDa(page);
     await springe(page, MIN);
     await expect.poll(() => w.zahl(STAND)).toBe(n + 3);
@@ -677,7 +678,7 @@ for (const [name, stoerung] of [['kein Netz', 'netz'], ['Serverfehler', antwort(
     await laufe(page, 3500);
     await expect(zeile(page)).toHaveText('Dein Ergebnis ist nicht angekommen. Die Herausforderung ist noch offen.');
     await zeige(page, 'home');
-    await zeigt(eingehend(page), '⚔️ 1 eingehend');
+    await zeigt(eingehend(page), '⚔️ 1 an dich');
     expect(w.status(id)).toBe('pending');
   });
 }
@@ -695,6 +696,341 @@ test('HB12: Duell ist inzwischen beendet: Meldung, das Duell verlässt die Liste
   await zeige(page, 'home');
   await expect(eingehend(page)).toBeHidden();
 });
+
+// ── Knöpfe nach einem Duell (H34 bis H38, HB23 bis HB34; Marco, 28.12.2026) ──
+// „Nochmal“ startete nach einem Duell einen normalen Blitz mit anderen Aufgaben, und die Wochen-Rangliste
+// danach sah aus wie ein neues Ergebnis des Duells.
+const nochmal = page => page.locator('.screen.active').getByRole('button', { name: /nochmal/i });
+const herausfordern = page => text(page, 'mp-rangliste-herausfordern');
+const zurRangliste = page => laufeBis(page, async () => (await aktiv(page)) === 'screen-mp-leaderboard');
+const spalten = page => page.locator('#screen-mp-leaderboard thead th').filter({ visible: true });
+const zellen = page => page.locator('#mp-leaderboard-body td').filter({ visible: true });
+const reiter = (page, bereich) => page.locator(`.rangliste-reiter-btn[data-bereich="${bereich}"]`);
+const SATZ = 'Hier zählt deine beste Blitz-Runde der Woche.';
+const duellZeile = (w, id) => ({ ...w.db.prepare('SELECT status, challenged_score, challenged_correct FROM direct_challenges WHERE id = ?').get(id) });
+const farbe = ort => ort.evaluate(el => getComputedStyle(el).backgroundColor);
+// Auf dem Ergebnisbildschirm: kein „Nochmal“.
+async function ergebnisOhneNochmal(page) {
+  expect(await aktiv(page)).toBe('screen-results');
+  await expect(nochmal(page)).toHaveCount(0);
+}
+// Auf Duell-Ergebnis oder Rangliste nach einem Duell: Herausfordern ist der Hauptknopf.
+async function seiteOhneNochmal(page) {
+  await expect(nochmal(page)).toHaveCount(0);
+  await expect(herausfordern(page)).toBeVisible();
+  await expect(herausfordern(page)).toHaveClass(/btn-primary/);
+}
+async function normaleRangliste(page, bereich = 'einmaleins') {
+  await expect(text(page, 'mp-leaderboard-title')).toHaveText('⚡ Rangliste dieser Woche');
+  await expect(text(page, 'mp-rangliste-bereiche')).toBeVisible();
+  await expect(page.locator('#screen-mp-leaderboard')).toContainText(SATZ);
+  await expect(page.getByText(SATZ)).toBeVisible();
+  await expect(spalten(page)).toHaveText(['#', 'Name', 'Aufgaben', 'Punkte']);
+  await expect(nochmal(page)).toHaveText('Nochmal ⚡');
+  await expect(herausfordern(page)).toBeVisible({ visible: bereich === 'einmaleins' });
+  await expect(herausfordern(page)).not.toHaveClass(/btn-primary/);
+}
+async function duellErgebnis(page) {
+  await expect(text(page, 'mp-leaderboard-title')).toHaveText('⚔️ Ergebnis der Herausforderung');
+  await expect(text(page, 'mp-rangliste-bereiche')).toBeHidden();
+  await expect(page.getByText(SATZ)).toBeHidden();
+  await expect(spalten(page)).toHaveText(['Name', 'Aufgaben', 'Punkte']);
+  await expect(zellen(page)).toHaveCount(6);
+  expect(await text(page, 'mp-leaderboard-body').textContent()).not.toMatch(/🥇|🥈|🥉|🤝/u);
+  await expect(text(page, 'mp-leaderboard-offline')).toBeEmpty();
+  await seiteOhneNochmal(page);
+}
+
+// Mia hat 1 richtige mit PUNKTE Punkten, Toms Werte bestimmen den Ausgang.
+for (const [name, tom, ausgang] of [
+  ['gewonnen', () => [0, 0], '🏆 Gewonnen gegen Tom!'],
+  ['verloren', () => [5, 90], '💪 Tom war diesmal besser.'],
+  ['unentschieden', p => [1, p], '🤝 Unentschieden mit Tom!'],
+  ['gleich viele richtige, weniger Punkte', p => [1, p + 5], '💪 Tom war diesmal besser.'],
+]) {
+  test(`HB23, HB31: Herausgefordert, ${name}: kein „Nochmal“, Ausgang mit Namen, keine Plätze`, async ({ page }) => {
+    const w = await gruppe();
+    const id = await w.fordere('Tom', 'Mia', 1, 1);
+    await oeffne(page, w, 'Mia');
+    // Toms Punkte erst setzen, wenn Mias feststehen
+    w.stoerung = async pfad => {
+      if (!pfad.endsWith('/respond')) return;
+      const [richtig, punkte] = tom(await page.evaluate(() => game.score));
+      w.db.prepare('UPDATE direct_challenges SET challenger_correct = ?, challenger_score = ? WHERE id = ?').run(richtig, punkte, id);
+    };
+    await nimmAn(page);
+    await ergebnisOhneNochmal(page);
+    await zurRangliste(page);
+    await expect(text(page, 'mp-own-rank')).toHaveText(ausgang);
+    await duellErgebnis(page);
+    const punkte = await page.evaluate(() => game.score);
+    const [tr, tp] = tom(punkte);
+    await expect(zellen(page)).toHaveText(['Mia', '1', String(punkte), 'Tom', String(tr), String(tp)]);
+    await page.locator('#screen-mp-leaderboard').getByRole('button', { name: '← Gruppe' }).click();
+    expect(await aktiv(page)).toBe('screen-mp-join');
+  });
+}
+
+for (const [name, , { richtig = true, voll, stoerung } = {}] of ANLAESSE) {
+  test(`HB24, HB25: Selbst herausgefordert, ${name}: kein „Nochmal“, in keinem Reiter`, async ({ page }) => {
+    const w = await gruppe();
+    await oeffne(page, w, 'Tom');
+    await zeige(page, 'mp-challenge-send');
+    await expect(page.locator('#challenge-player-list button')).toHaveCount(2);
+    if (voll) for (let i = 0; i < 3; i++) await w.fordere('Tom', 'Mia');
+    if (stoerung) w.stoerung = stoerung;
+    await page.locator('#challenge-player-list button', { hasText: 'Mia' }).click();
+    await page.clock.runFor(200);
+    await rundeBeenden(page, richtig);
+    await ergebnisOhneNochmal(page);
+    await zurRangliste(page);
+    await seiteOhneNochmal(page);
+    await expect(spalten(page)).toHaveText(['#', 'Name', 'Aufgaben', 'Punkte']);
+    for (const bereich of ['plus', 'einmaleins']) {
+      await reiter(page, bereich).click();
+      await expect(reiter(page, bereich)).toHaveAttribute('aria-pressed', 'true');
+      await seiteOhneNochmal(page);
+    }
+  });
+}
+
+for (const [name, stoerung] of [['kein Netz', () => 'netz'], ['500', () => antwort(500, { error: 'x' })],
+  ['schon beendet', async (w, id) => { await w.lehneAb('Mia', id); }]]) {
+  test(`HB25: Antwort auf ein Duell scheitert (${name}): kein „Nochmal“`, async ({ page }) => {
+    const w = await gruppe();
+    const id = await w.fordere('Tom', 'Mia');
+    await oeffne(page, w, 'Mia');
+    w.stoerung = pfad => (pfad.endsWith('/respond') ? stoerung(w, id) : undefined);
+    await nimmAn(page);
+    await ergebnisOhneNochmal(page);
+    await zurRangliste(page);
+    await expect(zeile(page)).toBeVisible();
+    await seiteOhneNochmal(page);
+  });
+}
+
+test('HB25: Duell-Runde ganz ohne Netz: kein „Nochmal“', async ({ page, context }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  await zeige(page, 'mp-challenge-inbox');
+  await expect(karten(page)).toHaveCount(1);
+  await context.setOffline(true);
+  await karten(page).first().getByRole('button', { name: /Annehmen/ }).click();
+  await page.clock.runFor(200);
+  await rundeBeenden(page);
+  await ergebnisOhneNochmal(page);
+  await zurRangliste(page);
+  await seiteOhneNochmal(page);
+});
+
+const RUNDEN = [
+  ['Blitz', () => startGame('blitz'), 'Nochmal spielen', ['blitz', undefined]],
+  ['Plus-Blitz', () => startGame('blitz', null, 'plus'), 'Nochmal spielen', ['blitz', 'plus']],
+  ['Training', () => startGame('training', [7]), /nochmal/, ['training', undefined]],
+  ['Marathon', () => startGame('marathon'), 'Nochmal spielen', ['marathon', undefined]],
+];
+for (const seite of ['angenommen', 'verschickt']) {
+  test(`HB26: Nach einem Duell (${seite}) hat jede andere Runde wieder „Nochmal“`, async ({ page }) => {
+    const w = await gruppe();
+    if (seite === 'angenommen') await w.fordere('Tom', 'Mia');
+    await oeffne(page, w, seite === 'angenommen' ? 'Mia' : 'Tom');
+    if (seite === 'angenommen') await nimmAn(page); else await fordereHeraus(page, 'Mia');
+    await zurRangliste(page);
+    for (const [name, starte, beschriftung, [modus, bereich]] of RUNDEN) {
+      await page.evaluate(starte);
+      await page.clock.runFor(200);
+      await laeuft(page);
+      await page.evaluate(() => { endGame(); });
+      await page.clock.runFor(1000);
+      await expect(page.locator('#screen-results'), name).toBeVisible();
+      await expect(nochmal(page), name).toHaveText(beschriftung);
+      await nochmal(page).click();
+      await page.clock.runFor(200);
+      await laeuft(page);
+      expect(await page.evaluate(() => [game.mode, istPM() ? game.bereich : undefined]), name).toEqual([modus, bereich]);
+      await page.evaluate(() => { quitGame(); });
+    }
+  });
+}
+
+test('HB27: Nach dem Duell über die Gruppen-Seite in die Rangliste: „Nochmal“ startet einen normalen Blitz', async ({ page }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  await nimmAn(page);
+  await zurRangliste(page);
+  for (const neu of [false, true]) {
+    if (neu) { await neuLaden(page); await zeige(page, 'mp-join'); }
+    else await page.locator('#screen-mp-leaderboard').getByRole('button', { name: '← Gruppe' }).click();
+    await page.getByRole('button', { name: /Rangliste anzeigen/ }).click();
+    await normaleRangliste(page);
+  }
+  await nochmal(page).click();
+  await page.clock.runFor(200);
+  await laeuft(page);
+  expect(await page.evaluate(() => [game.mode, game.ausGruppe])).toEqual(['blitz', false]);
+});
+
+for (const [name, abbruch] of [
+  ['„Runde beenden“', page => page.evaluate(() => quitGame())],
+  ['Neuladen', page => neuLaden(page)],
+]) {
+  test(`HB28: Duell abgebrochen (${name}): der nächste Blitz hat „Nochmal“, das Duell ist noch offen`, async ({ page }) => {
+    const w = await gruppe();
+    const id = await w.fordere('Tom', 'Mia');
+    await oeffne(page, w, 'Mia');
+    await zeige(page, 'mp-challenge-inbox');
+    await karten(page).first().getByRole('button', { name: /Annehmen/ }).click();
+    await page.clock.runFor(200);
+    await laeuft(page);
+    await abbruch(page);
+    await blitz(page);
+    await expect(nochmal(page)).toBeVisible();
+    await zurRangliste(page);
+    await normaleRangliste(page);
+    expect(w.status(id)).toBe('pending');
+    expect(w.zahl('/respond')).toBe(0);
+  });
+}
+
+test('HB28: Duell abgebrochen (Dialog für die Antwortart geschlossen): der nächste Blitz hat „Nochmal“', async ({ page }) => {
+  const w = await gruppe();
+  const id = await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  await page.evaluate(() => { state.settings.inputMode = 'both'; saveState(); });
+  await zeige(page, 'mp-challenge-inbox');
+  await karten(page).first().getByRole('button', { name: /Annehmen/ }).click();
+  const wahl = page.locator('.modal-overlay.active');
+  await expect(wahl).toBeVisible();
+  await wahl.click({ position: { x: 3, y: 3 } });
+  await expect(wahl).toBeHidden();
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
+  await blitz(page);
+  await expect(nochmal(page)).toBeVisible();
+  expect(w.status(id)).toBe('pending');
+});
+
+test('HB29: Verlorenes Duell, danach ein besserer normaler Blitz: das Duell bleibt verloren, für beide', async ({ page }) => {
+  const w = await gruppe();
+  for (let i = 0; i < 2; i++) await w.fordere('Tom', 'Mia', 1, 9000);
+  await oeffne(page, w, 'Mia');
+  await zeige(page, 'mp-challenge-inbox');
+  await karten(page).nth(1).getByRole('button', { name: /Annehmen/ }).click();
+  await page.clock.runFor(200);
+  await rundeBeenden(page);
+  await zurRangliste(page);
+  const gespielt = w.db.prepare("SELECT id FROM direct_challenges WHERE status = 'completed'").all().map(z => z.id);
+  expect(gespielt).toHaveLength(1);
+  await expect(text(page, 'mp-own-rank')).toHaveText('💪 Tom war diesmal besser.');
+  const vorher = duellZeile(w, gespielt[0]);
+  await zeige(page, 'home');
+  await page.clock.resume();
+  await page.evaluate(() => startBlitz());
+  await laeuft(page);
+  await page.evaluate(() => { game.correct = 30; game.score = 500; });
+  await rundeBeenden(page);
+  await zurRangliste(page);
+  await normaleRangliste(page);
+  await expect(zellen(page).first()).toHaveText('🥇');
+  expect(w.db.prepare('SELECT COUNT(*) AS n FROM blitz_runden').get().n).toBe(2);
+  expect(duellZeile(w, gespielt[0])).toEqual(vorher);
+  expect(w.zahl('/respond')).toBe(1);
+  const stand = (await w.ruf('Tom', 'GET', STAND)).body.ergebnisse;
+  expect(stand.map(e => [e.id, e.theirCorrect])).toEqual([[gespielt[0], 1]]);
+});
+
+test('HB30: „Jemanden herausfordern“ ist nach einem Duell der Hauptknopf, auch wenn vorher „Plus“ offen war', async ({ page }) => {
+  const w = await gruppe();
+  await w.fordere('Tom', 'Mia');
+  await oeffne(page, w, 'Mia');
+  await page.evaluate(() => mpShowLeaderboard(null, 'plus'));
+  await normaleRangliste(page, 'plus');
+  await page.evaluate(() => mpShowLeaderboard(null, 'einmaleins'));
+  const haupt = await farbe(nochmal(page));
+  expect(await farbe(herausfordern(page))).not.toBe(haupt);
+  await page.evaluate(() => mpShowLeaderboard(null, 'plus'));
+  await nimmAn(page);
+  await zurRangliste(page);
+  await seiteOhneNochmal(page);
+  await expect(herausfordern(page)).toBeInViewport();
+  expect(await farbe(herausfordern(page))).toBe(haupt);
+  await zeige(page, 'home');
+  await page.clock.resume();
+  await blitz(page);
+  await zurRangliste(page);
+  await normaleRangliste(page);
+  expect(await farbe(herausfordern(page))).not.toBe(haupt);
+});
+
+for (const [breite, thema] of [[320, 'tag'], [390, 'nacht'], [320, 'nacht'], [390, 'tag']]) {
+  test(`HB32: Lange Namen und HTML im Namen auf dem Duell-Ergebnis, ${breite} px, ${thema}`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 700 });
+    const w = await gruppe();
+    await oeffne(page, w, 'Mia');
+    await page.evaluate(t => { state.settings.hintergrund = t; saveState(); }, thema);
+    await neuLaden(page);
+    for (const name of ['W'.repeat(20), '<img src=x onerror="window.__xss=1">']) {
+      await page.evaluate(n => mpShowChallengeResult({ result: 'lost', myScore: 1234, myCorrect: 12, theirScore: 5678, theirCorrect: 34, theirNickname: n }), name);
+      await expect(text(page, 'mp-own-rank')).toHaveText(`💪 ${name} war diesmal besser.`);
+      await expect(zellen(page).nth(3)).toHaveText(name[0] === '<' ? /^<img src=x/ : name); // Namen über 20 Zeichen kürzt die App
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      const ueber = await page.evaluate(() => [...document.querySelectorAll('#mp-own-rank, #screen-mp-leaderboard table')]
+        .filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth).map(el => el.id || el.tagName));
+      expect(ueber).toEqual([]);
+      expect((await pruefeKontrast(page, '#screen-mp-leaderboard')).fehler).toEqual([]);
+    }
+    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+  });
+}
+
+test('HB33: Rangliste und Duell-Ergebnis im Wechsel, ohne Neuladen', async ({ page }) => {
+  const w = await gruppe();
+  await oeffne(page, w, 'Mia');
+  await blitz(page);
+  await zurRangliste(page);
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => { showScreen('mp-join'); mpShowLeaderboard(null, 'einmaleins', true); });
+    await normaleRangliste(page);
+    await expect(zellen(page)).toHaveText(['🥇', /^Mia/, '1', /\d+/]);
+    await expect(text(page, 'mp-own-rank')).toHaveText('Du bist auf Platz #1');
+    await expect(text(page, 'mp-leaderboard-offline')).not.toBeEmpty();
+    await page.evaluate(() => mpShowChallengeResult({ result: 'won', myScore: 20, myCorrect: 2, theirScore: 10, theirCorrect: 1, theirNickname: 'Tom' }));
+    await duellErgebnis(page);
+    await expect(text(page, 'mp-own-rank')).toHaveText('🏆 Gewonnen gegen Tom!');
+  }
+});
+
+for (const [name, spaet] of [['mit Einträgen', undefined], ['als Fehler', 'netz']]) {
+  test(`HB34: Späte Antwort einer früher geöffneten Rangliste (${name}) ändert das Duell-Ergebnis nicht`, async ({ page }) => {
+    const w = await gruppe();
+    await w.fordere('Tom', 'Mia', 0, 0);
+    await oeffne(page, w, 'Mia');
+    await blitz(page);
+    await zurRangliste(page);
+    await zeige(page, 'mp-join');
+    let los;
+    const wartet = new Promise(r => { los = r; });
+    let erste = true, fertig = false;
+    w.stoerung = async pfad => {
+      if (!pfad.startsWith('/api/leaderboard/') || !erste) return;
+      erste = false; await wartet; fertig = true; return spaet;
+    };
+    await page.evaluate(() => { mpShowLeaderboard(); });
+    await expect.poll(() => erste).toBe(false);
+    await page.clock.resume();
+    await nimmAn(page);
+    await zurRangliste(page);
+    await duellErgebnis(page);
+    const vorher = await page.locator('#screen-mp-leaderboard').innerHTML();
+    const da = page.waitForEvent(spaet ? 'requestfailed' : 'requestfinished', r => r.url().includes('/api/leaderboard/'));
+    los();
+    await da;
+    await laufe(page, 1000);
+    expect(fertig).toBe(true);
+    expect(await page.locator('#screen-mp-leaderboard').innerHTML()).toBe(vorher);
+  });
+}
 
 const GEWONNEN = '🏆 Gewonnen gegen Tom! Du 1 richtig, Tom 0 richtig.';
 // Zählt, wie oft eine Einblendung erscheint.
@@ -819,7 +1155,7 @@ for (const nochmal of [false, true]) {
     const w = await gruppe();
     const id = await w.fordere('Ben', 'Tom');
     await oeffne(page, w, 'Tom');
-    await zeigt(eingehend(page), '⚔️ 1 eingehend');
+    await zeigt(eingehend(page), '⚔️ 1 an dich');
     let erste = true;
     w.stoerung = async p => {
       if (p.endsWith('/respond') && erste) { erste = false; await w.spiele('Tom', id, 7, 100); await new Promise(() => {}); }
@@ -897,8 +1233,8 @@ test('HB17: Kennt der Server den neuen Stand nicht, kommen die Duelle wie bisher
   const alt = pfad => (pfad === STAND || pfad === GESEHEN || pfad.endsWith('/ablehnen') ? antwort(404, { error: 'Not Found' }) : undefined);
   w.stoerung = alt;
   await oeffne(page, w, 'Tom');
-  await zeigt(eingehend(page), '⚔️ 1 eingehend');
-  await zeigt(ausgehend(page), '📤 1 ausgehend');
+  await zeigt(eingehend(page), '⚔️ 1 an dich');
+  await zeigt(ausgehend(page), '📤 1 von dir');
   await expect(einblendung(page)).toBeEmpty();
   await zeige(page, 'mp-challenge-inbox');
   await knopf(karten(page), 'Ablehnen').click();
@@ -973,7 +1309,7 @@ for (const [name, wechsle] of Object.entries(WECHSEL)) {
       await wechsle(page, w);
       await EMPFANGEN(page);
       const vorher = await anzeige(page);
-      expect(vorher).toEqual(name === 'anderes Kind' ? { ein: '⚔️ 1 eingehend', aus: '' } : { ein: '', aus: '' });
+      expect(vorher).toEqual(name === 'anderes Kind' ? { ein: '⚔️ 1 an dich', aus: '' } : { ein: '', aus: '' });
       await page.evaluate(() => { document.getElementById('sicherung-meldung').textContent = ''; });
       await zaehleEinblendungen(page);
       los();
@@ -1003,13 +1339,13 @@ for (const [was, pfad, beginne] of [
       await beginne(page);
       await expect.poll(() => w.anfragen.filter(a => a.startsWith('POST') && a.endsWith(pfad)).length).toBe(1);
       await WECHSEL['anderes Kind'](page, w);
-      await zeigt(eingehend(page), '⚔️ 1 eingehend');
+      await zeigt(eingehend(page), '⚔️ 1 an dich');
       await zaehleEinblendungen(page);
       los();
       await laufe(page, 5000);
       expect(await aktiv(page)).toBe('screen-home');
       expect(await einblendungen(page)).toEqual([]);
-      await zeigt(eingehend(page), '⚔️ 1 eingehend');
+      await zeigt(eingehend(page), '⚔️ 1 an dich');
     });
   }
 }
@@ -1038,9 +1374,9 @@ test('HB19: Sicherung mit gleichem Namen: die Anmeldung bleibt, die Antwort gilt
   await knopf(dialog(page), 'Ablehnen').click();
   await expect.poll(() => w.zahl('/ablehnen')).toBe(1);
   await hole(page, 'Tom');
-  await zeigt(eingehend(page), '⚔️ 2 eingehend');
+  await zeigt(eingehend(page), '⚔️ 2 an dich');
   los();
-  await zeigt(eingehend(page), '⚔️ 1 eingehend');
+  await zeigt(eingehend(page), '⚔️ 1 an dich');
 });
 
 test('Eine ältere Antwort auf „Stand“ überschreibt keine neuere', async ({ page }) => {

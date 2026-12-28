@@ -720,6 +720,9 @@
     .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
     .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
+    .rangliste-reiter[hidden], #results-again-btn[hidden], #mp-rangliste-nochmal[hidden], #mp-rangliste-herausfordern[hidden] { display: none; }
+    #mp-rangliste-herausfordern:not(.btn-primary) { background: var(--wahl); border: 1px solid rgba(139,92,246,0.5); }
+    .ohne-platz th:first-child, .ohne-platz td:first-child { display: none; }
     .hub-unterstufe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
@@ -1624,8 +1627,8 @@
   <div id="mp-group-actions" style="display:none;margin-top:16px">
     <button class="btn mt-8" onclick="mpShowLeaderboard(null);showScreen('mp-leaderboard')" style="background:var(--karte);border:1px solid rgba(251,191,36,0.3);width:100%">⚡ Rangliste anzeigen</button>
     <button class="btn mt-8" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.3);width:100%">⚔️ Jemanden herausfordern</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:var(--karte);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Offene Herausforderungen</button>
-    <button class="btn mt-8" onclick="showScreen('mp-challenge-outgoing')" style="background:var(--karte);border:1px solid rgba(59,130,246,0.3);width:100%" id="mp-outgoing-btn">📤 Deine Herausforderungen</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-inbox')" style="background:var(--karte);border:1px solid rgba(239,68,68,0.3);width:100%" id="mp-inbox-btn">📬 Herausforderungen an dich</button>
+    <button class="btn mt-8" onclick="showScreen('mp-challenge-outgoing')" style="background:var(--karte);border:1px solid rgba(59,130,246,0.3);width:100%" id="mp-outgoing-btn">📤 Herausforderungen von dir</button>
   </div>
 </div>
 
@@ -1638,11 +1641,12 @@
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste dieser Woche</h1>
   </div>
+  <div id="mp-rangliste-hinweis" style="color:var(--text2);font-size:0.9rem;text-align:center;margin-bottom:12px">Hier zählt deine beste Blitz-Runde der Woche.</div>
   <div id="mp-rangliste-bereiche" class="rangliste-reiter" role="group" aria-label="Bereich"></div>
   <div id="duell-meldung" role="status" hidden></div>
-  <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:var(--wahl);border-radius:12px;margin-bottom:16px"></div>
+  <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:var(--wahl);border-radius:12px;margin-bottom:16px;overflow-wrap:anywhere"></div>
   <div style="overflow-x:auto">
-    <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
+    <table id="mp-leaderboard-tabelle" style="width:100%;border-collapse:collapse;font-size:0.9rem">
       <thead>
         <tr style="color:var(--text2);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em">
           <th style="text-align:left;padding:6px 8px">#</th>
@@ -1656,8 +1660,8 @@
   </div>
   <div id="mp-leaderboard-offline" style="color:var(--text2);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
-  <button class="btn btn-primary mt-8" onclick="ranglisteNochmal()">Nochmal ⚡</button>
-  <button class="btn mt-8" id="mp-rangliste-herausfordern" onclick="showScreen('mp-challenge-send')" style="background:var(--wahl);border:1px solid rgba(139,92,246,0.5)">⚔️ Jemanden herausfordern</button>
+  <button class="btn btn-primary mt-8" id="mp-rangliste-nochmal" onclick="ranglisteNochmal()">Nochmal ⚡</button>
+  <button class="btn mt-8" id="mp-rangliste-herausfordern" onclick="showScreen('mp-challenge-send')">⚔️ Jemanden herausfordern</button>
 </div>
 
 <!-- CHALLENGE SENDEN -->
@@ -1678,7 +1682,7 @@
 <div id="screen-mp-challenge-inbox" class="screen">
   <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
-    <h1 style="font-size:1.8rem;font-weight:900">📬 Herausforderungen</h1>
+    <h1 style="font-size:1.8rem;font-weight:900">📬 Herausforderungen an dich</h1>
   </div>
   <div id="challenge-inbox-list" style="display:flex;flex-direction:column;gap:10px"></div>
 </div>
@@ -1686,7 +1690,7 @@
 <div id="screen-mp-challenge-outgoing" class="screen">
   <button class="btn btn-secondary zurueck-oben" onclick="showScreen('mp-join')">← Gruppe</button>
   <div class="settings-header">
-    <h1 style="font-size:1.8rem;font-weight:900">📤 Deine Herausforderungen</h1>
+    <h1 style="font-size:1.8rem;font-weight:900">📤 Herausforderungen von dir</h1>
   </div>
   <div id="challenge-outgoing-list" style="display:flex;flex-direction:column;gap:10px"></div>
 </div>
@@ -2053,7 +2057,7 @@ const APP_VERSION = '2.19'; // Anzeigeversion in Einstellungen — bei Releases 
 const CHANGELOG = [
   { version: '2.19', date: '2026-12-28', entries: [
     '🦕 Dino-Album: Übe und sammle Dinos',
-    '⚔️ Herausforderungen: Ergebnis sehen oder ablehnen',
+    '⚔️ Herausforderungen in der Gruppe: Ergebnis sehen oder ablehnen',
     '🧩 Die Knobelwerkstatt hat ein neues Bild',
   ]},
   { version: '2.18', date: '2026-12-28', entries: [
@@ -2380,14 +2384,14 @@ function mpUpdateStatusPanel() {
     document.getElementById('mp-status-group').textContent = `Gruppe: ${state.mp.groupCode}`;
     const inboxBtn = document.getElementById('mp-inbox-btn');
     if (_pendingChallenges.length > 0) {
-      inboxBtn.textContent = `📬 Offene Herausforderungen (${_pendingChallenges.length})`;
+      inboxBtn.textContent = `📬 Herausforderungen an dich (${_pendingChallenges.length})`;
       inboxBtn.style.borderColor = 'rgba(239,68,68,0.6)';
     } else {
-      inboxBtn.textContent = '📬 Offene Herausforderungen';
+      inboxBtn.textContent = '📬 Herausforderungen an dich';
       inboxBtn.style.borderColor = 'rgba(239,68,68,0.3)';
     }
     const neu = neueErgebnisse().length;
-    document.getElementById('mp-outgoing-btn').textContent = '📤 Deine Herausforderungen' + (neu ? ` (${neu} neu)` : '');
+    document.getElementById('mp-outgoing-btn').textContent = '📤 Herausforderungen von dir' + (neu ? ` (${neu} neu)` : '');
   }
 }
 
@@ -2419,16 +2423,29 @@ function ranglisteNochmal() {
 // Einmaleins-Blitz zählt nur mit allen Reihen (Marco, 15.12.2026).
 const NUR_ALLE_REIHEN = 'In die Rangliste kommen nur Runden mit allen Reihen.';
 const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
+// Rangliste und Duell-Ergebnis teilen sich eine Seite. Nach einem Duell gibt es kein „Nochmal“, dann ist
+// Herausfordern der Hauptknopf. Sonst steht Herausfordern nur im Einmaleins, nur dort gibt es Duelle.
+let _ranglisteNr = 0; // zählt jedes Öffnen: späte Antworten einer früheren Ansicht ändern nichts mehr
+function richteRanglisteEin(duellErgebnis) {
+  const nachDuell = duellErgebnis || !!(_ranglisteRunde && _ranglisteRunde.ausGruppe);
+  document.getElementById('mp-leaderboard-title').textContent =
+    duellErgebnis ? '⚔️ Ergebnis der Herausforderung' : '⚡ Rangliste dieser Woche';
+  document.getElementById('mp-rangliste-hinweis').hidden = duellErgebnis;
+  document.getElementById('mp-leaderboard-tabelle').classList.toggle('ohne-platz', duellErgebnis);
+  document.getElementById('mp-rangliste-nochmal').hidden = nachDuell;
+  const herausfordern = document.getElementById('mp-rangliste-herausfordern');
+  herausfordern.hidden = !nachDuell && _ranglisteBereich !== 'einmaleins';
+  herausfordern.classList.toggle('btn-primary', nachDuell);
+  return ++_ranglisteNr;
+}
 async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
   showScreen('mp-leaderboard');
   if (bereich) _ranglisteBereich = bereich;
   // Ohne gewählten Bereich (Knopf „Rangliste anzeigen“): einen Bereich der eigenen Klasse zeigen.
   // Klasse 1 hat kein Einmaleins und startet deshalb bei Plus.
   else if (!ranglisteBereiche().includes(_ranglisteBereich)) _ranglisteBereich = ranglisteBereiche()[0] || 'einmaleins';
-  document.getElementById('mp-leaderboard-title').textContent = '⚡ Rangliste dieser Woche';
+  const nr = richteRanglisteEin(false);
   zeigeRanglisteReiter();
-  // Herausforderungen gibt es nur im Einmaleins-Blitz.
-  document.getElementById('mp-rangliste-herausfordern').style.display = _ranglisteBereich === 'einmaleins' ? '' : 'none';
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
   const rankEl    = document.getElementById('mp-own-rank');
@@ -2446,11 +2463,10 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     return;
   }
 
-  const angefragt = _ranglisteBereich;
   try {
-    const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${angefragt}`);
+    const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${_ranglisteBereich}`);
     const data = await res.json();
-    if (angefragt !== _ranglisteBereich) return; // inzwischen anderer Reiter gewählt
+    if (nr !== _ranglisteNr) return; // inzwischen anderer Reiter oder Duell-Ergebnis
     const entries = data.entries || [];
 
     tbody.innerHTML = entries.map((e, i) => {
@@ -2481,6 +2497,7 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     }
     if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
   } catch (e) {
+    if (nr !== _ranglisteNr) return;
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">Rangliste konnte nicht geladen werden.</td></tr>';
   }
 }
@@ -2583,7 +2600,7 @@ function planeStand() {
 function mpUpdateChallengeBadge() {
   const badge = document.getElementById('mp-challenge-badge');
   if (_pendingChallenges.length > 0) {
-    badge.textContent = `⚔️ ${_pendingChallenges.length} eingehend`;
+    badge.textContent = `⚔️ ${_pendingChallenges.length} an dich`;
     badge.style.display = 'block';
   } else {
     badge.style.display = 'none';
@@ -2597,7 +2614,7 @@ function mpUpdateOutgoingBadge() {
     badge.textContent = neu === 1 ? '🏁 1 Ergebnis' : `🏁 ${neu} Ergebnisse`;
     badge.style.display = 'block';
   } else if (_outgoingChallenges.length > 0) {
-    badge.textContent = `📤 ${_outgoingChallenges.length} ausgehend`;
+    badge.textContent = `📤 ${_outgoingChallenges.length} von dir`;
     badge.style.display = 'block';
   } else {
     badge.style.display = 'none';
@@ -2624,7 +2641,7 @@ async function mpShowOutgoingChallenges() {
   list.innerHTML = abschnitt('Ergebnisse', _duellErgebnisse.map(e => {
     const z = duellErgebnisZeilen(e, nowSec);
     return eintrag(z.titel, z.zeile, e.neu);
-  })) + abschnitt('Warten noch', _outgoingChallenges.map(c => {
+  })) + abschnitt('Wartet auf Antwort', _outgoingChallenges.map(c => {
     const r = formatOutgoingChallengeRow(c, nowSec);
     return eintrag(r.title, r.subtitle);
   }));
@@ -2733,7 +2750,7 @@ function zeigeEingang(geladen = true) {
   _gezeigterEingang = _pendingChallenges;
   const list = document.getElementById('challenge-inbox-list');
   if (!_pendingChallenges.length) {
-    list.innerHTML = leereListe(geladen ? 'Keine offenen Herausforderungen' : NICHT_GEKLAPPT);
+    list.innerHTML = leereListe(geladen ? 'Gerade keine offenen Herausforderungen an dich.' : NICHT_GEKLAPPT);
     return;
   }
   const rechenartLabel = { mult: '×', div: '÷', gemischt: '× ÷', both: '× ÷' };
@@ -2808,24 +2825,21 @@ async function mpAcceptChallenge(challengeId, seed, seedDate, theirScore, reihen
 
 function mpShowChallengeResult(result) {
   showScreen('mp-leaderboard');
-  document.getElementById('mp-leaderboard-title').textContent = '⚔️ Ergebnis der Herausforderung';
+  richteRanglisteEin(true);
   document.getElementById('mp-rangliste-bereiche').hidden = true;
   const rankEl    = document.getElementById('mp-own-rank');
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
-  const icon = result.result === 'won' ? '🏆 Gewonnen!' : result.result === 'tied' ? '🤝 Unentschieden!' : '😅 Verloren!';
-  rankEl.textContent = icon;
+  rankEl.textContent = duellAusgangText(result.result, result.theirNickname);
   // Bug 4: echte Nicknames statt hardcoded "Du" / "Gegner".
   const labels = formatChallengeResultLabels(state.mp && state.mp.nickname, result.theirNickname);
-  // Platz-Spalte wie in der Rangliste, damit die Werte unter den vier Überschriften stehen.
-  const meinPlatz  = result.result === 'won' ? '🥇' : result.result === 'tied' ? '🤝' : '🥈';
-  const ihrPlatz   = result.result === 'won' ? '🥈' : result.result === 'tied' ? '🤝' : '🥇';
+  // Die erste Zelle gehört zur ausgeblendeten Platz-Spalte: Platz und Medaillen gibt es nur in der Rangliste.
   tbody.innerHTML = `
     <tr style="font-weight:700;background:var(--wahl)">
-      <td style="padding:8px">${meinPlatz}</td><td style="padding:8px">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.myCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.myScore)}</td>
+      <td></td><td style="padding:8px;overflow-wrap:anywhere">${namensAnzeige(labels.myLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.myCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.myScore)}</td>
     </tr>
     <tr>
-      <td style="padding:8px">${ihrPlatz}</td><td style="padding:8px">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.theirCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.theirScore)}</td>
+      <td></td><td style="padding:8px;overflow-wrap:anywhere">${namensAnzeige(labels.theirLabel)}</td><td style="text-align:right;padding:8px">${zahl(result.theirCorrect)}</td><td style="text-align:right;padding:8px">${zahl(result.theirScore)}</td>
     </tr>`;
   offlineEl.textContent = '';
   // orphan element 'mp-challenge-btn' existiert nicht im HTML — null-safe, damit der
@@ -6145,6 +6159,9 @@ function showResults(reason, leveledUp, newAchs) {
 
   document.getElementById('results-again-btn').textContent =
     game.mode==='training' && !istPM() ? `${formatReihenLabel(game.reihen, state.settings)} nochmal` : 'Nochmal spielen';
+
+  // Ein Duell spielt jedes Kind nur einmal: „Nochmal“ wäre ein normaler Blitz mit anderen Aufgaben.
+  document.getElementById('results-again-btn').hidden = game.ausGruppe;
 
   zeigeEiKarte();
   const achBox  = document.getElementById('new-achievements');
