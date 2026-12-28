@@ -181,10 +181,9 @@ async function adminLogin() {
       headers: { 'X-Admin-Pin': pinHash }
     });
     if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
+      const d = await antwortJson(res);
       err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter)
-        : res.status >= 500 ? d.error || 'Der Server hat gerade eine Störung. Versuch es später nochmal.'
-        : 'Falscher Code oder PIN.';
+        : res.status >= 500 ? fehlerText(res, d) : 'Falscher Code oder PIN.';
       return;
     }
     const data = await res.json();
@@ -240,6 +239,15 @@ function renderPlayers(players) {
       <td><button class="danger" data-id="${htmlSicher(p.id)}" data-nickname="${htmlSicher(p.nickname)}" onclick="removePlayer(this.dataset.id, this.dataset.nickname)">Entfernen</button></td>
     </tr>`;
   }).join('') || '<tr><td colspan="3" style="color:#666">Keine Spieler</td></tr>';
+}
+
+// Eine Fehlerseite ohne JSON ist kein Netzwerkfehler. Eine Erfolgsantwort ohne JSON bleibt einer.
+const antwortJson = res => res.json().catch(e => { if (res.ok) throw e; return {}; });
+
+// Ab 500 ist der Text des Servers oft eine technische Meldung. Nur in der Pause (503) ist er für Menschen gedacht.
+function fehlerText(res, data) {
+  if (res.status >= 500 && !(res.status === 503 && data.error)) return 'Der Server hat gerade eine Störung. Versuch es später nochmal.';
+  return data.error || `Fehler ${res.status}`;
 }
 
 async function removePlayer(playerId, nickname) {
@@ -327,8 +335,8 @@ async function resetScores() {
       method: 'DELETE',
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
-    const data = await res.json();
-    if (!res.ok) { alert(`Nicht gelöscht: ${data.error || 'Fehler ' + res.status}`); return; }
+    const data = await antwortJson(res);
+    if (!res.ok) { alert(`Nicht gelöscht: ${fehlerText(res, data)}`); return; }
     alert(`${data.deleted ?? 0} Score(s) gelöscht.`);
     loadLeaderboard();
   } catch (e) { alert('Netzwerkfehler.'); }
@@ -352,8 +360,8 @@ async function adminCreateGroup() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
     });
-    const data = await res.json();
-    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
+    const data = await antwortJson(res);
+    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : fehlerText(res, data); return; }
     ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
     document.getElementById('c-name').value = '';
     document.getElementById('c-code').value = '';
@@ -378,8 +386,8 @@ async function adminDeleteGroup() {
       method: 'DELETE',
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
-    const data = await res.json();
-    if (!res.ok) { err.textContent = data.error || `Fehler ${res.status}`; return; }
+    const data = await antwortJson(res);
+    if (!res.ok) { err.textContent = fehlerText(res, data); return; }
     alert(`Gruppe ${adminState.code} gelöscht.`);
     adminLogout();
   } catch (e) {
