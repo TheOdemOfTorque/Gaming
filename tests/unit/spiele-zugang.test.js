@@ -10,8 +10,8 @@ describe('GAME_RULES', () => {
     expect(GAME_RULES.jnr).toEqual({ kostetSternZeit: true, minStreak: 3 });
   });
 
-  test('knobel kostet keine Stern-Zeit, hat keine Streak-Sperre, braucht aber eine Runde am selben Tag', () => {
-    expect(GAME_RULES.knobel).toEqual({ kostetSternZeit: false, minStreak: 0, nachRundeHeute: true });
+  test('knobel ist immer offen: ohne Sterne, ohne Streak, ohne Training', () => {
+    expect(GAME_RULES.knobel).toEqual({ kostetSternZeit: false, minStreak: 0 });
   });
 
   test('Zahlenjagd ist immer offen: ohne Sterne, ohne Streak, ohne Training', () => {
@@ -55,53 +55,20 @@ describe('getGameAccess', () => {
     expect(getGameAccess(state, 'jnr')).toEqual({ spielbar: false, grund: 'streak' });
   });
 
-  // heute = new Date().toDateString()-Format; lastRoundDate wird nur in endGame() bei einer gezaehlten Runde gesetzt
-  // (nicht vom Streak-Schutz, der lastPlayDate setzt)
-  test('knobel: ohne Runde heute gesperrt (lastRoundDate leer)', () => {
-    const state = baseState({ lastRoundDate: null });
-    expect(getGameAccess(state, 'knobel', 'Sun Oct 25 2026')).toEqual({ spielbar: false, grund: 'keine_runde' });
-  });
-
-  test('knobel: Runde gestern reicht nicht', () => {
-    const state = baseState({ streak: 4, lastRoundDate: 'Sat Oct 24 2026' });
-    expect(getGameAccess(state, 'knobel', 'Sun Oct 25 2026')).toEqual({ spielbar: false, grund: 'keine_runde' });
-  });
-
-  test('knobel: Runde heute schaltet frei, auch ohne Sterne und Streak-Mindestwert', () => {
-    const state = baseState({ streak: 1, stars: 0, gameSecondsLeft: 0, lastRoundDate: 'Sun Oct 25 2026' });
-    expect(getGameAccess(state, 'knobel', 'Sun Oct 25 2026')).toEqual({ spielbar: true, grund: null });
-  });
-
-  test('knobel: Kalendertag statt 24 h, Zeitumstellungstag (25 h) und Tageswechsel', () => {
-    // Letzte Runde am 24.10. spät abends; am 25.10. (25-h-Tag) um 00:30 sind es < 24 h, aber ein neuer Kalendertag.
-    const state = baseState({ lastRoundDate: new Date(2026, 9, 24, 23, 50).toDateString() });
-    const heute = new Date(2026, 9, 25, 0, 30).toDateString();
-    expect(getGameAccess(state, 'knobel', heute)).toEqual({ spielbar: false, grund: 'keine_runde' });
-    // Runde um 00:10 am 25.10., Abfrage um 23:50 am selben Kalendertag (am 25-Stunden-Tag liegen real 24 h 40 min dazwischen).
-    const s2 = baseState({ lastRoundDate: new Date(2026, 9, 25, 0, 10).toDateString() });
-    expect(getGameAccess(s2, 'knobel', new Date(2026, 9, 25, 23, 50).toDateString()).spielbar).toBe(true);
-  });
-
-  test('knobel: ohne heute-Argument wird der aktuelle Kalendertag genommen', () => {
-    jest.useFakeTimers({ now: new Date(2026, 10, 3, 12, 0) }); // feste Uhr: Di 03.11.2026, mittags
-    try {
-      expect(getGameAccess(baseState({ lastRoundDate: 'Tue Nov 03 2026' }), 'knobel').spielbar).toBe(true);
-      expect(getGameAccess(baseState({ lastRoundDate: 'Mon Nov 02 2026' }), 'knobel').spielbar).toBe(false);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  test('knobel: lastPlayDate allein (Streak-Schutz/Dev-Panel) schaltet nicht frei', () => {
-    const state = baseState({ lastPlayDate: 'Sun Oct 25 2026', lastRoundDate: null });
-    expect(getGameAccess(state, 'knobel', 'Sun Oct 25 2026')).toEqual({ spielbar: false, grund: 'keine_runde' });
-    expect(getGameAccess(baseState({ lastPlayDate: 'Sun Oct 25 2026' }), 'knobel', 'Sun Oct 25 2026').spielbar).toBe(false); // Feld fehlt
-  });
-
-  test('invader/jnr ignorieren lastRoundDate (Regeln unverändert)', () => {
-    const state = baseState({ streak: 3, stars: 1, lastRoundDate: null });
-    expect(getGameAccess(state, 'invader', 'Sun Oct 25 2026').spielbar).toBe(true);
-    expect(getGameAccess(state, 'jnr', 'Sun Oct 25 2026').spielbar).toBe(true);
+  // KOU1, KOU2: lastRoundDate (Tag des letzten Trainings, bis 2.19 der Schlüssel zum Knobeln) sperrt nichts mehr.
+  const TAGE = [['leer', { lastRoundDate: null }], ['gestern', { lastRoundDate: new Date(Date.now() - 864e5).toDateString() }],
+    ['heute', { lastRoundDate: new Date().toDateString() }], ['ohne Feld', {}]];
+  describe.each(TAGE)('lastRoundDate %s', (_, tag) => {
+    test('knobel ist offen, ohne Serie, Sterne und Stern-Zeit', () => {
+      expect(getGameAccess(baseState(tag), 'knobel')).toEqual({ spielbar: true, grund: null });
+    });
+    test('die anderen Spiele behalten ihre Regeln', () => {
+      for (const spiel of ['invader', 'jnr']) {
+        const grund = (streak, stars) => getGameAccess(baseState({ ...tag, streak, stars }), spiel).grund;
+        expect([grund(0, 0), grund(2, 0), grund(2, 1), grund(3, 0), grund(3, 1)]).toEqual(['streak', 'streak', 'streak', 'keine_sterne', null]);
+      }
+      expect(getGameAccess(baseState(tag), 'jagd')).toEqual({ spielbar: true, grund: null });
+    });
   });
 });
 
@@ -130,31 +97,5 @@ describe('tickStarTime', () => {
     const input = baseState({ gameSecondsLeft: 5 });
     tickStarTime(input);
     expect(input.gameSecondsLeft).toBe(5);
-  });
-});
-
-describe('rundeSchaltetKnobelFrei', () => {
-  const { rundeSchaltetKnobelFrei } = require('../../1x1-trainer/logic.js');
-
-  test('durchgespieltes Training schaltet frei', () => {
-    expect(rundeSchaltetKnobelFrei({ mode: 'training', correct: 15, wrong: 5 }, 'complete')).toBe(true);
-    expect(rundeSchaltetKnobelFrei({ mode: 'training', correct: 0, wrong: 20 }, 'complete')).toBe(true);
-  });
-
-  test('Blitz und Marathon schalten nicht frei, auch mit vielen richtigen Antworten', () => {
-    expect(rundeSchaltetKnobelFrei({ mode: 'blitz', correct: 40, wrong: 0 }, 'timeout')).toBe(false);
-    expect(rundeSchaltetKnobelFrei({ mode: 'turnier', correct: 60, wrong: 3 }, 'no-lives')).toBe(false);
-    expect(rundeSchaltetKnobelFrei({ mode: 'blitz', correct: 40, wrong: 0 }, 'complete')).toBe(false);
-  });
-
-  test('Training ohne Abschluss schaltet nicht frei', () => {
-    expect(rundeSchaltetKnobelFrei({ mode: 'training', correct: 10, wrong: 0 })).toBe(false);
-    expect(rundeSchaltetKnobelFrei({ mode: 'training', correct: 10, wrong: 0 }, 'timeout')).toBe(false);
-  });
-
-  test('Training ohne eine beantwortete Aufgabe, fehlende Zaehler oder kein Spiel schalten nicht frei', () => {
-    expect(rundeSchaltetKnobelFrei({ mode: 'training', correct: 0, wrong: 0 }, 'complete')).toBe(false);
-    expect(rundeSchaltetKnobelFrei({}, 'complete')).toBe(false);
-    expect(rundeSchaltetKnobelFrei(null, 'complete')).toBe(false);
   });
 });

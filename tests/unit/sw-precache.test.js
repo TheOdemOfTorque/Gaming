@@ -21,7 +21,7 @@ describe('Trainer-Service-Worker', () => {
   // Reserve-Kopien der Spiele im Trainer-Cache wurden nie im iframe ausgeliefert, konnten
   // aber über ein gemeinsames caches.match veraltete Dateien liefern (Review zu H1).
   // Erlaubt sind nur Dateien ausserhalb von 1x1-trainer/, die die Trainer-Seite SELBST lädt
-  // (knobel-logic.js, rewards.js): die holt der Trainer-SW, nicht der Spiel-SW.
+  // (rewards.js): die holt der Trainer-SW, nicht der Spiel-SW.
   test('cacht von ausserhalb genau die Skripte, die die Trainer-Seite selbst lädt', () => {
     const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
     const fremd = [...block.matchAll(/['"](\.\.\/[^'"]+)['"]/g)].map((m) => m[1]).sort();

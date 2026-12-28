@@ -749,7 +749,6 @@
     #kachel-knobeln { --farbe: var(--knobeln); --farbe-text: var(--knobeln-text); }
     #kachel-spiele { --farbe: var(--spiele); --farbe-text: var(--spiele-text); }
     .screen .hub-kachel.game-card { background: var(--karte); opacity: 1; }
-    .screen .hub-kachel.game-card.locked > * { opacity: 1; }
     .zurueck-btn { align-self: flex-start; }
     .bereich-titel { font-size: 1.6rem; font-weight: 900; margin: 4px 0 10px; align-self: flex-start; }
     #screen-pm[data-bereich="plus"]  { --farbe: var(--plus); --farbe-text: var(--plus-text); --farbe-grund: var(--plus-grund); }
@@ -1974,7 +1973,6 @@
 <script src="unterstufe-logic.js"></script>
 <script src="album-logic.js"></script>
 <script src="dinos.js"></script>
-<script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
 <script src="sicherung-logic.js"></script>
 <script>
@@ -3339,8 +3337,7 @@ function openGame(gameId) {
     if (gameId === 'knobel') {
       // Empfohlene Stufe und Ton führt die Knobelwerkstatt selbst, von hier aus würden sie überschrieben.
       frame.contentWindow.postMessage({
-        type: 'knobel:init', tagesXp: state.knobel.tagesXp,
-        inhalte: inhalte().knobel,
+        type: 'knobel:init', inhalte: inhalte().knobel,
       }, location.origin);
     } else if (gameId === 'jnr') {
       // lernstand (logic.js) lässt Lumo die schwächsten geübten Reihen empfehlen.
@@ -3395,13 +3392,7 @@ window.addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow) return;
   if (!e.data || typeof e.data !== 'object') return;
 
-  if (e.data.type === 'knobel:result') {
-    const heute = lokalesDatum(); // wie Knobels eigener Tages-XP-Deckel (lokaler Kalendertag)
-    const { state: next } = applyKnobelResult(state, e.data, heute, KnobelLogic.computeKnobelXP);
-    Object.assign(state, next);
-    saveState();
-    updateHomeUI();
-  } else if (e.data.type === 'jnr:result') {
+  if (e.data.type === 'jnr:result') {
     const { state: next } = applyJnrResult(state, e.data, JNR.rewards.mergeResult); // Lumo gibt keine XP
     Object.assign(state, next);
     saveState();
@@ -4219,13 +4210,8 @@ function renderHubKacheln() {
   });
   document.getElementById('unterstufe-titel').hidden = unterstufe === 0;
   document.getElementById('hub-unterstufe').hidden = unterstufe === 0;
-  const knobel = getGameAccess(state, 'knobel');
-  const kk = document.getElementById('kachel-knobeln');
-  kk.disabled = !knobel.spielbar;
-  kk.classList.toggle('locked', !knobel.spielbar);
-  kk.classList.toggle('gesperrt', !knobel.spielbar);
   document.getElementById('kachel-knobeln-symbol').innerHTML = SYMBOLE.knobeln;
-  document.getElementById('kachel-knobeln-sub').textContent = knobel.spielbar ? 'heute offen' : '🔒 Erst ein Training durchspielen';
+  document.getElementById('kachel-knobeln-sub').textContent = 'Rätsel gehen immer';
   document.getElementById('kachel-spiele-symbol').innerHTML = SYMBOLE.spiele;
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
@@ -5865,8 +5851,6 @@ function endGame(reason) {
     state.streak = state.lastPlayDate === yesterday.toDateString() ? state.streak+1 : 1;
     state.lastPlayDate = today;
   }
-  // Schaltet die Knobelwerkstatt für heute frei, aber nur nach einem durchgespielten Training
-  if (rundeSchaltetKnobelFrei(game, reason)) state.lastRoundDate = today;
 
   state.totalCorrect += game.correct;
   if (geuebt) state.totalGames++;
@@ -7170,7 +7154,7 @@ document.addEventListener('visibilitychange', () => {
   } else {
     if (document.getElementById('space-invader').classList.contains('active')) startInvaderTimer();
     else if (currentGame === 'jnr') syncLumoTimer(); // startet nur, wenn Lumo gerade aktiv ist
-    // Nach Mitternacht ist die Knobel-Freischaltung von gestern abgelaufen: Karten neu berechnen.
+    // Klasse und Schuljahr können sich über Nacht ändern: Karten neu berechnen.
     if (!currentGame) { renderHubKacheln(); renderSpieleSeite(); }
     if (_swReg && Date.now() - _lastSwCheck > 3_600_000) { _swReg.update(); _lastSwCheck = Date.now(); }
   }

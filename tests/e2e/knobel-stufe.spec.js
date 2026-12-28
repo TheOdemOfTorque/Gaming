@@ -2,6 +2,7 @@
 // (Spec „Empfohlene Stufe beim Knobeln Design“, E1 bis E6).
 const { test, expect } = require('./fixtures');
 const { frischerStart } = require('./helfer/start');
+const { defaultKnobelState } = require('../../knobel/knobel-logic.js');
 
 const spiel = page => page.frameLocator('#game-frame');
 const gewaehlt = (page, modus) => spiel(page).locator(`.lvl[data-modus="${modus}"][aria-pressed="true"]`);
@@ -9,15 +10,14 @@ const gewaehlt = (page, modus) => spiel(page).locator(`.lvl[data-modus="${modus}
 // Stand wie nach 2.17: Die App hat sich je Rätsel die zuletzt gespielte Stufe gemerkt.
 async function start(page, stufe, zuletztGespielt) {
   await frischerStart(page, { klasse: 5 });
-  await page.evaluate(([stufe, zuletztGespielt]) => {
-    const k = KnobelLogic.defaultKnobelState();
-    Object.assign(k.stufe, stufe);
+  const k = defaultKnobelState();
+  Object.assign(k.stufe, stufe);
+  await page.evaluate(([k, zuletztGespielt]) => {
     localStorage.setItem('henry_knobel', JSON.stringify(k));
     localStorage.setItem('henry_knobel_ui', JSON.stringify({ tutorialGesehen: { plus: true, mauer: true, kaefige: true } }));
     Object.assign(state.knobel.stufe, zuletztGespielt);
-    state.lastRoundDate = new Date().toDateString(); // Knobeln ist heute frei
     saveState();
-  }, [stufe, zuletztGespielt]);
+  }, [k, zuletztGespielt]);
   await page.reload();
 }
 async function oeffne(page) {
@@ -42,7 +42,7 @@ async function schliesse(page) {
 test('Die erarbeitete Stufe bleibt gewählt, auch wenn zuletzt eine andere gespielt wurde', async ({ page }) => {
   await start(page, { plus: 2, mauer: 3, kaefige: 2 }, { plus: 5, mauer: 1, kaefige: 1 });
   const init = await oeffne(page);
-  expect(Object.keys(init).sort()).toEqual(['inhalte', 'tagesXp', 'type']);
+  expect(Object.keys(init).sort()).toEqual(['inhalte', 'type']);
   for (const [modus, stufe] of [['plus', '2'], ['mauer', '3'], ['kaefige', '2']]) {
     await expect(gewaehlt(page, modus)).toHaveAttribute('data-stufe', stufe);
   }

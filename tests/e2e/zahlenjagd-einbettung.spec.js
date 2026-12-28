@@ -62,7 +62,7 @@ test.describe('Kachel „Spiele“ auf der Startseite', () => {
   });
   test('der Text folgt der Zugangsregel der Zahlenjagd', async ({ page }) => {
     await frischerStart(page, { klasse: 3 });
-    await page.evaluate(() => { GAME_RULES.jagd.nachRundeHeute = true; state.lastRoundDate = null; updateHomeUI(); });
+    await page.evaluate(() => { GAME_RULES.jagd.minStreak = 3; updateHomeUI(); });
     await expect(page.locator('#kachel-spiele-sub')).toHaveText('🔒 ab 3 Tagen Serie');
   });
   for (const klasse of [1, 2, 5, null]) test(`Klasse ${klasse || 'nicht gewählt'}: wie bisher`, async ({ page }) => {
