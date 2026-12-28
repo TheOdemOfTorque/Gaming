@@ -2446,6 +2446,7 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${angefragt}`);
     const data = await res.json();
     if (angefragt !== _ranglisteBereich) return; // inzwischen anderer Reiter gewählt
+    if (!res.ok) throw new Error(res.status); // sonst sähe eine Störung aus wie eine leere Woche
     const entries = data.entries || [];
 
     tbody.innerHTML = entries.map((e, i) => {

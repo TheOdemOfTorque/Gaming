@@ -300,6 +300,7 @@ async function loadLeaderboard() {
   const umfangNamen = { klein: 'kleines 1×1', gross: 'großes 1×1' };
   try {
     const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?zeitraum=woche&bereich=${encodeURIComponent(bereich)}&date=${encodeURIComponent(date)}`);
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     document.getElementById('leaderboard-body').innerHTML = (data.entries || []).map((e, i) =>
       `<tr>
@@ -326,6 +327,7 @@ async function resetScores() {
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
     const data = await res.json();
+    if (!res.ok) { alert(`Nicht gelöscht: ${data.error || 'Fehler ' + res.status}`); return; }
     alert(`${data.deleted ?? 0} Score(s) gelöscht.`);
     loadLeaderboard();
   } catch (e) { alert('Netzwerkfehler.'); }
