@@ -546,7 +546,9 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
     await bereich.getByRole('button', { name: /^Datenschutz( lesen)?$/ }).click();
     await expect(seite).toBeVisible();
     for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare',
-      'Ergebnisse von Spielen wie Space Invader (Punkte, Schwierigkeit und Datum), sobald sich die Kinder einer Gruppe auch darin messen können: 12 Monate.']) await expect(seite).toContainText(text);
+      'Ergebnisse von Spielen wie Space Invader (Punkte, Schwierigkeit und Datum), sobald sich die Kinder einer Gruppe auch darin messen können: 12 Monate.',
+      'lassen sich gelöschte Daten noch 7 Tage zurückholen',
+      'Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank liegt zurzeit in der Region Osteuropa. Eine feste Bindung an die Europäische Union ist nicht eingestellt.']) await expect(seite).toContainText(text);
     await expect(seite).not.toHaveClass(/frisch/);
     await seite.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(seite).toBeHidden();
