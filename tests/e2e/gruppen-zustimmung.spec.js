@@ -52,6 +52,7 @@ test.describe('Neu beitreten', () => {
     await zeige(page, 'mp-join');
     await knopf(page, 'Neu beitreten').click();
     await expect(page.locator('#mp-eltern-titel')).toHaveText('Hol bitte einen Erwachsenen dazu');
+    await expect(eltern(page).locator('p').last()).toHaveText('Rechenheld ist ein privates Projekt ohne kommerzielles Interesse.');
     for (const text of [SPEICHERT, SEHEN, LOESCHEN]) await expect(eltern(page).getByText(text, { exact: true })).toBeVisible();
     await expect(eltern(page).getByLabel(ERLAUBE)).not.toBeChecked();
     await expect(eltern(page)).not.toContainText('Ohne Zustimmung');
@@ -548,7 +549,16 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
     for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare',
       'Ergebnisse von Spielen wie Space Invader (Punkte, Schwierigkeit und Datum), sobald sich die Kinder einer Gruppe auch darin messen können: 12 Monate.',
       'lassen sich gelöschte Daten noch 7 Tage zurückholen',
-      'Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank liegt zurzeit in der Region Osteuropa. Eine feste Bindung an die Europäische Union ist nicht eingestellt.']) await expect(seite).toContainText(text);
+      'Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank liegt zurzeit in der Region Osteuropa. Eine feste Bindung an die Europäische Union ist nicht eingestellt.',
+      'Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im Impressum. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.',
+      'Kontakt: feedback@fluxautomation.de']) await expect(seite).toContainText(text);
+    // Das Impressum darf die App nicht ersetzen, sonst fehlt in der installierten App der Weg zurück.
+    const impressum = seite.getByRole('link', { name: 'Impressum', exact: true });
+    await expect(impressum).toHaveAttribute('href', 'https://fluxautomation.de/impressum/');
+    await expect(impressum).toHaveAttribute('target', '_blank');
+    await expect(impressum).toHaveAttribute('rel', /noopener/);
+    await expect(seite.getByRole('link', { name: 'feedback@fluxautomation.de', exact: true })).toHaveAttribute('href', 'mailto:feedback@fluxautomation.de');
+    await expect(seite).not.toContainText('OFFEN');
     await expect(seite).not.toHaveClass(/frisch/);
     await seite.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(seite).toBeHidden();
@@ -576,6 +586,12 @@ test('Der Datenschutz lässt sich nur mit der Tastatur bis zum Ende lesen', asyn
   await expect(page.locator('#datenschutz-text')).toBeFocused();
   await page.keyboard.press('End');
   await expect.poll(() => page.locator('#datenschutz-text').evaluate(e => e.scrollHeight - e.clientHeight - e.scrollTop)).toBeLessThan(2);
+  const links = page.locator('#datenschutz-text a');
+  await expect(links).toHaveCount(2);
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('Tab');
+    await expect(links.nth(i)).toBeFocused();
+  }
   await page.keyboard.press('Tab');
   await expect(page.locator('#datenschutz-zu')).toBeFocused();
 });

@@ -136,7 +136,7 @@ const ERWARTET_AUSGENOMMEN = {
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 62 : 61,
-  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 13, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
+  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 14, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
   'home (Spiele offen)': 25, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
 });
 

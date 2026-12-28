@@ -787,6 +787,7 @@
     #datenschutz-text h3 { font-size: 1.05rem; font-weight: 800; margin: 16px 0 6px; }
     #datenschutz-text h3:first-child { margin-top: 0; }
     #datenschutz-text p { margin: 0 0 10px; }
+    #datenschutz-text a { color: inherit; font-weight: 700; }
     #datenschutz-text ul { margin: 0 0 10px; padding-left: 20px; }
     .verlassen-text { margin: 8px 0 16px; line-height: 1.45; }
     #loeschen-fehler { color: var(--schlecht-text); text-align: center; min-height: 1.45em; margin-bottom: 10px; line-height: 1.45; }
@@ -1455,6 +1456,7 @@
     <p>In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden und Duelle (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN. Später kommen Ergebnisse von Spielen wie Space Invader dazu.</p>
     <p>Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.</p>
     <p>Du kannst alles jederzeit löschen: Gruppe, „Gruppe verlassen“.</p>
+    <p>Rechenheld ist ein privates Projekt ohne kommerzielles Interesse.</p>
     <button class="btn btn-secondary" onclick="oeffneDatenschutz(this)">Datenschutz lesen</button>
     <label class="eltern-haken"><input type="checkbox" id="mp-eltern-ja" onchange="zeigeElternWeiter()"> <span>Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.</span></label>
     <div id="mp-eltern-fehler" class="mp-fehler" role="alert"></div>
@@ -1646,7 +1648,8 @@
       <h3>Beteiligte Dienste</h3>
       <p>Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank liegt zurzeit in der Region Osteuropa. Eine feste Bindung an die Europäische Union ist nicht eingestellt. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
       <h3>Wer verantwortlich ist</h3>
-      <p>[OFFEN: Verantwortlicher]<br>[OFFEN: Kontakt]</p>
+      <p>Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im <a href="https://fluxautomation.de/impressum/" target="_blank" rel="noopener">Impressum</a>. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.</p>
+      <p>Kontakt: <a href="mailto:feedback@fluxautomation.de">feedback@fluxautomation.de</a></p>
     </div>
     <button class="btn btn-primary" id="datenschutz-zu" onclick="schliesseDatenschutz()">Schließen</button>
   </div>
@@ -3747,8 +3750,8 @@ document.addEventListener('keydown', e => {
   if (!schliesse) return;
   if (e.key === 'Escape') { schliesse(); return; }
   if (e.key !== 'Tab') return;
-  e.preventDefault(); // nur Felder, Knöpfe und lange Texte des Dialogs
-  const ziele = [...offen.querySelectorAll('input:enabled, button:enabled, [tabindex="0"]')];
+  e.preventDefault(); // nur Felder, Knöpfe, Links und lange Texte des Dialogs
+  const ziele = [...offen.querySelectorAll('input:enabled, button:enabled, a[href], [tabindex="0"]')];
   if (!ziele.length) return;
   const i = ziele.indexOf(document.activeElement);
   ziele[(i + (e.shiftKey ? -1 : 1) + ziele.length) % ziele.length].focus();
