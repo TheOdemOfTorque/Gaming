@@ -906,8 +906,7 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
       { nickname: 'Lina', score: 90, correct_count: 9 },
     ] }));
     await page.route(`${HOST}/api/players`, json({ players: [{ nickname: 'Lina' }, { nickname: 'Ben' }] }));
-    await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [] }));
-    await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [
+    await page.route(`${HOST}/api/challenges/stand`, json({ eingehend: [], ergebnisse: [], ausgehend: [
       { challenged_nickname: 'Lina', created_at: Math.floor(Date.now() / 1000) - 60, challenger_score: 80, challenger_correct: 8 },
     ] }));
     await page.evaluate(() => {
@@ -986,11 +985,10 @@ test.describe('#46 Multiplayer: weitere Zustände', () => {
   });
 
   test('Inbox mit Einträgen: deckend', async ({ page }) => {
-    await page.route(`${HOST}/api/challenges/pending`, json({ challenges: [
+    await page.route(`${HOST}/api/challenges/stand`, json({ ausgehend: [], ergebnisse: [], eingehend: [
       { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 1, seed_date: '2026-11-28',
         reihen_config: { alleReihen: true, rechenart: 'mult' } },
     ] }));
-    await page.route(`${HOST}/api/challenges/outgoing`, json({ challenges: [] }));
     await page.evaluate(() => {
       state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
       showScreen('mp-challenge-inbox'); mpShowChallengeInbox();

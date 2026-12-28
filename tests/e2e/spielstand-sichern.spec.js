@@ -337,14 +337,14 @@ test.describe('Wiederherstellen', () => {
     await page.unroute('**/api/**');
     await page.route('**/api/**', r => { wartend.push(r); });
     await page.evaluate(() => { mpUploadBlitzRunde({ score: 777 }); mpUploadScore({ score: 778 }); mpCheckPendingChallenges(); });
-    await expect.poll(() => wartend.length).toBe(4);
+    await expect.poll(() => wartend.length).toBe(3);
     await einstellungen(page);
     await waehle(page, inhalt());
     await knopf(page, 'Ersetzen').click();
     await expect(meldung(page)).toContainText('Willkommen zurück, Mia!');
     for (const r of wartend) {
       if (r.request().method() === 'POST') await r.abort();
-      else await r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"challenges":[{"id":"c1","from":"Anna"}]}' });
+      else await r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"eingehend":[{"id":"c1"}],"ausgehend":[{"id":"c2"}],"ergebnisse":[]}' });
     }
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => [state.mp.pendingUploads, _pendingChallenges, _outgoingChallenges])).toEqual([[], [], []]);
