@@ -107,6 +107,15 @@ describe('AS11: Tage zählen nach deutscher Zeit', () => {
     expect(await gruppe('EINS-0001')).toMatchObject({ zuletzt: '2026-12-29', runden7d: 0, aktiv7d: 0 });
   });
 
+  test.each([['Blitz-Runde', '2026-12-30'], ['Blitz-Runde', '2027-01-03'], ['Tages-Ergebnis', '2026-12-30'], ['Tages-Ergebnis', '2027-01-03']])('AS22: %s mit Datum %s am 29.12. eingegangen, sieben Tage lang abgefragt: immer der Tag des Eingangs', async (was, datum) => {
+    (was === 'Blitz-Runde' ? runde : tagesErgebnis)('Tom', jetzt(), datum);
+    for (let n = 0; n <= 7; n++) {
+      await stelleUhr(new Date(Date.parse('2026-12-29T11:00:00Z') + n * 86400000).toISOString());
+      expect((await kind('Tom')).zuletzt).toBe('2026-12-29');
+      expect(await gruppe('EINS-0001')).toMatchObject({ zuletzt: '2026-12-29', aktivJeTag: [6, 5, 4, 3, 2, 1, 0].map(x => (x === n ? 1 : 0)) });
+    }
+  });
+
   test('vor und nach deutscher Mitternacht am selben Tag in Weltzeit: zwei Tage', async () => {
     await stelleUhr('2026-12-29T10:00:00Z');
     runde('Tom', sek('2026-12-28T22:59:59Z'), '2026-12-28');
