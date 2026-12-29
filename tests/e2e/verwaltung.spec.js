@@ -243,6 +243,7 @@ test.describe('AB3, AB4: Betreiber und Betreuende', () => {
     await expect(page.getByLabel('Gruppen-Code')).toHaveValue('ZWEI-0002');
     await alsAdmin(page);
     await expect(h1(page)).toHaveText('Klasse Eins');
+    await page.waitForLoadState('networkidle'); // sonst zählen noch Abrufe der ersten Seite mit
     const vorher = w.anfragen.length;
     await page.goto('/1x1-trainer/admin.html?gruppe=ZWEI-0002');
     await expect(page.getByLabel('Gruppen-Code')).toHaveValue('ZWEI-0002');
@@ -251,6 +252,15 @@ test.describe('AB3, AB4: Betreiber und Betreuende', () => {
     await page.getByLabel('Admin-PIN').fill('8888');
     await knopf(page, 'Gruppe öffnen').click();
     await expect(h1(page)).toHaveText('Klasse Zwei');
+  });
+  test('Beim Verlassen ist die Seite leer, beim Zurückholen kommt die Gruppe wieder', async ({ page }) => {
+    await alsAdmin(page);
+    await expect(page.getByRole('main')).toContainText('Tom');
+    // So hebt der Browser die Seite für „Zurück“ auf.
+    const verlassen = await page.evaluate(() => { dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); return document.body.textContent; });
+    expect(verlassen).not.toMatch(/Tom|Mia|Klasse Eins|EINS-0001/);
+    await page.evaluate(() => { dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+    await expect(page.getByRole('main')).toContainText('Tom');
   });
   test('Aus ?gruppe=ZWEI heraus an Gruppe Eins angemeldet: Neu laden bleibt bei Eins', async ({ page }) => {
     await page.goto('/1x1-trainer/admin.html?gruppe=ZWEI-0002');
