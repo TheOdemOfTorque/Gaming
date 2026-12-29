@@ -75,8 +75,6 @@
              key: x[0] + (plus ? '+' : '-') + x[1], display: x[0] + ' ' + zeichen + ' ' + x[1] + ' = ?' };
   }
 
-  // Drei falsche Antworten, höchstens 12 daneben (unter 10 höchstens 3), nie negativ, nie die Lösung.
-  // Der vergessene Zehner (genau 10 daneben) steht bei Zehnerübergang in mehr als jeder zweiten Aufgabe dabei.
   // Glatte Zehner und Hunderter (P6, P9): Alle Antworten sind glatt und höchstens drei Schritte daneben,
   // sonst verrät schon die letzte Ziffer die Lösung. Zuerst wird ausgelost, die wievielte Zahl die Lösung ist.
   function glatteAblenker(ans, schritt, folge) {
@@ -91,6 +89,8 @@
     nimm(oben, 1, 3 - kleinere);
     return falsche;
   }
+  // Drei falsche Antworten, höchstens 12 daneben (unter 10 höchstens 3), nie negativ, nie die Lösung.
+  // Der vergessene Zehner (genau 10 daneben) steht bei Zehnerübergang in mehr als jeder zweiten Aufgabe dabei.
   function ablenker(q, rng) {
     rng = rng || Math.random;
     var ans = q.ans, zehner = [ans + 10, ans - 10].filter(function (x) { return x >= 0; });

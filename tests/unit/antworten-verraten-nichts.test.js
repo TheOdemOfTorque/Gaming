@@ -74,6 +74,28 @@ test('AN13: gleicher Startwert, gleiche vier Antworten auf denselben Plätzen, u
   expect(runde(0.1)).toEqual(runde(0.9));
 });
 
+// Alle Aufgabenarten außer dem Einmaleins: Züge wie beim Mischen in 2.19, und nur aus der übergebenen Folge.
+const ZIEHER = [
+  ...['plus', 'minus'].flatMap(b => P.PAKETE.map(p => [`${b} ${p}`, rng => P.erzeugeAufgabe(b, p, rng), P.ablenker,
+    q => [1, -1, 2, -2, 10, -10].filter(d => q.ans + d >= 0).length])),
+  ...U.BEREICHE.flatMap(b => U.PAKETE_JE_BEREICH[b].map(p => [`${b} ${p}`, rng => U.erzeugeAufgabe(b, p, rng), U.ablenker,
+    q => (U.typischeFehler(q).kandidaten || []).length])),
+];
+test.each(ZIEHER)('AN11, AN13 %s: so viele Züge wie in 2.19, unabhängig von Math.random', (name, aufgabe, ablenker, kandidaten) => {
+  const rng = L.mulberry32(11), echt = Math.random, falsch = [];
+  for (let i = 0; i < 500; i++) {
+    const q = aufgabe(rng);
+    const ziehe = zufall => {
+      const folge = L.mulberry32(i + 1); let zuege = 0;
+      Math.random = () => zufall;
+      try { return [ablenker(q, () => { zuege++; return folge(); }), zuege]; } finally { Math.random = echt; }
+    };
+    const [a, zuege] = ziehe(0.1), [b] = ziehe(0.9);
+    if (zuege !== Math.max(0, kandidaten(q) - 1) || a.join() !== b.join()) falsch.push(`${q.display} ${zuege}`);
+  }
+  expect(falsch).toEqual([]);
+});
+
 test('Dieselbe Aufgabe bekommt nicht immer dieselben falschen Antworten', () => {
   const saetze = ziehe => new Set(Array.from({ length: 60 }, (_, i) => sortiert(ziehe(L.mulberry32(i + 1))).join())).size;
   const mal = art => { L.initSeededRNG(9); const n = saetze(() => L.baueEinmaleinsFrage(7, 8, art).choices); L.resetRNG(); return n; };
