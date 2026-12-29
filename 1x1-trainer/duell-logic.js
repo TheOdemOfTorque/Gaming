@@ -61,9 +61,13 @@
   }
   function endText(richtung, status, name) {
     if (richtung === 'antwort') return status === 400 ? NICHT_GEKLAPPT : 'Dieses Duell ist schon beendet.';
-    return 'Nicht abgeschickt: ' + (status === 409 ? `Warte, bis ${name} gespielt hat.`
+    return 'Nicht abgeschickt: ' + endSatz(status, name);
+  }
+  // Warum eine neue Herausforderung nicht ankam; auf der Seite „Duell“ steht der Satz unter „Nicht abgeschickt“.
+  function endSatz(status, name) {
+    return status === 409 ? `Warte, bis ${name} gespielt hat.`
       : status === 404 ? `${name} ist nicht mehr in der Gruppe.`
-      : `Die Herausforderung an ${name} hat nicht geklappt.`);
+      : `Die Herausforderung an ${name} hat nicht geklappt.`;
   }
 
   // ── Listen und Texte ──
@@ -96,7 +100,7 @@
   }
 
   const api = { RUNDE_MS, NICHT_GEKLAPPT, uhrStart, uhrSchritt, uhrSekunden, neueKennung, wartendesNeu, wartendeAntwort, sendeFolge,
-    ausAngefangen, ordneEin, endText, startText, ergebnisse, punkteSatz, umfangText };
+    ausAngefangen, ordneEin, endText, endSatz, startText, ergebnisse, punkteSatz, umfangText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DuellLogic = api;
 })(typeof self !== 'undefined' ? self : this);
