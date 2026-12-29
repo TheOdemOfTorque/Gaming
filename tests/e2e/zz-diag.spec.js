@@ -2,7 +2,7 @@ const { test, expect } = require('./fixtures');
 const { gruppe, oeffne, zeige, waehle } = require('./helfer/duell');
 test.use({ serviceWorkers: 'block' });
 const blur = p => p.evaluate(() => document.activeElement.blur());
-const wo = p => p.evaluate(() => { const a = document.activeElement; return `${a.tagName}#${a.id}:${a.textContent.trim().slice(0, 14)}@${a.closest('.screen')?.id || '-'}${document.hasFocus() ? '' : ' OHNE-FOKUS'}`.replace(/^BODY#:.*@/, 'BODY@'); });
+const wo = p => p.evaluate(() => { const a = document.activeElement; return (a === document.body ? 'BODY' : `${a.tagName}#${a.id}:${a.textContent.replace(/\s+/g, ' ').trim().slice(0, 14)}@${a.closest('.screen')?.id || '-'}${a.getClientRects().length ? '' : ' VERSTECKT'}`) + (document.hasFocus() ? '' : ' OHNE-FOKUS'); });
 const mia = p => p.locator('#challenge-player-list button', { hasText: 'Mia' });
 const direkt = p => p.evaluate(() => oeffneVorDuell({ richtung: 'neu', id: 'x', name: 'Mia' }));
 const FAELLE = {
