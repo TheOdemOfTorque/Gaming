@@ -94,11 +94,3 @@ describe('Knobel-Spielstand mit Plus', () => {
     expect(s.laufend.modus).toBe('plus');
   });
 });
-
-describe('computeKnobelXP für plus', () => {
-  test('gibt XP wie die Mauer', () => {
-    const mauer = K.computeKnobelXP({ modus: 'mauer', stufe: 3 }, 0);
-    expect(mauer).toEqual({ xp: 55, gedeckelt: false, basis: 55 });
-    expect(K.computeKnobelXP({ modus: 'plus', stufe: 3 }, 0)).toEqual(mauer);
-  });
-});

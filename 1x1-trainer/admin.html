@@ -181,8 +181,9 @@ async function adminLogin() {
       headers: { 'X-Admin-Pin': pinHash }
     });
     if (!res.ok) {
-      const d = res.status === 429 ? await res.json().catch(() => ({})) : {};
-      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter) : 'Falscher Code oder PIN.';
+      const d = await antwortJson(res);
+      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter)
+        : res.status >= 500 ? fehlerText(res, d) : 'Falscher Code oder PIN.';
       return;
     }
     const data = await res.json();
@@ -240,6 +241,15 @@ function renderPlayers(players) {
   }).join('') || '<tr><td colspan="3" style="color:#666">Keine Spieler</td></tr>';
 }
 
+// Eine Fehlerseite ohne JSON ist kein Netzwerkfehler. Eine Erfolgsantwort ohne JSON bleibt einer.
+const antwortJson = res => res.json().catch(e => { if (res.ok) throw e; return {}; });
+
+// Ab 500 ist der Text des Servers oft eine technische Meldung. Nur in der Pause (503) ist er für Menschen gedacht.
+function fehlerText(res, data) {
+  if (res.status >= 500 && !(res.status === 503 && data.error)) return 'Der Server hat gerade eine Störung. Versuch es später nochmal.';
+  return data.error || `Fehler ${res.status}`;
+}
+
 async function removePlayer(playerId, nickname) {
   if (!confirm(`${nickname} aus der Gruppe entfernen? (Alle Daten werden gelöscht.)`)) return;
   try {
@@ -253,8 +263,7 @@ async function removePlayer(playerId, nickname) {
       const groupRes = await fetch(`${MP_API}/api/admin/group/${adminState.code}`, {
         headers: { 'X-Admin-Pin': adminState.pinHash }
       });
-      const data = await groupRes.json();
-      _players = data.players || [];
+      _players = groupRes.ok ? (await groupRes.json()).players || [] : _players.filter(p => p.id !== playerId);
       renderPlayers(_players);
       loadPlayerStats();
     } else {
@@ -300,6 +309,7 @@ async function loadLeaderboard() {
   const umfangNamen = { klein: 'kleines 1×1', gross: 'großes 1×1' };
   try {
     const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?zeitraum=woche&bereich=${encodeURIComponent(bereich)}&date=${encodeURIComponent(date)}`);
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     document.getElementById('leaderboard-body').innerHTML = (data.entries || []).map((e, i) =>
       `<tr>
@@ -325,7 +335,8 @@ async function resetScores() {
       method: 'DELETE',
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
-    const data = await res.json();
+    const data = await antwortJson(res);
+    if (!res.ok) { alert(`Nicht gelöscht: ${fehlerText(res, data)}`); return; }
     alert(`${data.deleted ?? 0} Score(s) gelöscht.`);
     loadLeaderboard();
   } catch (e) { alert('Netzwerkfehler.'); }
@@ -349,8 +360,8 @@ async function adminCreateGroup() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
     });
-    const data = await res.json();
-    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
+    const data = await antwortJson(res);
+    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : fehlerText(res, data); return; }
     ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
     document.getElementById('c-name').value = '';
     document.getElementById('c-code').value = '';
@@ -375,8 +386,8 @@ async function adminDeleteGroup() {
       method: 'DELETE',
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
-    const data = await res.json();
-    if (!res.ok) { err.textContent = data.error || `Fehler ${res.status}`; return; }
+    const data = await antwortJson(res);
+    if (!res.ok) { err.textContent = fehlerText(res, data); return; }
     alert(`Gruppe ${adminState.code} gelöscht.`);
     adminLogout();
   } catch (e) {
@@ -389,6 +400,7 @@ async function loadPlayerStats() {
     const res = await fetch(`${MP_API}/api/admin/players/${adminState.code}`, {
       headers: { 'X-Admin-Pin': adminState.pinHash }
     });
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     _playerStats = data.players || [];
     renderPlayers(_players);  // re-render mit Risiko-Badges nachdem activeDays30d da ist
@@ -396,6 +408,7 @@ async function loadPlayerStats() {
     renderUsage();
   } catch (e) {
     document.getElementById('reihenpower-container').textContent = 'Fehler beim Laden.';
+    document.getElementById('usage-body').innerHTML = '<tr><td colspan="5" style="color:#c0392b">Fehler beim Laden.</td></tr>';
   }
 }
 

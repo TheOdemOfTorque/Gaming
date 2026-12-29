@@ -81,7 +81,7 @@ describe('Prüfen', () => {
     Object.assign(stand.highScores, { blitzListe: liste, marathonListe: liste });
     const p = S.pruefeSicherung(JSON.stringify({ ...S.baueSicherung(voll(), () => null, { appVersion: '2.18', jetzt: new Date() }), spielstand: stand }));
     expect(p.fehler).toBeUndefined();
-    expect([p.spielstand.highScores.blitzListe, p.spielstand.highScores.marathonListe]).toEqual([[gut], [gut]]);
+    expect([p.spielstand.highScores.blitzListe, p.spielstand.highScores.marathonListe]).toEqual([[{ score: 21, datum: null }, gut], [gut]]);
   });
 
   test('W4: mp aus der Datei wird verworfen, fehlende Vorauswahl ergänzt', () => {
@@ -118,7 +118,7 @@ describe('Prüfen', () => {
     ['settings', { settings: {} }, p => p.settings, defaultState().settings],
     ['profil fehlt', { profil: undefined }, p => p.profil, defaultState().profil],
     ['profil.zusatz', { profil: { ...voll().profil, zusatz: 'x' } }, p => p.profil.zusatz, []],
-    ['blitzListe', { highScores: { ...voll().highScores, blitzListe: {} } }, p => p.highScores.blitzListe, []],
+    ['blitzListe', { highScores: { ...voll().highScores, blitzListe: {} } }, p => p.highScores.blitzListe, [{ score: 21, datum: null }]],
     ['pm', { pm: { plus: null } }, p => p.pm, defaultState().pm],
     ['achievements', { achievements: null }, p => p.achievements, []],
     ['diamonds', { diamonds: '3' }, p => p.diamonds, 0],

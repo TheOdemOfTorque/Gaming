@@ -19,9 +19,9 @@ const ASSETS = [
   './album-logic.js',
   './dinos.js',
   './sicherung-logic.js',
+  './fortschritt-logic.js',
   './fonts/nunito.woff2',
-  // Von der Trainer-Seite selbst per <script> geladen (XP-Rechnung der Spiele):
-  '../knobel/knobel-logic.js',
+  // Von der Trainer-Seite selbst per <script> geladen (Fortschritt in Lumo):
   '../jumpnrun/core/rewards.js',
   // Die Spiele im iframe cachen ihre Dateien selbst (knobel/sw.js, jumpnrun/sw.js,
   // eigene Scopes); der Trainer registriert beide beim Start mit.

@@ -138,7 +138,7 @@ h1,h2{font-weight:900;line-height:1.15}
 
 <main class="bild" id="stufen">
   <div class="mitte stapel">
-    <div class="kopf"><h1 id="stufen-titel" tabindex="-1">Zahlenjagd</h1><button class="rund" aria-label="So geht's" data-tu="hilfe">?</button></div>
+    <div class="kopf"><h1 id="stufen-titel" tabindex="-1">Zahlenjagd</h1><button class="rund" aria-label="Hilfe" data-tu="hilfe">?</button></div>
     <p style="color:var(--text2)">Was möchtest du jagen?</p>
     <div class="stapel" id="stufenliste"></div>
   </div>
@@ -160,8 +160,8 @@ h1,h2{font-weight:900;line-height:1.15}
 
 <div class="dialog" id="erklaerung" role="dialog" aria-modal="true" aria-labelledby="erklaerung-titel" aria-describedby="erklaerung-satz"><div class="blatt"><h2 id="erklaerung-titel"></h2><p class="nur-vorlesen" id="erklaerung-satz"></p><div id="erklaerung-bild" aria-hidden="true"></div><button class="knopf haupt" data-tu="weiter">Weiter</button></div></div>
 <div class="dialog dunkel" id="neue-regel" role="dialog" aria-modal="true" aria-labelledby="neue-regel-oben neue-regel-kern"><div class="blatt"><p id="neue-regel-oben"></p><h2 id="neue-regel-kern"></h2><button class="knopf haupt" data-tu="los">Los</button></div></div>
-<div class="dialog dunkel" id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-titel"><div class="blatt"><h2 id="pause-titel">Pause</h2><button class="knopf haupt" data-tu="fort">Weiter jagen</button><button class="knopf" data-tu="hilfe">So geht's</button><button class="knopf" data-tu="stufen">Runde beenden</button></div></div>
-<div class="dialog dunkel" id="hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel"><div class="blatt"><h2 id="hilfe-titel">So geht's</h2><ol><li>Oben steht, welche Zahlen du fangen sollst. Tipp sie an.</li><li>Passt eine Zahl nicht, siehst du, warum. Danach geht es weiter.</li><li>6 gefangene Zahlen beenden eine Welle. Nach 5 Wellen bekommst du Medaillen.</li></ol><button class="knopf haupt" data-tu="zurueck">Alles klar</button><button class="knopf" data-tu="tutorial">Tutorial nochmal spielen</button></div></div>
+<div class="dialog dunkel" id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-titel"><div class="blatt"><h2 id="pause-titel">Pause</h2><button class="knopf haupt" data-tu="fort">Weiter jagen</button><button class="knopf" data-tu="hilfe">Hilfe</button><button class="knopf" data-tu="stufen">Runde beenden</button></div></div>
+<div class="dialog dunkel" id="hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel"><div class="blatt"><h2 id="hilfe-titel">Hilfe</h2><ol><li>Oben steht, welche Zahlen du fangen sollst. Tipp sie an.</li><li>Passt eine Zahl nicht, siehst du, warum. Danach geht es weiter.</li><li>6 gefangene Zahlen beenden eine Welle. Nach 5 Wellen bekommst du Medaillen.</li></ol><button class="knopf haupt" data-tu="zurueck">Alles klar</button><button class="knopf" data-tu="tutorial">Tutorial nochmal spielen</button></div></div>
 <div class="dialog dunkel" id="tutorial" role="dialog" aria-modal="true" aria-labelledby="tut-text"><div class="blatt"><p id="tut-text" aria-live="polite"></p><div id="tut-feld"></div><button class="knopf haupt" id="tut-los" data-tu="tutEnde">Los geht's</button><button class="knopf" data-tu="tutEnde">Überspringen</button></div></div>
 
 <p class="nur-vorlesen" id="ansage" aria-live="polite"></p>

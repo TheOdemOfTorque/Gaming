@@ -19,7 +19,7 @@ async function stand(page, over = {}) {
 const box = (loc) => loc.boundingBox();
 
 test.describe('Kopfzeile', () => {
-  for (const [seite, titel] of [['einmaleins', 'Einmaleins'], ['spiele', 'Spiele'], ['settings', 'Einstellungen'], ['stats', 'Reihen-Power'], ['trophies', 'Trophäen'], ['blitz-highscores', 'Rekorde']]) {
+  for (const [seite, titel] of [['einmaleins', 'Einmaleins'], ['spiele', 'Spiele'], ['settings', 'Einstellungen'], ['stats', 'Reihen-Power'], ['fortschritt', 'Mein Fortschritt']]) {
     test(`${seite}: Zurück und Titel stehen nebeneinander, Titel links`, async ({ page }) => {
       await stand(page);
       await page.evaluate((s) => showScreen(s), seite);
@@ -63,15 +63,15 @@ test.describe('Einmaleins-Seite', () => {
     }
   });
 
-  test('Dein Fortschritt: Reihen-Power, Rekorde und Trophäen als Liste mit Pfeil', async ({ page }) => {
+  test('Dein Fortschritt: Reihen-Power sowie Rekorde und Trophäen als Liste mit Pfeil', async ({ page }) => {
     await stand(page);
     await page.evaluate(() => showScreen('einmaleins'));
     await expect(page.locator('#screen-einmaleins .fortschritt-titel')).toHaveText('Dein Fortschritt');
     const zeilen = page.locator('#screen-einmaleins .fortschritt-zeile');
-    await expect(zeilen.locator('.zeile-name')).toHaveText(['Reihen-Power', 'Rekorde', 'Trophäen']);
-    await expect(zeilen.locator('.zeile-pfeil')).toHaveCount(3);
-    await zeilen.nth(2).click();
-    await expect(page.locator('#screen-trophies')).toBeVisible();
+    await expect(zeilen.locator('.zeile-name')).toHaveText(['Reihen-Power', 'Rekorde und Trophäen']);
+    await expect(zeilen.locator('.zeile-pfeil')).toHaveCount(2);
+    await zeilen.nth(1).click();
+    await expect(page.locator('#screen-fortschritt')).toBeVisible();
   });
 });
 

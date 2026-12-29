@@ -295,11 +295,12 @@ test.describe('Pause', () => {
     await tippe(page, true);
     await knopf(page, 'Pause').click();
     const vorher = [await orte(page), await page.locator('#regel').innerText()];
-    await knopf(page, "So geht's").click();
+    await knopf(page, 'Hilfe').click();
+    await expect(page.locator('#hilfe-titel')).toHaveText('Hilfe');
     await expect(page.locator('#hilfe li')).toHaveCount(3);
     await knopf(page, 'Alles klar').click();
     await expect(knopf(page, 'Weiter jagen')).toBeVisible();
-    await knopf(page, "So geht's").click();
+    await knopf(page, 'Hilfe').click();
     await knopf(page, 'Tutorial nochmal spielen').click();
     await knopf(page, 'Überspringen').click();
     await expect(knopf(page, 'Weiter jagen')).toBeVisible();
@@ -353,7 +354,7 @@ test.describe('Tutorial', () => {
     await stufe(page, 1).click();
     await expect(tut(page)).toBeHidden();
     await page.reload();
-    await page.getByRole('button', { name: "So geht's" }).click();
+    await knopf(page, 'Hilfe').click();
     await knopf(page, 'Tutorial nochmal spielen').click();
     await expect(tut(page)).toBeVisible();
     await knopf(page, 'Überspringen').click();
@@ -380,7 +381,7 @@ test.describe('Bedienung', () => {
       await page.setViewportSize({ width: b, height: h });
       await oeffne(page, null);
       await pruefeKnoepfe(page);
-      await page.getByRole('button', { name: "So geht's" }).click();
+      await knopf(page, 'Hilfe').click();
       await pruefeKnoepfe(page);
       await knopf(page, 'Tutorial nochmal spielen').click();
       await pruefeKnoepfe(page);

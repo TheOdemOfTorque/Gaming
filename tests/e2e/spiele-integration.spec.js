@@ -29,7 +29,6 @@ async function seedState(page, over) {
   const base = migrateState(defaultState());
   const seeded = Object.assign({}, base, {
     name: 'TestKind', profil: profilFuer(5, aktuellesSchuljahr(heute)), streak: 5, stars: 0, gameSecondsLeft: 3,
-    lastRoundDate: heute.toDateString(), // Runde heute gespielt -> Knobelwerkstatt frei
     changelogSeenVersion: '9.9',
   }, typeof over === 'function' ? over(heute.toDateString()) : over);
   await page.evaluate((state) => {
@@ -44,20 +43,12 @@ async function seedState(page, over) {
 const zeitFastUm = page => page.evaluate(() => { state.gameSecondsLeft = 2; });
 
 test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
-  test('Knobelwerkstatt ist ohne Runde am selben Tag gesperrt, auch per openGame', async ({ page }) => {
-    await seedState(page, (heute) => ({ lastRoundDate: 'Sat Oct 24 2026', lastPlayDate: heute }));
-    const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card).toBeDisabled();
-    await page.evaluate(() => openGame('knobel'));
-    await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
-  });
-
-  test('Knobelwerkstatt schaltet nach einer echten Trainingsrunde ohne Reload frei', async ({ page }) => {
-    await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
+  test('Knobelwerkstatt ist vor und nach einer echten Trainingsrunde offen', async ({ page }) => {
+    await seedState(page, { lastPlayDate: null, streak: 0 });
     await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
     const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card).toBeDisabled();
+    await expect(card.locator('.game-card-sub')).toHaveText('Rätsel gehen immer');
+    await expect(card).toBeEnabled();
     // Plus-Training über die Oberfläche bis zum Ergebnis durchspielen (10 Aufgaben)
     await page.locator('#kachel-plus').click();
     const erkl = page.locator('#erklaer-modal');
@@ -72,7 +63,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
     await page.locator('#screen-results .zurueck-oben').click();
     await page.evaluate(() => showScreen('home'));
-    await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
+    await expect(card.locator('.game-card-sub')).toHaveText('Rätsel gehen immer');
     await expect(card).toBeEnabled();
     await card.click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
@@ -99,41 +90,21 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   }
 
-  test('Blitz-Runde ohne eine einzige Antwort (Timeout) schaltet die Knobelwerkstatt nicht frei', async ({ page }) => {
+  test('Blitz-Runde ohne eine einzige Antwort (Timeout) zählt nicht für die Tage-Serie', async ({ page }) => {
     await page.clock.install(); // vor dem ersten Laden: der Blitz-Timer läuft dann über die Uhr
-    await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
-    const card = page.locator('.game-card[data-game="knobel"]');
+    await seedState(page, { lastPlayDate: null, streak: 0 });
     await blitzSpielen(page, 0);
-    expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
-    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card).toBeDisabled();
-    // Seit #50 zählt eine Runde ohne jede Antwort auch nicht für die Tage-Serie
     expect(await page.evaluate(() => [state.streak, state.lastPlayDate])).toEqual([0, null]);
   });
 
-  test('Blitz mit richtigen Antworten schaltet die Knobelwerkstatt nicht frei (zählt aber für die Tage-Serie)', async ({ page }) => {
+  test('Blitz mit richtigen Antworten zählt für die Tage-Serie', async ({ page }) => {
     await page.clock.install(); // vor dem ersten Laden: der Blitz-Timer läuft dann über die Uhr
-    await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
-    const card = page.locator('.game-card[data-game="knobel"]');
+    await seedState(page, { lastPlayDate: null, streak: 0 });
     await blitzSpielen(page, 3);
-    expect(await page.evaluate(() => [state.lastRoundDate, state.streak])).toEqual([null, 1]);
-    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card).toBeDisabled();
+    expect(await page.evaluate(() => state.streak)).toBe(1);
   });
 
-  test('Streak-Schutz (lastPlayDate heute ohne Runde) schaltet Knobelwerkstatt nicht frei', async ({ page }) => {
-    await seedState(page, (heute) => ({ lastRoundDate: null, lastPlayDate: heute }));
-    await expect(page.locator('#kachel-knobeln')).toBeDisabled();
-  });
-
-  test('Knobelwerkstatt nach Runde heute: Untertitel "heute offen", keine Stern-Zeit', async ({ page }) => {
-    await seedState(page, {});
-    const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
-    await expect(card).toBeEnabled();
-  });
-
-  test('Knobelwerkstatt im iframe: Ergebnis kommt an, XP steigt, kostet keine Stern-Zeit', async ({ page }) => {
+  test('Knobelwerkstatt im iframe: öffnet ohne Stern-Zeit und kostet keine', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 0 });
     await page.locator('#kachel-knobeln').click();
 
@@ -141,14 +112,6 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-frame')).toHaveAttribute('src', /knobel\/index\.html/);
 
     await spielGeladen(page);
-    await page.frameLocator('#game-frame').locator('body').evaluate(() => {
-      window.parent.postMessage(
-        { type: 'knobel:result', mode: 'mauer', stufe: 1, tipps: 0, xp: 30, seed: 1 },
-        location.origin
-      );
-    });
-
-    await expect.poll(() => page.evaluate(() => state.xp)).toBe(30); // Stufe 1: 30 XP (Marco 30.10.2026)
     const secondsLeft = await page.evaluate(() => state.gameSecondsLeft);
     expect(secondsLeft).toBe(0); // Knobel kostet keine Stern-Zeit
 
@@ -222,7 +185,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
   });
 
   // Stern-Zeit 0:00 (Vertrag jumpnrun/core/host.js): Trainer sendet jnr:timeup, Lumo zeigt
-  // "Deine Stern-Zeit ist vorbei" mit "Zurück zum Trainer" (jnr:beenden), erst dann closeGame().
+  // "Deine Stern-Zeit ist vorbei" mit "Zurück" (jnr:beenden), erst dann closeGame().
   // Die Uhr der Seite ist installiert (läuft in Echtzeit weiter): Tests können den 5-s-Fallback
   // per page.clock.runFor() überspringen statt ihn abzuwarten.
   async function lumoBisZeitablauf(page, over) {
@@ -239,16 +202,15 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     return frame;
   }
 
-  test('Timer-Ablauf: Lumo zeigt „Deine Stern-Zeit ist vorbei“, das Overlay bleibt bis „Zurück zum Trainer“ offen', async ({ page }) => {
+  test('Timer-Ablauf: Lumo zeigt „Deine Stern-Zeit ist vorbei“, das Overlay bleibt bis „Zurück“ offen', async ({ page }) => {
     const frame = await lumoBisZeitablauf(page);
-    await expect(frame.locator('#msg-buttons button')).toHaveText(['Zurück zum Trainer']);
+    await expect(frame.locator('#msg-buttons button')).toHaveText(['Zurück']);
     // Lumo hat jnr:zeitende gemeldet: der Trainer hat seinen Fallback gelöscht
     await nachrichtenRuhe(page);
     expect(await page.evaluate(() => lumoBeendenFallback)).toBeNull();
     await page.clock.runFor(LUMO_BEENDEN_FALLBACK_MS + 2000); // deutlich länger als der Fallback
     await expect(page.locator('#game-overlay')).toHaveClass(/active/); // kein Rauswurf ohne Erklärung (B1)
-    // der Dialog liegt jetzt über dem Menü, das hat einen eigenen Knopf „Zurück zum Trainer“
-    await frame.locator('#msg-buttons').getByRole('button', { name: 'Zurück zum Trainer' }).click();
+    await frame.locator('#msg-buttons').getByRole('button', { name: 'Zurück', exact: true }).click();
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/, { timeout: 2000 });
     await expect(page.locator('#game-frame')).toHaveAttribute('src', 'about:blank');
   });
@@ -454,7 +416,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.locator('#game-overlay-close').click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/); // kein Rauswurf mitten im Sprung (B6)
     await expect(frame.locator('#msg-title')).toHaveText('Pause');
-    await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
+    await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', 'Hilfe', 'Zum Menü']);
     await expect.poll(() => page.evaluate(() => lumoAktiv.aktiv)).toBe(false);
     await page.locator('#game-overlay-close').click(); // Notausgang aus der Pause
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
@@ -466,48 +428,35 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   });
 
-  test('„Zurück zum Trainer“ im Lumo-Menü schließt das Overlay', async ({ page }) => {
-    const base = migrateState(defaultState());
-    await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
-    await page.setViewportSize({ width: 844, height: 390 });
-    await zuSpiel(page, 'jnr');
-    const frame = page.frameLocator('#game-frame');
-    await expect(frame.locator('#btn-trainer')).toBeVisible();
-    await frame.locator('#btn-trainer').click();
-    await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
-    await expect(page.locator('#game-frame')).toHaveAttribute('src', 'about:blank');
-    expect(await page.evaluate(() => currentGame)).toBeNull();
-  });
-
   // K1: Im Trainer bleiben Lumo bei 844×390 nur rund 340 px unter der Schließen-Leiste. Mit Maus
-  // (pointer: fine, Desktop-Projekte) darf der Tastatur-Hinweis „Zurück zum Trainer“ nicht unter
+  // (pointer: fine, Desktop-Projekte) darf der Tastatur-Hinweis die Knöpfe nicht unter
   // den Rand des iframes schieben. Im Projekt iphone (pointer: coarse) gilt dasselbe Layout für
   // den Finger, auf der sichtbaren Fläche in Safari quer (devices['iPhone 15 landscape'], 734×343):
   // beide Knöpfe ohne Scrollen im Bild, kein Tastatur-Hinweis.
-  test('Lumo-Menü quer im Trainer mit Maus und Touch: Tastatur-Hinweis weg, „Zurück zum Trainer“ und „Tutorial“ ohne Scrollen im Bild', async ({ page, isMobile }) => {
+  test('Lumo-Menü quer im Trainer mit Maus und Touch: Tastatur-Hinweis weg, „Hilfe“ und „Tutorial“ ohne Scrollen im Bild', async ({ page, isMobile }) => {
     const base = migrateState(defaultState());
     await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
     const vp = isMobile ? { width: 734, height: 343 } : { width: 844, height: 390 };
     await page.setViewportSize(vp);
     await zuSpiel(page, 'jnr');
     const frame = page.frameLocator('#game-frame');
-    await expect(frame.locator('#btn-trainer')).toBeVisible();
+    await expect(frame.locator('#btn-hilfe')).toBeVisible();
     // Voraussetzung: Maus auf dem Desktop, Finger auf dem iPhone
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(!isMobile);
     const fb = await page.locator('#game-frame').boundingBox();
     expect(fb.height).toBeLessThanOrEqual(vp.height - 45); // Fläche unter der Schließen-Leiste
-    const trainer = await frame.locator('#btn-trainer').boundingBox();
-    expect(trainer.y + trainer.height).toBeLessThanOrEqual(fb.y + fb.height); // Knopf nicht unter dem Rand
+    const hilfe = await frame.locator('#btn-hilfe').boundingBox();
+    expect(hilfe.y + hilfe.height).toBeLessThanOrEqual(fb.y + fb.height); // Knopf nicht unter dem Rand
     const tutorial = await frame.locator('#btn-tutorial').boundingBox();
     expect(tutorial.y + tutorial.height).toBeLessThanOrEqual(fb.y + fb.height);
     expect(tutorial.y).toBeGreaterThanOrEqual(fb.y);
     // Beide Knöpfe liegen innerhalb der ungescrollten Karte (die Spalten ragen auf diesem Stand noch
     // rund 17 px in den unteren Innenabstand der Karte, das war mit Touch genauso und ist kein K1-Thema)
     const card = await frame.locator('#menu .card').boundingBox();
-    expect(trainer.y + trainer.height).toBeLessThanOrEqual(card.y + card.height);
+    expect(hilfe.y + hilfe.height).toBeLessThanOrEqual(card.y + card.height);
     expect(tutorial.y + tutorial.height).toBeLessThanOrEqual(card.y + card.height);
     expect(await frame.locator('#menu .card').evaluate(c => c.scrollTop)).toBe(0);
-    for (const b of [trainer, tutorial]) { // auch seitlich ganz im Rahmen, und groß genug für den Finger
+    for (const b of [hilfe, tutorial]) { // auch seitlich ganz im Rahmen, und groß genug für den Finger
       expect(b.x).toBeGreaterThanOrEqual(fb.x);
       expect(b.x + b.width).toBeLessThanOrEqual(fb.x + fb.width);
       expect(b.height, 'Tippfläche mindestens 44 px hoch').toBeGreaterThanOrEqual(44);
@@ -559,7 +508,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(frame.locator('#msg-title')).toHaveText('Pause');
     await expect.poll(() => page.evaluate(() => lumoAktiv.zeit)).toBe(false);
     await stehtFuer(2300); // Pause-Dialog: steht
-    await frame.getByRole('button', { name: '? So spielst du' }).click();
+    await frame.getByRole('button', { name: 'Hilfe', exact: true }).click();
     await stehtFuer(1500); // Hilfe aus der Pause: steht
 
     await frame.getByRole('button', { name: 'Verstanden' }).click();
@@ -599,7 +548,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(verbraucht).toBe(Math.floor((sammel + 8 * 800) / 1000)); // 6,4 s gespielt
   });
 
-  test('Space Invader: kurze Pausen im Wechsel verbrauchen trotzdem die gespielte Zeit', async ({ page }) => {
+  // Zweimal vier Wechsel statt acht am Stück: In WebKit auf GitHub kam der eine Test der Zeitgrenze nahe.
+  for (const angefangen of [100, 900]) test(`Space Invader: kurze Pausen im Wechsel verbrauchen trotzdem die gespielte Zeit (${angefangen} ms angefangen)`, async ({ page }) => {
     await page.clock.install();
     await seedState(page, { gameSecondsLeft: 600 });
     await zuSpiel(page, 'invader');
@@ -608,8 +558,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.locator('#bPause').click(); // Pause verbucht sofort
     await expect(page.locator('#pauseOv')).toHaveClass(/show/);
     await uhrAnhalten(page);
-    const [vorher, sammel] = await page.evaluate(() => [state.gameSecondsLeft, starTimerSammelMs]);
-    for (let i = 0; i < 8; i++) {
+    const vorher = await page.evaluate(ms => { starTimerSammelMs = ms; return state.gameSecondsLeft; }, angefangen);
+    for (let i = 0; i < 4; i++) {
       await page.locator('#pauseResume').click();
       await expect.poll(() => page.evaluate(() => invState)).toBe('playing');
       await page.clock.runFor(800);
@@ -618,7 +568,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
       await page.clock.runFor(500);
     }
     const verbraucht = vorher - await page.evaluate(() => state.gameSecondsLeft);
-    expect(verbraucht).toBe(Math.floor((sammel + 8 * 800) / 1000)); // 6,4 s gespielt, 4 s Pause zählen nicht
+    expect(verbraucht).toBe(Math.floor((angefangen + 4 * 800) / 1000)); // 3,2 s gespielt, 2 s Pause zählen nicht
   });
 
   // Review Runde 2: Verbuchen beim Stoppen oder beim Wechsel in die Pause löst nie den Ablauf aus.
@@ -973,14 +923,18 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await sternTakte(page, 13); // 2 s Spielzeit und ein Takt
     await expect(page.locator('#star-expired-modal')).toHaveClass(/active/, { timeout: 5000 });
     await expect(page.locator('#star-expired-modal .modal-title')).toHaveText('Deine Spielzeit ist um!');
+  }
+
+  test('Space Invader: Ablauf im Menü, Tasten starten unter dem Dialog nichts', async ({ page }) => {
+    await invaderAblaufImMenue(page);
     // Taste 300 ms Spielzeit halten (die Invader-Schleife liest Tasten je Bild), dann Enter
     await page.keyboard.down('Space'); await page.clock.runFor(300); await page.keyboard.up('Space');
     await page.keyboard.press('Enter');
     await page.clock.runFor(300);
     expect(await page.evaluate(() => [invState, state.stars])).toEqual(['menu', 1]);
-  }
+  });
 
-  test('Space Invader: Ablauf im Menü, Tasten starten unter dem Dialog nichts, „Aufhören“ geht zum Trainer', async ({ page }) => {
+  test('Space Invader: Ablauf im Menü, „Aufhören“ geht zum Trainer', async ({ page }) => {
     await invaderAblaufImMenue(page);
     await page.getByRole('button', { name: /Aufhören/ }).click();
     await expect(page.locator('#star-expired-modal')).not.toHaveClass(/active/);

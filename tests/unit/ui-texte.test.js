@@ -2,7 +2,8 @@
 // Wörter statt Englisch und Technik. Space Invader und das Dev-Panel sind ausgenommen.
 const fs = require('fs');
 const path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '../../1x1-trainer/index.html'), 'utf8');
+// Die Texte der Trophäen stehen in fortschritt-logic.js
+const html = ['index.html', 'fortschritt-logic.js'].map(d => fs.readFileSync(path.join(__dirname, '../../1x1-trainer', d), 'utf8')).join('\n');
 
 const WEG = [
   'Die Aufgabe ist versteckt',
@@ -60,7 +61,7 @@ const DA = [
   '× Mal',
   '÷ Geteilt',
   'Kein Internet? Versuch es nochmal.',
-  'heute offen',
+  'Rätsel gehen immer',
   'Das kannst du nicht rückgängig machen.',
   'Rekorde zurücksetzen',
   'Ergebnis der Herausforderung',

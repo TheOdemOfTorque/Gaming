@@ -529,7 +529,7 @@ const harness = (page) => page.route('**/jumpnrun-harness.html', route => route.
 const sendTo = (page, m) => page.evaluate(msg => document.getElementById('f').contentWindow.postMessage(msg, location.origin), m);
 const INIT12 = { type: 'jnr:init', level: '1-2', jnr: { levels: { '1-1': { medals: 2, bestTimeMs: 1, bestFunken: 1 } } }, lernstand: { 7: 0.3, 9: 0.45 } };
 
-test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort dieselbe Reihe, nicht die Empfehlung', async ({ page }) => {
+test('Pause: Weiter, Nochmal, Hilfe, Zum Menü; Nochmal startet sofort dieselbe Reihe, nicht die Empfehlung', async ({ page }) => {
   await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
   await harness(page);
   await page.goto('/jumpnrun-harness.html');
@@ -545,7 +545,7 @@ test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort
   const tVorher = (await fs()).t;
   expect(tVorher).toBeGreaterThan(60);
   await frame.locator('#btn-pause').click();
-  await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
+  await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', 'Hilfe', 'Zum Menü']);
   await frame.getByRole('button', { name: 'Nochmal' }).click();
   await expect(frame.locator('#msg')).toBeHidden();
   await expect(frame.locator('#reihenwahl')).toBeHidden(); // kein Zwischenschritt (B5)
@@ -664,7 +664,7 @@ test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
 
   test.describe('quer 844×340, eingebettet (Trainer-iframe)', () => {
     test.use({ viewport: { width: 844, height: 340 } });
-    test('Ueberschriften, Knoepfe und „Zurück zum Trainer“ erreichbar', async ({ page }, testInfo) => {
+    test('Ueberschriften, Knoepfe, „Hilfe“ und „Tutorial“ erreichbar', async ({ page }, testInfo) => {
       await page.route('**/jumpnrun-harness.html', route => route.fulfill({
         contentType: 'text/html',
         body: '<!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:844px;height:340px;border:0" src="/jumpnrun/index.html?jnrSeed=1"></iframe></body></html>'
@@ -675,10 +675,12 @@ test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
       await sendTo(page, { type: 'jnr:init', jnr: { tutorialGesehen: true, levels: { '1-2': { medals: 2, bestTimeMs: 1, bestFunken: 1 } } } });
       await expect(frame.locator('button[data-level="1-3"]')).toBeEnabled();
       await pruefeMenue(frame, 340);
-      await frame.locator('#btn-trainer').scrollIntoViewIfNeeded();
-      const b = await frame.locator('#btn-trainer').boundingBox();
-      expect(b.y).toBeGreaterThanOrEqual(0);
-      expect(b.y + b.height).toBeLessThanOrEqual(340);
+      for (const id of ['#btn-hilfe', '#btn-tutorial']) {
+        await frame.locator(id).scrollIntoViewIfNeeded();
+        const b = await frame.locator(id).boundingBox();
+        expect(b.y, id).toBeGreaterThanOrEqual(0);
+        expect(b.y + b.height, id).toBeLessThanOrEqual(340);
+      }
       await page.screenshot({ path: testInfo.outputPath('menu-quer-844x340-eingebettet.png') });
     });
   });
@@ -725,7 +727,7 @@ const gotHarness = (page) => page.route('**/jumpnrun-harness.html', route => rou
 }));
 const beendenZaehler = page => page.evaluate(() => window.__got.filter(m => m && m.type === 'jnr:beenden').length);
 
-test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück zum Trainer“, der jnr:beenden sendet (Enter und Esc ebenso)', async ({ page }) => {
+test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück“, der jnr:beenden sendet (Enter und Esc ebenso)', async ({ page }) => {
   await gotHarness(page);
   await page.goto('/jumpnrun-harness.html');
   const frame = page.frameLocator('#f');
@@ -737,7 +739,7 @@ test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück zum Trai
   await sendTo(page, { type: 'jnr:timeup' });
   await expect(frame.locator('#msg-title')).toHaveText('Deine Stern-Zeit ist vorbei');
   await expect(frame.locator('#hud')).toBeHidden();
-  await expect(frame.locator('#msg-buttons button')).toHaveText(['Zurück zum Trainer']);
+  await expect(frame.locator('#msg-buttons button')).toHaveText(['Zurück']);
   await expect(frame.locator('#msg-buttons button')).toHaveClass(/main/);
   await expect(frame.locator('#msg-buttons button')).toBeFocused();
   expect((await fs()).mode).toBe('ended');
@@ -752,24 +754,6 @@ test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück zum Trai
   await page.keyboard.press('Escape');
   await expect.poll(() => beendenZaehler(page)).toBe(3);
   expect((await fs()).mode).toBe('ended');
-});
-
-test('Eingebettet: Menü hat „Zurück zum Trainer“, der Knopf sendet jnr:beenden', async ({ page }) => {
-  await gotHarness(page);
-  await page.goto('/jumpnrun-harness.html');
-  const frame = page.frameLocator('#f');
-  await expect(frame.locator('#menu')).toBeVisible();
-  await expect(frame.locator('#btn-trainer')).toBeVisible();
-  await expect(frame.locator('#btn-trainer')).toHaveText('Zurück zum Trainer');
-  await frame.locator('#btn-trainer').click();
-  await expect.poll(() => beendenZaehler(page)).toBe(1);
-});
-
-test('Standalone: kein „Zurück zum Trainer“ im Menü', async ({ page }) => {
-  await page.goto('/jumpnrun/index.html');
-  await expect(page.locator('#menu')).toBeVisible();
-  await expect(page.locator('#btn-trainer')).toBeHidden();
-  await expect(page.locator('#menu')).not.toContainText('Zurück zum Trainer', { useInnerText: true });
 });
 
 test('Reihenwahl: Knöpfe ?, Zum Menü, Los (Start rechts außen); Zum Menü geht ins Menü', async ({ page }) => {
@@ -832,7 +816,7 @@ test.describe('Hilfe-Dialog quer 844×340 (K5)', () => {
     await page.goto('/jumpnrun/index.html?jnrDebug=1');
     await page.locator('#btn-hilfe').click();
     await expect(page.locator('#msg')).toBeVisible();
-    await expect(page.locator('#msg-title')).toHaveText('So spielst du');
+    await expect(page.locator('#msg-title')).toHaveText('Hilfe');
     const k = await karte(page);
     expect(k.st).toBe(0);
     expect(k.sh).toBeGreaterThan(k.ch); // die Hilfe ist wirklich länger als die Karte
@@ -851,15 +835,15 @@ test.describe('Hilfe-Dialog quer 844×340 (K5)', () => {
     await page.locator('#btn-pause').click();
     await expect(page.locator('#msg')).toBeVisible();
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await page.getByRole('button', { name: '? So spielst du' }).click();
-    await expect(page.locator('#msg-title')).toHaveText('So spielst du');
+    await page.getByRole('button', { name: 'Hilfe', exact: true }).click();
+    await expect(page.locator('#msg-title')).toHaveText('Hilfe');
     expect((await karte(page)).st).toBe(0);
     const b = await page.getByRole('button', { name: 'Verstanden' }).boundingBox();
     expect(imBild(b)).toBe(true);
     await textBleibtLesbar(page);
     await page.getByRole('button', { name: 'Verstanden' }).click();
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
+    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', 'Hilfe', 'Zum Menü']);
     expect(await state(page)).toMatchObject({ mode: 'pause' });
   });
 
@@ -1127,7 +1111,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await page.keyboard.up('ArrowRight');
     await page.keyboard.press('Escape');
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await expect(page.getByRole('button', { name: '? So spielst du' })).toHaveCount(0); // das Tutorial erklärt selbst
+    await expect(page.locator('#msg').getByRole('button', { name: 'Hilfe' })).toHaveCount(0); // das Tutorial erklärt selbst
     await page.getByRole('button', { name: 'Nochmal' }).click();
     await expect(page.locator('#msg')).toBeHidden();
     expect(await tut(page)).toMatchObject({ schritt: 'laufen', index: 0 });
@@ -1143,8 +1127,8 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await lumoSteht(page);
     await page.keyboard.press('Escape');
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await page.getByRole('button', { name: '? So spielst du' }).click();
-    await expect(page.locator('#msg-title')).toHaveText('So spielst du');
+    await page.getByRole('button', { name: 'Hilfe', exact: true }).click();
+    await expect(page.locator('#msg-title')).toHaveText('Hilfe');
     await expect(page.locator('#msg-buttons button')).toHaveText(['Verstanden']);
     await expect(page.locator('#msg-body')).not.toContainText('Stufe');
     await page.keyboard.press('Escape'); // Esc = Verstanden = zurück in die Pause
@@ -1167,7 +1151,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await expect(page.locator('#msg-buttons button')).toHaveText(['Zum Menü', 'Nochmal']);
     await expect(page.locator('#msg-buttons button').first()).toHaveClass(/main/);
     await expect(page.locator('#msg-body')).toContainText('im Menü unter „Tutorial“');
-    await expect(page.locator('#msg-body')).not.toContainText('So spielst du');
+    await expect(page.locator('#msg-body')).not.toContainText(/So spielst du|Hilfe/);
     await page.getByRole('button', { name: 'Nochmal' }).click();
     await expect(page.locator('#msg')).toBeHidden();
     await expect(page.locator('#tut-box')).toBeVisible();
