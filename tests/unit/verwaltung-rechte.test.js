@@ -115,6 +115,25 @@ test('AS4: Nur Code und PIN zusammen melden an, jeder andere Fall sieht gleich a
   expect(JSON.parse(antworten[0])[0]).toBe(403);
 });
 
+test('AS4: Überlange Codes füllen die Tabelle der Versuche nicht', async () => {
+  for (const code of ['A'.repeat(65), 'A'.repeat(200000)]) {
+    v.db.exec('DELETE FROM fehlversuche');
+    const r = await v.alsAdmin(code);
+    expect([r.status, r.body]).toEqual([403, (await v.alsAdmin('GIBTS-NICHT')).body]);
+    await kinder({ 'X-Admin-Pin': 'falsch' });
+    expect(v.db.prepare('SELECT MAX(LENGTH(schluessel)) n FROM fehlversuche').get().n).toBeLessThan(200);
+  }
+});
+
+test('AS7: Die Unterschrift eines Abdrucks taugt nicht als Unterschrift einer Anmeldung', async () => {
+  const inhalt = Buffer.from(JSON.stringify({ art: 'master', bis: Date.now() + 1000, abdruck: 'x' })).toString('base64url');
+  const zweck = (z, t) => require('crypto').createHmac('sha256', v.env.TOKEN_SECRET).update(`verwaltung|${z}|${t}`).digest('base64url');
+  const abdruck = zweck('abdruck', MASTER).slice(0, 22);
+  const gut = Buffer.from(JSON.stringify({ art: 'master', bis: Date.now() + 1000, abdruck })).toString('base64url');
+  expect((await uebersicht(mit(`${gut}.${zweck('anmeldung', gut)}`))).status).toBe(200); // Gegenprobe
+  for (const a of [`${gut}.${zweck('abdruck', gut)}`, `${inhalt}.${zweck('anmeldung', inhalt)}`]) expect((await uebersicht(mit(a))).status).toBe(401);
+});
+
 test('AS4: Fünf falsche Admin-PINs sperren diese Gruppe, auch über die alte Kopfzeile', async () => {
   for (let i = 0; i < 3; i++) await v.alsAdmin('EINS-0001', 'falsch');
   for (let i = 0; i < 2; i++) await kinder({ 'X-Admin-Pin': 'falsch' });

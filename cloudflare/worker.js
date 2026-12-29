@@ -181,7 +181,7 @@ function zaehlerFuer(ziel, ip, regel = SPERR_REGELN.ziel, globalRegel = SPERR_RE
 
 // PIN einer Gruppe prüfen, mit Sperre. grund: was falsch war, nur für die alte Kopfzeile X-Admin-Pin.
 async function pruefeAdminPin(env, code, pinHash, ip) {
-  const ziel = ['admin', code];
+  const ziel = ['admin', code.slice(0, 64)]; // der Code kommt von außen und landet in der Tabelle der Versuche
   const staende = await versuch(env, zaehlerFuer(ziel, ip));
   const group = await gruppeZuCode(env, code);
   if (!group || !gleich(group.admin_pin_hash, pinHash)) {
@@ -570,6 +570,10 @@ const VERWALTUNG = [
   ['DELETE', '/api/admin/players/', 'gruppe', handleAdminKindLoeschen, url => url.searchParams.get('group')],
   ['DELETE', '/api/admin/scores/', 'gruppe', handleAdminErgebnisseLoeschen],
 ];
+// Codes dürfen Umlaute und Leerzeichen enthalten. Eine kaputte Adresse bleibt, wie sie ist, und passt dann auf keine Gruppe.
+function entschluesselt(teil) {
+  try { return decodeURIComponent(teil); } catch { return teil; }
+}
 async function handleVerwaltung(request, url, path, method, env) {
   const eintrag = VERWALTUNG.find(([m, anfang, wer]) => m === method && (wer === 'gruppe' ? path.startsWith(anfang) : path === anfang));
   if (!eintrag) return json({ error: 'Not Found' }, 404);
@@ -579,7 +583,7 @@ async function handleVerwaltung(request, url, path, method, env) {
     await requireMaster(request, env);
     return handler({ env, url });
   }
-  const code = codeAus ? codeAus(url) : rest;
+  const code = codeAus ? codeAus(url) : entschluesselt(rest);
   if (!code) return json({ error: 'group code required' }, 400);
   return handler({ env, url, rest, group: await requireAdmin(request, env, code) });
 }
@@ -593,12 +597,15 @@ async function handleAdminGruppe({ env, group }) {
 
 // ── Aktivität (Admin-Seite Design, Abschnitt 3.4) ──────────────────────────
 // Tage zählen nach deutscher Zeit. Der Versatz ist immer eine volle Stunde, deshalb genügt ein Wert je Stunde.
-const DEUTSCH = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+const DEUTSCH = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
 const tagJeStunde = new Map();
 function deutscherTag(sekunden) {
   const stunde = Math.floor(sekunden / 3600);
   if (tagJeStunde.size > 20000) tagJeStunde.clear();
-  if (!tagJeStunde.has(stunde)) tagJeStunde.set(stunde, DEUTSCH.format(stunde * 3600000));
+  if (!tagJeStunde.has(stunde)) {
+    const t = Object.fromEntries(DEUTSCH.formatToParts(stunde * 3600000).map(x => [x.type, x.value]));
+    tagJeStunde.set(stunde, `${t.year}-${t.month}-${t.day}`);
+  }
   return tagJeStunde.get(stunde);
 }
 // Die letzten n Tage, heute zuletzt
@@ -612,19 +619,19 @@ function tagesbeginn(tag) {
   return deutscherTag(utc - 7200) === tag ? utc - 7200 : utc - 3600;
 }
 
-// Tag einer Runde oder eines Tages-Ergebnisses. `datum` ist ein Tag in Weltzeit. Kam das Ergebnis am selben Tag an,
-// zählt der deutsche Tag des Eingangs, sonst wurde es nachgesendet und `datum` zählt.
+// Tag einer Runde oder eines Tages-Ergebnisses. `datum` ist ein Tag in Weltzeit. Liegt es vor dem Eingang, wurde das
+// Ergebnis nachgesendet und `datum` zählt. Sonst zählt der deutsche Tag des Eingangs, auch wenn die Uhr des Geräts vorgeht.
 const TAGE_JE_KIND = (filter, tabelle, datum) => `
   SELECT p.group_id, p.id AS player_id, MAX(x.submitted_at) AS um, COUNT(*) AS anzahl,
-         CASE WHEN date(x.submitted_at, 'unixepoch') = ${datum} THEN NULL ELSE ${datum} END AS nachtrag
+         CASE WHEN ${datum} < date(x.submitted_at, 'unixepoch') THEN ${datum} END AS nachtrag
   FROM ${tabelle} JOIN players p ON p.id = x.player_id
   WHERE x.submitted_at >= ?1 ${filter}
   GROUP BY p.id, x.submitted_at / 3600, nachtrag`;
 const RUNDEN = ['blitz_runden x', 'x.datum'], ERGEBNISSE = ['scores x JOIN challenges c ON c.id = x.challenge_id', 'c.date'];
 const JUENGSTE = (filter, tabelle, datum) => `
   SELECT p.group_id, p.id AS player_id,
-         MAX(CASE WHEN date(x.submitted_at, 'unixepoch') = ${datum} THEN x.submitted_at END) AS um,
-         MAX(CASE WHEN date(x.submitted_at, 'unixepoch') = ${datum} THEN NULL ELSE ${datum} END) AS nachtrag
+         MAX(CASE WHEN ${datum} >= date(x.submitted_at, 'unixepoch') THEN x.submitted_at END) AS um,
+         MAX(CASE WHEN ${datum} < date(x.submitted_at, 'unixepoch') THEN ${datum} END) AS nachtrag
   FROM ${tabelle} JOIN players p ON p.id = x.player_id
   WHERE 1 = 1 ${filter} GROUP BY p.id`;
 
@@ -696,6 +703,21 @@ function liesJson(text, sonst) {
   try { return JSON.parse(text) ?? sonst; } catch { return sonst; }
 }
 
+// Der Umfang eines Duells kommt vom Gerät eines Kindes: nur bekannte Felder mit gültigen Werten weitergeben.
+function aufgabenAus(text) {
+  const c = liesJson(text, null);
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return { alleReihen: true, rechenart: 'mult' };
+  const wort = x => typeof x === 'string' && /^[a-z0-9_-]{1,20}$/i.test(x);
+  return {
+    ...(typeof c.alleReihen === 'boolean' && { alleReihen: c.alleReihen }),
+    ...(Array.isArray(c.reihen) && { reihen: c.reihen.filter(r => Number.isInteger(r) && r >= 1 && r <= 20).slice(0, 20) }),
+    rechenart: wort(c.rechenart) ? c.rechenart : 'mult',
+    ...(wort(c.bereich) && { bereich: c.bereich }),
+    ...(typeof c.grosses1x1 === 'boolean' && { grosses1x1: c.grosses1x1 }),
+    ...(Number.isInteger(c.reiheMax) && { reiheMax: c.reiheMax }),
+  };
+}
+
 // „Offen“ heißt in der Verwaltung überall: noch ohne Antwort und höchstens 30 Tage alt.
 const OFFEN_VERWALTUNG_S = 30 * 86400;
 
@@ -718,7 +740,7 @@ async function handleAdminHerausforderungen({ env, group }) {
         vonRichtig: d.challenger_correct, anRichtig: gespielt ? d.challenged_correct : null,
         ausgang: gespielt ? { won: 'von', lost: 'an', tied: 'unentschieden' }[ergebnis] : null,
         nachPunkten: gespielt && ergebnis !== 'tied' && d.challenger_correct === d.challenged_correct,
-        aufgaben: liesJson(d.reihen_config, { alleReihen: true, rechenart: 'mult' }),
+        aufgaben: aufgabenAus(d.reihen_config),
       };
     }),
   });

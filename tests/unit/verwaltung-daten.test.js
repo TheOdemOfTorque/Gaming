@@ -95,6 +95,38 @@ describe('AS11: Tage zählen nach deutscher Zeit', () => {
     }
   });
 
+  test('Uhr des Geräts geht vor: Es zählt der Eingang, das Kind bleibt nicht für immer „heute aktiv“', async () => {
+    runde('Tom', jetzt(), '2099-01-01');
+    tagesErgebnis('Tom', jetzt(), '2099-01-01');
+    expect(await kind('Tom')).toMatchObject({ zuletzt: '2026-12-29', activeDays30d: 1, aktiv7d: true });
+    expect((await gruppe('EINS-0001')).runden7d).toBe(1);
+    await stelleUhr('2027-01-02T11:00:00Z');
+    expect(await kind('Tom')).toMatchObject({ zuletzt: '2026-12-29', activeDays30d: 1, aktiv7d: true });
+    await stelleUhr('2027-02-07T11:00:00Z');
+    expect(await kind('Tom')).toMatchObject({ zuletzt: '2026-12-29', activeDays30d: 0, aktiv7d: false });
+    expect(await gruppe('EINS-0001')).toMatchObject({ zuletzt: '2026-12-29', runden7d: 0, aktiv7d: 0 });
+  });
+
+  test('vor und nach deutscher Mitternacht am selben Tag in Weltzeit: zwei Tage', async () => {
+    await stelleUhr('2026-12-29T10:00:00Z');
+    runde('Tom', sek('2026-12-28T22:59:59Z'), '2026-12-28');
+    runde('Tom', sek('2026-12-28T23:00:00Z'), '2026-12-28');
+    expect((await kind('Tom')).activeDays30d).toBe(2);
+    expect((await gruppe('EINS-0001')).aktivJeTag).toEqual([0, 0, 0, 0, 0, 1, 1]);
+  });
+
+  test('in derselben Stunde eingegangen: eine Runde von heute und zwei nachgesendete von verschiedenen Tagen', async () => {
+    runde('Tom', jetzt(), '2026-12-29'); runde('Tom', jetzt(), '2026-12-27'); runde('Tom', jetzt(), '2026-12-25');
+    expect((await gruppe('EINS-0001')).aktivJeTag).toEqual([0, 0, 1, 0, 1, 0, 1]);
+    expect((await kind('Tom')).activeDays30d).toBe(3);
+  });
+
+  test('heute nachgesendet, aber älter als 30 Tage: zählt in keinem Fenster, nur bei „zuletzt aktiv“', async () => {
+    runde('Tom', jetzt(), '2026-11-20');
+    expect(await kind('Tom')).toMatchObject({ zuletzt: '2026-11-20', activeDays30d: 0, aktiv7d: false });
+    expect(await gruppe('EINS-0001')).toMatchObject({ aktivJeTag: [0, 0, 0, 0, 0, 0, 0], runden7d: 0 });
+  });
+
   test('eine spät nachgesendete Runde macht „zuletzt aktiv“ nicht jünger, eine ältere nicht älter', async () => {
     runde('Tom', jetzt() - 2 * TAG, '2026-12-27');
     runde('Tom', jetzt(), '2026-12-20');
@@ -131,7 +163,26 @@ describe('AS12: was als aktiv zählt', () => {
   });
 });
 
+test('Übungszeit der letzten 7 Tage beginnt auch im Sommer um Mitternacht deutscher Zeit', async () => {
+  await stelleUhr('2026-07-15T10:00:00Z');
+  spielzeit('Tom', sek('2026-07-08T22:00:00Z'), 'training', 20); // 9.7., 0 Uhr
+  spielzeit('Tom', sek('2026-07-08T21:59:59Z'), 'training', 7000);
+  expect((await kind('Tom')).sessions7d).toEqual([{ game_mode: 'training', total_s: 20, count: 1 }]);
+});
+
 describe('Herausforderungen', () => {
+  test('AS13: Aus der Angabe zu den Aufgaben kommen nur bekannte Felder mit gültigen Werten', async () => {
+    const faelle = [
+      ['{"alleReihen":false,"reihen":[3,7],"rechenart":"gemischt","grosses1x1":true,"reiheMax":20}', { alleReihen: false, reihen: [3, 7], rechenart: 'gemischt', grosses1x1: true, reiheMax: 20 }],
+      ['{"alleReihen":true,"rechenart":"div","grosses1x1":false}', { alleReihen: true, rechenart: 'div', grosses1x1: false }],
+      ['{"alleReihen":"<b>","reihen":[3,"<b>",0,21,2.5,null],"rechenart":"<img src=x>","grosses1x1":1,"reiheMax":"20","geheim":"x"}', { reihen: [3], rechenart: 'mult' }],
+      ['{"reihen":"3","rechenart":{"a":1}}', { rechenart: 'mult' }],
+      ...['null', '5', '"text"', '[1]', '', 'kaputt'].map(t => [t, { alleReihen: true, rechenart: 'mult' }]),
+    ];
+    faelle.forEach(([text], i) => duell('Tom', 'Mia', { created_at: jetzt() - i, reihen_config: text }));
+    expect((await duelle()).map(d => d.aufgaben)).toEqual(faelle.map(f => f[1]));
+  });
+
   test('AS13: Stand, Namen, Zahlen und Aufgaben, nur aus dieser Gruppe, ohne Kennungen', async () => {
     v.kind.Udo = { id: 'udo' };
     setze('players', { id: 'udo', group_id: 'g-zwei', nickname: 'Udo', pin_hash: 'x', created_at: 1 });
@@ -247,6 +298,14 @@ describe('Übersicht', () => {
     for (const [name, k] of Object.entries(v.kind)) { expect(JSON.stringify(u)).not.toContain(name); expect(JSON.stringify(u)).not.toContain(k.id); }
   });
 
+  test('AS18: Runden und Duelle der letzten 7 Tage: jede Runde einzeln, ohne Tages-Ergebnisse, nur gespielte Duelle', async () => {
+    for (let i = 0; i < 4; i++) runde('Tom', jetzt() - i, '2026-12-29');
+    tagesErgebnis('Tom', jetzt(), '2026-12-29');
+    duell('Tom', 'Mia', gespielt(1, 1, 2, 2));
+    duell('Tom', 'Mia', { status: 'declined', responded_at: jetzt() });
+    expect(await gruppe('EINS-0001')).toMatchObject({ runden7d: 4, duelle7d: 1 });
+  });
+
   test('AS18: ohne jede Gruppe', async () => {
     v.db.exec('DELETE FROM players; DELETE FROM groups');
     expect((await uebersicht()).gruppen).toEqual([]);
@@ -272,6 +331,19 @@ describe('Übersicht', () => {
     for (const pfad of Object.keys(wenig)) expect([pfad, viel[pfad].length]).toEqual([pfad, wenig[pfad].length]);
     for (const sql of Object.values(viel).flat()) expect((sql.match(/\bUNION\b/g) || []).length).toBeLessThan(5);
   });
+});
+
+test.each(['BÄREN-3', 'IGEL 3B', 'A/B', 'A?B', '100%', 'A%2FB'])('Eine Gruppe mit dem Code „%s“ lässt sich ansehen und löschen', async code => {
+  expect((await v.anfrage('POST', '/api/groups', { name: 'Neu', groupCode: code, adminPinHash: PIN3 }, master)).status).toBe(200);
+  const pfad = encodeURIComponent(code);
+  expect((await v.anfrage('GET', `/api/admin/group/${pfad}`, null, master)).body).toMatchObject({ code, name: 'Neu' });
+  expect((await v.anfrage('DELETE', `/api/admin/group/${pfad}`, null, master)).status).toBe(200);
+  expect(zahl('SELECT COUNT(*) n FROM groups WHERE code = ?', code)).toBe(0);
+});
+test.each(['%', '%E4', '%C3%28', 'EINS-0001%'])('Kaputte Adresse „%s“: keine Gruppe statt Serverfehler', async ende => {
+  const vorher = v.bestand();
+  for (const m of ['GET', 'DELETE']) expect((await v.anfrage(m, `/api/admin/group/${ende}`, null, master)).status).toBe(404);
+  expect(v.bestand()).toBe(vorher);
 });
 
 describe('AS20: Gruppe anlegen', () => {
