@@ -1,0 +1,63 @@
+// Pausenschalter des Servers für den Umzug der Datenbank (Plan „Rechenheld Datenbank mit EU-Bindung“):
+// Ist PAUSE gesetzt, antwortet jede Anfrage mit 503, und die Datenbank wird nicht berührt.
+const fs = require('fs');
+const path = require('path');
+const { neueUmgebung } = require('./helfer/worker-d1');
+
+const TEXT = 'Die Gruppen machen gerade Pause. Versuch es später nochmal.';
+const URL_API = 'https://api.test';
+
+function server(pause) {
+  const u = neueUmgebung();
+  let zugriffe = 0;
+  const DB = u.env.DB;
+  const env = { ...u.env, DB: new Proxy(DB, { get(ziel, name) { zugriffe++; return ziel[name]; } }) };
+  if (pause !== undefined) env.PAUSE = pause;
+  const ruf = (methode, pfad, body, headers = {}) => u.worker.fetch(new Request(URL_API + pfad, {
+    method: methode, headers: { 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body),
+  }), env);
+  return { ruf, zugriffe: () => zugriffe };
+}
+
+// Jeder Weg aus route() und handleAdmin() in worker.js; Platzhalter sind eingesetzt.
+const WEGE = [
+  ['POST', '/api/groups'], ['POST', '/api/players/join'], ['POST', '/api/players/auth'], ['GET', '/api/challenge/today'],
+  ['POST', '/api/scores'], ['POST', '/api/blitz-runden'], ['GET', '/api/leaderboard/TEST-0001?zeitraum=woche&bereich=plus'],
+  ['POST', '/api/progress'], ['POST', '/api/sessions'], ['GET', '/api/players'], ['POST', '/api/challenges'],
+  ['GET', '/api/challenges/pending'], ['GET', '/api/challenges/outgoing'], ['GET', '/api/challenges/stand'],
+  ['POST', '/api/challenges/gesehen'], ['POST', '/api/challenges/c1/ablehnen'], ['POST', '/api/challenges/c1/respond'],
+  ['GET', '/api/admin/group/TEST-0001'], ['DELETE', '/api/admin/group/TEST-0001'], ['GET', '/api/admin/players/TEST-0001'],
+  ['DELETE', '/api/admin/players/p1?group=TEST-0001'], ['DELETE', '/api/admin/scores/TEST-0001?date=2026-12-28'], ['GET', '/api/gibtsnicht'],
+];
+
+test('die Liste oben kennt jeden Weg des Servers', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../cloudflare/worker.js'), 'utf8');
+  const route = ['route', 'handleAdmin'].map(f => new RegExp(`async function ${f}\\([\\s\\S]*?\\n}`).exec(src)[0]).join('\n');
+  const feste = [...route.matchAll(/'(\/api\/[^']*)'/g)].map(m => m[1]);
+  expect(feste.length).toBeGreaterThan(20);
+  expect(feste.filter(p => !WEGE.some(([, w]) => w.startsWith(p)))).toEqual([]);
+});
+
+test.each(WEGE)('Pause: %s %s bekommt 503 und rührt die Datenbank nicht an', async (methode, pfad) => {
+  const s = server('1');
+  const res = await s.ruf(methode, pfad, methode === 'POST' ? { groupCode: 'TEST-0001', nickname: 'Mia', pinHash: 'p' } : undefined,
+    { 'X-Player-Token': 'a:1:b', 'X-Admin-Pin': '0000' });
+  expect(res.status).toBe(503);
+  expect(await res.json()).toEqual({ error: TEXT });
+  expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  expect(res.headers.get('Access-Control-Allow-Headers')).toContain('X-Player-Token');
+  expect(s.zugriffe()).toBe(0);
+});
+
+test('Pause: Die Vorabfrage des Browsers (OPTIONS) bleibt normal, sonst sähe die App kein 503', async () => {
+  const res = await server('1').ruf('OPTIONS', '/api/blitz-runden');
+  expect(res.status).toBe(200);
+  expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+});
+
+test.each([[undefined], [''], [0]])('ohne Pause (PAUSE = %p) arbeitet der Server normal', async (pause) => {
+  const s = server(pause);
+  const res = await s.ruf('POST', '/api/players/join', { groupCode: 'FEHLT-0001', nickname: 'Mia', pinHash: 'p' });
+  expect(res.status).not.toBe(503);
+  expect(s.zugriffe()).toBeGreaterThan(0);
+});
