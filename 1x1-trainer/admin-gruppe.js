@@ -35,7 +35,7 @@
     const weg = Q.stand.gruppe?.fehler?.status === 404;
     const offen = duelle().filter(FILTER.Offen).length, n = Q.daten('kinder') && kinder().length;
     V.mal(V.kopf(
-      h('div', { class: 'zeile' }, S.master ? V.verweis('← Alle Gruppen', 'super-admin.html') : h('span', { class: 'leise' }, 'Rechenheld · Verwaltung'), V.abmeldeKnopf()),
+      h('div', { class: 'zeile' }, S.master ? V.verweis('← Alle Gruppen', 'super-admin.html', { 'data-f': 'zurueck' }) : h('span', { class: 'leise' }, 'Rechenheld · Verwaltung'), V.abmeldeKnopf()),
       h('div', { class: 'oben' }, V.ueberschrift(name())),
       h('p', { class: 'leise' }, n === undefined ? '\u00a0' : K.anzahl(n, 'Kind', 'Kinder')),
       weg ? h('div', { class: 'unten' }) : h('nav', { 'aria-label': 'Bereiche der Gruppe' }, REITER.map(r => h('button', {
@@ -98,7 +98,7 @@
         h('p', { class: 'leise' }, `Genau diese Liste sehen auch die Kinder.${mitUmfang ? ' Im Einmaleins zählen nur Runden mit allen Reihen.' : ''}`));
     },
     Herausforderungen(da, luecke) {
-      const alle = duelle(), z = alle.filter(FILTER[S.filter]), heute = Q.daten('kinder')?.heute || new Date().toISOString().slice(0, 10);
+      const alle = duelle(), z = alle.filter(FILTER[S.filter]), heute = Q.daten('kinder')?.heute || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
       if (!da) return luecke;
       if (!alle.length) return h('p', { class: 'feldblau' }, 'In den letzten 30 Tagen gab es keine Herausforderungen.');
       return h('section', { class: 'stapel' },
@@ -144,18 +144,18 @@
       abbrechen('Schließen'));
   }
   // Rückfrage mit roter Schaltfläche. aktion() löscht, danach() räumt auf und meldet.
-  // 404 heißt: schon weg, etwa weil die Antwort beim ersten Versuch verloren ging.
   function rueckfrage(titel, texte, aktion, danach, zurueck) {
     const fehler = fehlerFeld();
-    const ja = knopf('Löschen', () => einmal(ja, fehler, async () => { const e = await wegOderSchonWeg(aktion); schliesse(); danach(e); }), { art: 'rot voll' });
+    const ja = knopf('Löschen', () => einmal(ja, fehler, async () => { const e = await aktion(); if (ja.isConnected) schliesse(); danach(e); }), { art: 'rot voll' });
     dialog(titel, texte.map(t => h('p', null, t)), fehler, h('div', { class: 'knoepfe' }, ja, zurueck || abbrechen()));
   }
+  // 404 heißt: Kind oder Gruppe ist schon weg, etwa weil die Antwort beim ersten Versuch verloren ging.
   const wegOderSchonWeg = aktion => aktion().catch(e => { if (e.status === 404) return {}; throw e; });
 
   function loescheKind(k) {
     rueckfrage(`${k.nickname} löschen?`,
       ['Ergebnisse, Lernstand und Herausforderungen dieses Kindes in der Gruppe werden gelöscht. Das lässt sich nicht rückgängig machen. Der Spielstand auf dem Gerät bleibt.'],
-      () => hole('DELETE', `/api/admin/players/${encodeURIComponent(k.id)}?group=${encodeURIComponent(S.code)}`),
+      () => wegOderSchonWeg(() => hole('DELETE', `/api/admin/players/${encodeURIComponent(k.id)}?group=${encodeURIComponent(S.code)}`)),
       () => { melde(`${k.nickname} ist gelöscht.`); ladeAlles(); },
       knopf('Zurück', () => zeigeKind(k)));
   }
@@ -180,9 +180,9 @@
   }
 
   V.start({
-    anmelden: () => ({
+    anmelden: abgelaufen => ({
       titel: 'Ich betreue eine Gruppe', knopfText: 'Gruppe öffnen', pfad: '/api/admin/anmelden', falsch: 'Der Code oder die PIN stimmt nicht.',
-      felder: [V.feld('Gruppen-Code', { name: 'code', value: S?.code || wunschCode() || null }), V.pinFeld('Admin-PIN, 4 Ziffern', 'pin', { type: 'password' })],
+      felder: [V.feld('Gruppen-Code', { name: 'code', value: (abgelaufen && S?.code) || wunschCode() || null }), V.pinFeld('Admin-PIN, 4 Ziffern', 'pin', { type: 'password' })],
       hinweis: 'Code und PIN hast du bekommen, als die Gruppe angelegt wurde. Nach 5 falschen PINs ist die Anmeldung 15 Minuten gesperrt.',
       pruefe: ({ code, pin }) => (code.trim() && /^\d{4}$/.test(pin) ? null : 'Bitte Code und PIN mit 4 Ziffern eingeben.'),
       anfrage: async ({ code, pin }) => ({ groupCode: code.trim().toUpperCase(), pinHash: await V.sha256(pin) }),

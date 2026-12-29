@@ -20,7 +20,7 @@
         h('span', { class: 'aktiv' }, `${x.aktiv7d} von ${x.kinder}`, x.aktiv7d > 0 && woche(x.aktivJeTag)),
         zweizeilig(K.zuletztText(x.zuletzt, da.heute), K.stilleText(x.zuletzt, da.heute)),
         zweizeilig(x.runden7d ? K.anzahl(x.runden7d, 'Blitz-Runde', 'Blitz-Runden') : 'keine Runden', x.duelle7d + x.offeneDuelle > 0 && `Duelle: ${x.duelle7d} gespielt, ${x.offeneDuelle} offen`),
-        V.verweis('Öffnen', `admin.html?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen` }),
+        V.verweis('Öffnen', `admin.html?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen`, 'data-f': `gruppe-${x.code}` }),
       ]), true)))));
   }
   const zweizeilig = (oben, unten) => h('span', null, oben, unten && [h('br'), h('span', { class: 'leise' }, unten)]);

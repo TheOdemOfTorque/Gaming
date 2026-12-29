@@ -2,6 +2,7 @@
 // Echter Server-Code, Datenbank im Speicher.
 const { test, expect } = require('./fixtures');
 const { STAND_2_19 } = require('../unit/helfer/worker-d1');
+const { frischerStart } = require('./helfer/start');
 const V = require('./helfer/verwaltung');
 const { PASSWORT, PIN, TAG, hash, jetzt, weltzeit, deutsch, kurz, neuerServer, gespielt, antwort, verbinde, h1, knopf, alsAdmin, alsMaster, reiter } = V;
 
@@ -274,6 +275,43 @@ test.describe('AB3, AB4: Betreiber und Betreuende', () => {
     await page.getByRole('link', { name: 'Grüne öffnen' }).click();
     await expect(h1(page)).toHaveText('Grüne');
     await expect(page.getByRole('main')).toContainText('GRÜNE 3/4#A');
+    w.blitz({ ...w.kind('GRÜNE 3/4#A', 'Uwe') }, 9);
+    await reiter(page, 'Rangliste');
+    await expect(page.getByRole('rowheader')).toHaveText('Uwe');
+  });
+});
+
+test.describe('Nach dem Abmelden', () => {
+  test('kein Name, kein Code, Fokus auf der Überschrift', async ({ page }) => {
+    await alsAdmin(page);
+    await knopf(page, 'Mia öffnen').click();
+    await knopf(dialog(page), 'Mia löschen …').click();
+    await knopf(dialog(page), 'Löschen').click();
+    await expect(page.locator('#toast')).toHaveText('Mia ist gelöscht.');
+    await knopf(page, 'Abmelden').focus();
+    await page.keyboard.press('Enter');
+    await expect(h1(page)).toHaveText('Anmelden');
+    await expect(h1(page)).toBeFocused();
+    await expect(page.locator('body')).not.toContainText('Mia');
+    await expect(page.getByLabel('Gruppen-Code')).toHaveValue('');
+  });
+  test('Verweise behalten den Fokus, wenn eine Antwort ankommt', async ({ page }) => {
+    let los = [];
+    w.stoerung = n => (n.includes('/players/') ? new Promise(f => { los.push(f); }) : undefined);
+    await alsMaster(page);
+    await page.getByRole('link', { name: 'Klasse Eins öffnen' }).click();
+    await expect.poll(() => los.length).toBe(1);
+    const zurueck = page.getByRole('link', { name: '← Alle Gruppen' });
+    await zurueck.focus();
+    los[0]();
+    await expect(page.getByRole('main')).toContainText('Mia');
+    await expect(zurueck).toBeFocused();
+  });
+  test('Ohne sichere Verbindung geht das Anmelden nicht, und das steht da', async ({ page }) => {
+    page.erlaubt = true;
+    await page.addInitScript(() => Object.defineProperty(crypto, 'subtle', { value: undefined }));
+    await alsAdmin(page);
+    await expect(page.getByRole('alert')).toHaveText(NICHT);
   });
 });
 
@@ -422,6 +460,23 @@ test.describe('AB9: Rangliste', () => {
     await expect(page.getByRole('main')).toContainText('In dieser Woche hat noch niemand einen Blitz in „Plus“ gespielt.');
     await expect(page.getByRole('table')).toHaveCount(0);
   });
+  test('dieselbe Liste wie in der App', async ({ page, context }) => {
+    const { Tom, Mia, Ägidius } = kinder, t = jetzt();
+    w.blitz(Tom, 12, { submitted_at: t }); w.blitz(Mia, 12, { submitted_at: t - 9, umfang: 'gross' }); w.blitz(Ägidius, 12, { score: 999 }); w.blitz(Tom, 9);
+    const app = await context.newPage();
+    await frischerStart(app);
+    await app.evaluate(() => {
+      state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'EINS-0001', nickname: 'Tom', token: 'x', pendingUploads: [] };
+      return mpShowLeaderboard(null, 'einmaleins');
+    });
+    const inDerApp = app.locator('#mp-leaderboard-body tr');
+    await expect(inDerApp).toHaveCount(3);
+    await alsAdmin(page);
+    await reiter(page, 'Rangliste');
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    const hier = await page.locator('tbody tr').evaluateAll(l => l.map(z => [...z.children].slice(1).map(c => c.textContent)));
+    for (const [i, teile] of hier.entries()) for (const text of teile) await expect(inDerApp.nth(i)).toContainText(text);
+  });
   test('Späte Antwort landet nicht im falschen Bereich', async ({ page }) => {
     w.blitz(kinder.Tom, 12); w.blitz(kinder.Mia, 7, { bereich: 'plus' });
     const los = [];
@@ -437,6 +492,14 @@ test.describe('AB9: Rangliste', () => {
   });
 });
 
+test('AB10: „heute“ und „gestern“ stimmen kurz nach Mitternacht, auch wenn die Kinder fehlen', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T23:30:00Z'));
+  w.stoerung = n => (n.includes('/players/') ? antwort(500, {}) : n.includes('/herausforderungen/')
+    ? antwort(200, { herausforderungen: [{ am: Date.parse('2026-12-29T22:00:00Z') / 1000, von: 'Tom', an: 'Mia', stand: 'offen', vonRichtig: 1, aufgaben: {} }] }) : undefined);
+  await alsAdmin(page);
+  await reiter(page, /Herausforderungen/);
+  await expect(page.locator('tbody tr')).toContainText('gestern, 23:00');
+});
 test('AB10: Herausforderungen mit allen Ständen und Filtern', async ({ page }) => {
   const { Tom, Mia, Ägidius } = kinder, t = jetzt();
   const c = o => ({ reihen_config: JSON.stringify(o) });
@@ -493,6 +556,33 @@ test.describe('AB11: Löschen', () => {
     expect(w.waren('DELETE')).toBe(2);
     await expect(page.getByRole('heading', { name: /^0 von 2 Kindern/ })).toBeVisible();
     await expect(page.getByRole('banner')).toContainText('2 Kinder');
+  });
+  // Browser lassen einen Dialog bei wiederholtem Escape trotzdem zu gehen.
+  for (const [ende, gut] of [['scheitert', false], ['gelingt spät', true]]) {
+    test(`Rückfrage mit Escape geschlossen, während das Löschen läuft, es ${ende}`, async ({ page }) => {
+      await alsAdmin(page);
+      await knopf(page, 'Mia öffnen').click();
+      await knopf(dialog(page), 'Mia löschen …').click();
+      let los;
+      w.stoerung = n => (n.startsWith('DELETE') ? new Promise(f => { los = () => f(gut ? undefined : antwort(500, {})); }) : undefined);
+      await knopf(dialog(page), 'Löschen').click();
+      await expect.poll(() => !!los).toBe(true);
+      await page.evaluate(() => document.querySelector('dialog').close());
+      await knopf(page, 'Tom öffnen').click();
+      los();
+      await expect(dialog(page).getByRole('status')).toHaveText(gut ? 'Mia ist gelöscht.' : NICHT);
+      await expect(dialog(page)).toHaveAccessibleName('Tom');
+      expect(w.zahl('players')).toBe(gut ? 3 : 4);
+    });
+  }
+  test('Tag löschen, die Gruppe gibt es nicht mehr: kein „gab es keine Ergebnisse“', async ({ page }) => {
+    await alsMaster(page);
+    await page.getByRole('link', { name: 'Klasse Eins öffnen' }).click();
+    await reiter(page, 'Verwalten');
+    w.db.prepare("UPDATE groups SET code = 'WEG' WHERE code = 'EINS-0001'").run();
+    await knopf(page, 'Ergebnisse löschen …').click();
+    await knopf(dialog(page), 'Löschen').click();
+    await expect(dialog(page).getByRole('alert')).toHaveText(NICHT);
   });
   test('Doppeltipp auf „… löschen“ bestätigt nicht gleich die Rückfrage', async ({ page }) => {
     await alsAdmin(page);

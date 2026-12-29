@@ -46,10 +46,17 @@ const Verwaltung = (() => {
   function melde(text) {
     const imDialog = dlg.open && dlg.querySelector('[role=status]');
     if (imDialog) { imDialog.textContent = text; return; }
-    clearTimeout(toastUhr);
+    leereMeldung();
     toast.textContent = text;
     toast.classList.add('an');
-    toastUhr = setTimeout(() => { toast.classList.remove('an'); toast.textContent = ''; }, 6000);
+    toastUhr = setTimeout(leereMeldung, 6000);
+  }
+  // Fehler einer Aktion. Ist ihr Dialog inzwischen zu, steht der Text als Meldung da.
+  const zeigeFehler = (feld, text) => { if (feld.isConnected) feld.textContent = text; else melde(text); };
+  function leereMeldung() {
+    clearTimeout(toastUhr);
+    toast.classList.remove('an');
+    toast.textContent = '';
   }
   const kopiere = (text, was) => Promise.resolve().then(() => navigator.clipboard.writeText(text))
     .then(() => melde(`${was} ist kopiert.`), () => melde('Kopieren geht hier nicht. Bitte von Hand markieren.'));
@@ -131,8 +138,8 @@ const Verwaltung = (() => {
     ausloeser.setAttribute('aria-disabled', 'true');
     fehler.textContent = '';
     try { await aktion(); } catch (e) {
-      if (!e || e.status === undefined) throw e;
-      fehler.textContent = text(e);
+      if (meiner === lauf) zeigeFehler(fehler, text(e));
+      if (e.status === undefined) throw e; // Fehler im Skript oder im Browser, nicht vom Server
     } finally {
       if (meiner === lauf) beschaeftigt = false;
       ausloeser.removeAttribute('aria-disabled');
@@ -143,7 +150,7 @@ const Verwaltung = (() => {
     const f = h('form', { class: 'stapel', novalidate: true, ...attribute, on: { submit: e => {
       e.preventDefault();
       const werte = Object.fromEntries(new FormData(f));
-      einmal(f.querySelector('button:not([type=button])'), fehler, () => absenden(werte, t => { fehler.textContent = t; }), text);
+      einmal(f.querySelector('button:not([type=button])'), fehler, () => absenden(werte, t => zeigeFehler(fehler, t)), text);
     } } }, inhalt, fehler, knoepfe);
     return f;
   }
@@ -181,6 +188,7 @@ const Verwaltung = (() => {
     lauf++;
     beschaeftigt = false;
     zurueckZu = null;
+    leereMeldung();
     schliesse();
     dlg.replaceChildren();
     app.replaceChildren();
@@ -189,10 +197,11 @@ const Verwaltung = (() => {
   function abmelden(text) {
     sessionStorage.removeItem(SCHLUESSEL);
     zeigeAnmelden(text);
+    fokusAuf('titel');
   }
   function zeigeAnmelden(text) {
     raeume();
-    const { titel, felder, knopfText, hinweis, pruefe, pfad, anfrage, falsch, was } = seite.anmelden();
+    const { titel, felder, knopfText, hinweis, pruefe, pfad, anfrage, falsch, was } = seite.anmelden(!!text);
     const f = formular({ class: 'feldblau stapel' }, [h('h2', null, titel), felder], [h('button', { class: 'k haupt' }, knopfText), h('p', { class: 'leise' }, hinweis)],
       async (werte, sage) => {
         const fehlt = pruefe(werte);
@@ -218,7 +227,7 @@ const Verwaltung = (() => {
     if (a.anmeldung && seite.passt(a)) seite.zeige(a);
     else zeigeAnmelden();
   }
-  // s: { anmelden(), merke(antwort), passt(anmeldung), zeige(anmeldung) }
+  // s: { anmelden(abgelaufen), merke(antwort), passt(anmeldung), zeige(anmeldung) }
   function start(s) {
     if (window.top !== window.self) return; // in einem fremden Rahmen bleibt die Seite leer
     seite = s;
