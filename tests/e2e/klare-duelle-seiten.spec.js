@@ -425,13 +425,16 @@ for (const [width, height] of GROESSEN) {
       expect(m.n).toBeGreaterThan(0);
       // jeder Knopf ist mit Tab zu erreichen und zeigt den Fokus
       await page.evaluate(() => { document.activeElement.blur(); });
-      const besucht = new Set();
-      for (let i = 0; i < m.n + 2; i++) {
+      // Tab beginnt dort, wo zuletzt getippt wurde. Liegt das im Dokument hinter der Seite, läuft Safari erst
+      // über das Ende hinaus und fängt dann vorn an. Deshalb ein paar Schritte mehr als Knöpfe.
+      const besucht = new Set(), weg = [];
+      for (let i = 0; i < m.n + 12 && besucht.size < m.n; i++) {
         await page.keyboard.press('Tab');
-        const f = await page.evaluate(() => { const a = document.activeElement; return a.closest('.screen.active') ? [a.textContent, getComputedStyle(a).outlineStyle] : null; });
-        if (f) { besucht.add(f[0]); expect(f[1], f[0]).not.toBe('none'); }
+        const f = await page.evaluate(() => { const a = document.activeElement; return a.closest('.screen.active') ? [a.textContent, getComputedStyle(a).outlineStyle] : a.id || a.tagName; });
+        weg.push(f);
+        if (Array.isArray(f)) { besucht.add(f[0]); expect(f[1], f[0]).not.toBe('none'); }
       }
-      expect(besucht.size).toBeGreaterThanOrEqual(m.n - 1); // zwei gleich lautende Knöpfe zählen einmal
+      expect(besucht.size, JSON.stringify(weg)).toBeGreaterThanOrEqual(m.n - 1); // zwei gleich lautende Knöpfe zählen einmal
     };
     await zeige(page, 'mp-join'); await expect(ergebnisse(page)).toBeVisible(); await standDa(page); await pruefe();
     await zeige(page, 'mp-gruppe'); await pruefe();
