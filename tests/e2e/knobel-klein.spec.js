@@ -13,7 +13,7 @@ const knopf = (page, id) => spiel(page).locator(id).click();
 const meldung = page => spiel(page).locator('#status');
 
 // Alles, was SB15 und SB16 verlangen, in einem Durchgang gemessen. Leere Liste: alles in Ordnung.
-const befund = (page, art, [w, h]) => spiel(page).locator('#board').evaluate((b, { art, stein }) => {
+const befund = (page, art, [w, h]) => spiel(page).locator('#board').evaluate((b, { art, stein, mindestens }) => {
   const aus = [], a = document.getElementById('area'), A = a.getBoundingClientRect();
   if (a.scrollHeight > a.clientHeight || a.scrollWidth > a.clientWidth) aus.push(`Brett rollt: ${a.scrollHeight} > ${a.clientHeight}`);
   if (document.getElementById('game').scrollHeight > innerHeight) aus.push('Seite rollt');
@@ -68,11 +68,12 @@ const befund = (page, art, [w, h]) => spiel(page).locator('#board').evaluate((b,
     const t = [...e.childNodes].find(k => k.nodeType === 3), wo = `${e.dataset.r}/${e.dataset.c}`;
     if (!t) continue;
     const z = tinte(t), q = e.getBoundingClientRect(), s = getComputedStyle(e), haken = e.querySelector('.chip .ok');
+    if (haken) for (const [k, r] of kreuze) if (trifft(r, tinte(haken))) aus.push(`✓ in ${wo} auf ✕ ${k} ${JSON.stringify([tinte(haken), r])}`);
     if (haken && trifft(tinte(haken), z)) aus.push(`✓ auf Zahl ${wo} ${JSON.stringify([tinte(haken), z])}`);
     if (!e.classList.contains('err')) continue;
     const rot = parseFloat(s.boxShadow.match(/([\d.]+)px inset/)[1]);
     const luft = { unten: q.bottom - parseFloat(s.borderBottomWidth) - rot - z.u, links: z.l - q.left - parseFloat(s.borderLeftWidth) - rot };
-    for (const k in luft) if (luft[k] < 2) aus.push(`${wo} nur ${luft[k].toFixed(1)} px Luft ${k} zum roten Rand`);
+    for (const k in luft) if (luft[k] < mindestens) aus.push(`${wo} nur ${luft[k].toFixed(1)} px Luft ${k} zum roten Rand`);
   }
   // Notizen: jede Ziffer frei von Zielzahlen und im eigenen Feld
   for (const n of b.querySelectorAll('.notes > span')) if (n.textContent) {
@@ -104,7 +105,8 @@ const befund = (page, art, [w, h]) => spiel(page).locator('#board').evaluate((b,
     if (hilfe.length !== 1 || q.width < 44 || q.height < 44) aus.push(`Hilfe fehlt oder ist zu klein (${hilfe.length}, ${q?.width} × ${q?.height})`);
   }
   return [...new Set(aus)];
-}, { art, stein: h === 456 ? 28 : 36 });
+  // Safari rundet runde Ziffern (3, 5, 6) bis zu 0,7 px tiefer; 1 px Luft genügt dort (UI/UX-Design, 29.12.2026)
+}, { art, stein: h === 456 ? 28 : 36, mindestens: page.context().browser().browserType().name() === 'webkit' ? 1 : 2 });
 
 for (const g of GROESSEN) for (const art of ARTEN) {
   test(`ZH67, ZH69, ZH77, ZH78: ${art}, ${g.join(' × ')}: frisch und mit ausgewähltem Feld ist alles frei und groß genug`, async ({ page }) => {
