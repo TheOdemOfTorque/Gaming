@@ -481,7 +481,7 @@ async function handlePostBlitzRunde(request, env) {
 }
 
 async function handleLeaderboard(url, path, env) {
-  const groupCode = path.split('/api/leaderboard/')[1]?.toUpperCase();
+  const groupCode = entschluesselt(path.split('/api/leaderboard/')[1]).toUpperCase();
   if (!groupCode) return json({ error: 'groupCode required' }, 400);
 
   const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?').bind(groupCode).first();
