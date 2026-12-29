@@ -716,16 +716,149 @@ test('KW10: ein Fehler hält die übrigen nicht auf, nie zwei Läufe, jedes komm
   expect(duelle(w)).toHaveLength(2);
   expect(w.db.prepare('SELECT COUNT(*) n FROM blitz_runden').get().n).toBe(2);
 });
-test('KW11: Bei 409 zählt die Runde trotzdem genau einmal in der Rangliste', async ({ page }) => {
+// ── KW11, KW17, KW18: endgültig abgelehnt, während Toms Seite „Duell“ offen ist (KD34a) ──
+const ABGELEHNT = [
+  [409, undefined, 'Warte, bis Mia gespielt hat.'],
+  [404, 'kind_fehlt', 'Mia ist nicht mehr in der Gruppe.'],
+  [400, undefined, 'Die Herausforderung an Mia hat nicht geklappt.'],
+];
+for (const [status, code, satz] of ABGELEHNT) for (const warten of [0, 5]) {
+  test(`KW17: ${status} nach ${warten} Sekunden: Der Text steht auf der Seite und bleibt, ohne Einblendung`, async ({ page }) => {
+    const { w } = await alsTom(page);
+    let frei = () => {};
+    const halt = new Promise(r => { frei = r; });
+    w.stoerung = async (p, m) => {
+      if (p !== '/api/challenges' || m !== 'POST') return undefined;
+      if (warten) await halt;
+      return antwort(status, { error: 'x', code });
+    };
+    await fordereHeraus(page, 'Mia');
+    await antworte(page, 2);
+    // Zählt, wie oft sich der vorgelesene Bereich auf den neuen Text ändert
+    await page.evaluate(() => {
+      window.__ansagen = [];
+      new MutationObserver(() => window.__ansagen.push(document.getElementById('duell-ausgang').textContent))
+        .observe(document.getElementById('duell-ausgang'), { childList: true });
+    });
+    await bisEnde(page);
+    if (warten) {
+      await expect(ausgang(page)).toHaveText('Geschafft!');
+      await laufe(page, 5000);
+      frei();
+    }
+    await ruhig(page);
+    const seite = page.locator('#screen-mp-duell');
+    await expect(page.locator('#duell-ausgang .du-t')).toHaveText('Nicht abgeschickt');
+    await expect(seite.locator('.du-s')).toHaveText(satz);
+    await laufe(page, 30000);
+    await expect(page.locator('#duell-ausgang .du-t')).toHaveText('Nicht abgeschickt');
+    await expect(einblendung(page)).toBeEmpty();
+    expect((await page.evaluate(() => window.__ansagen)).filter(t => t.includes('Nicht abgeschickt'))).toEqual(['Nicht abgeschickt' + satz]);
+    // Nur das eigene Ergebnis, in der Mitte
+    await expect(page.locator('#duell-zahlen .du-k')).toHaveCount(1);
+    await expect(page.locator('#duell-zahlen')).toHaveText(/Du\s*2\s*richtig/);
+    await expect(page.locator('#duell-zahlen')).not.toContainText(/Mia|\?|gegen/);
+    const mitte = await page.evaluate(() => ['#duell-zahlen', '#duell-zahlen .du-z'].map(q => { const b = document.querySelector(q).getBoundingClientRect(); return b.x + b.width / 2; }));
+    expect(Math.abs(mitte[0] - mitte[1])).toBeLessThanOrEqual(1);
+    await expect(page.locator('#duell-weiter')).toBeHidden();
+    await expect(page.locator('#duell-lohn')).toContainText('Neuer Rekord: 2 richtig im Blitz!');
+    await expect(page.locator('#duell-lohn')).toContainText('XP');
+    expect(await wartende(page)).toEqual([]);
+    await zeige(page, 'mp-gruppe');
+    await laufe(page, 3000);
+    await expect(einblendung(page)).toBeEmpty();
+    await neuLaden(page);
+    await laufe(page, 3000);
+    await expect(einblendung(page)).toBeEmpty();
+    expect(w.db.prepare('SELECT correct_count n FROM blitz_runden').all().map(z => z.n)).toEqual([2]);
+  });
+}
+for (const [wohin, geh] of [
+  ['zur Gruppe', page => zeige(page, 'mp-gruppe')],
+  ['in eine neue Runde', page => page.evaluate(() => { showScreen('home'); startBlitz(); })],
+  ['zur Seite eines anderen Duells', page => page.evaluate(() => oeffneDuellSeite({ id: 'anderes', richtung: 'neu', name: 'Ben', ich: 7, art: 'dran' }))],
+]) {
+  test(`KW18: Tom ist schon ${wohin}: Dort ändert sich nichts, die Einblendung kommt einmal`, async ({ page }) => {
+    const { w } = await alsTom(page);
+    let frei;
+    const halt = new Promise(r => { frei = r; });
+    w.stoerung = async (p, m) => { if (p !== '/api/challenges' || m !== 'POST') return undefined; await halt; return antwort(409, { error: 'x' }); };
+    await fordereHeraus(page, 'Mia');
+    await antworte(page, 1);
+    await bisEnde(page);
+    await geh(page);
+    const bild = () => page.evaluate(() => [document.querySelector('.screen.active').id, document.getElementById('duell-ausgang').textContent, document.getElementById('duell-zahlen').textContent]);
+    const vorher = await bild();
+    frei();
+    await expect.poll(() => wartende(page)).toEqual([]);
+    expect(await bild()).toEqual(vorher);
+    await page.evaluate(() => { if (document.getElementById('screen-game').classList.contains('active')) quitGame(); });
+    await laufeBis(page, async () => (await einblendung(page).textContent()) !== '');
+    await expect(einblendung(page)).toHaveText('Nicht abgeschickt: Warte, bis Mia gespielt hat.');
+    await neuLaden(page);
+    await laufe(page, 3000);
+    await expect(einblendung(page)).toBeEmpty();
+  });
+}
+for (const [danach, weiter] of [['wieder geöffnet', false], ['vom Gerät beendet', true]]) {
+  test(`KD34a: Die Ablehnung kommt bei verdeckter App, danach wird sie ${danach}: Tom liest den Text genau einmal`, async ({ page }) => {
+    const { w } = await alsTom(page);
+    let frei;
+    const halt = new Promise(r => { frei = r; });
+    w.stoerung = async (p, m) => { if (p !== '/api/challenges' || m !== 'POST') return undefined; await halt; return antwort(409, { error: 'x' }); };
+    await fordereHeraus(page, 'Mia');
+    await antworte(page, 1);
+    await bisEnde(page);
+    await verdecke(page, true);
+    frei();
+    await expect.poll(() => wartende(page)).toEqual([]);
+    if (weiter) {
+      await neuLaden(page);
+      await laufeBis(page, async () => (await einblendung(page).textContent()) !== '');
+      await expect(einblendung(page)).toHaveText('Nicht abgeschickt: Warte, bis Mia gespielt hat.');
+    } else {
+      await verdecke(page, false);
+      await expect(page.locator('#duell-ausgang .du-t')).toHaveText('Nicht abgeschickt');
+      await laufe(page, 5000);
+      await expect(einblendung(page)).toBeEmpty();
+    }
+    await neuLaden(page);
+    await laufe(page, 5000);
+    await expect(einblendung(page)).toBeEmpty();
+  });
+}
+test('KD34a: Erst kein Netz, dann abgelehnt: Der Text wechselt auf der offenen Seite. Das nächste Duell zeigt wieder beide Kinder', async ({ page }) => {
+  const { w } = await alsTom(page);
+  let status = 503;
+  w.stoerung = async (p, m) => (p === '/api/challenges' && m === 'POST' && status ? antwort(status, { error: 'x' }) : undefined);
+  await fordereHeraus(page, 'Mia');
+  await antworte(page, 1);
+  await bisEnde(page);
+  await expect(page.locator('#screen-mp-duell .du-s')).toContainText('Gerade gibt es kein Internet.');
+  status = 409;
+  await verdecke(page, true); await verdecke(page, false);
+  await expect(page.locator('#duell-ausgang .du-t')).toHaveText('Nicht abgeschickt');
+  await expect(page.locator('#duell-ausgang')).toHaveAttribute('aria-live', 'polite');
+  await expect(einblendung(page)).toBeEmpty();
+  status = 0;
+  await fordereHeraus(page, 'Mia');
+  await antworte(page, 1);
+  await bisEnde(page);
+  await expect(ausgang(page)).toContainText('Jetzt ist Mia dran.');
+  await expect(page.locator('#duell-zahlen .du-k')).toHaveCount(2);
+  const [ich, mia] = await page.locator('#duell-zahlen .du-k').evaluateAll(k => k.map(x => x.getBoundingClientRect().y));
+  expect(ich).toBe(mia); // nebeneinander
+});
+test('KW11: Bei drei offenen Duellen zählt die Runde trotzdem genau einmal in der Rangliste', async ({ page }) => {
   const { w } = await alsTom(page);
   await fordereHeraus(page, 'Mia');
   for (let i = 0; i < 3; i++) await w.fordere('Tom', 'Mia');
   await antworte(page, 1);
   await bisEnde(page);
   await ruhig(page);
-  await laufeBis(page, async () => (await einblendung(page).textContent()) !== '');
-  await expect(einblendung(page)).toHaveText('Nicht abgeschickt: Warte, bis Mia gespielt hat.');
-  await expect(ausgang(page)).toHaveText('Geschafft!');
+  await expect(page.locator('#duell-ausgang .du-t')).toHaveText('Nicht abgeschickt');
+  await expect(page.locator('#screen-mp-duell .du-s')).toHaveText('Warte, bis Mia gespielt hat.');
+  await expect(einblendung(page)).toBeEmpty();
   expect(w.db.prepare('SELECT correct_count n FROM blitz_runden').all().map(z => z.n)).toEqual([1]);
   expect(await wartende(page)).toEqual([]);
 });
