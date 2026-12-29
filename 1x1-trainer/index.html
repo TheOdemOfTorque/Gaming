@@ -1167,6 +1167,7 @@
     .dl .zs-pfeil { flex: none; color: var(--text2); }
     .du-neu { flex: none; padding: 4px 11px; border-radius: 12px; background: #c81e3a; color: #fff; font-style: normal; font-weight: 900; font-size: 0.85rem; }
     .du-zwei { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 8px; width: 100%; padding: 20px 10px; border-radius: 24px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); text-align: center; }
+    .du-zwei.allein { grid-template-columns: 1fr; }
     .du-k { min-width: 0; font-weight: 900; overflow-wrap: anywhere; line-height: 1.15; }
     .du-k .fr-bild { width: 64px; height: 64px; border-radius: 32px; font-size: 1.8rem; margin: 0 auto 8px; }
     .du-k.ich .fr-bild { background: var(--haupt); color: var(--haupt-text); }
@@ -3038,8 +3039,15 @@ async function werteDuellAntwort({ duell }, res) {
   if (art === 'warten') return false;
   if (richtung === 'antwort') _erledigteDuelle.add(id);
   if (art === 'endgueltig') {
-    const schonBeendet = richtung === 'antwort' && res.status !== 400;
-    if (!schonBeendet || !fuelleDuellSeite(id, { art: 'beendet' })) meldeDuell(DuellLogic.endText(richtung, res.status, name));
+    // Ist die Seite noch offen, steht es dort. Sonst kommt eine Einblendung.
+    const neu = richtung === 'neu' ? { art: 'abgelehnt', satz: DuellLogic.endSatz(res.status, name) } : res.status !== 400 ? { art: 'beendet' } : null;
+    const text = DuellLogic.endText(richtung, res.status, name);
+    if (!neu || !fuelleDuellSeite(id, neu)) meldeDuell(text);
+    else if (document.hidden) {
+      // Noch hat es niemand gelesen. Beendet das Gerät die App vorher, kommt beim nächsten Start die Einblendung.
+      state.mp.duellMeldungen = (state.mp.duellMeldungen || []).concat(text);
+      _ungeleseneSeite.push(text);
+    }
     return true;
   }
   if (richtung === 'neu') {
@@ -3057,6 +3065,13 @@ async function werteDuellAntwort({ duell }, res) {
   if (!fuelleDuellSeite(id, { art: 'fertig', e: { ...e, name } })) state.mp.duelleNeu = (state.mp.duelleNeu || []).concat(id);
   return true;
 }
+let _ungeleseneSeite = []; // Texte, die auf der Seite „Duell“ stehen, während die App verdeckt ist
+function duellSeiteGelesen() {
+  if (!_ungeleseneSeite.length) return;
+  _ungeleseneSeite.forEach(text => { state.mp.duellMeldungen = ohneEintrag(state.mp.duellMeldungen || [], text); });
+  _ungeleseneSeite = [];
+  saveState();
+}
 // Meldungen, die das Kind genau einmal lesen soll, auch wenn die App vorher geschlossen wird
 function meldeDuell(text) {
   state.mp.duellMeldungen = (state.mp.duellMeldungen || []).concat(text);
@@ -3070,7 +3085,7 @@ function zeigeDuellMeldung(text) {
 }
 
 // ── Seite „Duell“: nach der Runde und für ein Ergebnis aus der Liste ──
-// { id, richtung, name, ich, art, e }; art: laedt, dran, null, netz, beendet, fertig
+// { id, richtung, name, ich, art, e, satz }; art: laedt, dran, null, netz, beendet, abgelehnt, fertig
 let _duellSeite = null;
 function oeffneDuellSeite(sicht, lohn = '') {
   _duellSeite = sicht;
@@ -3091,7 +3106,7 @@ function fuelleDuellSeite(id, neu) {
   return true;
 }
 function zeigeDuellSeite() {
-  const { richtung, name, ich, art, e } = _duellSeite, antwort = richtung === 'antwort';
+  const { richtung, name, ich, art, e, satz: grund } = _duellSeite, antwort = richtung === 'antwort';
   const [titel, satz] = {
     laedt: ['Geschafft!', antwort ? 'Gleich siehst du, wie es ausging.' : ''],
     dran: [`Geschafft! Jetzt ist ${name} dran.`, `Wenn ${name} gespielt hat, siehst du das Ergebnis auf der Startseite.`],
@@ -3099,13 +3114,16 @@ function zeigeDuellSeite() {
     netz: ['Geschafft!', 'Gerade gibt es kein Internet. ' + (antwort ? 'Dein Ergebnis wird später gesendet, dann siehst du, wie es ausging.'
       : `${name} bekommt deine Herausforderung später.`)],
     beendet: ['Dieses Duell ist schon beendet.', ''],
+    abgelehnt: ['Nicht abgeschickt', grund],
     fertig: art === 'fertig' ? [duellAusgangText(e.result, name), DuellLogic.punkteSatz({ ...e, name })] : null,
   }[art];
   document.getElementById('duell-ausgang').innerHTML = `<h2 class="du-t">${htmlSicher(titel)}</h2>${satz ? `<p class="du-s">${htmlSicher(satz)}</p>` : ''}`;
   const kommt = art === 'laedt' && antwort, unter = art === 'fertig' ? 'richtig' : kommt ? 'kommt gleich' : art === 'dran' ? 'noch nicht gespielt' : '&nbsp;';
-  document.getElementById('duell-zahlen').innerHTML = `<div class="du-k ich">${duellBild(state.mp.nickname)}Du<span class="du-z">${zahl(ich)}</span><small>richtig</small></div>
+  const zahlen = document.getElementById('duell-zahlen'), allein = art === 'abgelehnt'; // dann ohne das andere Kind
+  zahlen.classList.toggle('allein', allein);
+  zahlen.innerHTML = `<div class="du-k ich">${duellBild(state.mp.nickname)}Du<span class="du-z">${zahl(ich)}</span><small>richtig</small></div>` + (allein ? '' : `
     <div class="du-g">gegen</div><div class="du-k">${duellBild(name)}${namensAnzeige(name)}<span class="du-z${kommt ? ' du-warte' : ''}">${
-      art === 'fertig' ? zahl(e.theirCorrect) : '<span aria-hidden="true">?</span>'}</span><small>${unter}</small></div>`;
+      art === 'fertig' ? zahl(e.theirCorrect) : '<span aria-hidden="true">?</span>'}</span><small>${unter}</small></div>`);
   const weiter = document.getElementById('duell-weiter'), h = duellHinweis(name);
   const text = { null: 'Nochmal versuchen', fertig: `Neues Duell gegen ${name}`, dran: 'Noch jemanden herausfordern' }[art];
   weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt);
@@ -7775,6 +7793,7 @@ window.addEventListener('load', () => {
   // manuellem Reload (siehe Issue #21).
   document.addEventListener('visibilitychange', () => {
     duellTick(); // Im Hintergrund lief die Zeit weiter.
+    if (!document.hidden) duellSeiteGelesen();
     if (!document.hidden && state.mp && state.mp.enabled) {
       mpSyncPending();
       mpCheckPendingChallenges();
