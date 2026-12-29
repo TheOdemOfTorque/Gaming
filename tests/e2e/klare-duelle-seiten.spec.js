@@ -424,9 +424,8 @@ for (const [width, height] of GROESSEN) {
       expect(m.klein).toEqual([]);
       expect(m.n).toBeGreaterThan(0);
       // jeder Knopf ist mit Tab zu erreichen und zeigt den Fokus
-      await page.evaluate(() => { document.activeElement.blur(); });
-      // Tab beginnt dort, wo zuletzt getippt wurde. Liegt das im Dokument hinter der Seite, läuft Safari erst
-      // über das Ende hinaus und fängt dann vorn an. Deshalb ein paar Schritte mehr als Knöpfe.
+      // Der Fokus steht noch auf der Seite davor. Liegt sie im Dokument weiter hinten, führt Tab erst über das
+      // Ende hinaus und fängt dann vorn an. Deshalb ein paar Schritte mehr als Knöpfe.
       const besucht = new Set(), weg = [];
       for (let i = 0; i < m.n + 12 && besucht.size < m.n; i++) {
         await page.keyboard.press('Tab');
@@ -439,8 +438,12 @@ for (const [width, height] of GROESSEN) {
     await zeige(page, 'mp-join'); await expect(ergebnisse(page)).toBeVisible(); await standDa(page); await pruefe();
     await zeige(page, 'mp-gruppe'); await pruefe();
     await zeige(page, 'mp-challenge-send'); await expect(page.locator('#challenge-player-list button')).toHaveCount(2); await pruefe();
-    await waehle(page, 'Mia'); await pruefe();
-    await zeige(page, 'mp-join'); await ergebnisse(page).click(); await expect(seiteDuell(page)).toBeVisible(); await pruefe();
+    // Weiter mit Enter statt mit einem Klick: Nach einem Klick auf einen Knopf, der dann verschwindet, kommt
+    // Playwrights WebKit mit Tab nicht mehr in die Seite zurück.
+    await page.locator('#challenge-player-list button', { hasText: 'Mia' }).focus(); await page.keyboard.press('Enter');
+    await expect(page.locator('#screen-mp-vor')).toBeVisible(); await pruefe();
+    await zeige(page, 'mp-join'); await ergebnisse(page).focus(); await page.keyboard.press('Enter');
+    await expect(seiteDuell(page)).toBeVisible(); await pruefe();
   });
 }
 
