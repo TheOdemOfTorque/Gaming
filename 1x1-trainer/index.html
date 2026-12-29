@@ -610,7 +610,7 @@
       justify-self: start; min-height: 44px; padding: 0 14px; border-radius: 16px; white-space: nowrap;
       background: #24234f; border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.95rem; font-weight: 800; cursor: pointer;
     }
-    .spiel-zurueck:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .spiel-zurueck:focus-visible, .mit-tasten .spiel-zurueck:focus { outline: 3px solid #fff; outline-offset: 2px; }
     #game-overlay-titel { color: #fff; font-size: 1.05rem; font-weight: 900; white-space: nowrap; }
     .game-overlay-timer {
       display: none; justify-self: end; white-space: nowrap;
@@ -3240,7 +3240,7 @@ function invaderZurueck() {
   else if (invState === 'settings') einstellungenZu();
   else invShowMenu();
   const knopf = document.getElementById('invader-exit-btn');
-  if (!knopf.matches(':focus-visible')) knopf.blur(); // nach Maus oder Finger ginge die Leertaste sonst noch einen Schritt
+  if (!mitTasten()) knopf.blur(); // nach Maus oder Finger ginge die Leertaste sonst noch einen Schritt
 }
 
 // ── STERN-DIALOG bei 0:00 (Invader und Lumo gleich, zeitAbgelaufenAktion in logic.js) ──
@@ -3440,6 +3440,10 @@ function openGame(gameId) {
 // Lumo, Knobelwerkstatt und Zahlenjagd gehen den Schritt selbst und antworten, ob sie geschlossen werden
 // sollen (spiel:zurueck, Vertrag in jumpnrun/core/host.js). Ohne Antwort schließt der Trainer: Das Spiel
 // hängt oder ist eine alte Fassung aus dem Cache.
+// War die letzte Eingabe eine Taste? :focus-visible reicht nicht: Safari setzt es nach focus() aus dem Skript nicht.
+const mitTasten = () => document.documentElement.classList.contains('mit-tasten');
+document.addEventListener('keydown', () => document.documentElement.classList.add('mit-tasten'), true);
+document.addEventListener('pointerdown', () => document.documentElement.classList.remove('mit-tasten'), true);
 const ZURUECK_WARTEN_MS = 1000;
 const ZURUECK_SPERRE_MS = 350;
 let spielBereit = false;    // das Spiel im Overlay ist geladen
@@ -3454,8 +3458,7 @@ function spielZurueck() {
   else if (!currentGame) invaderZurueck();
   else if (!spielBereit || lumoZeitEnde) closeGame();
   else if (!zurueckWartet) {
-    const knopf = document.getElementById('game-overlay-close');
-    zurueckWartet = { nr: ++zurueckNr, tastatur: knopf.matches(':focus-visible'), timer: setTimeout(closeGame, ZURUECK_WARTEN_MS) };
+    zurueckWartet = { nr: ++zurueckNr, tastatur: mitTasten(), timer: setTimeout(closeGame, ZURUECK_WARTEN_MS) };
     sendToGameFrame({ type: 'spiel:zurueck', nr: zurueckNr });
   }
 }

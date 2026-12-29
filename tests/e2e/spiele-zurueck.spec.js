@@ -381,11 +381,32 @@ test.describe('ZH2: Tastatur', () => {
       if (i < SCHRITTE[id]) {
         await page.waitForTimeout(SPERRE_MS + 30);
         await expect(knopf(page)).toBeFocused();
-        expect(await knopf(page).evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none')).toBe(true);
+        // am Rahmen gemessen, nicht an :focus-visible: Safari setzt das nach einem focus() aus dem Skript nicht
+        await expect(knopf(page)).toHaveCSS('outline-style', 'solid');
+        await expect(knopf(page)).toHaveCSS('outline-width', '3px');
       }
     }
     await zuGenau(page, id);
     await expect(page.locator(id === 'knobel' ? '#kachel-knobeln' : `.game-card[data-game="${id}"] button`)).toBeFocused();
+  });
+  test('Wie Safari, ohne :focus-visible nach focus() aus dem Skript: Der Fokus bleibt auf dem Knopf, der Rahmen ist da', async ({ page }) => {
+    await page.addInitScript(() => {
+      const echt = Element.prototype.matches;
+      Element.prototype.matches = function (s) { return s === ':focus-visible' ? false : echt.call(this, s); };
+    });
+    await vorbereiten(page, 'jnr');
+    await appStart(page);
+    await oeffneSpiel(page, 'jnr');
+    await los.jnr(page);
+    await page.addStyleTag({ content: '.spiel-zurueck:focus-visible { outline: none; }' });
+    await knopf(page).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(SPERRE_MS + 30);
+    await expect(knopf(page)).toBeFocused();
+    await expect(knopf(page)).toHaveCSS('outline-style', 'solid');
+    // Danach mit dem Finger oder der Maus: kein Rahmen
+    await knopf(page).dispatchEvent('pointerdown');
+    await expect(knopf(page)).toHaveCSS('outline-style', 'none');
   });
   test('Eine gehaltene Taste geht nur einen Schritt', async ({ page }) => {
     await appStart(page);
@@ -583,9 +604,14 @@ test.describe('ZH61: Stern-Zeit läuft ab', () => {
   test('ohne Sterne: Space Invader', async ({ page }) => {
     await appStart(page, { stars: 0 }); await oeffneSpiel(page, 'invader');
     await zeitUm(page);
-    await expect.poll(() => page.evaluate(() => state.gameSecondsLeft)).toBe(0);
-    await knopf(page).click();
-    await expect(page.locator('#space-invader')).toBeHidden({ timeout: 500 });
+    // Tipp gleich nach dem Ablauf, im selben Bild: 1,5 Sekunden später schließt das Spiel von selbst
+    const danach = await page.evaluate(() => new Promise(fertig => (function warte() {
+      if (state.gameSecondsLeft > 0) return requestAnimationFrame(warte);
+      const seite = document.getElementById('space-invader'), offen = seite.classList.contains('active');
+      document.getElementById('invader-exit-btn').click();
+      fertig([offen, seite.classList.contains('active')]);
+    })()));
+    expect(danach).toEqual([true, false]);
   });
   for (const id of ['jnr', 'invader']) test(`${id}: im Dialog „Stern einsetzen“ geht kein Stern verloren`, async ({ page }) => {
     await appStart(page, { stars: 2 }); await oeffneSpiel(page, id);
