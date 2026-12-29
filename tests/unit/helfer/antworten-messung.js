@@ -77,24 +77,38 @@ function maengel({ ans, choices, art, a, b, q }) {
   return m;
 }
 
+// Wer zuerst streicht, was schon mit einem Blick auf die Aufgabe ausscheidet, und dann rät, trifft höchstens so oft (in %).
+// Plus: kleiner als eine der beiden Zahlen. Minus: größer als die Ausgangszahl. P6 und P9: kein glatter Zehner. D2: andere Ziffern.
+const BLICK = { 'plus P3': 42, 'plus P4': 32, 'plus P5': 30, 'plus P7': 35, 'minus P3': 42, 'minus P4': 30, 'minus P5': 34, 'minus P7': 37,
+  'plus P6': 65, 'plus P9': 65, 'minus P6': 65, 'minus P9': 65, 'komma D2': 47 };
+const ziffern = x => String(Math.round(x * 1000)).replace(/0+$/, '');
+function moeglich(name, { a, b, ans, q }, x) {
+  if (name === 'komma D2') return ziffern(x) === ziffern(q.ans);
+  if (/P[69]$/.test(name)) return x % 10 === 0;
+  return name.startsWith('plus') ? x > Math.max(a, b) : x < a;
+}
+
 function messe(passt) { describe.each(FAELLE.filter(f => passt(f[0])))('%s', (name, ziehe) => {
   const treffer = Object.fromEntries(Object.keys(TRICKS).map(t => [t, 0])), fehler = {};
+  let blick = 0;
   beforeAll(() => {
     const rng = L.mulberry32(31 + FAELLE.findIndex(f => f[0] === name));
     L.initSeededRNG(1000 + FAELLE.findIndex(f => f[0] === name));
     for (let i = 0; i < N; i++) {
       const q = ziehe(rng);
       maengel(q).forEach(m => { fehler[m] = fehler[m] || `${q.display} ${q.choices}`; });
+      if (BLICK[name]) blick += 100 / q.choices.filter(x => moeglich(name, q, x)).length / N;
       for (const t in TRICKS) { const c = TRICKS[t](q.choices); if (c.includes(q.ans)) treffer[t] += 100 / c.length / N; }
     }
     L.resetRNG();
-    if (process.env.MESSEN) process.stdout.write(`${name.padEnd(26)}${Object.values(treffer).map(v => v.toFixed(1).padStart(6)).join('')}\n`);
+    if (process.env.MESSEN) process.stdout.write(`${name.padEnd(26)}${Object.values(treffer).map(v => v.toFixed(1).padStart(6)).join('')}${BLICK[name] ? blick.toFixed(1).padStart(8) : ''}\n`);
   });
   test('AN1, AN2: kein Trick trifft öfter als erlaubt', () => {
     const [grenze] = AUSNAHMEN[name] || [GRENZE];
     expect(Object.entries(treffer).filter(([, v]) => v > grenze).map(([t, v]) => `${t} ${v.toFixed(1)}`)).toEqual([]);
   });
   test('AN4 bis AN7, AN9, AN10: Antworten gültig und glaubwürdig', () => expect(fehler).toEqual({}));
+  if (BLICK[name]) test(`Ein Blick auf die Aufgabe streicht nicht zu viel (höchstens ${BLICK[name]} %)`, () => expect(blick).toBeLessThanOrEqual(BLICK[name]));
   if (AUSNAHMEN[name]) test('AN3: die Ausnahme ist nötig und besser als 2.19', () => {
     expect(Math.max(...Object.values(treffer))).toBeGreaterThan(GRENZE);
     expect(AUSNAHMEN[name][0]).toBeLessThan(AUSNAHMEN[name][1]);

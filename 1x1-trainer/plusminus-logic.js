@@ -84,8 +84,15 @@
     var folge = ANTWORTEN.folgeStattMischen(frueher, rng);
     var weite = ans < 10 ? [1, 2, 3] : [1, 2, 3, 8, 9, 10, 11, 12], kandidaten = [];
     weite.forEach(function (d) { kandidaten.push(ans + d); if (ans - d >= 0) kandidaten.push(ans - d); });
+    // Was ein Blick auf die Aufgabe ausschließt (27 + 5 = 24), möglichst nicht anbieten. Bleiben zu wenige
+    // Zahlen übrig, läge die Lösung fast immer am Rand. Dann dürfen die unmöglichen mit hinein.
+    var plus = q.rechenart === 'plus', grenze = plus ? Math.max(q.a, q.b) : q.a;
+    var denkbar = q.luecke ? [] : kandidaten.filter(function (x) { return plus ? x > grenze : x < grenze; });
+    if (denkbar.length >= (plus ? 10 : 12)) kandidaten = denkbar;
+    // Glatte Zehner und Hunderter: öfter eine zweite glatte Zahl
+    var anteil = q.a % 10 === 0 && q.b % 10 === 0 ? 0.65 : 0.55;
     // vorgabe: Lösungen bis 3 sind oft die kleinste oder zweitkleinste Zahl. Zum Ausgleich liegen größere dort seltener.
-    return ANTWORTEN.ziehe(ans, kandidaten, folge, { muss: ans >= 10 && folge() < 0.55 ? zehner : [], vorgabe: { kleinste: ans > 3 ? 12 : 0, zweitkleinste: ans > 3 ? 12 : 0 } });
+    return ANTWORTEN.ziehe(ans, kandidaten, folge, { muss: ans >= 10 && folge() < anteil ? zehner : [], vorgabe: { kleinste: ans > 3 ? 12 : 0, zweitkleinste: ans > 3 ? 12 : 0 } });
   }
 
   // Gewicht wie beim 1×1: Fehler zählen mehr, sichere Aufgaben seltener.

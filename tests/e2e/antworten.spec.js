@@ -60,6 +60,19 @@ for (const bereich of ['einmaleins', 'plus', 'komma']) {
   });
 }
 
+test('AN15: in allen Bereichen außer dem Einmaleins liegt die Lösung auf jedem Knopf in 23 bis 27 %', async ({ page }) => {
+  await start(page);
+  const schief = await page.evaluate(bereiche => bereiche.flatMap(b => {
+    const plaetze = [0, 0, 0, 0];
+    initSeededRNG(1515);
+    game.mode = 'blitz'; game.bereich = b; game.pakete = logikFuer(b).PAKETE || logikFuer(b).PAKETE_JE_BEREICH[b];
+    for (let i = 0; i < 20000; i++) { game.q = pmFrage(); plaetze[game.q.choices.indexOf(game.q.ans)] += 1 / 200; }
+    resetRNG();
+    return plaetze.some(p => p < 23 || p > 27) ? [`${b} ${plaetze.map(p => p.toFixed(1))}`] : [];
+  }), BEREICHE.slice(1));
+  expect(schief).toEqual([]);
+});
+
 for (const bereich of BEREICHE) {
   test(`AN17: ${bereich}: Training, Blitz und Marathon lassen sich richtig und falsch beantworten`, async ({ page }) => {
     test.setTimeout(60000);

@@ -75,16 +75,25 @@
 
   // Drei falsche Antworten aus kandidaten.
   // muss: Liste, aus der mindestens eine Zahl zur Wahl steht (leer = egal).
+  // gern, oft: Mit dem Anteil oft (0 bis 1) kommt eine weitere Antwort aus der Liste gern statt aus kandidaten.
   // vorgabe: { Trick: Zwölftel } gilt als schon getroffen, der Trick trifft bei dieser Aufgabe dann seltener.
   function ziehe(ans, kandidaten, rng, optionen) {
     var o = optionen || {}, a = round(ans * 1000), z = [], i, k;
     kandidaten.forEach(function (x) { var m = round(x * 1000); if (m !== a && z.indexOf(m) === -1) z.push(m); });
-    var pflicht = (o.muss || []).map(function (x) { return round(x * 1000); }).filter(function (m) { return z.indexOf(m) !== -1; });
+    function passend(liste) { return (liste || []).map(function (x) { return round(x * 1000); }).filter(function (m) { return z.indexOf(m) !== -1; }); }
+    var pflicht = passend(o.muss), gern = passend(o.gern);
     function los(liste) { return liste[floor(rng() * liste.length)]; }
-    var saetze = [], werte = [];
+    // Reichen die Kandidaten nicht, nimmt eine Notlösung die nächsten ganzen Zahlen. In der App kommt das nicht vor.
+    for (i = 1; z.length < 3; i++) if (z.indexOf(a + i * 1000) === -1) z.push(a + i * 1000);
+    function neu(m) { return satz.indexOf(m) === -1; }
+    var saetze = [], werte = [], satz;
     for (i = 0; i < SAETZE; i++) {
-      var satz = [pflicht.length ? los(pflicht) : los(z)];
-      while (satz.length < 3) { var m = los(z); if (satz.indexOf(m) === -1) satz.push(m); }
+      satz = [pflicht.length ? los(pflicht) : los(z)];
+      for (k = 0; satz.length < 3; k++) {
+        // Nach 50 Fehlversuchen die nächste freie Zahl, damit die App nie hängen bleibt
+        var m = k < 50 ? los(gern.length && rng() < o.oft ? gern : z) : z.filter(neu)[0];
+        if (neu(m)) satz.push(m);
+      }
       saetze.push(satz);
       werte.push(treffer([a, satz[0], satz[1], satz[2]]));
     }

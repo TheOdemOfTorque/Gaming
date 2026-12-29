@@ -1,6 +1,7 @@
 // Antworten verraten nichts (AV1 bis AV8, Testfälle AN1 bis AN11 und AN15), Einmaleins, Plus und Minus.
 // Klasse 5 und 6: antworten-klasse-5-6.test.js. Messung und Regeln: helfer/antworten-messung.js.
 const L = require('../../1x1-trainer/logic.js');
+const A = require('../../1x1-trainer/antworten-logic.js');
 const P = require('../../1x1-trainer/plusminus-logic.js');
 const U = require('../../1x1-trainer/unterstufe-logic.js');
 const Folge = require('./fixtures/antwort-folge-219.js');
@@ -33,7 +34,7 @@ test.each(['plus', 'minus'].flatMap(b => ['P7', 'P8', 'P10'].map(p => [b, p])))(
       if (!uebergang || q.ans < 10 || Math.max(q.a, q.ans) < 20) continue;
       alle++; if (falsche.some(x => Math.abs(x - q.ans) === 10)) mit++;
     }
-    expect(alle).toBeGreaterThan(3000);
+    expect(alle).toBeGreaterThan(N * 0.15);
     expect(mit / alle).toBeGreaterThanOrEqual(0.5);
   });
 
@@ -71,6 +72,23 @@ test('Dieselbe Aufgabe bekommt nicht immer dieselben falschen Antworten', () => 
   expect(mal('div')).toBeGreaterThan(5);
   expect(saetze(r => P.ablenker(P.ausSchluessel('plus', '38+47', ['P8']), r))).toBeGreaterThan(5);
   expect(saetze(r => U.ablenker(U.ausSchluessel('quadrat', 'q:14', ['Q2']), r))).toBeGreaterThan(5);
+});
+
+test('Bei zu wenigen Kandidaten oder einem festhängenden Zufall kommen trotzdem drei verschiedene Antworten', () => {
+  for (const [kandidaten, muss] of [[[], []], [[5], [5]], [[5, 7, 6], []], [[8, 9, 11, 12, 20], [20]]]) for (const zufall of [0, 0.5, 0.999]) {
+    const w = A.ziehe(7, kandidaten, () => zufall, { muss });
+    expect(new Set([7, ...w]).size).toBe(4);
+    expect(w).toHaveLength(3);
+    if (muss.length) expect(w).toContain(muss[0]);
+  }
+});
+
+test('Reihe 1 allein gespielt: „nimm die kleinste“ trifft höchstens in 40 %', () => {
+  L.initSeededRNG(11);
+  let mit = 0;
+  for (let i = 0; i < N; i++) { const q = L.baueEinmaleinsFrage(1, L.blitzZahl(10), 'mult'); if (Math.min(...q.choices) === q.ans) mit += 100 / N; }
+  L.resetRNG();
+  expect(mit).toBeLessThanOrEqual(40);
 });
 
 test.each([['mult', 10], ['div', 10], ['mult', 20], ['div', 20]])('AN15 %s bis %i: die Lösung liegt auf jedem Knopf in 23 bis 27 %%', (art, max) => {

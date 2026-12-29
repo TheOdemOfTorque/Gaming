@@ -431,7 +431,7 @@ function baueEinmaleinsFrage(a, b, rechenart) {
   const folge = _antworten.folgeStattMischen(pool.size, _rng);
   // vorgabe: Bei 0 und (geteilt) 1 ist die Lösung immer die kleinste Zahl. Zum Ausgleich ist sie es sonst seltener.
   const wrongs = _antworten.ziehe(ans, b === 0 ? [a, ...pool] : [...pool], folge,
-    { muss: b === 0 ? [a] : [], vorgabe: { kleinste: rechenart === 'div' ? 36 : 12 } });
+    { muss: b === 0 ? [a] : [], vorgabe: { kleinste: rechenart === 'div' || a === 1 ? 36 : 12 } });
   return { ans, display, choices: shuffle([ans, ...wrongs]) };
 }
 
