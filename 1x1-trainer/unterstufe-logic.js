@@ -5,6 +5,8 @@
 (function (root) {
   'use strict';
 
+  var ANTWORTEN = typeof require === 'function' ? require('./antworten-logic.js') : root.AntwortenLogic;
+
   var PAKETE_JE_BEREICH = {
     quadrat: ['Q1', 'Q2', 'Q3', 'Q4'],
     komma: ['D1', 'D2', 'D3', 'D4', 'D5'],
@@ -438,22 +440,24 @@
     return q;
   }
 
-  // Drei falsche Antworten: typische Fehler zuerst, dann Nachbarn. Nie negativ, nie gleich aussehend.
+  function typischeFehler(q) { return BEREICH_LOGIK[q.bereich].fehler(q); }
+
+  // Drei falsche Antworten: mindestens ein typischer Fehler, dazu weitere und Zahlen in der Nähe der Lösung.
+  // Nie negativ, nie gleich aussehend. „In der Nähe“: halb bis doppelt so groß, bei kleinen Zahlen auch etwas weiter.
   function ablenker(q, rng) {
     rng = rng || Math.random;
-    var ans = q.ans, f = BEREICH_LOGIK[q.bereich].fehler(q);
-    var fest = f.fest || [], kandidaten = f.kandidaten || [];
-    var gesehen = [formatZahl(ans)], w = [];
-    function nimm(x) {
-      if (w.length >= 3 || x == null || !Number.isFinite(x) || x < 0 || (x === 0 && ans > 0) || !hatHoechstensDrei(x)) return;
-      var t = formatZahl(x);
-      if (gesehen.indexOf(t) !== -1) return;
-      gesehen.push(t); w.push(runde3(x));
-    }
-    fest.forEach(nimm);
-    mischen(kandidaten.slice(), rng).forEach(nimm);
-    for (var k = 2; w.length < 3; k++) nimm(ans + k);
-    return w;
+    var ans = q.ans, f = typischeFehler(q), prozent = q.paket === 'U4';
+    function geht(x) { return x != null && Number.isFinite(x) && x > 0 && !zahlGleich(x, ans) && hatHoechstensDrei(x) && !(prozent && x >= 100); }
+    function nah(x) { return geht(x) && (x >= ans / 2 && x <= ans * 2 || Math.abs(x - ans) <= (ans < 1 ? 1 : ans < 10 ? 3 : 0)); }
+    var folge = ANTWORTEN.folgeStattMischen((f.kandidaten || []).length, rng);
+    var fest = (f.fest || []).filter(geht).map(runde3), alle = fest.concat((f.kandidaten || []).filter(geht).map(runde3));
+    // Mal und geteilt durch 10, 100, 1000: oft ein zweiter Kommafehler, sonst verraten die Ziffern die Lösung
+    var komma = q.paket === 'D2' ? fest.concat([ans * 10, ans / 10].filter(geht).map(runde3)) : [];
+    // Bei Lösungen bis 3 bleiben fast nur die vorderen Plätze. Zum Ausgleich liegen größere dort seltener.
+    var gross = ans > 3 && ans % 1 === 0 && q.bereich !== 'quadrat';
+    var schritt = Math.pow(10, -stellen(ans));
+    [1, 2, 3, 5, 10, 20].forEach(function (d) { alle = alle.concat([ans + d * schritt, ans - d * schritt].map(runde3).filter(nah)); });
+    return ANTWORTEN.ziehe(ans, alle, folge, { muss: fest, gern: komma, oft: 0.5, vorgabe: { kleinste: gross ? 12 : 0, zweitkleinste: gross ? 8 : 0, nachbar: komma.length ? 30 : 0 } });
   }
 
   // Gewicht wie beim 1×1 und bei Plus/Minus: Fehler zählen mehr, sichere Aufgaben seltener.
@@ -598,7 +602,7 @@
 
   var api = {
     BEREICHE: BEREICHE, PAKETE_JE_BEREICH: PAKETE_JE_BEREICH, PAKET_INFO: PAKET_INFO, ERKLAERUNG: ERKLAERUNG,
-    erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker, gewicht: gewicht, ausSchluessel: ausSchluessel,
+    erzeugeAufgabe: erzeugeAufgabe, ablenker: ablenker, typischeFehler: typischeFehler, gewicht: gewicht, ausSchluessel: ausSchluessel,
     erzeugeSequenz: erzeugeSequenz, formatZahl: formatZahl, parseZahl: parseZahl, zahlGleich: zahlGleich,
     sollAutoAbsendenKomma: sollAutoAbsendenKomma, vorlesText: vorlesText, bruchHtml: bruchHtml,
     rechenweg: rechenweg,

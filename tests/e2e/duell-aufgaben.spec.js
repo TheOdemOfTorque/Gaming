@@ -5,16 +5,19 @@
 const { test, expect } = require('./fixtures');
 const { frischerStart, zuModus } = require('./helfer/start');
 const { laeuft } = require('./helfer/runde-starten');
+const { wieVersion219 } = require('./helfer/antworten-219');
 
 const API = 'https://1x1-api.marco-moebus.workers.dev';
 const DEZEMBER = '2026-12-28T12:00:00', FEBRUAR = '2027-02-01T12:00:00';
 const ALLE = { alleReihen: true, reihen: [], rechenart: 'mult' };
 
 // Seite mit angemeldetem Kind. blitz und settings ergänzen den Spielstand vor dem Neuladen.
-async function kind(browser, { klasse, datum = DEZEMBER, blitz = {}, settings = {}, reiheMax = {}, eingang = [] }) {
+async function kind(browser, { klasse, datum = DEZEMBER, blitz = {}, settings = {}, reiheMax = {}, eingang = [], alt = false, zufall = null }) {
   // Service Worker aus: sonst gehen Anfragen an page.route vorbei.
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.addInitScript(() => { window.__pwThema = 'tag'; });
+  if (zufall !== null) await context.addInitScript(z => { Math.random = () => z; }, zufall);
+  if (alt) await wieVersion219(context);
   const page = await context.newPage();
   const post = {};
   const json = (body) => ({ contentType: 'application/json', body: JSON.stringify(body) });
@@ -315,4 +318,34 @@ test('D18: gespeicherte Reihe 15 ohne großes 1×1: gleiche Aufgaben, zweiter Fa
   const { folge, config } = await duell(browser, { klasse: 4, blitz: { alleReihen: false, reihen: [15] } }, { klasse: 4, settings: { grosses1x1: true } });
   expect(config).toEqual({ alleReihen: false, reihen: [15], rechenart: 'mult', grosses1x1: false });
   for (const [a, b] of faktoren(folge)) expect(a === 15 ? b : a).toBeLessThanOrEqual(10);
+});
+
+// ── Antworten verraten nichts (AN12 bis AN14) ──
+// alt: Diese Seite wählt die falschen Antworten wie Version 2.19.
+const nurAufgaben = folge => folge.map(z => z.split(' | ')[0]);
+const GEMISCHT = { klasse: 4, blitz: { rechenart: 'gemischt' } }, GROSS = { klasse: 4, settings: { grosses1x1: true } };
+for (const [wer, a, b] of [['2.19 fordert die neue Fassung', { alt: true }, {}], ['die neue Fassung fordert 2.19', {}, { alt: true }]]) {
+  for (const [umfang, wahl] of [['gemischt', GEMISCHT], ['groß', GROSS]]) {
+    test(`AN12: ${wer} heraus (${umfang}): gleiche Aufgaben, das Ergebnis kommt an`, async ({ browser }) => {
+      const { folge, duell } = await herausfordern(browser, { ...wahl, ...a });
+      const gegner = await kind(browser, { klasse: 4, ...b, eingang: alsEingang(duell) });
+      await annehmen(gegner.page);
+      await laeuft(gegner.page);
+      const folgeB = await vierzig(gegner.page);
+      expect(folge).toHaveLength(40);
+      expect(nurAufgaben(folgeB)).toEqual(nurAufgaben(folge));
+      expect(folgeB).not.toEqual(folge); // sonst liefe auf beiden Seiten dieselbe Fassung
+      await rundeBeenden(gegner.page);
+      await expect.poll(() => (gegner.post['/api/challenges/c1/respond'] || []).length).toBe(1);
+      await gegner.context.close();
+    });
+  }
+}
+
+test('AN13: zwei neue Fassungen zeigen dieselben Antworten auf denselben Knöpfen, auch wenn Math.random verschieden ist', async ({ browser }) => {
+  await duell(browser, { ...GEMISCHT, zufall: 0.1 }, { klasse: 4, zufall: 0.8 });
+});
+
+test('AN14: Eintippen gegen Antippen: gleiche Aufgaben', async ({ browser }) => {
+  await duell(browser, GEMISCHT, { klasse: 4, settings: { inputMode: 'type' } });
 });

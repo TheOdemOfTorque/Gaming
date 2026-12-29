@@ -37,6 +37,15 @@ describe('Trainer-Service-Worker', () => {
     expect(block).not.toMatch(/\.\.\/(knobel|jumpnrun)\/(fonts|data)\//);
   });
 
+  test('jedes eigene Skript der Trainer-Seite ist gelistet', () => {
+    const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
+    const liste = [...block.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1].replace(/^\.\//, ''));
+    const html = fs.readFileSync(path.join(TRAINER, 'index.html'), 'utf8');
+    const skripte = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].replace(/^\.\//, '')).filter((p) => !/^https?:/.test(p));
+    expect(skripte).toContain('antworten-logic.js');
+    expect(skripte.filter((p) => !liste.includes(p))).toEqual([]);
+  });
+
   test('jede gelistete Datei existiert', () => {
     const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
     const liste = [...block.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
