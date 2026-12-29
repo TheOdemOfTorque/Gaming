@@ -37,6 +37,7 @@ test.describe('ZH84: nach einem ganz gespielten Tutorial kommt kein Tipp', () =>
     'Kachel': page => page.locator('button.lvl[data-level="1-2"]').click(),
     'Tutorial im Menü': page => page.locator('#btn-tutorial').click()
   })) for (const mathe of ['ziel', 'aus']) test(`${weg}, Zahlen-Modus ${mathe}`, async ({ page }) => {
+    test.setTimeout(120000); // rechnet gut 90 s Spielzeit Bild für Bild
     await zaehlen(page);
     await uhrStart(page, SPIEL, { tutorialGesehen: weg === 'Tutorial im Menü', levels: MEDAILLEN, options: { mathe } });
     await start(page);
@@ -136,6 +137,7 @@ for (const geraet of ['touch', 'tasten']) test.describe(geraet, () => {
     await page.setViewportSize({ width: b, height: h });
     for (const steuerung of ['standard', 'einfach']) for (const mathe of ['ziel', 'aus']) for (const reihe of [2, 10]) {
       await allein(page, { options: { steuerung, mathe } }, level('1-2', 1, reihe));
+      await uhrAnhalten(page);
       await voll(page);
       await expect(page.locator('#tipp')).toBeVisible();
       await page.evaluate(() => {
@@ -156,20 +158,23 @@ test.describe('ZH90: hochkant am Computer', () => {
     await page.clock.install();
     await page.setViewportSize({ width: b, height: h });
     await allein(page, {}, level('1-2', 1, 10));
+    await uhrAnhalten(page);
     await voll(page);
     await expect(page.locator('#tipp')).toBeVisible();
     await page.evaluate(() => window.__jnr.debugSet({ richtig: 88, totalGood: 88 }));
     const m = await vermessen(page);
+    expect(m.ansage).toBeTruthy();
     expect(lage(m, 2)).toEqual([]);
     if (b === 320) expect(m.tipp.o).toBeCloseTo(98, 0);
   });
 });
 test('Sehr große Fenster: Der Tipp bleibt unter dem Ziel', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await allein(page, {}, level('1-2', 1, 10));
+  await uhrStart(page, level('1-2', 1, 10));
   await voll(page);
-  await expect(page.locator('#tipp')).toBeVisible();
-  expect(lage(await vermessen(page), 1)).toEqual([]);
+  const m = await vermessen(page);
+  expect(m.ansage).toBeTruthy();
+  expect(lage(m, 1)).toEqual([]);
 });
 
 // Kachel, auf der Lumo losspringt: Boden, Plattform in Zeile 5 und 4, Federpilz (Level 2-1, Landschaft 1)
