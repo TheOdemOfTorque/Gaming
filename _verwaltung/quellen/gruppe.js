@@ -1,4 +1,4 @@
-// Die Seite einer Gruppe. V.oben setzt nur eine Fassung, in der es darüber noch eine Seite gibt: { text, ziel, passt(anmeldung) }.
+// Die Seite einer Gruppe. V.oben, falls gesetzt: { text, ziel, passt(anmeldung) } für einen Verweis oben links.
 (() => {
   const K = AdminKern, V = Verwaltung;
   const { h, knopf, fehlerFeld, tabelle, dialog, schliesse, abbrechen, hole, einmal, melde } = V;
