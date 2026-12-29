@@ -221,6 +221,7 @@ for (const [was, pfad] of [['Gesehen', GESEHEN], ['Ablehnen', '/ablehnen']]) {
     const meldung = new Promise(r => { losMeldung = r; }), stand = new Promise(r => { losStand = r; });
     w.stoerung = async p => { if (p.endsWith(pfad)) await meldung; if (p === STAND && haltStand) await stand; };
     await zeige(page, 'mp-join');
+    await standDa(page); // Sonst nennt die Antwort das Ergebnis noch neu, und es wird ein zweites Mal gemeldet.
     if (was === 'Gesehen') await ergebnisse(page).click();
     else {
       await knopf(karten(page), 'Ablehnen').click();
