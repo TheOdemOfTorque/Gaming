@@ -91,7 +91,9 @@ for (const [cfg, text] of UMFANG) {
       const seite = page.locator('.screen.active');
       const gesehen = await seite.evaluate(el => el.innerText + ' ' + [...el.querySelectorAll('*')].filter(x => !x.closest('svg'))
         .flatMap(x => [...x.attributes].filter(a => a.name !== 'style').map(a => a.value)).join(' '));
-      for (const t of [gesehen, await seite.ariaSnapshot()]) expect(t).not.toMatch(/(^|\D)(37|1234)(\D|$)/);
+      // Die zufällige Kennung des Duells (data-id) kann selbst eine 37 zwischen Buchstaben enthalten.
+      const ohneKennung = gesehen.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '');
+      for (const t of [ohneKennung, await seite.ariaSnapshot()]) expect(t).not.toMatch(/(^|\D)(37|1234)(\D|$)/);
     };
     await expect(start(page)).toHaveText('Tom fordert dich heraus!');
     await sauber();
