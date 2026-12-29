@@ -250,7 +250,7 @@ const LEER = 'Bei einem Ei 10 Aufgaben schaffen, dann geht es auf und dein erste
 const VOLL = 'Dein erstes Ei ist voll. Mach es auf, dann kommt dein erster Dino heraus.';
 // Zeichnungen zählen ihre inneren Kennungen hoch, deshalb ohne sie vergleichen
 const ohneKennung = html => html.replace(/id="[^"]*"|url\(#[^)]*\)/g, '');
-const zeigtUmriss = async (umriss, id) => expect(ohneKennung(await umriss.innerHTML())).toBe(ohneKennung(await umriss.evaluate((u, id) => { const v = document.createElement('div'); v.innerHTML = dinoBild(id); return v.innerHTML; }, id)));
+const zeigtDino = async (umriss, id) => expect(ohneKennung(await umriss.innerHTML())).toBe(ohneKennung(await umriss.evaluate((u, id) => { const v = document.createElement('div'); v.innerHTML = dinoBild(id); return v.innerHTML; }, id)));
 const namenAufSeite = page => page.evaluate(namen => {
   const html = [document.querySelector('.screen.active'), ...document.querySelectorAll('.modal-overlay.active')].map(e => e.outerHTML).join('').replace(/\u00ad/g, '');
   return namen.filter(n => html.includes(n));
@@ -267,7 +267,7 @@ for (const klasse of [1, 5]) {
       await expect(page.locator('#md-leer h2')).toHaveText('Hier wohnen bald deine Dinos');
       await expect(page.locator('#md-leer p')).toHaveText(text);
       await expect(seite(page)).not.toContainText('Tipp auf einen Dino!');
-      await zeigtUmriss(page.locator('#md-leer .umriss'), ei);
+      await zeigtDino(page.locator('#md-leer .umriss'), ei);
       expect(await namenAufSeite(page)).toEqual([]);
       await expect(erstes(page)).toHaveText('Zu meinem ersten Ei');
       await erstes(page).click();
@@ -291,6 +291,18 @@ test('ÜD14: Blatt zum ersten Ei auf jedem Weg schließen, danach Fokus auf „Z
       await expect(seite(page), wie).toBeVisible();
       await expect(erstes(page), wie).toBeFocused();
     }
+  }
+});
+
+test('ÜD14, ÜD15: auch wenn ein Tipp dem Knopf keinen Fokus gibt (Safari), liegt er danach auf „Zu meinem ersten Ei“', async ({ page }) => {
+  await page.addInitScript(() => document.addEventListener('mousedown', e => e.preventDefault(), true));
+  for (const faecher of [{}, { 'plus:P4': 10 }]) {
+    await start(page, { faecher });
+    await oeffneDinos(page);
+    await erstes(page).click();
+    await expect(erstes(page)).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(erstes(page)).toBeFocused();
   }
 });
 
@@ -382,16 +394,18 @@ for (const [breite, hoehe] of [[390, 659], [320, 568]]) for (const womit of ['Ma
   test.describe(`${breite} × ${hoehe}, ${womit}`, () => {
     test.use({ hasTouch: womit === 'Finger', viewport: { width: breite, height: hoehe } });
     test('ÜD20: sechs schnelle Tipps überspringen das offene Ei nicht', async ({ page }) => {
-      await start(page);
+      await start(page, { uhr: true });
       await oeffneAlbum(page);
       await page.locator('#album-fragezeichen').click();
       await ausgeruht(page);
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {}))));
+      await uhrAnhalten(page); // Die Ruhe von 350 ms hängt sonst am Tempo des Rechners
       const b = await uebungsEi(page).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height * 0.8;
-      for (let i = 0; i < 6; i++) { await (womit === 'Maus' ? page.mouse.click(x, y) : page.touchscreen.tap(x, y)); await page.waitForTimeout(100); }
+      for (let i = 0; i < 6; i++) { await (womit === 'Maus' ? page.mouse.click(x, y) : page.touchscreen.tap(x, y)); await page.clock.runFor(100); }
       await expect(page.locator('#hilfe-titel')).toHaveText(AUF[0]);
       // auch genau auf „Weiter“, solange das Kind schnell weitertippt
       const w = await page.locator('#hilfe-weiter').boundingBox();
-      for (let i = 0; i < 6; i++) { await (womit === 'Maus' ? page.mouse.click(w.x + 50, w.y + 20) : page.touchscreen.tap(w.x + 50, w.y + 20)); await page.waitForTimeout(100); }
+      for (let i = 0; i < 6; i++) { await (womit === 'Maus' ? page.mouse.click(w.x + 50, w.y + 20) : page.touchscreen.tap(w.x + 50, w.y + 20)); await page.clock.runFor(100); }
       await expect(page.locator('#hilfe-titel')).toHaveText(AUF[0]);
       await ausgeruht(page);
       await page.locator('#hilfe-weiter').click();
@@ -413,7 +427,7 @@ test('ÜD21, ÜD18: ohne Dino zeigt die Einführung den Umriss aus dem nächsten
     const ort = wo || await page.evaluate(id => `${bereichName(eiBereich(id))}: ${AlbumLogic.EI[id].titel}`, ei);
     await expect(page.locator('#hilfe-titel')).toHaveText('Wer ist das?');
     await expect(hilfe(page).locator('p')).toHaveText(`Diesen Dino kannst du dir als Ersten holen. Er sitzt im Ei „${ort}“. Er bleibt, auch wenn du mal Fehler machst.`);
-    await zeigtUmriss(hilfe(page).locator('.umriss'), ei);
+    await zeigtDino(hilfe(page).locator('.umriss'), ei);
     expect(await namenAufSeite(page)).toEqual([]);
     await page.locator('#hilfe-weiter').click();
     await expect(page.locator('#album-naechstes')).toHaveAttribute('data-ei', ei);
@@ -421,13 +435,14 @@ test('ÜD21, ÜD18: ohne Dino zeigt die Einführung den Umriss aus dem nächsten
 });
 
 test('ÜD22: mit Dinos bleiben Bild und Text wie in 2.19', async ({ page }) => {
-  for (const [faecher, text] of [[{ 'plus:P1': da() }, '1 Dino ist schon da, weil du so viel kannst. Er bleibt, auch wenn du mal Fehler machst.'],
-    [{ 'plus:P1': da('2026-12-10'), 'minus:P1': da('2026-12-21'), 'plus:P4': da('2026-12-11') }, '3 Dinos sind schon da, weil du so viel kannst. Sie bleiben, auch wenn du mal Fehler machst.']]) {
+  for (const [neuester, faecher, text] of [['plus:P1', { 'plus:P1': da() }, '1 Dino ist schon da, weil du so viel kannst. Er bleibt, auch wenn du mal Fehler machst.'],
+    ['minus:P1', { 'plus:P1': da('2026-12-10'), 'minus:P1': da('2026-12-21'), 'plus:P4': da('2026-12-11') }, '3 Dinos sind schon da, weil du so viel kannst. Sie bleiben, auch wenn du mal Fehler machst.']]) {
     await start(page, { faecher });
     await bisZweiteSeite(page);
     await expect(page.locator('#hilfe-titel')).toHaveText('Ist das Ei voll, schlüpft ein Dino');
     await expect(hilfe(page).locator('p')).toHaveText(text);
     await expect(hilfe(page).locator('.umriss')).toHaveCount(0);
+    await zeigtDino(hilfe(page).locator('.uebungs-platz .dino'), neuester);
   }
 });
 
@@ -451,6 +466,18 @@ test('ÜD23: Einführung und „Meine Dinos“ ändern am Spielstand nur „eing
   await page.reload();
   await oeffneAlbum(page);
   await expect(hilfe(page)).toBeHidden();
+});
+
+test('ÜD23: die übersprungene Einführung ändert auch nur „eingefuehrt“', async ({ page }) => {
+  for (const tipps of [0, 2]) {
+    await start(page, { eingefuehrt: false, faecher: { 'plus:P1': da(), 'plus:P5': 9 } });
+    const vorher = await lies(page);
+    await page.locator('#kachel-album').click();
+    for (let i = 0; i < tipps; i++) await uebungsEi(page).click();
+    await page.locator('#hilfe-ueberspringen').click();
+    vorher.album.eingefuehrt = true;
+    expect(await lies(page)).toEqual(vorher);
+  }
 });
 
 test('ÜD24: „Überspringen“ nach 0, 1 und 2 Tipps; beim nächsten „?“ ist das Ei wieder ganz', async ({ page }) => {
@@ -555,7 +582,7 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) {
 
 test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 50 Dinos', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Safari erreicht Knöpfe mit Option+Tab statt Tab');
-  await start(page, { klasse: 5, faecher: ALLE });
+  await start(page, { klasse: 5, faecher: ALLE, uhr: true });
   const fokusId = () => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.dino || document.activeElement.textContent.trim());
   const sichtbar = () => page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; });
   const bis = async ziel => { for (let i = 0; i < 80; i++) { if (await fokusId() === ziel) return; await page.keyboard.press('Tab'); } throw new Error(ziel + ' nicht erreicht'); };
@@ -579,6 +606,7 @@ test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 50 Dinos', async ({ page,
   // Übungs-Ei und das leere „Meine Dinos“
   await setze(page, {});
   await page.evaluate(() => showScreen('album'));
+  await uhrAnhalten(page);
   await page.locator('#album-fragezeichen').focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
   await expect(page.locator('#hilfe-weiter')).toBeFocused();
@@ -606,17 +634,21 @@ test('ÜD28: „Bewegung reduzieren“: das Übungs-Ei ist ohne Animation offen'
 });
 
 test('ÜD29: ein Doppeltipp löst auf der neuen Ansicht nichts aus', async ({ page }) => {
-  await start(page, { klasse: 5, faecher: ALLE });
-  const doppelt = async loc => {
+  await start(page, { klasse: 5, faecher: ALLE, uhr: true });
+  await uhrAnhalten(page);
+  const doppelt = async (loc, anteil = 0.5) => {
     await ausgeruht(page);
     await loc.scrollIntoViewIfNeeded();
-    const b = await loc.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-    await page.mouse.click(x, y); await page.waitForTimeout(100); await page.mouse.click(x, y);
+    const b = await loc.boundingBox(), x = b.x + b.width * anteil, y = b.y + b.height / 2;
+    await page.mouse.click(x, y); await page.clock.runFor(100); await page.mouse.click(x, y);
+    return [x, y];
   };
   await oeffneAlbum(page);
-  await doppelt(szene(page));
+  const ort = await doppelt(szene(page), 0.3);
   await expect(seite(page)).toBeVisible();
   await expect(brief(page)).toBeHidden();
+  await ausgeruht(page); // Der zweite Tipp hätte sonst wirklich eine Karte getroffen
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('.md-karte'), ort)).toBe(true);
   for (const id of ALLE_NEUESTE_ZUERST.slice(0, 4)) {
     await doppelt(karte(page, id));
     await expect(brief(page)).toBeVisible();

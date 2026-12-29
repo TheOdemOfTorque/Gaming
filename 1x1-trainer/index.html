@@ -1013,7 +1013,7 @@
     .md-zahl { width: fit-content; margin: 0 0 14px; padding: 7px 14px; border-radius: 14px; background: var(--karte); font-weight: 700; color: var(--text2); }
     .md-zahl b { color: var(--text); font-weight: 900; }
     .md-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .md-karte { display: flex; flex-direction: column; min-width: 0; padding: 6px; border: 3px solid var(--farbe); border-radius: 22px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); color: var(--text); font: inherit; cursor: pointer; scroll-margin: 12px; }
+    .md-karte { display: flex; flex-direction: column; min-width: 0; padding: 6px; border: 3px solid var(--farbe); border-radius: 22px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); color: var(--text); font: inherit; cursor: pointer; scroll-margin: calc(12px + env(safe-area-inset-top, 0px)) 12px 12px; }
     .md-karte:active { transform: scale(0.97); }
     .md-karte .bild { display: grid; align-items: end; width: 100%; aspect-ratio: 1.25; padding: 6px 6px 4px; border-radius: 14px; background: linear-gradient(#cdeaff 0 70%, #b9e08f 70%); }
     .md-karte .name { flex: 1; display: grid; place-items: center; width: 100%; min-height: 2.9em; padding: 4px 2px 0; font-size: 1rem; font-weight: 900; line-height: 1.15; text-align: center; hyphens: manual; overflow-wrap: break-word; }
