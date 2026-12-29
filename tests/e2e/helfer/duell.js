@@ -171,10 +171,10 @@ const tippe = async (page, ok = true) =>
 const naechste = page => laufeBis(page, () => page.evaluate(() => game.active && !game.answered));
 // Lässt die Uhr in Sekunden laufen, bis die Runde vorbei ist. Gibt die Zahl der Sekunden zurück.
 async function bisEnde(page, max = 70) {
-  test.info().setTimeout(test.info().timeout + 60000); // bis zu 60 s Uhrzeit mit allen Bildern der App
+  test.info().setTimeout(test.info().timeout + 30000); // langsame Rechner
   for (let s = 0; s <= max; s++) {
     if (!await page.evaluate(() => game.active)) return s;
-    await page.clock.runFor(1000);
+    await page.clock.fastForward(1000); // jeder fällige Zeitgeber einmal, ohne die 60 Bilder je Sekunde
   }
   throw new Error('Die Runde endet nicht');
 }
