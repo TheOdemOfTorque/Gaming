@@ -9,6 +9,7 @@ const ROOT = path.join(__dirname, '../../../cloudflare');
 
 // Server von 2.17, für Tests zum Zusammenspiel der Versionen
 const STAND_2_17 = path.join(__dirname, '../fixtures/server-2.17');
+const STAND_2_19 = path.join(__dirname, '../fixtures/server-2.19');
 
 function ladeWorker(ordner = ROOT) {
   const src = fs.readFileSync(path.join(ordner, 'worker.js'), 'utf8').replace('export default {', 'module.exports = {');
@@ -57,4 +58,21 @@ function neueUmgebung(ordner = ROOT) {
   return { db, env, worker, anfrage };
 }
 
-module.exports = { neueUmgebung, ladeWorker, STAND_2_17 };
+// Zwei Anfragen verschränken: Bevor der erste passende Befehl ausgeführt wird, läuft tu() ganz durch.
+// Liefert ein Objekt, in dem danach das Ergebnis von tu() steht.
+function dazwischen(env, muster, tu) {
+  const echt = env.DB.prepare, merke = { ergebnis: undefined };
+  env.DB.prepare = sql => {
+    const st = echt(sql);
+    if (!muster.test(sql)) return st;
+    env.DB.prepare = echt;
+    for (const art of ['first', 'all', 'run']) {
+      const fn = st[art];
+      st[art] = async () => { merke.ergebnis = await tu(); return fn(); };
+    }
+    return st;
+  };
+  return merke;
+}
+
+module.exports = { neueUmgebung, ladeWorker, dazwischen, STAND_2_17, STAND_2_19 };
