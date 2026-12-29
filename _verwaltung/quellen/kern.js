@@ -1,4 +1,4 @@
-// Verwaltung (admin.html, super-admin.html): reine Funktionen ohne Seite und ohne Netz, damit Jest sie prüfen kann.
+// Reine Funktionen ohne Seite und ohne Netz, damit Jest sie prüfen kann.
 const AdminKern = (() => {
   const TAG = 86400000;
   const BEREICHE = [

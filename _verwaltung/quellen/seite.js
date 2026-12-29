@@ -1,8 +1,8 @@
-// Verwaltung: was admin.html und super-admin.html gemeinsam haben. Anmeldung, Server, Bausteine, Dialog.
+// Was alle Seiten gemeinsam haben: Anmeldung, Server, Bausteine, Dialog.
 // Namen von Kindern und Gruppen schreiben Fremde: Alles kommt als Text in die Seite, nie als HTML.
 const Verwaltung = (() => {
   const { sperrHinweis } = AdminKern;
-  const API = 'https://1x1-api.marco-moebus.workers.dev', SCHLUESSEL = 'rechenheld-verwaltung';
+  const API = 'https://1x1-api.marco-moebus.workers.dev', SCHLUESSEL = 'rechenheld-anmeldung';
   const NICHT = 'Das hat nicht geklappt.', NEU_ANMELDEN = 'Bitte melde dich neu an.';
   const ALTER_SERVER = 'Der Server ist noch nicht auf dem neuen Stand. Bitte versuch es später noch einmal.';
   const TITEL = document.title;

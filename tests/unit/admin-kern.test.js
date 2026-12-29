@@ -1,7 +1,7 @@
 // Verwaltung: reine Funktionen der neuen Admin-Seiten (AK1 bis AK5). Spec: Admin-Seite Design, Abschnitte 3.2 bis 3.4.
 const fs = require('fs');
 const path = require('path');
-const K = require('../../1x1-trainer/admin-kern.js');
+const K = require('../../_verwaltung/quellen/kern.js');
 const lies = datei => fs.readFileSync(path.join(__dirname, '../..', datei), 'utf8');
 
 describe('AK1: Lernstand einer Reihe', () => {

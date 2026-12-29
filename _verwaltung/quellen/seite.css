@@ -1,5 +1,5 @@
-/* Verwaltung (admin.html, super-admin.html), nach dem freigegebenen Entwurf vom 28.12.2026 */
-@font-face{font-family:Nunito;src:url(fonts/nunito.woff2) format('woff2');font-weight:200 1000}
+/* Nach dem freigegebenen Entwurf vom 28.12.2026 */
+@font-face{font-family:Nunito;src:url(/fonts/nunito.woff2) format('woff2');font-weight:200 1000}
 :root{color-scheme:light;--ink:#2b2b5e;--leise:#4f4f78;--linie:#c9ddf0;--fein:#e3ecf6;--himmel:#d6edff;--lila:#4536b8;--rot:#a3253a;--gruen:#0b5c52;--orange:#8a3f00}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}

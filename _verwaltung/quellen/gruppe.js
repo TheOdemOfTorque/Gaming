@@ -1,4 +1,4 @@
-// Verwaltung einer Gruppe (admin.html), für die betreuende Person und für den Betreiber.
+// Die Seite einer Gruppe. V.oben setzt nur eine Fassung, in der es darüber noch eine Seite gibt: { text, ziel, passt(anmeldung) }.
 (() => {
   const K = AdminKern, V = Verwaltung;
   const { h, knopf, fehlerFeld, tabelle, dialog, schliesse, abbrechen, hole, einmal, melde } = V;
@@ -16,7 +16,7 @@
   const name = () => Q.daten('gruppe')?.name || S.name || S.code;
 
   function zeige(a) {
-    S = { code: a.code || wunschCode(), name: a.name, master: a.art === 'master', reiter: 'Kinder', filter: 'Alle', bereich: 'einmaleins', woche: K.wochen(Date.now())[0][0], tag: null };
+    S = { code: a.code || wunschCode(), name: a.name, oben: V.oben?.passt(a) ? V.oben : null, reiter: 'Kinder', filter: 'Alle', bereich: 'einmaleins', woche: K.wochen(Date.now())[0][0], tag: null };
     Q = V.quellen({
       gruppe: () => pfad('group'), kinder: () => pfad('players'), duelle: () => pfad('herausforderungen'),
       rang: () => `/api/leaderboard/${encodeURIComponent(S.code)}?zeitraum=woche&bereich=${S.bereich}&date=${S.woche}`,
@@ -35,7 +35,7 @@
     const weg = Q.stand.gruppe?.fehler?.status === 404;
     const offen = duelle().filter(FILTER.Offen).length, n = Q.daten('kinder') && kinder().length;
     V.mal(V.kopf(
-      h('div', { class: 'zeile' }, S.master ? V.verweis('← Alle Gruppen', 'super-admin.html', { 'data-f': 'zurueck' }) : h('span', { class: 'leise' }, 'Rechenheld · Verwaltung'), V.abmeldeKnopf()),
+      h('div', { class: 'zeile' }, S.oben ? V.verweis(S.oben.text, S.oben.ziel, { 'data-f': 'zurueck' }) : h('span', { class: 'leise' }, 'Rechenheld · Verwaltung'), V.abmeldeKnopf()),
       h('div', { class: 'oben' }, V.ueberschrift(name())),
       h('p', { class: 'leise' }, n === undefined ? '\u00a0' : K.anzahl(n, 'Kind', 'Kinder')),
       weg ? h('div', { class: 'unten' }) : h('nav', { 'aria-label': 'Bereiche der Gruppe' }, REITER.map(r => h('button', {
@@ -173,7 +173,7 @@
       async ({ code }, sage) => {
         if (code.trim().toUpperCase() !== S.code) return sage('Der Code stimmt nicht.');
         await wegOderSchonWeg(() => hole('DELETE', pfad('group')));
-        if (S.master) return void location.assign('super-admin.html');
+        if (S.oben) return void location.assign(S.oben.ziel);
         V.abmelden();
         melde(`${titel} ist gelöscht.`);
       }));
@@ -192,7 +192,7 @@
       return { art: 'gruppe', anmeldung, code, name: gruppe };
     },
     // Die Adresse darf nie eine andere Gruppe nennen, als die Seite zeigt.
-    passt: a => (a.art === 'master' ? !!wunschCode() : a.art === 'gruppe' && (!wunschCode() || wunschCode() === a.code)),
+    passt: a => (V.oben?.passt(a) ? !!wunschCode() : a.art === 'gruppe' && (!wunschCode() || wunschCode() === a.code)),
     zeige,
   });
 })();

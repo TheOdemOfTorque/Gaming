@@ -1,7 +1,8 @@
-// Übersicht aller Gruppen für den Betreiber (super-admin.html).
+// Übersicht aller Gruppen für den Betreiber.
 (() => {
   const K = AdminKern, V = Verwaltung;
   const { h, knopf } = V;
+  const GRUPPENSEITE = 'https://rechenheld-gruppe.marco-moebus.workers.dev/';
   let Q;
 
   function zeichne() {
@@ -20,7 +21,7 @@
         h('span', { class: 'aktiv' }, `${x.aktiv7d} von ${x.kinder}`, x.aktiv7d > 0 && woche(x.aktivJeTag)),
         zweizeilig(K.zuletztText(x.zuletzt, da.heute), K.stilleText(x.zuletzt, da.heute)),
         zweizeilig(x.runden7d ? K.anzahl(x.runden7d, 'Blitz-Runde', 'Blitz-Runden') : 'keine Runden', x.duelle7d + x.offeneDuelle > 0 && `Duelle: ${x.duelle7d} gespielt, ${x.offeneDuelle} offen`),
-        V.verweis('Öffnen', `admin.html?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen`, 'data-f': `gruppe-${x.code}` }),
+        V.verweis('Öffnen', `/gruppe?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen`, 'data-f': `gruppe-${x.code}` }),
       ]), true)))));
   }
   const zweizeilig = (oben, unten) => h('span', null, oben, unten && [h('br'), h('span', { class: 'leise' }, unten)]);
@@ -49,7 +50,8 @@
         throw e;
       }
       Q.lade('gruppen');
-      const text = `Deine Rechenheld-Gruppe „${name}“ ist angelegt.\nCode für die Kinder: ${code}\nAdmin-PIN, nur für dich: ${pin}`;
+      const text = `Deine Rechenheld-Gruppe „${name}“ ist angelegt.\n\nFür die Kinder: Code ${code}. In Rechenheld auf „Gruppe“ tippen und den Code eingeben.\n\n`
+        + `Nur für dich: Auf ${GRUPPENSEITE} siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN ${pin} an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.`;
       V.dialog('Die Gruppe ist angelegt', h('p', null, 'Gib diesen Text an die Person weiter, die die Gruppe betreut. Die PIN wird später nicht mehr angezeigt.'), h('div', { class: 'zitat' }, text),
         h('div', { class: 'knoepfe' }, knopf('Text kopieren', () => V.kopiere(text, 'Der Text'), { art: 'haupt' }), V.abbrechen('Fertig')));
     }));

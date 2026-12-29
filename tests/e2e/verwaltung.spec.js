@@ -1,10 +1,10 @@
-// Verwaltung, Teil 1: admin.html und super-admin.html (AB1 bis AB18). Spec: Admin-Seite Design.
+// Verwaltung, Teil 1: Gruppenseite und Verwaltung unter eigenen Adressen (AB1 bis AB20). Spec: Admin-Seite Design.
 // Echter Server-Code, Datenbank im Speicher.
 const { test, expect } = require('./fixtures');
 const { STAND_2_19 } = require('../unit/helfer/worker-d1');
 const { frischerStart } = require('./helfer/start');
 const V = require('./helfer/verwaltung');
-const { PASSWORT, PIN, TAG, hash, jetzt, weltzeit, deutsch, kurz, neuerServer, gespielt, antwort, verbinde, h1, knopf, alsAdmin, alsMaster, reiter } = V;
+const { GRUPPE, BETREIBER, liefere, PASSWORT, PIN, TAG, hash, jetzt, weltzeit, deutsch, kurz, neuerServer, gespielt, antwort, verbinde, h1, knopf, alsAdmin, alsMaster, reiter } = V;
 
 const NICHT = 'Das hat nicht geklappt.', NEU = 'Bitte melde dich neu an.';
 const LANG = 'W'.repeat(20), BOESE = '<img src=x onerror=window.__xss=1>', BOESE2 = '"><script>window.__xss=1</script>';
@@ -49,10 +49,10 @@ test.describe('AB1: Anmelden', () => {
       expect(w.anfragen.filter(a => a.startsWith('POST'))).toHaveLength(1); // PIN und Passwort gehen nur beim Anmelden raus
     });
     test(`${art}: Nach „Abmelden“ zeigt auch „Zurück“ im Browser nichts mehr`, async ({ page }) => {
-      await page.goto('/1x1-trainer/manifest.json');
+      await page.goto(`${GRUPPE}/favicon.svg`);
       await rein(page);
       await expect(h1(page)).toHaveText(titel);
-      await page.goto('/1x1-trainer/manifest.json');
+      await page.goto(`${GRUPPE}/favicon.svg`);
       await page.goBack();
       await expect(h1(page)).toHaveText(titel);
       await knopf(page, 'Abmelden').click();
@@ -60,7 +60,7 @@ test.describe('AB1: Anmelden', () => {
       expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
       await page.reload();
       await expect(h1(page)).toHaveText('Anmelden');
-      await page.goto('/1x1-trainer/manifest.json');
+      await page.goto(`${GRUPPE}/favicon.svg`);
       await page.goBack();
       await expect(h1(page)).toHaveText('Anmelden');
       await expect(page.locator('body')).not.toContainText('Klasse');
@@ -228,24 +228,38 @@ test.describe('AB3, AB4: Betreiber und Betreuende', () => {
     expect(w.waren('POST')).toBe(1);
   });
   test('Betreuende sehen keinen Weg zur Übersicht', async ({ page }) => {
-    await page.goto('/1x1-trainer/admin.html');
+    await page.goto(`${GRUPPE}/`);
     await expect(page.locator('a')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/Master|Alle Gruppen|Betreiber/);
     await alsAdmin(page);
     await expect(h1(page)).toHaveText('Klasse Eins');
     await expect(page.locator('a')).toHaveCount(0);
-    await page.goto('/1x1-trainer/super-admin.html'); // mit der Anmeldung einer Gruppe
+    await page.goto(`${BETREIBER}/`); // die Anmeldung einer Gruppe gilt dort nicht, auch nicht von Hand hineingelegt
+    await expect(page.getByLabel('Master-Passwort')).toBeVisible();
+    await page.evaluate(() => sessionStorage.setItem('rechenheld-anmeldung', JSON.stringify({ art: 'gruppe', anmeldung: 'x', code: 'EINS-0001' })));
+    await page.reload();
     await expect(page.getByLabel('Master-Passwort')).toBeVisible();
     expect(w.waren('/api/super/')).toBe(0);
   });
+  test('Gruppenseite mit einer Anmeldung des Betreibers, von Hand hineingelegt: nur das Formular', async ({ page }) => {
+    await alsMaster(page);
+    await expect(h1(page)).toHaveText('Alle Gruppen');
+    const speicher = await page.evaluate(() => ({ ...sessionStorage }));
+    await page.goto(`${GRUPPE}/?gruppe=EINS-0001`);
+    await page.evaluate(s => Object.entries(s).forEach(([k, v]) => sessionStorage.setItem(k, v)), speicher);
+    await page.reload();
+    await expect(page.getByLabel('Gruppen-Code')).toHaveValue('EINS-0001');
+    await expect(page.locator('a')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/Tom|Alle Gruppen/);
+  });
   test('Adresse mit ?gruppe= ohne passende Anmeldung: Formular mit Code, nie die andere Gruppe', async ({ page }) => {
-    await page.goto('/1x1-trainer/admin.html?gruppe=zwei-0002');
+    await page.goto(`${GRUPPE}/?gruppe=zwei-0002`);
     await expect(page.getByLabel('Gruppen-Code')).toHaveValue('ZWEI-0002');
     await alsAdmin(page);
     await expect(h1(page)).toHaveText('Klasse Eins');
     await page.waitForLoadState('networkidle'); // sonst zählen noch Abrufe der ersten Seite mit
     const vorher = w.anfragen.length;
-    await page.goto('/1x1-trainer/admin.html?gruppe=ZWEI-0002');
+    await page.goto(`${GRUPPE}/?gruppe=ZWEI-0002`);
     await expect(page.getByLabel('Gruppen-Code')).toHaveValue('ZWEI-0002');
     await expect(page.locator('body')).not.toContainText('Tom');
     expect(w.anfragen.length).toBe(vorher);
@@ -263,7 +277,7 @@ test.describe('AB3, AB4: Betreiber und Betreuende', () => {
     await expect(page.getByRole('main')).toContainText('Tom');
   });
   test('Aus ?gruppe=ZWEI heraus an Gruppe Eins angemeldet: Neu laden bleibt bei Eins', async ({ page }) => {
-    await page.goto('/1x1-trainer/admin.html?gruppe=ZWEI-0002');
+    await page.goto(`${GRUPPE}/?gruppe=ZWEI-0002`);
     await page.getByLabel('Gruppen-Code').fill('EINS-0001');
     await page.getByLabel('Admin-PIN').fill(PIN);
     await knopf(page, 'Gruppe öffnen').click();
@@ -274,7 +288,7 @@ test.describe('AB3, AB4: Betreiber und Betreuende', () => {
   test('Betreiber mit einer Gruppe, die es nicht gibt', async ({ page }) => {
     await alsMaster(page);
     await expect(h1(page)).toHaveText('Alle Gruppen');
-    await page.goto('/1x1-trainer/admin.html?gruppe=WEG');
+    await page.goto(`${BETREIBER}/gruppe?gruppe=WEG`);
     await expect(page.getByRole('main')).toContainText('Diese Gruppe gibt es nicht.');
     await page.getByRole('link', { name: '← Alle Gruppen' }).click();
     await expect(h1(page)).toHaveText('Alle Gruppen');
@@ -362,7 +376,7 @@ test.describe('AB5 bis AB7: Schutz der Seiten', () => {
     await neueGruppe(page, BOESE, 'NEU-1', '1234');
     await expect(dialog(page)).toContainText(BOESE); await pruefe();
   });
-  for (const [seite, rein] of [['admin.html', alsAdmin], ['super-admin.html', alsMaster]]) {
+  for (const [seite, rein] of [['Gruppenseite', alsAdmin], ['Verwaltung', alsMaster]]) {
     test(`${seite}: Die Regel der Seite hält eingeschleusten Code, fremde Skripte und fremde Adressen auf`, async ({ page }) => {
       page.erlaubt = true;
       await page.route('https://fremd.example/**', r => r.fulfill({ body: 'window.__xss = 2', contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
@@ -379,26 +393,36 @@ test.describe('AB5 bis AB7: Schutz der Seiten', () => {
       }, BOESE);
       expect([netz, await page.evaluate(() => window.__xss)]).toEqual(['zu', undefined]);
     });
-    test(`${seite}: in einem fremden Rahmen leer`, async ({ page, baseURL }) => {
+    test(`${seite}: in einem fremden Rahmen leer`, async ({ page }) => {
       await rein(page);
       await expect(h1(page)).not.toHaveText('Anmelden');
+      const adresse = page.url();
       for (const mehr of ['', 'sandbox', 'sandbox="allow-scripts allow-same-origin"']) {
-        await page.route('**/rahmen.html', r => r.fulfill({ contentType: 'text/html', body: `<iframe ${mehr} src="${baseURL}/1x1-trainer/${seite}"></iframe>` }));
+        await page.route('**/rahmen.html', r => r.fulfill({ contentType: 'text/html', body: `<iframe ${mehr} src="${adresse}"></iframe>` }));
         page.erlaubt = true; // sandbox ohne Skripte meldet sich in der Konsole
         await page.goto('/rahmen.html');
         const rahmen = page.frameLocator('iframe');
         await expect(rahmen.locator('body')).toHaveCount(1);
         await page.waitForTimeout(300);
-        expect(await rahmen.locator('body').innerText()).toBe('');
-        await expect(rahmen.locator('input, button, h1')).toHaveCount(0);
+        expect(await rahmen.locator('body').innerText()).not.toMatch(/Klasse|Gruppen|Rechenheld|Anmelden/); // höchstens die Meldung des Browsers
+        await expect(rahmen.locator('input, dialog')).toHaveCount(0);
       }
+      // Fehlen die Kopfzeilen einmal, hält das Skript die Seite leer.
+      await page.context().unrouteAll();
+      await verbinde(page.context(), w, { mitKopfzeilen: false });
+      await page.route('**/rahmen.html', r => r.fulfill({ contentType: 'text/html', body: `<iframe src="${adresse}"></iframe>` }));
+      await page.goto('/rahmen.html');
+      await expect(page.frameLocator('iframe').locator('script[src*="seite.js"]')).toHaveCount(1); // die Seite selbst ist da
+      await page.waitForTimeout(300);
+      expect((await page.frameLocator('iframe').locator('body').innerHTML()).trim()).toBe('');
     });
   }
-  test('Ohne Skripte leer', async ({ browser, baseURL }) => {
-    const k = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  test('Ohne Skripte leer', async ({ browser }) => {
+    const k = await browser.newContext({ javaScriptEnabled: false });
+    await liefere(k);
     const s = await k.newPage();
-    for (const seite of ['admin.html', 'super-admin.html']) {
-      await s.goto(`/1x1-trainer/${seite}`);
+    for (const adresse of [`${GRUPPE}/`, `${BETREIBER}/`, `${BETREIBER}/gruppe`]) {
+      await s.goto(adresse);
       expect((await s.locator('body').innerText()).trim()).toBe('');
     }
     await k.close();
@@ -738,12 +762,12 @@ async function neueGruppe(page, name, code, pin) {
   await knopf(d, 'Gruppe anlegen').click();
 }
 test.describe('AB14: Neue Gruppe', () => {
-  const TEXT = 'Deine Rechenheld-Gruppe „Klasse 4a“ ist angelegt.\nCode für die Kinder: IGEL-42\nAdmin-PIN, nur für dich: 9753';
+  const TEXT = 'Deine Rechenheld-Gruppe „Klasse 4a“ ist angelegt.\n\nFür die Kinder: Code IGEL-42. In Rechenheld auf „Gruppe“ tippen und den Code eingeben.\n\nNur für dich: Auf https://rechenheld-gruppe.marco-moebus.workers.dev/ siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN 9753 an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.';
   test('Text zum Weitergeben, kopieren, danach ist die PIN nirgends mehr', async ({ page, context, browserName }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await alsMaster(page);
     await neueGruppe(page, 'Klasse 4a', ' igel-42 ', '9753');
-    await expect(dialog(page).getByText('Code für die Kinder')).toHaveText(TEXT, { useInnerText: true });
+    await expect(dialog(page).getByText('Für die Kinder')).toHaveText(TEXT, { useInnerText: true });
     if (browserName === 'chromium') {
       await knopf(dialog(page), 'Text kopieren').click();
       await expect(dialog(page).getByRole('status')).toHaveText('Der Text ist kopiert.');
@@ -763,7 +787,7 @@ test.describe('AB14: Neue Gruppe', () => {
     await neueGruppe(page, 'Klasse 4a', 'IGEL-42', '9753');
     await knopf(dialog(page), 'Text kopieren').click();
     await expect(dialog(page).getByRole('status')).toHaveText('Kopieren geht hier nicht. Bitte von Hand markieren.');
-    expect(await dialog(page).getByText('Code für die Kinder').evaluate(e => getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect)).not.toBe('none');
+    expect(await dialog(page).getByText('Für die Kinder').evaluate(e => getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect)).not.toBe('none');
   });
   test('Vergebener Code, fehlende Angaben, Netzfehler: Eingaben bleiben', async ({ page }) => {
     await alsMaster(page);
@@ -826,7 +850,7 @@ test.describe('AB15: Breiten, Tastatur, ohne Farbe', () => {
       w.zeit(L, 'training', 7500); w.zeit(L, 'blitz', 7500); w.zeit(L, 'turnier', 7500); w.blitz(L, 31, { umfang: 'gross' });
       w.stand(L, { 1: { consecutivePerfect: 7, totalCorrect: 9 } }); w.duell(L, Tom, { ...gespielt(29, 2, 29, 1), reihen_config: JSON.stringify({ reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9], grosses1x1: true, rechenart: 'gemischt' }) });
       const gut = async wo => expect({ wo, ...await page.evaluate(MASSE) }).toEqual({ wo, raus: 0, dialog: 0, klein: [], umbruch: 0 });
-      await page.goto('/1x1-trainer/super-admin.html'); await gut('Anmelden Betreiber');
+      await page.goto(`${BETREIBER}/`); await gut('Anmelden Betreiber');
       await alsMaster(page);
       await expect(h1(page)).toHaveText('Alle Gruppen'); await expect(page.getByRole('table')).toBeVisible(); await gut('Übersicht');
       await knopf(page, 'Neue Gruppe').click(); await gut('Neue Gruppe'); await page.keyboard.press('Escape');
@@ -846,7 +870,7 @@ test.describe('AB15: Breiten, Tastatur, ohne Farbe', () => {
   }
   test('nur mit der Tastatur: anmelden, Reiter wechseln, Kind öffnen, Fokus bleibt im Dialog und kehrt zurück', async ({ page, browserName, isMobile }) => {
     test.skip(isMobile || browserName === 'webkit', 'Safari erreicht Knöpfe mit Option+Tab');
-    await page.goto('/1x1-trainer/admin.html');
+    await page.goto(`${GRUPPE}/`);
     await expect(page.getByLabel('Gruppen-Code')).toBeVisible();
     await page.keyboard.press('Tab'); await page.keyboard.type('EINS-0001');
     await page.keyboard.press('Tab'); await page.keyboard.type(PIN); await page.keyboard.press('Enter');
@@ -969,4 +993,24 @@ test.describe('AB18: Server aus 2.19', () => {
       await expect(page.getByRole('alert')).toHaveText('Der Server ist noch nicht auf dem neuen Stand. Bitte versuch es später noch einmal.');
     }
   });
+});
+
+test.describe('AB20: Hinweis unter der alten Adresse', () => {
+  for (const breite of [320, 1200]) {
+    test(`${breite} Pixel: ein Link zur Gruppenseite, keine Eingabe, kein Server, auch ohne Skripte`, async ({ browser, baseURL }) => {
+      const k = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: { width: breite, height: 600 } });
+      await verbinde(k, w);
+      const p = await k.newPage();
+      await p.goto('/1x1-trainer/admin.html?gruppe=EINS-0001');
+      await expect(h1(p)).toBeVisible();
+      await expect(p.getByRole('link')).toHaveCount(1);
+      await expect(p.getByRole('link')).toHaveAttribute('href', 'https://rechenheld-gruppe.marco-moebus.workers.dev/');
+      await expect(p.locator('input, form, button, script')).toHaveCount(0);
+      const r = await p.getByRole('link').boundingBox();
+      expect(r.height).toBeGreaterThanOrEqual(44);
+      expect(r.x >= 0 && r.x + r.width <= breite).toBe(true);
+      expect(w.anfragen).toEqual([]);
+      await k.close();
+    });
+  }
 });

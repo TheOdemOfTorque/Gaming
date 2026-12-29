@@ -4,7 +4,6 @@ const PRAEFIX = CACHE.replace(/v\d+$/, '');
 const ASSETS = [
   './',
   './index.html',
-  './admin.html',
   './manifest.json',
   './favicon.svg',
   './favicon-32.png',
