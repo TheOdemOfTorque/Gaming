@@ -4,6 +4,8 @@
 (function (root) {
   'use strict';
 
+  var ANTWORTEN = typeof require === 'function' ? require('./antworten-logic.js') : root.AntwortenLogic;
+
   var PAKETE = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'];
   var PAKET_INFO = {
     P1:  { titel: 'Bis 10',                         zahlenraum: 10,   beispiel: { plus: '3 + 4', minus: '9 − 5' } },
@@ -73,18 +75,24 @@
              key: x[0] + (plus ? '+' : '-') + x[1], display: x[0] + ' ' + zeichen + ' ' + x[1] + ' = ?' };
   }
 
-  // Drei falsche Antworten: typische Fehler (±1, ±2, Zehnerfehler ±10), nie negativ, nie die Lösung.
+  // Drei falsche Antworten, höchstens 12 daneben (unter 10 höchstens 3), nie negativ, nie die Lösung.
+  // Der vergessene Zehner (genau 10 daneben) steht bei Zehnerübergang in mehr als jeder zweiten Aufgabe dabei.
   function ablenker(q, rng) {
     rng = rng || Math.random;
-    var ans = q.ans;
-    var kandidaten = [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10];
-    var pool = [];
-    kandidaten.forEach(function (k) { if (k >= 0 && k !== ans && pool.indexOf(k) === -1) pool.push(k); });
-    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-    var w = pool.slice(0, 3);
-    var n = 3;
-    while (w.length < 3) { if (ans + n !== ans && w.indexOf(ans + n) === -1) w.push(ans + n); n++; }
-    return w;
+    var ans = q.ans, zehner = [ans + 10, ans - 10].filter(function (x) { return x >= 0; });
+    var frueher = [ans + 1, ans - 1, ans + 2, ans - 2].filter(function (x) { return x >= 0; }).length + zehner.length;
+    var folge = ANTWORTEN.folgeStattMischen(frueher, rng);
+    var weite = ans < 10 ? [1, 2, 3] : [1, 2, 3, 8, 9, 10, 11, 12], kandidaten = [];
+    weite.forEach(function (d) { kandidaten.push(ans + d); if (ans - d >= 0) kandidaten.push(ans - d); });
+    // Was ein Blick auf die Aufgabe ausschließt (27 + 5 = 24), möglichst nicht anbieten. Bleiben zu wenige
+    // Zahlen übrig, läge die Lösung fast immer am Rand. Dann dürfen die unmöglichen mit hinein.
+    var plus = q.rechenart === 'plus', grenze = plus ? Math.max(q.a, q.b) : q.a;
+    var denkbar = q.luecke ? [] : kandidaten.filter(function (x) { return plus ? x > grenze : x < grenze; });
+    if (denkbar.length >= (plus ? 10 : 12)) kandidaten = denkbar;
+    // Glatte Zehner und Hunderter: öfter eine zweite glatte Zahl
+    var anteil = q.a % 10 === 0 && q.b % 10 === 0 ? 0.65 : 0.55;
+    // vorgabe: Lösungen bis 3 sind oft die kleinste oder zweitkleinste Zahl. Zum Ausgleich liegen größere dort seltener.
+    return ANTWORTEN.ziehe(ans, kandidaten, folge, { muss: ans >= 10 && folge() < anteil ? zehner : [], vorgabe: { kleinste: ans > 3 ? 12 : 0, zweitkleinste: ans > 3 ? 12 : 0 } });
   }
 
   // Gewicht wie beim 1×1: Fehler zählen mehr, sichere Aufgaben seltener.

@@ -18,6 +18,8 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
+var _antworten = typeof require === 'function' ? require('./antworten-logic.js') : AntwortenLogic;
+
 var STATE_VERSION = 21;
 // Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
 // zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
@@ -404,7 +406,9 @@ function marathonZahl(ober) { const f = rnd(1, ober); return f === 1 ? 0 : f; }
 
 // Einmaleins-Aufgabe mit Anzeige und vier Antworten. Mit 0 (#48): „7 × 0“ oder „0 × 7“ zufällig,
 // geteilt „0 ÷ 7“; die typische Falschantwort (die Reihe selbst) steht immer zur Auswahl.
-// Ohne 0 gleiche Rechnung und gleiche Zufallszüge wie vorher. Achtung: blitzZahl zieht seit 2.17 ab 0,
+// Je Aufgabe genau so viele Züge aus _rng wie in 2.19, sonst laufen Duelle zwischen alter und neuer App
+// auseinander; die falschen Antworten wählt antworten-logic.js mit einer eigenen Folge.
+// Achtung: blitzZahl zieht seit 2.17 ab 0,
 // ein Duell zwischen 2.16 und 2.17 bekommt bei gleichem Seed also verschiedene Aufgaben (bis alle aktualisiert sind).
 function baueEinmaleinsFrage(a, b, rechenart) {
   let ans, display, pool;
@@ -423,14 +427,11 @@ function baueEinmaleinsFrage(a, b, rechenart) {
     [1,2,3,5,b,a].forEach(d=>{ if(ans+d>0) pool.add(ans+d); if(ans-d>0) pool.add(ans-d); });
   }
   pool.delete(ans);
-  let wrongs;
-  if (b === 0) {
-    pool.delete(a);
-    wrongs = [a, ...shuffle([...pool]).slice(0, 2)];
-  } else {
-    wrongs = shuffle([...pool]).slice(0, 3);
-  }
-  while (wrongs.length < 3) wrongs.push(ans + wrongs.length + 1);
+  if (b === 0) pool.delete(a);
+  const folge = _antworten.folgeStattMischen(pool.size, _rng);
+  // vorgabe: Bei 0 und (geteilt) 1 ist die Lösung immer die kleinste Zahl. Zum Ausgleich ist sie es sonst seltener.
+  const wrongs = _antworten.ziehe(ans, b === 0 ? [a, ...pool] : [...pool], folge,
+    { muss: b === 0 ? [a] : [], vorgabe: { kleinste: rechenart === 'div' || a === 1 ? 36 : 12 } });
   return { ans, display, choices: shuffle([ans, ...wrongs]) };
 }
 
