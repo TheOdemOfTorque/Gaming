@@ -741,6 +741,7 @@ test.describe('AB14: Neue Gruppe', () => {
     }
     await knopf(dialog(page), 'Fertig').click();
     await expect(page.getByRole('link', { name: 'Klasse 4a öffnen' })).toBeVisible();
+    await expect(page.locator('dialog')).toBeEmpty(); // der Dialog leert sich erst mit dem Ereignis „close“
     const rest = await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href);
     for (const x of ['9753', hash('9753')]) expect(rest).not.toContain(x);
     await alsAdmin(page, 'IGEL-42', '9753');
