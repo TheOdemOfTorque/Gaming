@@ -7,7 +7,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Player-Token, X-Admin-Pin',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Player-Token, X-Admin-Pin, X-Verwaltung',
     };
 
     // Ohne Max-Age fragt der Browser vor jedem Abruf erneut um Erlaubnis.
@@ -179,31 +179,32 @@ function zaehlerFuer(ziel, ip, regel = SPERR_REGELN.ziel, globalRegel = SPERR_RE
   ];
 }
 
-async function requireAdmin(request, env, groupCode) {
-  const adminPinHash = request.headers.get('X-Admin-Pin');
-  if (!adminPinHash) throw Object.assign(new Error('Admin PIN required'), { status: 401 });
-  const code = groupCode.toUpperCase();
-  const ziel = ['admin', code], ip = adresse(request);
+// PIN einer Gruppe prüfen, mit Sperre. grund: was falsch war, nur für die alte Kopfzeile X-Admin-Pin.
+async function pruefeAdminPin(env, code, pinHash, ip) {
+  const ziel = ['admin', code];
   const staende = await versuch(env, zaehlerFuer(ziel, ip));
-  const group = await env.DB.prepare('SELECT id, admin_pin_hash, name FROM groups WHERE code = ?')
-    .bind(code).first();
-  if (!group) {
+  const group = await gruppeZuCode(env, code);
+  if (!group || !gleich(group.admin_pin_hash, pinHash)) {
     await fehlversuch(env, staende);
-    throw Object.assign(new Error('Group not found'), { status: 404 });
-  }
-  if (group.admin_pin_hash !== adminPinHash) {
-    await fehlversuch(env, staende);
-    throw Object.assign(new Error('Invalid admin PIN'), { status: 403 });
+    return { grund: group ? 'pin' : 'code' };
   }
   await erfolg(env, ziel, ip);
-  return group;
+  return { group };
 }
+// Fehlt der Geheimwert, stimmt kein Passwort, auch kein leeres.
+async function pruefeMasterPasswort(env, hash, ip) {
+  const master = env.MASTER_ADMIN_PIN_HASH;
+  const staende = await versuch(env, zaehlerFuer(['master'], ip, SPERR_REGELN.master, SPERR_REGELN.masterGlobal));
+  if (!master || typeof hash !== 'string' || !gleich(hash.toLowerCase(), String(master).toLowerCase())) {
+    await fehlversuch(env, staende);
+    return false;
+  }
+  await erfolg(env, ['master'], ip);
+  return true;
+}
+const gruppeZuCode = (env, code) =>
+  env.DB.prepare('SELECT id, code, admin_pin_hash, name FROM groups WHERE code = ?').bind(code).first();
 
-// ── Handlers ──────────────────────────────────────────────────────────────
-
-// Neue Gruppen nur mit der Master-PIN (15.12.2026): Die Admin-Seite schickt ihren SHA-256-Hash
-// als masterPinHash, der Server vergleicht mit dem Geheimwert MASTER_ADMIN_PIN_HASH.
-// Fehlt der Geheimwert, wird keine Gruppe angelegt.
 function gleich(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0;
@@ -211,27 +212,104 @@ function gleich(a, b) {
   return d === 0;
 }
 
-async function handleCreateGroup(request, env) {
-  const { name, groupCode, adminPinHash, masterPinHash } = await getBody(request);
-  const master = env.MASTER_ADMIN_PIN_HASH;
-  const ip = adresse(request);
-  const staende = await versuch(env, zaehlerFuer(['master'], ip, SPERR_REGELN.master, SPERR_REGELN.masterGlobal));
-  if (!master || !gleich(String(masterPinHash ?? '').toLowerCase(), String(master).toLowerCase())) {
-    await fehlversuch(env, staende);
-    return json({ error: 'Master PIN required' }, 403);
+// ── Anmeldung der Verwaltung (Admin-Seite, ADR-0004) ───────────────────────
+// Die Seiten schicken PIN oder Passwort nur beim Anmelden. Danach weist sie die Kopfzeile X-Verwaltung aus:
+// „Inhalt.Unterschrift“, 8 Stunden gültig. Der Inhalt nennt Art, Gruppe, Ablauf und einen Abdruck des
+// Prüfwerts, damit ein Wechsel von PIN oder Passwort die Anmeldung sofort ungültig macht.
+// Abfragen damit zählen nicht als Versuch. Anmeldungen von Kindern haben eine andere Form und passen hier nie.
+const ANMELDUNG_MS = 8 * 3600000;
+const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function unterschrift(env, zweck, text) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(env.TOKEN_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return base64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`verwaltung|${zweck}|${text}`))));
+}
+const abdruck = async (env, pruefwert) => (await unterschrift(env, 'abdruck', String(pruefwert).toLowerCase())).slice(0, 22);
+
+async function neueAnmeldung(env, art, pruefwert, gruppe) {
+  const bis = Date.now() + ANMELDUNG_MS;
+  const daten = { art, ...(gruppe ? { gruppe } : {}), bis, abdruck: await abdruck(env, pruefwert) };
+  const inhalt = base64url(new TextEncoder().encode(JSON.stringify(daten)));
+  return { anmeldung: `${inhalt}.${await unterschrift(env, 'anmeldung', inhalt)}`, bis };
+}
+const fehler = (status, text) => Object.assign(new Error(text), { status });
+const neuAnmelden = () => fehler(401, 'Sign in again');
+const keinRecht = () => fehler(403, 'Not allowed');
+
+// Liefert den Inhalt einer gültigen Anmeldung, sonst 401. Fragt die Datenbank nicht.
+async function liesAnmeldung(env, text) {
+  const teile = text.split('.');
+  if (teile.length !== 2 || !gleich(teile[1], await unterschrift(env, 'anmeldung', teile[0]))) throw neuAnmelden();
+  const daten = JSON.parse(atob(teile[0].replace(/-/g, '+').replace(/_/g, '/')));
+  if (!(daten.bis > Date.now())) throw neuAnmelden();
+  if (daten.art === 'master') {
+    const master = env.MASTER_ADMIN_PIN_HASH;
+    if (!master || !gleich(daten.abdruck, await abdruck(env, master))) throw neuAnmelden();
   }
-  await erfolg(env, ['master'], ip);
-  if (!name || !groupCode || !adminPinHash) {
+  return daten;
+}
+
+// Darf die Anfrage an diese Gruppe? Ältere Seiten schicken noch X-Admin-Pin, dort zählt jeder Aufruf als Versuch.
+async function requireAdmin(request, env, groupCode) {
+  const code = groupCode.toUpperCase();
+  const text = request.headers.get('X-Verwaltung');
+  if (text) {
+    const daten = await liesAnmeldung(env, text);
+    const group = await gruppeZuCode(env, code);
+    if (daten.art === 'master') {
+      if (!group) throw fehler(404, 'Group not found');
+      return group;
+    }
+    // Fremde und unbekannte Gruppe: gleiche Antwort
+    if (daten.art !== 'admin' || !group || group.id !== daten.gruppe) throw keinRecht();
+    if (!gleich(daten.abdruck, await abdruck(env, group.admin_pin_hash))) throw neuAnmelden();
+    return group;
+  }
+  const adminPinHash = request.headers.get('X-Admin-Pin');
+  if (!adminPinHash) throw fehler(401, 'Admin PIN required');
+  const { group, grund } = await pruefeAdminPin(env, code, adminPinHash, adresse(request));
+  if (grund === 'code') throw fehler(404, 'Group not found');
+  if (grund === 'pin') throw fehler(403, 'Invalid admin PIN');
+  return group;
+}
+async function requireMaster(request, env) {
+  const text = request.headers.get('X-Verwaltung');
+  if (!text) throw fehler(401, 'Master sign-in required');
+  if ((await liesAnmeldung(env, text)).art !== 'master') throw keinRecht();
+}
+
+async function handleSuperAnmelden(request, env) {
+  const { masterPinHash } = (await getBody(request)) || {};
+  if (!await pruefeMasterPasswort(env, masterPinHash, adresse(request))) return json({ error: 'Sign-in failed' }, 403);
+  return json(await neueAnmeldung(env, 'master', env.MASTER_ADMIN_PIN_HASH));
+}
+// Unbekannter Code und falsche PIN: gleiche Antwort, beide zählen als Versuch
+async function handleAdminAnmelden(request, env) {
+  const { groupCode, pinHash } = (await getBody(request)) || {};
+  const code = typeof groupCode === 'string' ? groupCode.trim().toUpperCase() : '';
+  const { group } = await pruefeAdminPin(env, code, pinHash, adresse(request));
+  if (!group) return json({ error: 'Sign-in failed' }, 403);
+  return json({ ...await neueAnmeldung(env, 'admin', group.admin_pin_hash, group.id), code: group.code, name: group.name });
+}
+
+// ── Handlers ──────────────────────────────────────────────────────────────
+
+// Neue Gruppen nur mit der Master-PIN (15.12.2026): Die Admin-Seite schickt ihren SHA-256-Hash
+// als masterPinHash, der Server vergleicht mit dem Geheimwert MASTER_ADMIN_PIN_HASH.
+// Fehlt der Geheimwert, wird keine Gruppe angelegt.
+async function handleCreateGroup(request, env) {
+  const { name, groupCode, adminPinHash, masterPinHash } = (await getBody(request)) || {};
+  if (request.headers.get('X-Verwaltung')) await requireMaster(request, env);
+  else if (!await pruefeMasterPasswort(env, masterPinHash, adresse(request))) return json({ error: 'Master PIN required' }, 403);
+  if (![name, groupCode, adminPinHash].every(x => typeof x === 'string' && x.trim())) {
     return json({ error: 'name, groupCode, adminPinHash required' }, 400);
   }
-  const code = groupCode.toUpperCase();
-  const existing = await env.DB.prepare('SELECT id FROM groups WHERE code = ?').bind(code).first();
-  if (existing) return json({ error: 'Group code already taken' }, 409);
-
-  const id = uuid();
-  await env.DB.prepare(
-    'INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES (?, ?, ?, ?, ?)'
+  const code = groupCode.trim().toUpperCase(), id = uuid();
+  // Ein Befehl: Zwei gleichzeitige Anfragen legen sonst beide an oder enden mit einem Serverfehler.
+  const neu = await env.DB.prepare(
+    'INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING'
   ).bind(id, code, name, adminPinHash, now()).run();
+  if (!neu.meta.changes) return json({ error: 'Group code already taken' }, 409);
 
   return json({ id, code, name });
 }
@@ -479,110 +557,233 @@ async function handlePostSession(request, env) {
   return json({ id });
 }
 
-async function handleAdmin(request, url, path, method, env) {
-  if (method === 'GET' && path.startsWith('/api/admin/group/')) {
-    const code = path.split('/api/admin/group/')[1];
-    const group = await requireAdmin(request, env, code);
-    const players = await env.DB.prepare(
-      'SELECT id, nickname, created_at FROM players WHERE group_id = ? ORDER BY created_at'
-    ).bind(group.id).all();
-    return json({ code: code.toUpperCase(), name: group.name, players: players.results });
+// Alle Adressen der Verwaltung außer dem Anmelden: Methode, Anfang des Pfads, wer darf, was dann passiert.
+// Jede hier genannte Adresse prüft die Rechte vor allem anderen (tests/unit/verwaltung-rechte.test.js geht sie durch).
+// 'gruppe': PIN dieser Gruppe oder Master, der Code steht hinter dem Pfad, sonst liefert ihn code(url).
+const VERWALTUNG = [
+  ['POST', '/api/groups', 'master', handleCreateGroup],
+  ['GET', '/api/super/gruppen', 'master', handleUebersicht],
+  ['GET', '/api/admin/group/', 'gruppe', handleAdminGruppe],
+  ['GET', '/api/admin/players/', 'gruppe', handleAdminKinder],
+  ['GET', '/api/admin/herausforderungen/', 'gruppe', handleAdminHerausforderungen],
+  ['DELETE', '/api/admin/group/', 'gruppe', handleDeleteGroup],
+  ['DELETE', '/api/admin/players/', 'gruppe', handleAdminKindLoeschen, url => url.searchParams.get('group')],
+  ['DELETE', '/api/admin/scores/', 'gruppe', handleAdminErgebnisseLoeschen],
+];
+async function handleVerwaltung(request, url, path, method, env) {
+  const eintrag = VERWALTUNG.find(([m, anfang, wer]) => m === method && (wer === 'gruppe' ? path.startsWith(anfang) : path === anfang));
+  if (!eintrag) return json({ error: 'Not Found' }, 404);
+  const [, anfang, wer, handler, codeAus] = eintrag, rest = path.slice(anfang.length);
+  if (handler === handleCreateGroup) return handleCreateGroup(request, env); // nimmt auch noch das alte masterPinHash im Inhalt
+  if (wer === 'master') {
+    await requireMaster(request, env);
+    return handler({ env, url });
   }
+  const code = codeAus ? codeAus(url) : rest;
+  if (!code) return json({ error: 'group code required' }, 400);
+  return handler({ env, url, rest, group: await requireAdmin(request, env, code) });
+}
 
-  if (method === 'GET' && path.startsWith('/api/admin/players/')) {
-    const code = path.split('/api/admin/players/')[1];
-    const group = await requireAdmin(request, env, code);
-    const sevenDaysAgo = now() - 7 * 24 * 3600;
+async function handleAdminGruppe({ env, group }) {
+  const players = await env.DB.prepare(
+    'SELECT id, nickname, created_at FROM players WHERE group_id = ? ORDER BY created_at'
+  ).bind(group.id).all();
+  return json({ code: group.code, name: group.name, players: players.results });
+}
 
-    const players = await env.DB.prepare(
-      'SELECT id, nickname FROM players WHERE group_id = ? ORDER BY nickname'
-    ).bind(group.id).all();
+// ── Aktivität (Admin-Seite Design, Abschnitt 3.4) ──────────────────────────
+// Tage zählen nach deutscher Zeit. Der Versatz ist immer eine volle Stunde, deshalb genügt ein Wert je Stunde.
+const DEUTSCH = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+const tagJeStunde = new Map();
+function deutscherTag(sekunden) {
+  const stunde = Math.floor(sekunden / 3600);
+  if (tagJeStunde.size > 20000) tagJeStunde.clear();
+  if (!tagJeStunde.has(stunde)) tagJeStunde.set(stunde, DEUTSCH.format(stunde * 3600000));
+  return tagJeStunde.get(stunde);
+}
+// Die letzten n Tage, heute zuletzt
+function letzteTage(n) {
+  const heute = Date.parse(`${deutscherTag(now())}T00:00:00Z`);
+  return Array.from({ length: n }, (_, i) => new Date(heute - (n - 1 - i) * 86400000).toISOString().slice(0, 10));
+}
+// Erste Sekunde eines deutschen Tages: 22 oder 23 Uhr Weltzeit am Vortag
+function tagesbeginn(tag) {
+  const utc = Date.parse(`${tag}T00:00:00Z`) / 1000;
+  return deutscherTag(utc - 7200) === tag ? utc - 7200 : utc - 3600;
+}
 
-    const result = [];
-    for (const p of players.results) {
-      const snap = await env.DB.prepare(
-        'SELECT reihe_stats FROM progress_snapshots WHERE player_id = ? ORDER BY snapshotted_at DESC LIMIT 1'
-      ).bind(p.id).first();
+// Tag einer Runde oder eines Tages-Ergebnisses. `datum` ist ein Tag in Weltzeit. Kam das Ergebnis am selben Tag an,
+// zählt der deutsche Tag des Eingangs, sonst wurde es nachgesendet und `datum` zählt.
+const TAGE_JE_KIND = (filter, tabelle, datum) => `
+  SELECT p.group_id, p.id AS player_id, MAX(x.submitted_at) AS um, COUNT(*) AS anzahl,
+         CASE WHEN date(x.submitted_at, 'unixepoch') = ${datum} THEN NULL ELSE ${datum} END AS nachtrag
+  FROM ${tabelle} JOIN players p ON p.id = x.player_id
+  WHERE x.submitted_at >= ?1 ${filter}
+  GROUP BY p.id, x.submitted_at / 3600, nachtrag`;
+const RUNDEN = ['blitz_runden x', 'x.datum'], ERGEBNISSE = ['scores x JOIN challenges c ON c.id = x.challenge_id', 'c.date'];
+const JUENGSTE = (filter, tabelle, datum) => `
+  SELECT p.group_id, p.id AS player_id,
+         MAX(CASE WHEN date(x.submitted_at, 'unixepoch') = ${datum} THEN x.submitted_at END) AS um,
+         MAX(CASE WHEN date(x.submitted_at, 'unixepoch') = ${datum} THEN NULL ELSE ${datum} END) AS nachtrag
+  FROM ${tabelle} JOIN players p ON p.id = x.player_id
+  WHERE 1 = 1 ${filter} GROUP BY p.id`;
 
-      const sessions = await env.DB.prepare(
-        `SELECT game_mode, SUM(duration_s) as total_s, COUNT(*) as count
-         FROM session_events WHERE player_id = ? AND played_at > ?
-         GROUP BY game_mode`
-      ).bind(p.id, sevenDaysAgo).all();
+// Aktivität aller Kinder, oder nur der Kinder einer Gruppe: je Kind die aktiven der letzten 30 Tage und zuletzt aktiv.
+// Die Zahl der Abfragen ist fest. Zeitpunkte in der Zukunft zählen als heute.
+async function aktivitaet(env, gruppeId) {
+  const tage = letzteTage(30), heute = tage[29], ab = tagesbeginn(tage[0]);
+  const fenster = f => (sql => (gruppeId ? env.DB.prepare(sql).bind(ab, gruppeId) : env.DB.prepare(sql).bind(ab)))(f(gruppeId ? 'AND p.group_id = ?2' : ''));
+  const immer = f => (sql => (gruppeId ? env.DB.prepare(sql).bind(gruppeId) : env.DB.prepare(sql)))(f(gruppeId ? 'AND p.group_id = ?1' : ''));
+  const [runden, ergebnisse, zeiten, ...juengste] = (await env.DB.batch([
+    fenster(f => TAGE_JE_KIND(f, ...RUNDEN)),
+    fenster(f => TAGE_JE_KIND(f, ...ERGEBNISSE)),
+    fenster(f => `SELECT p.group_id, p.id AS player_id, MAX(x.played_at) AS um FROM session_events x JOIN players p ON p.id = x.player_id
+                  WHERE x.played_at >= ?1 ${f} GROUP BY p.id, x.played_at / 3600`),
+    immer(f => JUENGSTE(f, ...RUNDEN)),
+    immer(f => JUENGSTE(f, ...ERGEBNISSE)),
+    immer(f => `SELECT p.group_id, p.id AS player_id, MAX(x.played_at) AS um FROM session_events x JOIN players p ON p.id = x.player_id WHERE 1 = 1 ${f} GROUP BY p.id`),
+    immer(f => `SELECT p.group_id, p.id AS player_id, MAX(x.snapshotted_at) AS um FROM progress_snapshots x JOIN players p ON p.id = x.player_id WHERE 1 = 1 ${f} GROUP BY p.id`),
+  ])).map(e => e.results);
 
-      const thirtyDaysAgo = now() - 30 * 24 * 3600;
-      const streakData = await env.DB.prepare(
-        `SELECT COUNT(DISTINCT date(played_at, 'unixepoch')) as days
-         FROM session_events WHERE player_id = ? AND played_at > ?`
-      ).bind(p.id, thirtyDaysAgo).first();
+  const kinder = new Map(), hoechstens = tag => (tag > heute ? heute : tag);
+  const kind = z => {
+    if (!kinder.has(z.player_id)) kinder.set(z.player_id, { gruppe: z.group_id, tage: new Set(), runden: {}, zuletzt: null });
+    return kinder.get(z.player_id);
+  };
+  for (const z of [...runden, ...ergebnisse, ...zeiten]) {
+    const tag = hoechstens(z.nachtrag || deutscherTag(z.um));
+    if (tag >= tage[0]) kind(z).tage.add(tag);
+  }
+  for (const z of runden) {
+    const tag = hoechstens(z.nachtrag || deutscherTag(z.um));
+    kind(z).runden[tag] = (kind(z).runden[tag] || 0) + z.anzahl;
+  }
+  for (const z of juengste.flat()) {
+    const k = kind(z);
+    for (const tag of [z.um && deutscherTag(z.um), z.nachtrag]) if (tag && !(k.zuletzt >= hoechstens(tag))) k.zuletzt = hoechstens(tag);
+  }
+  return { heute, woche: tage.slice(-7), kinder };
+}
 
-      result.push({
+async function handleAdminKinder({ env, group }) {
+  const { heute, woche, kinder } = await aktivitaet(env, group.id);
+  const [players, stand, zeiten] = (await env.DB.batch([
+    env.DB.prepare('SELECT id, nickname, created_at FROM players WHERE group_id = ? ORDER BY nickname').bind(group.id),
+    // Bei MAX() nimmt SQLite die übrigen Spalten aus derselben, also der neuesten Zeile.
+    env.DB.prepare(`SELECT s.player_id, s.reihe_stats, MAX(s.snapshotted_at) FROM progress_snapshots s JOIN players p ON p.id = s.player_id
+                    WHERE p.group_id = ? GROUP BY s.player_id`).bind(group.id),
+    env.DB.prepare(`SELECT e.player_id, e.game_mode, SUM(e.duration_s) AS total_s, COUNT(*) AS count FROM session_events e JOIN players p ON p.id = e.player_id
+                    WHERE p.group_id = ? AND e.played_at >= ? GROUP BY e.player_id, e.game_mode`).bind(group.id, tagesbeginn(woche[0])),
+  ])).map(e => e.results);
+  return json({
+    heute,
+    players: players.map(p => {
+      const a = kinder.get(p.id), s = stand.find(z => z.player_id === p.id);
+      return {
         id: p.id,
         nickname: p.nickname,
-        reiheStats: snap ? JSON.parse(snap.reihe_stats) : null,
-        sessions7d: sessions.results,
-        activeDays30d: streakData?.days ?? 0,
-      });
-    }
-    return json({ players: result });
-  }
+        reiheStats: s ? liesJson(s.reihe_stats, null) : null,
+        sessions7d: zeiten.filter(z => z.player_id === p.id).map(({ game_mode, total_s, count }) => ({ game_mode, total_s, count })),
+        activeDays30d: a ? a.tage.size : 0,
+        aktiv7d: !!a && woche.some(tag => a.tage.has(tag)),
+        zuletzt: a ? a.zuletzt : null,
+        dabeiSeit: deutscherTag(p.created_at),
+      };
+    }),
+  });
+}
+function liesJson(text, sonst) {
+  try { return JSON.parse(text) ?? sonst; } catch { return sonst; }
+}
 
-  if (method === 'DELETE' && path.startsWith('/api/admin/group/')) {
-    const code = path.split('/api/admin/group/')[1];
-    if (!code) return json({ error: 'group code required' }, 400);
-    return handleDeleteGroup(request, env, code);
-  }
+// „Offen“ heißt in der Verwaltung überall: noch ohne Antwort und höchstens 30 Tage alt.
+const OFFEN_VERWALTUNG_S = 30 * 86400;
 
-  if (method === 'DELETE' && path.startsWith('/api/admin/players/')) {
-    const playerId = path.split('/api/admin/players/')[1];
-    const code = url.searchParams.get('group');
-    if (!code) return json({ error: 'group query param required for auth' }, 400);
-    const group = await requireAdmin(request, env, code);
-    // Nur Spieler der eigenen Gruppe (Admin-PIN gilt je Gruppe).
-    const spieler = await env.DB.prepare('SELECT id FROM players WHERE id = ? AND group_id = ?')
-      .bind(playerId, group.id).first();
-    if (!spieler) return json({ error: 'Player not found' }, 404);
-    // In einer Transaktion; D1 prüft Fremdschlüssel, also erst alles, was auf den Spieler zeigt.
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM blitz_runden WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM session_events WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM progress_snapshots WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(playerId),
-      env.DB.prepare('DELETE FROM direct_challenges WHERE challenger_id = ? OR challenged_id = ?').bind(playerId, playerId),
-      env.DB.prepare('DELETE FROM players WHERE id = ?').bind(playerId),
-    ]);
-    return json({ deleted: playerId });
-  }
+// Duelle innerhalb der Gruppe aus den letzten 30 Tagen. ausgang: 'von' (Herausforderer), 'an' oder 'unentschieden'
+async function handleAdminHerausforderungen({ env, group }) {
+  const rows = await env.DB.prepare(
+    `SELECT dc.created_at, dc.status, dc.reihen_config, dc.challenger_score, dc.challenger_correct, dc.challenged_score, dc.challenged_correct,
+            a.nickname AS von, b.nickname AS an
+     FROM direct_challenges dc JOIN players a ON a.id = dc.challenger_id JOIN players b ON b.id = dc.challenged_id
+     WHERE dc.group_id = ? AND dc.created_at >= ?
+     ORDER BY dc.created_at DESC, dc.id`
+  ).bind(group.id, now() - OFFEN_VERWALTUNG_S).all();
+  return json({
+    herausforderungen: rows.results.map(d => {
+      const gespielt = d.status === 'completed';
+      const ergebnis = gespielt && duellAusgang(d.challenger_correct, d.challenger_score, d.challenged_correct, d.challenged_score);
+      return {
+        am: d.created_at, von: d.von, an: d.an,
+        stand: gespielt ? 'gespielt' : d.status === 'declined' ? 'abgelehnt' : 'offen', offen: d.status === 'pending',
+        vonRichtig: d.challenger_correct, anRichtig: gespielt ? d.challenged_correct : null,
+        ausgang: gespielt ? { won: 'von', lost: 'an', tied: 'unentschieden' }[ergebnis] : null,
+        nachPunkten: gespielt && ergebnis !== 'tied' && d.challenger_correct === d.challenged_correct,
+        aufgaben: liesJson(d.reihen_config, { alleReihen: true, rechenart: 'mult' }),
+      };
+    }),
+  });
+}
 
-  if (method === 'DELETE' && path.startsWith('/api/admin/scores/')) {
-    const code = path.split('/api/admin/scores/')[1];
-    const group = await requireAdmin(request, env, code);
-    const date = url.searchParams.get('date') || todayUTC();
-    const runden = await env.DB.prepare(
-      'DELETE FROM blitz_runden WHERE group_id = ? AND datum = ?'
-    ).bind(group.id, date).run();
-    let geloescht = runden.meta?.changes ?? 0;
-    const challenge = await env.DB.prepare(
-      'SELECT id FROM challenges WHERE group_id = ? AND date = ?'
-    ).bind(group.id, date).first();
-    if (challenge) {
-      const result = await env.DB.prepare(
-        'DELETE FROM scores WHERE challenge_id = ?'
-      ).bind(challenge.id).run();
-      geloescht += result.meta?.changes ?? 0;
-    }
-    return json({ deleted: geloescht, date });
-  }
+// Alle Gruppen für den Betreiber, zuletzt aktive zuerst. Nur Zahlen: keine Namen und Kennungen von Kindern.
+async function handleUebersicht({ env }) {
+  const { heute, woche, kinder } = await aktivitaet(env);
+  const [gruppen, duelle] = (await env.DB.batch([
+    env.DB.prepare('SELECT g.id, g.code, g.name, COUNT(p.id) AS kinder FROM groups g LEFT JOIN players p ON p.group_id = g.id GROUP BY g.id ORDER BY g.name, g.code'),
+    env.DB.prepare(`SELECT group_id, SUM(CASE WHEN status = 'pending' AND created_at >= ?1 THEN 1 ELSE 0 END) AS offen,
+                           SUM(CASE WHEN status = 'completed' AND responded_at >= ?2 THEN 1 ELSE 0 END) AS gespielt
+                    FROM direct_challenges GROUP BY group_id`).bind(now() - OFFEN_VERWALTUNG_S, tagesbeginn(woche[0])),
+  ])).map(e => e.results);
+  const jeGruppe = new Map(gruppen.map(g => [g.id, []]));
+  for (const k of kinder.values()) jeGruppe.get(k.gruppe)?.push(k);
+  const liste = gruppen.map(g => {
+    const ks = jeGruppe.get(g.id), d = duelle.find(z => z.group_id === g.id);
+    return {
+      code: g.code, name: g.name, kinder: g.kinder,
+      aktiv7d: ks.filter(k => woche.some(tag => k.tage.has(tag))).length,
+      aktivJeTag: woche.map(tag => ks.filter(k => k.tage.has(tag)).length),
+      zuletzt: ks.reduce((bisher, k) => (k.zuletzt && !(bisher >= k.zuletzt) ? k.zuletzt : bisher), null),
+      runden7d: ks.reduce((n, k) => n + woche.reduce((m, tag) => m + (k.runden[tag] || 0), 0), 0),
+      duelle7d: d ? d.gespielt : 0, offeneDuelle: d ? d.offen : 0,
+    };
+  });
+  const rang = g => g.zuletzt || '';
+  liste.sort((a, b) => (rang(a) < rang(b) ? 1 : rang(a) > rang(b) ? -1 : 0)); // sonst bleibt die Reihenfolge nach Namen
+  return json({ heute, gruppen: liste });
+}
 
-  return json({ error: 'Not Found' }, 404);
+async function handleAdminKindLoeschen({ env, group, rest: playerId }) {
+  // Nur Spieler der eigenen Gruppe (Admin-PIN gilt je Gruppe).
+  const spieler = await env.DB.prepare('SELECT id FROM players WHERE id = ? AND group_id = ?')
+    .bind(playerId, group.id).first();
+  if (!spieler) return json({ error: 'Player not found' }, 404);
+  // In einer Transaktion; D1 prüft Fremdschlüssel, also erst alles, was auf den Spieler zeigt.
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM blitz_runden WHERE player_id = ?').bind(playerId),
+    env.DB.prepare('DELETE FROM session_events WHERE player_id = ?').bind(playerId),
+    env.DB.prepare('DELETE FROM progress_snapshots WHERE player_id = ?').bind(playerId),
+    env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(playerId),
+    env.DB.prepare('DELETE FROM direct_challenges WHERE challenger_id = ? OR challenged_id = ?').bind(playerId, playerId),
+    env.DB.prepare('DELETE FROM players WHERE id = ?').bind(playerId),
+  ]);
+  return json({ deleted: playerId });
+}
+
+// Löscht nach `datum`, also nach Tagen in Weltzeit. Ohne gültigen Tag passiert nichts.
+async function handleAdminErgebnisseLoeschen({ env, group, url }) {
+  const date = url.searchParams.get('date') || '';
+  if (!wocheVon(date)) return json({ error: 'date must be YYYY-MM-DD' }, 400);
+  const geloescht = await env.DB.batch([
+    env.DB.prepare('DELETE FROM blitz_runden WHERE group_id = ? AND datum = ?').bind(group.id, date),
+    env.DB.prepare('DELETE FROM scores WHERE challenge_id IN (SELECT id FROM challenges WHERE group_id = ? AND date = ?)').bind(group.id, date),
+  ]);
+  return json({ deleted: geloescht.reduce((n, e) => n + (e.meta?.changes ?? 0), 0), date });
 }
 
 // ── Direct Challenges ─────────────────────────────────────────────────────
 
 // Admin löscht die ganze Gruppe samt allen Spielern und Daten (admin.html „Gruppe löschen“).
 // Admin-PIN der Gruppe genügt. Eine Transaktion: entweder alles weg oder nichts.
-async function handleDeleteGroup(request, env, code) {
-  const group = await requireAdmin(request, env, code);
+async function handleDeleteGroup({ env, group }) {
   const g = group.id;
   const spielerDerGruppe = 'SELECT id FROM players WHERE group_id = ?';
   await env.DB.batch([
@@ -596,7 +797,7 @@ async function handleDeleteGroup(request, env, code) {
     env.DB.prepare('DELETE FROM players WHERE group_id = ?').bind(g),
     env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(g),
   ]);
-  return json({ deleted: code.toUpperCase() });
+  return json({ deleted: group.code });
 }
 
 async function handleGetGroupPlayers(request, env) {
@@ -823,7 +1024,6 @@ async function handleDeclineChallenge(request, path, env) {
 }
 
 async function route(request, url, method, path, env) {
-  if (method === 'POST' && path === '/api/groups')               return handleCreateGroup(request, env);
   if (method === 'POST' && path === '/api/players/join')         return handlePlayerJoin(request, env);
   if (method === 'POST' && path === '/api/players/auth')         return handlePlayerAuth(request, env);
   if (method === 'GET'  && path === '/api/challenge/today')      return handleGetChallenge(url, env);
@@ -840,7 +1040,9 @@ async function route(request, url, method, path, env) {
   if (method === 'POST' && path === '/api/challenges/gesehen')                return handleDuelleGesehen(request, env);
   if (method === 'POST' && /^\/api\/challenges\/[^/]+\/ablehnen$/.test(path)) return handleDeclineChallenge(request, path, env);
   if (method === 'POST' && path.startsWith('/api/challenges/') && path.endsWith('/respond')) return handleRespondToChallenge(request, path, env);
-  if (path.startsWith('/api/admin/'))                                         return handleAdmin(request, url, path, method, env);
+  if (method === 'POST' && path === '/api/super/anmelden')                    return handleSuperAnmelden(request, env);
+  if (method === 'POST' && path === '/api/admin/anmelden')                    return handleAdminAnmelden(request, env);
+  if (path === '/api/groups' || /^\/api\/(admin|super)\//.test(path))         return handleVerwaltung(request, url, path, method, env);
   return json({ error: 'Not Found' }, 404);
 }
 
