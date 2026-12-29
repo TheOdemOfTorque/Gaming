@@ -189,3 +189,8 @@ describe('jnr:beenden (Lumo verlassen, Zurueck zum Trainer)', () => {
     expect(H.parseHostMessage({ type: 'jnr:zeitende' })).toBeNull();
   });
 });
+
+test('jnr:optionen meldet genau die drei Schalter (SB12, ZH47)', () => {
+  expect(H.buildOptionenMessage({ steuerung: 'einfach', mathe: 'aus', farbhilfe: false, musik: true, fremd: 1 }))
+    .toEqual({ type: 'jnr:optionen', steuerung: 'einfach', mathe: 'aus', farbhilfe: false });
+});

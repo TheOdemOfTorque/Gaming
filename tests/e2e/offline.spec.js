@@ -112,8 +112,7 @@ test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abg
   await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('#menu')).toBeVisible({ timeout: 10000 });
-  // N2: der Knopf nennt keine feste Reihe mehr (die wählt das Kind vor dem Start)
-  await expect(frame.locator('button[data-level="1-2"] small')).toHaveText('Reihe wählst du vor dem Start');
+  await expect(frame.locator('button[data-level="1-2"]')).toContainText('Zahlenwiese');
   expect(await page.evaluate(() => {
     const w = document.getElementById('game-frame').contentWindow;
     return !!(w.JNR && w.JNR.host && w.JNR.levels && w.navigator.serviceWorker.controller);

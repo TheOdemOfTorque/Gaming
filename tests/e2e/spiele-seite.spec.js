@@ -130,3 +130,14 @@ test('Klassen-Abzeichen ist ein Knopf und öffnet per Tastatur (Enter) die Einst
   await page.keyboard.press('Enter');
   await expect(page.locator('#screen-settings')).toBeVisible();
 });
+
+for (const klasse of [1, 2, 3, 4, 5]) for (const tutorialGesehen of [true, false]) {
+  test(`ZH51: Klasse ${klasse}, Tutorial ${tutorialGesehen ? 'gesehen' : 'neu'}: jedes Spiel steht genau einmal da, kein eigener Eintrag fürs Tutorial`, async ({ page }) => {
+    await stand(page, { streak: 5, stars: 2, jnr: Object.assign(defaultState().jnr, { tutorialGesehen }) }, klasse);
+    await page.locator('#kachel-spiele').click();
+    const spiele = await page.locator('#screen-spiele .game-card').evaluateAll(l => l.map(k => k.dataset.game));
+    expect(spiele).toEqual(expect.arrayContaining(['invader', 'jnr']));
+    expect(new Set(spiele).size).toBe(spiele.length);
+    await expect(page.locator('#screen-spiele')).not.toContainText(/Tutorial|zum ersten Mal/i);
+  });
+}

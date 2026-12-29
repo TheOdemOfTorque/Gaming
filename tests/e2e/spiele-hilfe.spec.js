@@ -31,9 +31,8 @@ const aufSpieleSeite = async page => {
 for (const [b, h] of [[734, 343], [844, 390], [568, 320]]) {
   test(`ZH15, ZH16: Lumo-Menü im Trainer bei ${b} × ${h}: „Hilfe“ und „Tutorial“ nebeneinander, kein Knopf zum Trainer`, async ({ page }) => {
     const frame = await lumoImTrainer(page, { b, h });
-    await expect(frame.locator('.menu-row button')).toHaveText(['Hilfe', 'Tutorial']);
+    await expect(frame.locator('.menu-row button')).toHaveText(['Hilfe', 'Tutorial', 'Einstellungen']);
     const maße = () => frame.locator('.menu-row button').evaluateAll(l => l.map(k => { const r = k.getBoundingClientRect(); return { o: r.top, u: r.bottom, l: r.left, r: r.right, h: r.height, fenster: innerHeight }; }));
-    if (h < 343) await frame.locator('#btn-tutorial').scrollIntoViewIfNeeded(); // nur hier darf gerollt werden
     const [hilfe, tutorial] = await maße();
     expect(Math.abs(hilfe.o - tutorial.o)).toBeLessThanOrEqual(1);
     expect(hilfe.r).toBeLessThanOrEqual(tutorial.l);
@@ -48,7 +47,7 @@ for (const [b, h] of [[734, 343], [844, 390], [568, 320]]) {
 test('ZH15: Lumo direkt geöffnet hat denselben Aufbau im Menü', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/jumpnrun/');
-  await expect(page.locator('.menu-row button')).toHaveText(['Hilfe', 'Tutorial']);
+  await expect(page.locator('.menu-row button')).toHaveText(['Hilfe', 'Tutorial', 'Einstellungen']);
 });
 
 const ORTE = {

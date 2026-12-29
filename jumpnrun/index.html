@@ -137,18 +137,14 @@
   h1 { margin: 0 0 2px; font-size: 24px; color: #fff; }
   h1 span { color: var(--amber); }
   .sub { margin: 0 0 10px; font-size: 13px; opacity: .8; line-height: 1.35; }
-  .cols { display: flex; gap: 18px; flex-wrap: wrap; }
-  .cols > div { flex: 1 1 260px; }
-  h2 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .8px; opacity: .7; }
   .lvl, .big {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
     min-height: 52px; margin: 0 0 8px; padding: 8px 14px; border-radius: 14px;
     border: 2px solid rgba(108, 99, 255, .7); background: rgba(108, 99, 255, .25); color: #fff;
     font-size: 17px; font-weight: 700; text-align: left; cursor: pointer;
   }
-  .lvl small { display: block; font-weight: 400; opacity: .7; font-size: 12px; }
   .lvl .medals { color: var(--amber); font-size: 20px; letter-spacing: 2px; white-space: nowrap; }
-  .lvl:disabled { opacity: .4; cursor: default; }
+  .lvl:disabled { opacity: .55; cursor: default; }
   .big { justify-content: center; }
   .big.main { background: var(--amber); border-color: #fde68a; color: #1a1030; }
   label.opt { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
@@ -207,31 +203,30 @@
     .rw small { font-size: 11px; }
   }
 
-  /* Mitmach-Tutorial: Sprechblase unter dem Ziel-Chip, Knopf-Hervorhebung, Zeiger im Canvas */
+  /* Tutorial: flacher Streifen ganz oben, der Weg darunter bleibt frei. Leben und Zähler stehen klein
+     darunter ganz links (--tutu setzt renderTut), Lumo läuft und springt rechts davon. */
   #tut-box {
-    position: absolute; left: 50%; transform: translateX(-50%); top: calc(84px + var(--sat));
-    width: min(calc(100% - 24px), 620px); pointer-events: auto; padding: 10px 14px 12px; border-radius: 18px; z-index: 5;
-    background: rgba(255, 251, 235, .97); color: #1a1030; border: 3px solid #F59E0B;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, .45);
+    position: absolute; left: calc(10px + var(--sal)); right: calc(122px + var(--sar)); top: calc(6px + var(--sat)); max-width: 760px; min-height: 48px;
+    display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; border-radius: 14px; z-index: 5; pointer-events: auto;
+    background: rgba(255, 251, 235, .97); color: #1a1030; border: 2px solid #F59E0B; box-shadow: 0 4px 18px rgba(0, 0, 0, .45);
   }
-  /* Sprechblasen-Spitze (zeigt nach unten zu Lumo) */
-  #tut-box::after {
-    content: ''; position: absolute; left: 28%; bottom: -12px; border: 9px solid transparent;
-    border-top-color: #F59E0B; border-bottom: 0;
-  }
-  #tut-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
-  #tut-schritt { font-size: 13px; font-weight: 800; letter-spacing: .4px; color: #92400e; text-transform: uppercase; }
+  #tut-schritt { flex: none; font-size: 13px; font-weight: 800; color: #92400e; white-space: nowrap; }
+  #tut-text { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 1.25; font-weight: 600; text-wrap: pretty; }
   #tut-skip {
-    min-height: 44px; min-width: 44px; padding: 4px 14px; border-radius: 12px; border: 2px solid #6C63FF; background: #fff;
+    flex: none; min-height: 44px; min-width: 44px; padding: 4px 10px; border-radius: 12px; border: 2px solid #6C63FF; background: #fff;
     color: #3b2f99; font-size: 15px; font-weight: 700; cursor: pointer;
   }
-  /* Solange ein Dialog offen ist (Pause, Tutorial geschafft, Hilfe), keine Sprechblase darüber */
+  body.tut #vital, body.tut #hud-mitte { top: var(--tutu, 70px); transform: scale(.82); transform-origin: left top; }
+  body.tut #hud-mitte { left: calc(10px + var(--sal)); right: auto; margin-top: 36px; }
+  body.tut #funken { display: none; }
+  /* Solange ein Dialog offen ist (Pause), kein Streifen darüber */
   body:has(#msg:not(.hidden)) #tut-box { display: none !important; }
   #tut-skip:focus-visible, #btn-tutorial:focus-visible { outline: 4px solid #6C63FF; outline-offset: 2px; }
-  #tut-text { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; }
-  @media (max-width: 560px) { #tut-box { top: calc(124px + var(--sat)); } #tut-text { font-size: 16px; } }
-  @media (max-height: 420px) { #tut-box { top: calc(74px + var(--sat)); padding: 6px 12px 8px; } #tut-text { font-size: 15px; } }
-  @media (min-width: 1000px) and (min-height: 560px) { #tut-box { top: calc(110px + var(--sat)); } #tut-text { font-size: 21px; } }
+  @media (max-width: 640px) { #tut-box { gap: 8px; padding-left: 8px; } #tut-schritt { font-size: 12px; } #tut-text { font-size: 15px; line-height: 1.2; } #tut-skip { font-size: 14px; padding: 4px 6px; } }
+  @media (min-width: 1000px) and (min-height: 560px) {
+    #tut-box { min-height: 64px; } #tut-text { font-size: 20px; }
+    body.tut #vital, body.tut #hud-mitte { transform: none; } body.tut #hud-mitte { margin-top: 62px; }
+  }
   .btn.zeig { animation: zeig 1s ease-in-out infinite; border-color: #fde68a; }
   @keyframes zeig { 0%, 100% { box-shadow: 0 0 0 0 rgba(253, 230, 138, .9); } 50% { box-shadow: 0 0 0 12px rgba(253, 230, 138, 0); } }
   @media (prefers-reduced-motion: reduce) { .btn.zeig { animation: none; box-shadow: 0 0 0 6px rgba(253, 230, 138, .8); } }
@@ -248,28 +243,60 @@
   @keyframes drehen { 0%, 25% { transform: rotate(0deg); } 50%, 100% { transform: rotate(90deg); } }
   @media (prefers-reduced-motion: reduce) { #portrait-hint .phone { animation: none; } }
   body.quer-pflicht #portrait-hint { display: flex; }
-  @media (max-height: 420px) { h1 { font-size: 20px; } .lvl, .big { min-height: 46px; margin-bottom: 6px; } label.opt { min-height: 36px; } }
-  /* Flaches Fenster (Trainer-iframe quer, 340 px): zwei Welt-Ueberschriften und drei Level-Knoepfe muessen
-     ohne Scrollen in die linke Spalte passen (Aufgabe 9). Knoepfe 50 statt 54 px, Ueberschriften enger. */
-  @media (max-height: 420px) { .lvl { padding-top: 6px; padding-bottom: 6px; } .lvl small { font-size: 11px; } h2 { margin-bottom: 4px; } }
-  /* Menü: Tastatur-Hinweis nur mit Maus/Trackpad; Hilfe und Tutorial nebeneinander (B8).
-     Bei flachem Fenster (Trainer-iframe quer, rund 340 px) bleibt er auch mit Maus weg, sonst
-     schiebt er die Knöpfe „Hilfe“ und „Tutorial“ unter den Rand (K1). */
+  @media (max-height: 420px) { h1 { font-size: 20px; } .lvl, .big { min-height: 46px; margin-bottom: 6px; } }
+  /* Tastatur-Hinweis in den Einstellungen nur mit Maus oder Trackpad */
   #tasten-hinweis { display: none; }
-  @media (pointer: fine) and (min-height: 421px) { #tasten-hinweis { display: block; } }
-  .menu-row { display: flex; gap: 0 8px; }
-  .menu-row .big { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
-  /* Sehr flaches Fenster: Trainer-iframe quer in Safari auf dem iPhone (sichtbar 734×343, iframe rund
-     290 px hoch). Engere Abstände und eine kleinere Überschrift halten „Hilfe“ und „Tutorial“ im Bild. */
+  @media (pointer: fine) { #tasten-hinweis { display: block; } }
+  /* Menü: ein großer Startknopf, die Level als Kacheln, darunter drei Knöpfe nebeneinander */
+  #menu .card { padding: 12px 16px; }
+  #btn-start {
+    display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 68px; margin: 0 0 12px; padding: 8px 16px;
+    border-radius: 18px; border: 3px solid #fde68a; background: var(--amber); color: #1a1030; font: inherit; font-size: 24px; font-weight: 900; cursor: pointer;
+  }
+  #btn-start svg { flex: none; }
+  #btn-start span { text-align: left; line-height: 1.15; }
+  #btn-start small { display: block; font-size: 14px; font-weight: 700; }
+  #btn-start:focus-visible, .big:focus-visible, .lvl:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+  #levellist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .lvl { flex-direction: column; justify-content: center; gap: 2px; min-height: 84px; margin: 0; padding: 6px; text-align: center; }
+  .lvl small { font-size: 12px; font-weight: 400; opacity: .85; }
+  .menu-row { display: flex; gap: 10px; }
+  .menu-row .big { flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; padding-left: 8px; padding-right: 8px; }
+  #msg-buttons .big { text-align: center; line-height: 1.15; }
+  @media (max-width: 640px) { .lvl { font-size: 14px; padding: 6px 2px; } }
   @media (max-height: 330px) {
     #menu.overlay { padding-top: calc(4px + var(--sat)); padding-bottom: calc(4px + var(--sab)); }
     #menu .card { padding-top: 8px; padding-bottom: 8px; }
     #menu h1 { font-size: 18px; }
-    #menu .sub { font-size: 12px; margin-bottom: 6px; }
-    #menu h2 { margin-bottom: 2px; }
-    #menu .lvl { min-height: 44px; margin-bottom: 4px; padding-top: 4px; padding-bottom: 4px; }
-    #menu label.opt { min-height: 32px; }
-    #menu .menu-row .big { min-height: 44px; margin-bottom: 0; padding: 4px 6px; font-size: 15px; line-height: 1.15; text-align: center; }
+    #btn-start { min-height: 62px; margin-bottom: 10px; }
+    .lvl { min-height: 72px; }
+    .menu-row .big { min-height: 46px; font-size: 16px; }
+    #msg .card { padding-top: 8px; }
+    #msg #msg-title { font-size: 19px; margin-bottom: 2px; }
+    #msg #msg-body { font-size: 14px; line-height: 1.3; }
+  }
+  @media (max-height: 268px) { #menu h1 { display: none; } }
+  /* Quer stehen die Dialogknöpfe nebeneinander, damit der Text ohne Rollen sichtbar bleibt */
+  @media (orientation: landscape) and (max-height: 420px) {
+    #msg .card { max-width: 640px !important; }
+    #msg-buttons { display: flex; gap: 8px; }
+    #msg-buttons .big { flex: 1 1 0; margin: 0; padding: 6px 8px; font-size: 16px; }
+    #msg-title { font-size: 22px; }
+    #msg-body { font-size: 15px; line-height: 1.4; margin-bottom: 6px; }
+  }
+  @media (max-width: 480px) {
+    #levellist { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .lvl { flex-direction: row; justify-content: space-between; min-height: 48px; padding: 6px 10px; font-size: 16px; }
+    .lvl small { flex: none; }
+    .menu-row { flex-wrap: wrap; }
+    .menu-row .big { flex: 1 1 40%; }
+  }
+  @media (max-width: 340px) { .lvl { font-size: 14px; gap: 6px; padding: 6px 8px; } .lvl .medals { font-size: 16px; letter-spacing: 0; } }
+  /* Schmales Fenster: Schritt und „Überspringen“ oben, der Text bekommt darunter die ganze Breite */
+  @media (max-width: 560px) {
+    #tut-box { flex-wrap: wrap; row-gap: 2px; padding: 4px 6px 8px 12px; }
+    #tut-text { order: 1; flex: 1 0 100%; }
+    #tut-skip { margin-left: auto; }
   }
 </style>
 </head>
@@ -291,8 +318,9 @@
     <div id="vital-live" class="sr-only" aria-live="polite"></div>
     <div id="tipp" class="hidden"></div>
     <div id="tut-box" class="hidden" role="region" aria-label="Tutorial">
-      <div id="tut-kopf"><span id="tut-schritt"></span><button id="tut-skip">Überspringen</button></div>
+      <span id="tut-schritt"></span>
       <p id="tut-text" aria-live="polite"></p>
+      <button id="tut-skip">Überspringen</button>
     </div>
     <div id="topbtns">
       <button class="iconbtn" id="btn-sound" aria-label="Ton an oder aus">♪</button>
@@ -309,21 +337,24 @@
   <div id="menu" class="overlay">
     <div class="card">
       <h1>Lumo <span>und die Zahlennacht</span></h1>
-      <p class="sub">In der Zahlennacht sind die Leuchttürme der Zahlen-Insel ausgegangen. Lumo sammelt leuchtende Zahlenkristalle und entzündet am Ende jedes Levels einen Leuchtturm.</p>
-      <div class="cols">
-        <div id="levellist"></div>
-        <div>
-          <h2>Einstellungen</h2>
-          <label class="opt"><input type="checkbox" id="opt-einfach"> Einfach (Lumo läuft von selbst)</label>
-          <label class="opt"><input type="checkbox" id="opt-mathe"> Zahlen-Modus (Zielzahl sammeln)</label>
-          <label class="opt"><input type="checkbox" id="opt-farbhilfe"> Farbhilfe (goldene Kristalle sind richtig)</label>
-          <p class="sub" id="tasten-hinweis" style="margin-top:8px">Tastatur: Pfeile oder A/D laufen, Leertaste springt, P pausiert.</p>
-          <div class="menu-row">
-            <button class="big" id="btn-hilfe">Hilfe</button>
-            <button class="big" id="btn-tutorial">Tutorial</button>
-          </div>
-        </div>
+      <button id="btn-start"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17a1 1 0 0 0 1.5.9l14-8.5a1 1 0 0 0 0-1.8l-14-8.5A1 1 0 0 0 6 3.5z" fill="currentColor"/></svg><span>Losspielen<small id="start-was"></small></span></button>
+      <div id="levellist"></div>
+      <div class="menu-row">
+        <button class="big" id="btn-hilfe">Hilfe</button>
+        <button class="big" id="btn-tutorial">Tutorial</button>
+        <button class="big" id="btn-opt">Einstellungen</button>
       </div>
+    </div>
+  </div>
+
+  <div id="optionen" class="overlay hidden">
+    <div class="card" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="opt-titel">
+      <h1 id="opt-titel">Einstellungen</h1>
+      <label class="opt"><input type="checkbox" id="opt-einfach"> Einfach (Lumo läuft von selbst)</label>
+      <label class="opt"><input type="checkbox" id="opt-mathe"> Zahlen-Modus (Zielzahl sammeln)</label>
+      <label class="opt"><input type="checkbox" id="opt-farbhilfe"> Farbhilfe (goldene Kristalle sind richtig)</label>
+      <p class="sub" id="tasten-hinweis" style="margin-top:8px">Tastatur: Pfeile oder A/D laufen, Leertaste springt, P pausiert.</p>
+      <button class="big main" id="opt-fertig" style="margin:8px 0 0">Fertig</button>
     </div>
   </div>
 
@@ -524,6 +555,9 @@
     ensureAudio();
     if (KEYMAP[e.code] && mode === 'play') setGeraet('tasten');
     if (mode === 'reihenwahl') {
+      // Eine Taste, die schon vor dem Öffnen gedrückt war, wählt hier nichts
+      if (e.repeat ? !rwTasten[e.code] : performance.now() < rwAb) { if (KEYMAP[e.code] || e.repeat) { e.preventDefault(); return; } }
+      rwTasten[e.code] = true;
       if (RW_KEYS[e.code]) { rwSelect(RW.naechsteReihe(rwSel, RW_KEYS[e.code]), true); e.preventDefault(); }
       else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
         // Fokus auf Zurück/Hilfe: deren eigene Aktion laufen lassen
@@ -532,6 +566,10 @@
         e.preventDefault(); rwStart(rwSel);
       } else if (e.code === 'Escape') { e.preventDefault(); showMenu(); }
       else if (RW.tasteZuReihe(e.code)) { rwSelect(RW.tasteZuReihe(e.code), true); e.preventDefault(); }
+      return;
+    }
+    if (optionenOffen()) {
+      if (e.code === 'Escape') { e.preventDefault(); optionenZu(); }
       return;
     }
     if (msgOffen() && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) {
@@ -543,7 +581,7 @@
       return;
     }
     if (e.code === 'KeyP' || e.code === 'Escape') {
-      if (mode === 'play') pause(); else if (mode === 'pause') resume();
+      if (mode === 'pause') resume(); else pause();
       e.preventDefault(); return;
     }
     var k = KEYMAP[e.code];
@@ -551,6 +589,25 @@
   });
   window.addEventListener('keyup', function (e) { var k = KEYMAP[e.code]; if (k) keys[k] = false; });
   window.addEventListener('blur', function () { keys.l = keys.r = keys.j = false; });
+
+  // Doppeltipp: Der zweite Tipp trifft oft schon den Knopf, der gerade erst unter dem Finger erschienen ist.
+  // Er zählt nicht, wenn er kurz nach dem ersten an derselben Stelle ein anderes Element trifft. Tasten
+  // (detail 0) und der Klick, den ein Text an seinen eigenen Schalter weitergibt, zählen immer.
+  var DOPPELTIPP_MS = 350, DOPPELTIPP_PX = 24, letzterKlick = null;
+  function klickZiel(e) { var z = e.target.closest('button, label') || e.target; return z.control || z; }
+  function doppeltipp(e) {
+    var l = letzterKlick;
+    return !!l && l.ziel !== klickZiel(e) && performance.now() - l.t <= DOPPELTIPP_MS &&
+      Math.abs(l.x - e.clientX) <= DOPPELTIPP_PX && Math.abs(l.y - e.clientY) <= DOPPELTIPP_PX;
+  }
+  // Schon das Drücken würde den Fokus verschieben, in der Reihenwahl also eine andere Reihe wählen
+  document.addEventListener('mousedown', function (e) { if (doppeltipp(e)) e.preventDefault(); }, true);
+  document.addEventListener('click', function (e) {
+    if (!e.detail) return;
+    if (doppeltipp(e)) { e.preventDefault(); e.stopPropagation(); return; }
+    var ziel = klickZiel(e); // ein Klick daneben hat nichts ausgelöst und sperrt deshalb auch nichts
+    letzterKlick = /^(BUTTON|INPUT)$/.test(ziel.tagName) ? { t: performance.now(), x: e.clientX, y: e.clientY, ziel: ziel } : null;
+  }, true);
 
   // ---------- Layout (ganzzahlige Skalierung, Pixel-Look, Welt fuellt den Bildschirm) ----------
   function layout() {
@@ -575,7 +632,7 @@
     var gesperrt = querSperre();
     document.body.classList.toggle('quer-pflicht', gesperrt);
     $('portrait-hint').setAttribute('aria-hidden', gesperrt ? 'false' : 'true');
-    if (gesperrt && mode === 'play') pause();
+    if (gesperrt) pause();
   }
   [portraitMQ, touchMQ].forEach(function (mq) {
     if (mq.addEventListener) mq.addEventListener('change', onOrient);
@@ -586,34 +643,57 @@
 
   // ---------- Menü ----------
   function medalStr(n) { return '★'.repeat(n) + '☆'.repeat(3 - n); }
-  // Levelauswahl: je Welt eine Ueberschrift (Welt-Nummer und Name), darunter ihre Level in ORDER-Reihenfolge;
-  // gesperrte Level bleiben sichtbar (Schloss statt Medaillen), frei wird Level n+1 nach einer Medaille in n.
+  // „Losspielen“: das nächste Level (R.naechstesLevel) mit der Reihe, die auch die Reihenwahl vorauswählt.
+  function startZiel() {
+    var id = R.naechstesLevel(jnr, LV.ORDER), m = LV.byId(id);
+    return { id: id, name: m.name, reihe: LV.brauchtReihenwahl(m, jnr.options) ? RW.vorauswahl(lernstand, letzteReihe, m.reihe) : null };
+  }
+  function startText(z) {
+    return (TU.sollAutomatischStarten(jnr, sitzungGesehen()) ? 'Erst kurz üben, dann ' : '') + z.name + (z.reihe ? ' · ' + RW.chipReihe(z.reihe) : '');
+  }
+  // Levelauswahl: je Level eine Kachel in ORDER-Reihenfolge; gesperrte Level bleiben sichtbar (Schloss
+  // statt Medaillen), frei wird Level n+1 nach einer Medaille in n.
   function buildMenu() {
     var box = $('levellist'); box.innerHTML = '';
     LV.welten().forEach(function (w) {
-      var h = document.createElement('h2');
-      h.setAttribute('data-welt', String(w.welt));
-      h.textContent = 'Welt ' + w.welt + ' · ' + w.name;
-      box.appendChild(h);
       w.levels.forEach(function (id) {
-        var l = LV.byId(id), rec = jnr.levels[l.id], open = R.isUnlocked(jnr, l.id, LV.ORDER);
+        var l = LV.byId(id), rec = jnr.levels[l.id], open = R.isUnlocked(jnr, l.id, LV.ORDER), sterne = rec ? rec.medals : 0;
         var b = document.createElement('button');
         b.className = 'lvl'; b.disabled = !open; b.setAttribute('data-level', l.id);
-        b.innerHTML = '<span>' + l.name + '<small>' + LV.menuUntertitel(l, jnr.options, !open) +
-          '</small></span><span class="medals">' + (open ? medalStr(rec ? rec.medals : 0) : '🔒') + '</span>';
+        b.setAttribute('aria-label', LV.kachelName(l, sterne, !open));
+        b.innerHTML = '<small>Welt ' + w.welt + '</small><span>' + l.name + '</span><span class="medals">' + (open ? medalStr(sterne) : '🔒') + '</span>';
         b.addEventListener('click', function () { ensureAudio(); b.blur(); levelWahl(l.id); });
         box.appendChild(b);
       });
     });
+    $('start-was').textContent = startText(startZiel());
     $('opt-einfach').checked = einfach();
     $('opt-mathe').checked = jnr.options.mathe === 'ziel';
     $('opt-farbhilfe').checked = jnr.options.farbhilfe;
     document.body.classList.toggle('einfach', einfach());
   }
-  function bindOpt(id, fn) { $(id).addEventListener('change', function (e) { fn(e.target.checked); save(); buildMenu(); }); }
+  // Ein Schalter hat sich geändert: allein speichert Lumo selbst, eingebettet der Trainer (jnr:optionen).
+  function optionenSpeichern() {
+    save(); buildMenu();
+    if (embedded) { try { window.parent.postMessage(H.buildOptionenMessage(jnr.options), location.origin); } catch (e) { /* kein Parent */ } }
+  }
+  function bindOpt(id, fn) { $(id).addEventListener('change', function (e) { fn(e.target.checked); optionenSpeichern(); }); }
   bindOpt('opt-einfach', function (v) { jnr.options.steuerung = v ? 'einfach' : 'standard'; });
   bindOpt('opt-mathe', function (v) { jnr.options.mathe = v ? 'ziel' : 'aus'; });
   bindOpt('opt-farbhilfe', function (v) { jnr.options.farbhilfe = v; });
+
+  // Solange die Einstellungen offen sind, ist das Menü weg: Tab landet nicht dahinter.
+  function optionenOffen() { return !$('optionen').classList.contains('hidden'); }
+  function optionenZu() { $('optionen').classList.add('hidden'); $('menu').classList.remove('hidden'); $('btn-opt').focus(); }
+  $('btn-opt').addEventListener('click', function () {
+    ensureAudio();
+    $('menu').classList.add('hidden'); $('optionen').classList.remove('hidden'); $('opt-fertig').focus();
+  });
+  $('opt-fertig').addEventListener('click', optionenZu);
+  $('btn-start').addEventListener('click', function () {
+    ensureAudio(); $('btn-start').blur();
+    if (TU.sollAutomatischStarten(jnr, sitzungGesehen())) startTutorial(losspielen()); else losspielen()();
+  });
 
   // Nur eingebettet: jnr:beenden (Vertrag core/host.js), der Trainer schließt das Overlay.
   function zurueckZumTrainer() {
@@ -624,7 +704,7 @@
   function showMenu() {
     stopTipp(); tutAus();
     setMode('menu'); game = null;
-    $('hud').classList.add('hidden'); $('msg').classList.add('hidden'); $('reihenwahl').classList.add('hidden');
+    $('hud').classList.add('hidden'); $('msg').classList.add('hidden'); $('reihenwahl').classList.add('hidden'); $('optionen').classList.add('hidden');
     $('menu').classList.remove('hidden');
     buildMenu();
   }
@@ -655,12 +735,14 @@
   // fest: Reihe, die vorgewählt sein soll ("Nächstes Level" bringt die zuletzt gespielte Reihe mit, K4);
   // sie geht der Empfehlung aus dem Lernstand vor (RW.vorauswahl). rwFest merkt sie fuer ein jnr:init.
   var rwFest = null;
+  var rwTasten = {}, rwAb = 0, RW_RUHE_MS = 500; // rwAb: bis dahin zählen Lauf- und Sprungtasten nicht
   function showReihenwahl(id, fest) {
     var m = LV.byId(id); if (!m) return showMenu();
     tutAus();
+    rwTasten = {}; rwAb = 0;
     setMode('reihenwahl'); rwLevel = id; rwFest = RW.istReihe(fest) ? fest : null; game = null;
     keys.l = keys.r = keys.j = false; padL = {}; padJ = {};
-    $('hud').classList.add('hidden'); $('msg').classList.add('hidden'); $('menu').classList.add('hidden');
+    $('hud').classList.add('hidden'); $('msg').classList.add('hidden'); $('menu').classList.add('hidden'); $('optionen').classList.add('hidden');
     $('ziel-intro').classList.add('hidden');
     var emp = RW.empfehlungen(lernstand);
     $('rw-sub').textContent = m.name + ': Tippe auf eine Zahl. Lumo sammelt dann die Ergebnisse dieser Reihe.';
@@ -733,7 +815,7 @@
     keys.l = keys.r = keys.j = false; padL = {}; padJ = {};
     particles.forEach(function (q) { q.life = 0; });
     shake = 0; squash = 0; acc = 0;
-    $('menu').classList.add('hidden'); $('msg').classList.add('hidden'); $('reihenwahl').classList.add('hidden');
+    $('menu').classList.add('hidden'); $('optionen').classList.add('hidden'); $('msg').classList.add('hidden'); $('reihenwahl').classList.add('hidden');
     $('hud').classList.remove('hidden');
     document.body.classList.toggle('einfach', einfach());
     setZielChip(o);
@@ -797,7 +879,7 @@
   // ein Hilfeknopf darf das laufende Level nicht verwerfen (B3), das Tutorial steht im Menü.
   function showHilfe(back, ausMenue) {
     var btns = [{ text: 'Verstanden', main: true, fn: back }];
-    if (ausMenue) btns.push({ text: 'Tutorial', fn: function () { startTutorial(null); } });
+    if (ausMenue) btns.push({ text: 'Tutorial', fn: function () { startTutorial(losspielen()); } });
     showMsg('Hilfe', HILFE, btns);
   }
   $('btn-hilfe').addEventListener('click', function () {
@@ -806,14 +888,14 @@
   });
 
   // ---------- Mitmach-Tutorial (core/tutorial.js) ----------
-  // Startet automatisch vor dem ersten Level, das das Kind im Menü wählt (TU.sollAutomatischStarten),
-  // sonst über "Tutorial" in Menü und Hilfe oder ?jnrTutorial=1. Es läuft im
+  // Startet automatisch vor dem ersten Level, das das Kind wählt (TU.sollAutomatischStarten), sonst über
+  // "Tutorial" in Menü und Hilfe oder ?jnrTutorial=1. Danach beginnt immer ein Level, ohne Dialog. Es läuft im
   // Übungsmodus: keine Leben weg, kein XP, kein jnr:result, kein Levelfortschritt. Fertig oder
   // übersprungen setzt jnr.tutorialGesehen (standalone in henry_jnr, eingebettet per jnr:tutorial an
   // den Trainer und als Fallback in sessionStorage, siehe Vertrag in core/host.js).
   var TUT_SESSION = 'henry_jnr_tutorial';
   var TUT_META = { id: 'tutorial', name: 'Tutorial', mathe: true, reihe: 2 };
-  var tut = null, tutWeiter = null, tutLevel = null;
+  var tut = null, tutWeiter = null, tutLevel = null, startInPause = false;
   var coarseMQ = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
   var reducedMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var geraet = coarseMQ && coarseMQ.matches ? 'touch' : 'tasten';
@@ -833,11 +915,13 @@
     if (TU.sollAutomatischStarten(jnr, sitzungGesehen())) startTutorial(function () { startLevel(id); });
     else startLevel(id);
   }
-  // weiter: was nach dem Tutorial kommt (z.B. das gewählte Level); null = Levelauswahl
+  // Hält Level und Reihe beim Tippen fest: Es startet, was in der Zeile unter „Losspielen“ stand.
+  function losspielen() { var z = startZiel(); return function () { startLevel(z.id, z.reihe); }; }
+  // weiter: startet, was nach dem Tutorial kommt (das Level aus „Losspielen“ oder die gewählte Kachel)
   function startTutorial(weiter) {
     stopTipp(); tutAus();
     var reihe = RW.vorauswahl(lernstand, letzteReihe, 2);
-    meta = TUT_META; tutWeiter = weiter || null;
+    meta = TUT_META; tutWeiter = weiter;
     level = J.level.parseLevel(TU.LEVEL); tutLevel = level;
     var o = TU.gameOptions(reihe);
     game = GM.createGame(level, o);
@@ -846,57 +930,63 @@
     keys.l = keys.r = keys.j = false; padL = {}; padJ = {};
     particles.forEach(function (q) { q.life = 0; });
     shake = 0; squash = 0; acc = 0;
-    $('menu').classList.add('hidden'); $('msg').classList.add('hidden'); $('reihenwahl').classList.add('hidden');
+    $('menu').classList.add('hidden'); $('optionen').classList.add('hidden'); $('msg').classList.add('hidden'); $('reihenwahl').classList.add('hidden');
     $('ziel-intro').classList.add('hidden');
     $('hud').classList.remove('hidden');
     document.body.classList.toggle('einfach', einfach());
     setZielChip(o);
     aktReihe = o.reihe;
     updateHud();
-    $('tut-box').classList.remove('hidden');
+    $('tut-box').classList.remove('hidden'); document.body.classList.add('tut');
     renderTut();
     spielLosOderPause();
   }
   function renderTut() {
     if (!tut) return;
-    $('tut-schritt').textContent = tut.fertig ? 'Fertig' : TU.fortschritt(tut);
+    $('tut-schritt').textContent = tut.fertig ? '' : TU.fortschritt(tut);
+    $('tut-skip').classList.toggle('hidden', tut.fertig);
     $('tut-text').textContent = TU.text(tut, { geraet: geraet, einfach: einfach(), reihe: aktReihe });
     var id = TU.schritt(tut), touch = geraet === 'touch' && !tut.fertig;
     $('btn-right').classList.toggle('zeig', touch && id === 'laufen' && !einfach());
     $('btn-halt').classList.toggle('zeig', touch && id === 'laufen' && einfach());
     $('btn-jump').classList.toggle('zeig', touch && (id === 'springen' || id === 'zahlen' || id === 'wicht'));
+    tutAnzeigen();
   }
+  // Leben und Zähler rücken unter den Streifen, der je nach Text ein bis drei Zeilen hoch ist
+  function tutAnzeigen() {
+    var b = $('tut-box');
+    if (tut && b.offsetHeight) document.body.style.setProperty('--tutu', (b.offsetTop + b.offsetHeight + 6) + 'px');
+  }
+  window.addEventListener('resize', tutAnzeigen);
   // Blendet das Tutorial aus (ohne es als gesehen zu markieren)
   function tutAus() {
     if (!tut && $('tut-box').classList.contains('hidden')) return;
-    tut = null; tutLevel = null;
-    $('tut-box').classList.add('hidden');
+    tut = null; tutLevel = null; startInPause = false;
+    $('tut-box').classList.add('hidden'); document.body.classList.remove('tut');
     ['btn-right', 'btn-halt', 'btn-jump'].forEach(function (b) { $(b).classList.remove('zeig'); });
   }
   function tutorialWeiter() {
-    var w = tutWeiter; tutWeiter = null; tutAus();
-    if (w) w(); else showMenu();
+    var w = tutWeiter, warten = startInPause; tutWeiter = null; tutAus();
+    startInPause = warten; w(); startInPause = false;
   }
   function tutorialUeberspringen() { markTutorialGesehen(); tutorialWeiter(); }
-  // Zwei Knöpfe (B2): vom Level gestartet "Weiter" (zur Reihenwahl dieses Levels), aus dem Menü
-  // "Zum Menü"; dazu "Nochmal". Enter und Esc lösen den Hauptknopf aus.
+  // Am Leuchtturm steht kurz „Geschafft!“, dann geht es von selbst weiter (Marco, 28.12.2026: kein Dialog).
+  // Wer in dieser Zeit pausiert, bekommt das Level in der Pause (startInPause, siehe pause()).
+  var FERTIG_MS = 1500;
   function tutorialFertig() {
     setMode('won'); sfx.ziel(); markTutorialGesehen();
     keys.l = keys.r = keys.j = false; padL = {}; padJ = {}; setBtnVisual();
-    if (tut) tut.fertig = true;
+    tut.fertig = true;
     renderTut();
-    var weiter = tutWeiter;
+    var fertig = tut;
     setTimeout(function () {
-      if (mode !== 'won' || !tut) return;
-      showMsg('Tutorial geschafft!', '<p style="margin:0">' + TU.text(tut, {}) + '</p>' +
-        '<p style="margin:8px 0 0;font-size:14px;opacity:.85">Das Tutorial findest du jederzeit wieder im Menü unter „Tutorial“.</p>', [
-        weiter ? { text: 'Weiter', main: true, fn: tutorialWeiter } : { text: 'Zum Menü', main: true, fn: showMenu },
-        { text: 'Nochmal', fn: function () { startTutorial(weiter); } }
-      ]);
-    }, 900);
+      if (mode !== 'won' || tut !== fertig) return;
+      tutorialWeiter();
+      rwAb = performance.now() + RW_RUHE_MS; // die Reihenwahl kam von selbst, das Kind springt vielleicht noch
+    }, FERTIG_MS);
   }
   $('tut-skip').addEventListener('click', function () { ensureAudio(); tutorialUeberspringen(); });
-  $('btn-tutorial').addEventListener('click', function () { ensureAudio(); $('btn-tutorial').blur(); startTutorial(null); });
+  $('btn-tutorial').addEventListener('click', function () { ensureAudio(); $('btn-tutorial').blur(); startTutorial(losspielen()); });
 
   // ---------- Pause / Ende ----------
   // Tastatur in Dialogen: Enter und Esc loesen den Hauptknopf aus (main, er hat den Fokus und steht
@@ -919,15 +1009,16 @@
   function msgOffen() { return !$('msg').classList.contains('hidden'); }
   var pauseTon = 0; // nur fuer Tests (window.__jnr.state)
   function pause() {
+    if (mode === 'won' && tut) startInPause = true; // „Geschafft!“ steht noch, das Level wartet dann
     if (mode !== 'play') return;
     setMode('pause'); keys.l = keys.r = keys.j = false; padL = {}; padJ = {}; setBtnVisual(); sfx.pause(); pauseTon++; stopTipp();
     showPauseMsg();
   }
-  // Start von Level oder Tutorial: hinter der Dreh-Anzeige (Touch-Geraet im Hochformat) direkt in
-  // die Pause, ohne vorher 'play' zu melden (kein kurzes jnr:aktiv true, kein Pause-Ton).
+  // Start von Level oder Tutorial: hinter der Dreh-Anzeige (Touch-Geraet im Hochformat) oder nach einer
+  // Pause bei „Geschafft!“ direkt in die Pause, ohne vorher 'play' zu melden (kein kurzes jnr:aktiv true, kein Pause-Ton).
   function spielLosOderPause() {
     onOrient();
-    if (!querSperre()) { setMode('play'); return; }
+    if (!querSperre() && !startInPause) { setMode('play'); return; }
     setMode('pause'); keys.l = keys.r = keys.j = false; padL = {}; padJ = {}; setBtnVisual(); stopTipp();
     showPauseMsg();
   }
@@ -949,9 +1040,10 @@
     ]);
   }
   function resume() {
+    if (mode === 'won' && tut) startInPause = false;
     if (mode !== 'pause' || querSperre()) return;
     $('msg').classList.add('hidden'); setMode('play'); last = 0; acc = 0;
-    if (tut) return;
+    if (tut) { tutAnzeigen(); return; } // hinter dem Dialog ließ sich der Streifen nicht messen
     if (!tippFertig) showTipp(0);
   }
   // "Nochmal" (Pause, Game Over, Geschafft) startet sofort dasselbe Level mit derselben Reihe in
@@ -964,7 +1056,7 @@
     stopTipp(); tutAus();
     setMode('ended'); keys.l = keys.r = keys.j = false; padL = {}; padJ = {};
     if (actx && actx.state === 'running') actx.suspend();
-    $('hud').classList.add('hidden'); $('reihenwahl').classList.add('hidden'); $('ziel-intro').classList.add('hidden');
+    $('hud').classList.add('hidden'); $('reihenwahl').classList.add('hidden'); $('optionen').classList.add('hidden'); $('ziel-intro').classList.add('hidden');
     showMsg('Deine Stern-Zeit ist vorbei', 'Lumo macht Feierabend. Bis zum nächsten Mal!', [
       { text: 'Zurück', main: true, fn: zurueckZumTrainer }
     ]);
@@ -989,6 +1081,8 @@
       { text: 'Nochmal', main: true, fn: nochmal },
       { text: 'Zum Menü', fn: showMenu }
     ];
+    // Bleibt danach an, abschalten geht in den Einstellungen
+    if (!einfach()) btns.splice(1, 0, { text: 'Einfacher: Lumo läuft von selbst', fn: function () { jnr.options.steuerung = 'einfach'; optionenSpeichern(); nochmal(); } });
     setTimeout(function () { if (mode === 'lost') { $('hud').classList.add('hidden'); showMsg('Alle Leben verbraucht', body, btns); } }, 900);
   }
 
@@ -1434,7 +1528,7 @@
       if (!game) return { mode: mode, tutorial: null, tutorialGesehen: jnr.tutorialGesehen };
       var p = game.player;
       return {
-        mode: mode, pauseTon: pauseTon, level: meta.id, x: p.x, y: p.y, vx: p.vx, vy: p.vy, onGround: p.onGround, funken: game.funken,
+        mode: mode, pauseTon: pauseTon, level: meta.id, cam: Math.round(cam), x: p.x, y: p.y, vx: p.vx, vy: p.vy, onGround: p.onGround, funken: game.funken,
         reihe: aktReihe, status: game.status, t: game.t, fehltreffer: game.fehltreffer,
         leben: game.leben, energie: game.energie, unverwundbar: game.unverwundbar,
         tutorial: tut ? { schritt: TU.schritt(tut), index: tut.index, hinweis: tut.hinweis, fertig: tut.fertig } : null,
@@ -1445,7 +1539,15 @@
     debugFall: function () { if (game) { game.player.y = level.h * T + 40; game.unverwundbar = 0; } },
     debugSet: function (o) { if (game) Object.keys(o).forEach(function (k) { game[k] = o[k]; }); if (game) updateHud(); },
     start: startLevel,
-    startTutorial: function () { startTutorial(null); },
+    startTutorial: function () { startTutorial(losspielen()); },
+    // Nur fuer Tests: einen Schritt mit Hinweis zeigen, ohne ihn zu spielen
+    tutZeigen: function (o) {
+      if (!tut) return;
+      if (o.geraet) geraet = o.geraet;
+      if (o.reihe) aktReihe = o.reihe;
+      ['index', 'hinweis', 'lob', 'rechnung'].forEach(function (k) { tut[k] = o[k] === undefined ? null : o[k]; });
+      renderTut();
+    },
     // Debug/Tests: Kristalle lesen und Lumo an eine Kachel setzen (z.B. um die 100 anzusehen)
     crystals: function () { return game ? game.crystals.map(function (c) { return { tx: c.tx, ty: c.ty, value: c.value, good: c.good }; }) : []; },
     goal: function () { return level ? { tx: level.goal.tx, ty: level.goal.ty } : null; },
@@ -1470,7 +1572,7 @@
   };
   document.body.classList.toggle('einfach', einfach());
   if (dbgTutorial) {
-    startTutorial(null);
+    startTutorial(losspielen());
   } else if (dbgLevel && LV.byId(dbgLevel)) {
     $('menu').classList.add('hidden');
     startLevel(dbgLevel);

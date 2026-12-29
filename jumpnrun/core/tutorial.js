@@ -65,7 +65,7 @@
     return { index: 0, hinweis: null, lob: false, rechnung: null, fertig: false, einfach: !!(opts && opts.einfach), t: 0 };
   }
   function schritt(tut) { return SCHRITTE[Math.min(tut.index, SCHRITTE.length - 1)]; }
-  function fortschritt(tut) { return 'Schritt ' + (Math.min(tut.index, SCHRITTE.length - 1) + 1) + ' von ' + SCHRITTE.length; }
+  function fortschritt(tut) { return (Math.min(tut.index, SCHRITTE.length - 1) + 1) + ' von ' + SCHRITTE.length; }
 
   // Rechter Rand (px), den Lumos Hitbox im aktuellen Schritt nicht ueberschreiten darf.
   function grenzeX(tut) {
@@ -146,39 +146,32 @@
   function schrittText(id, ctx, r) {
     var touch = ctx.geraet === 'touch', k = kristalle(r);
     if (id === 'laufen') {
-      if (ctx.einfach) return 'Lumo läuft von selbst nach rechts. ' + (touch ? 'Halte unten links „Halt“ gedrückt' : 'Halte die Pfeiltaste ←') + ', dann bleibt er stehen.';
-      return 'Lauf los! ' + (touch ? 'Halte unten links den Knopf ▶ gedrückt' : 'Halte die Pfeiltaste → (oder D) gedrückt') + ', dann läuft Lumo nach rechts.';
+      if (ctx.einfach) return 'Lumo läuft von selbst. ' + (touch ? 'Halte „Halt“ gedrückt' : 'Halte die Pfeiltaste ←') + ', dann bleibt er stehen.';
+      return (touch ? 'Halte ▶ gedrückt' : 'Halte die Pfeiltaste → (oder D) gedrückt') + ', dann läuft Lumo los.';
     }
-    if (id === 'springen') {
-      return 'Da ist eine Lücke! ' + (touch ? 'Tipp unten rechts auf ▲' : 'Drück die Leertaste (oder ↑)') + ', dann springt Lumo drüber. Lange drücken springt höher.';
-    }
-    if (id === 'zahlen') {
-      return 'Sammle die ' + r + 'er-Reihe: Die ' + k[0].value + ' gehört dazu, hol sie dir! Die ' + k[1].value + ' gehört nicht dazu. Spring drüber.';
-    }
-    if (id === 'wicht') return 'Ein Rechenwicht! Auf seiner Tafel steht eine falsche Rechnung. Spring von oben auf ihn drauf.';
-    return 'Die Laterne leuchtet: Dort startest du neu, wenn etwas schiefgeht. Lauf jetzt zum Leuchtturm!';
+    if (id === 'springen') return 'Eine Lücke! ' + (touch ? 'Tipp auf ▲' : 'Drück die Leertaste (oder ↑)') + ', dann springt Lumo. Lange drücken springt höher.';
+    if (id === 'zahlen') return 'Sammle die ' + r + 'er-Reihe: Hol die ' + k[0].value + '! Die ' + k[1].value + ' gehört nicht dazu, spring drüber.';
+    if (id === 'wicht') return 'Ein Rechenwicht mit einer falschen Rechnung! Spring von oben auf ihn drauf.';
+    return 'Lauf jetzt zum Leuchtturm!';
   }
-
+  // Ein Hinweis ersetzt den Schritttext und sagt gleich, was zu tun ist.
   function hinweisText(tut, r) {
-    var h = tut.hinweis, id = schritt(tut);
-    if (h === 'schlucht') return 'Hoppla, in die Schlucht! Im Spiel kostet das ein Leben ♥, hier im Training nicht.';
-    if (h === 'autsch') return 'Autsch! Eine falsche Zahl kostet einen Lichtpunkt ● und schubst Lumo zurück. Hier im Training verlierst du kein Leben.';
-    if (h === 'nochmal') return id === 'zahlen' ? 'Nochmal! Die ' + kristalle(r)[0].value + ' liegt noch da.' : 'Nochmal! Der Wicht wartet noch auf dich.';
-    if (h === 'seite') return 'Autsch! Von der Seite kostet der Wicht einen Lichtpunkt ●.';
-    if (h === 'grenze') return id === 'zahlen' ? 'Hol dir zuerst die ' + kristalle(r)[0].value + '!' : 'Lauf zurück zum Wicht!';
+    var h = tut.hinweis, id = schritt(tut), z = kristalle(r)[0].value;
+    if (h === 'schlucht') return 'Hoppla, in die Schlucht! Beim Üben kostet das nichts. Versuch es noch mal.';
+    if (h === 'autsch') return 'Autsch, falsche Zahl! Das kostet einen Lichtpunkt ●.' + (id === 'zahlen' ? ' Hol dir die ' + z + '.' : '');
+    if (h === 'nochmal') return id === 'zahlen' ? 'Die ' + z + ' liegt noch da. Hol sie dir!' : 'Der Wicht wartet noch. Spring von oben drauf!';
+    if (h === 'seite') return 'Autsch! Das kostet einen Lichtpunkt ●. Spring von oben auf den Wicht.';
+    if (h === 'grenze') return id === 'zahlen' ? 'Hol dir zuerst die ' + z + '!' : 'Lauf zurück und spring von oben auf den Wicht!';
     return '';
   }
-
   function text(tut, ctx) {
     ctx = ctx || {};
     var r = reiheOk(ctx.reihe);
-    if (tut.fertig) return 'Geschafft! Der Leuchtturm leuchtet. Jetzt kennst du alles, was du zum Spielen brauchst.';
-    var id = schritt(tut), teile = [];
-    var h = hinweisText(tut, r);
-    if (h) teile.push(h);
-    else if (tut.lob) teile.push(id === 'ziel' && tut.rechnung ? 'Super! Die Tafel zeigt jetzt die richtige Rechnung: ' + tut.rechnung + '.' : 'Super!');
-    teile.push(schrittText(id, ctx, r));
-    return teile.join(' ');
+    if (tut.fertig) return 'Geschafft! Jetzt geht es richtig los.';
+    var id = schritt(tut), h = hinweisText(tut, r);
+    if (h) return h;
+    var lob = !tut.lob ? '' : id === 'ziel' && tut.rechnung ? 'Super! Richtig ist ' + tut.rechnung + '. ' : 'Super! ';
+    return lob + schrittText(id, ctx, r);
   }
 
   // jnr: Fortschritt (rewards.sanitizeJnr), sitzung: in dieser Browser-Sitzung schon gesehen (Fallback)

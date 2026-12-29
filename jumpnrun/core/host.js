@@ -19,6 +19,14 @@
 //       (noch) nicht kennt: Lumo merkt sich das Flag zusaetzlich in sessionStorage (`henry_jnr_tutorial`),
 //       damit es in derselben Browser-Sitzung nicht bei jedem Oeffnen wieder startet.
 //
+//   Spiel -> Trainer, wenn das Kind einen der drei Schalter umlegt (buildOptionenMessage), auch ueber
+//   "Einfacher: Lumo laeuft von selbst" im Dialog "Alle Leben verbraucht":
+//     parent.postMessage({ type: 'jnr:optionen', steuerung: 'standard'|'einfach', mathe: 'ziel'|'aus',
+//                          farbhilfe: true|false }, location.origin)
+//       Der Trainer uebernimmt alle drei nach state.jnr.options (applyJnrOptionen in 1x1-trainer/logic.js)
+//       und schickt sie beim naechsten jnr:init im Feld jnr mit. Fehlt ein Wert oder ist einer unbekannt,
+//       aendert er nichts. Ein alter Trainer ignoriert die Meldung, die Schalter gelten dann bis zum Schliessen.
+//
 //   Spiel -> Trainer, bei jedem Wechsel von aktiv oder zeit (createAktivMelder):
 //     parent.postMessage({ type: 'jnr:aktiv', aktiv: true|false, zeit: true|false }, location.origin)
 //       aktiv  true nur in mode 'play' (ein Level oder das Mitmach-Tutorial laeuft), false in Menue/
@@ -99,6 +107,10 @@
 
   function buildTutorialMessage() { return { type: 'jnr:tutorial', gesehen: true }; }
 
+  function buildOptionenMessage(o) {
+    return { type: 'jnr:optionen', steuerung: o.steuerung, mathe: o.mathe, farbhilfe: o.farbhilfe };
+  }
+
   // "Zurueck" im Dialog "Deine Stern-Zeit ist vorbei": der Trainer schliesst Lumo.
   function buildBeendenMessage() { return { type: 'jnr:beenden' }; }
   // Antwort auf jnr:timeup: der Dialog steht, der Trainer soll auf jnr:beenden warten (kein Fallback).
@@ -171,5 +183,5 @@
 
   function isEmbedded(win) { return win.parent !== win; }
 
-  return { buildResultMessage: buildResultMessage, buildTutorialMessage: buildTutorialMessage, buildBeendenMessage: buildBeendenMessage, buildZeitendeMessage: buildZeitendeMessage, buildAktivMessage: buildAktivMessage, istAktiv: istAktiv, zeitLaeuft: zeitLaeuft, createAktivMelder: createAktivMelder, debugErlaubt: debugErlaubt, parseHostMessage: parseHostMessage, sanitizeLernstand: sanitizeLernstand, isTrustedMessage: isTrustedMessage, isEmbedded: isEmbedded };
+  return { buildResultMessage: buildResultMessage, buildTutorialMessage: buildTutorialMessage, buildOptionenMessage: buildOptionenMessage, buildBeendenMessage: buildBeendenMessage, buildZeitendeMessage: buildZeitendeMessage, buildAktivMessage: buildAktivMessage, istAktiv: istAktiv, zeitLaeuft: zeitLaeuft, createAktivMelder: createAktivMelder, debugErlaubt: debugErlaubt, parseHostMessage: parseHostMessage, sanitizeLernstand: sanitizeLernstand, isTrustedMessage: isTrustedMessage, isEmbedded: isEmbedded };
 });
