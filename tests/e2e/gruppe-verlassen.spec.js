@@ -43,11 +43,11 @@ async function start(page, anzahl, { thema } = {}) {
   await page.goto('/1x1-trainer/');
   await page.evaluate((st) => localStorage.setItem('henry_einmaleins', JSON.stringify(st)), s);
   await page.reload();
-  await page.evaluate((r) => { state.mp.pendingUploads = r; saveState(); showScreen('mp-join'); }, Array.from({ length: anzahl }, (_, i) => eintrag(i + 1)));
+  await page.evaluate((r) => { state.mp.pendingUploads = r; saveState(); showScreen('mp-gruppe'); }, Array.from({ length: anzahl }, (_, i) => eintrag(i + 1)));
   await uhrAnhalten(page);
 }
 const knopf = (page) => page.getByRole('button', { name: 'Gruppe verlassen', exact: true });
-const text = (page) => page.locator('#screen-mp-join').getByRole('status');
+const text = (page) => page.locator('#screen-mp-gruppe').getByRole('status');
 const dialog = (page) => page.locator('#sicherung-dialog');
 const bleiben = (page) => dialog(page).getByRole('button', { name: 'Noch bleiben' });
 const trotzdem = (page) => dialog(page).getByRole('button', { name: 'Trotzdem verlassen' });
@@ -85,8 +85,8 @@ for (const an of [true, false]) test(`GV1 (V1) Nichts wartet, ${an ? 'mit' : 'oh
   await netz(page, an);
   // Im selben Atemzug: ohne Text, ohne Rückfrage
   expect(await page.evaluate(() => {
-    [...document.querySelectorAll('#mp-status-panel button')].find((b) => b.textContent === 'Gruppe verlassen').click();
-    return [state.mp.enabled, document.querySelector('#screen-mp-join [role="status"]').textContent, document.getElementById('sicherung-dialog').classList.contains('active')];
+    document.getElementById('mp-verlassen').click();
+    return [state.mp.enabled, document.querySelector('#screen-mp-gruppe [role="status"]').textContent, document.getElementById('sicherung-dialog').classList.contains('active')];
   })).toEqual([false, '', false]);
   await abgemeldet(page);
   expect(gesendet).toEqual([]);
@@ -230,7 +230,7 @@ test('GV12 (V4) Der Server lehnt die Anmeldung ab: beide warten weiter', async (
 for (const wie of ['Finger', 'Eingabetaste', 'Escape', 'neben das Fenster']) test(`GV13 (V5) „Noch bleiben“ (${wie}) ändert nichts`, async ({ page }) => {
   await start(page, 2);
   // Vorher einmal sichern: Der Fokus darf danach nicht dorthin zurück.
-  await page.evaluate(() => { showScreen('settings'); spielstandSichern(document.querySelector('#screen-settings [onclick*="spielstandSichern"]')); schliesseSicherungDialog(); showScreen('mp-join'); });
+  await page.evaluate(() => { showScreen('settings'); spielstandSichern(document.querySelector('#screen-settings [onclick*="spielstandSichern"]')); schliesseSicherungDialog(); showScreen('mp-gruppe'); });
   const vorher = await page.evaluate(() => JSON.stringify(state));
   regel = () => 500;
   await knopf(page).click();
@@ -257,7 +257,7 @@ for (const wie of ['Vordergrund', 'Neuladen']) test(`GV14 (V5) Nach „Noch blei
   if (wie === 'Vordergrund') { await netz(page, true); await sichtbar(page); } else await page.reload();
   await expect.poll(() => warten(page)).toEqual([]);
   expect(nr()).toEqual([1, 2]);
-  await page.evaluate(() => showScreen('mp-join'));
+  await page.evaluate(() => showScreen('mp-gruppe'));
   await knopf(page).click();
   await abgemeldet(page);
   expect(nr()).toEqual([1, 2]);
@@ -367,9 +367,9 @@ for (const wohin of ['Zurück', 'Rangliste']) for (const status of [200, 500]) {
     const t = tor(); regel = (n) => (n === 1 ? t.zu : 200);
     await knopf(page).click();
     await expect.poll(nr).toEqual([1]);
-    if (wohin === 'Zurück') await page.locator('#screen-mp-join').getByRole('button', { name: '← Zurück' }).click();
-    else await page.locator('#mp-group-actions').getByRole('button', { name: /Rangliste/ }).click();
-    await expect(page.locator('#screen-mp-join')).toBeHidden();
+    await page.locator('#screen-mp-gruppe').getByRole('button', { name: '← Zurück' }).click();
+    if (wohin === 'Rangliste') await page.locator('#mp-gruppe-an').getByRole('button', { name: /Rangliste/ }).click();
+    await expect(page.locator('#screen-mp-gruppe')).toBeHidden();
     t.auf(status);
     await expect.poll(nr).toEqual([1, 2]);
     await expect.poll(() => warten(page)).toEqual(status === 200 ? [] : [1]);
@@ -383,7 +383,7 @@ test('GV20 (V8) Weg und innerhalb der 5 Sekunden zurück', async ({ page }) => {
   regel = () => new Promise(() => {});
   await knopf(page).click();
   await vorspulen(page, 1000);
-  await page.evaluate(() => { showScreen('home'); showScreen('mp-join'); });
+  await page.evaluate(() => { showScreen('home'); showScreen('mp-gruppe'); });
   await expect(text(page)).toHaveText('');
   await expect(knopf(page)).toBeEnabled();
   await vorspulen(page, 6000);
@@ -427,7 +427,7 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) for (const [width, heigh
     await text(page).scrollIntoViewIfNeeded();
     await expect(text(page)).toBeInViewport({ ratio: 1 });
     const kontrast = async (sel) => { const b = await pruefeKontrast(page, sel); expect(b.schlecht ?? b.fehler ?? b, sel).toEqual([]); };
-    await kontrast('#mp-status-panel');
+    await kontrast('#screen-mp-gruppe');
     await vorspulen(page, 5000);
     await fragt(page, mehr(2));
     for (const b of [page.locator('#sicherung-titel'), bleiben(page), trotzdem(page)]) { await b.scrollIntoViewIfNeeded(); await expect(b).toBeInViewport({ ratio: 1 }); }

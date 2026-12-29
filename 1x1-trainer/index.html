@@ -1126,7 +1126,8 @@
     .fr-bild { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 1.25rem; font-weight: 900; background: var(--einmaleins-grund); color: var(--einmaleins-text); }
     .duell-seite [hidden] { display: none; }
     .duell-seite { font-weight: 700; line-height: 1.4; }
-    .duell-seite h2 { width: 100%; font-size: 1.15rem; font-weight: 900; margin: 20px 0 8px; }
+    /* Auf Karte wie im Album: Beim Rollen liegen die Überschriften über dem Hintergrundbild. */
+    .duell-seite h2 { width: fit-content; align-self: flex-start; font-size: 1.15rem; font-weight: 900; margin: 20px 0 8px; padding: 6px 14px; border-radius: 14px; background: var(--karte); }
     .duell-seite .btn { width: 100%; min-height: 52px; margin-top: 10px; overflow-wrap: anywhere; }
     .duell-seite .seiten-kopf .btn { width: auto; min-height: 44px; margin: 0; }
     .duell-seite .fx-t { padding: 11px 14px; border-radius: 16px; background: var(--karte); color: var(--text2); overflow-wrap: anywhere; }
@@ -1149,7 +1150,7 @@
     .du-z { display: block; font-size: 3.4rem; line-height: 1; margin-top: 10px; font-variant-numeric: tabular-nums; }
     .du-k small { display: block; font-size: 0.95rem; font-weight: 800; color: var(--text2); margin-top: 2px; }
     .du-g { align-self: center; font-weight: 900; color: var(--text2); }
-    .duell-seite h2.du-t { font-size: 1.6rem; line-height: 1.2; text-align: center; margin: 0 0 6px; overflow-wrap: anywhere; }
+    .duell-seite h2.du-t { width: 100%; padding: 0; background: none; font-size: 1.6rem; line-height: 1.2; text-align: center; margin: 0 0 6px; overflow-wrap: anywhere; }
     .du-s { text-align: center; margin: 0 auto 14px; max-width: 34ch; color: var(--text); overflow-wrap: anywhere; }
     .du-blatt { width: 100%; margin-bottom: 14px; padding: 18px 14px 16px; border-radius: 24px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); }
     .du-blatt .du-zwei { padding: 10px 0 0; box-shadow: none; background: none; }
@@ -1163,7 +1164,7 @@
     .du-lohn { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 16px; border-radius: 20px; background: var(--gold-grund); color: var(--text); font-weight: 800; }
     .du-lohn b { color: var(--gold); font-weight: 900; font-size: 1.15rem; white-space: nowrap; }
     .du-warte { animation: du-warte 1s infinite alternate; }
-    @keyframes du-warte { to { opacity: 0.35; } }
+    @keyframes du-warte { to { opacity: 0.6; } }
     /* Runde: Rückfrage verdeckt die Aufgabe, Pause nach einem Fehler */
     #screen-game.duell-frage :is(.question-card, .choices-grid, .feedback-text), #screen-game.duell-frage :is(.question-card, .choices-grid, .feedback-text) * { visibility: hidden; }
     #screen-game.duell-frage :is(#game-timer-wrap, #game-timer-wrap *) { visibility: visible; }
@@ -2860,10 +2861,9 @@ function duellLos() {
   const d = _vorDuell;
   if (!d || !state.mp.token) return;
   _vorDuell = null; // ein zweiter Tipp startet nichts mehr
-  const wahl = state.blitzConfig;
-  if (!wahl.alleReihen && wahl.reihen.length === 0) wahl.alleReihen = true;
   // Das herausgeforderte Kind spielt Aufgaben und Umfang des anderen; die eigene Auswahl bleibt, wie sie ist.
-  const antwort = d.richtung === 'antwort';
+  const antwort = d.richtung === 'antwort', wahl = state.blitzConfig;
+  if (!antwort && !wahl.alleReihen && wahl.reihen.length === 0) wahl.alleReihen = true;
   state.mp.lastSeed = antwort ? d.seed : zufallsSeed();
   state.mp.lastSeedDate = antwort ? d.seedDate : heuteUTC();
   initSeededRNG(state.mp.lastSeed);

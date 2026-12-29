@@ -48,23 +48,22 @@ const WEG = [
   'Einloggen',
   'Super-Serie',
   'Challenge-Ergebnis',
+  'Ergebnis der Herausforderung',
   'Level 5 erreicht',
   'Offline — keine Rangliste',
 ];
 
 const DA = [
-  'Du spielst danach sofort Blitz.',
   '📰 Was ist neu?',
   'Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.',
   'Herausforderungen an dich',
-  'Herausforderungen von dir',
+  'Wartet auf Antwort',
   '× Mal',
   '÷ Geteilt',
   'Kein Internet? Versuch es nochmal.',
   'Rätsel gehen immer',
   'Das kannst du nicht rückgängig machen.',
   'Rekorde zurücksetzen',
-  'Ergebnis der Herausforderung',
   'Stufe 5 erreicht',
 ];
 

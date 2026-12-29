@@ -415,7 +415,7 @@ test.describe('#45 Zurück-Knopf oben', () => {
 
 test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
   const KACHELN = {
-    home: ['.mode-card', '.rechen-kachel', '.btn-icon'],
+    home: ['.zs-karte', '.rechen-kachel', '.btn-icon'],
     fortschritt: ['.trophy-card', '.fs-karte'],
     settings: ['.settings-row', '.btn-secondary', '.seg-btn'],
     stats: ['.stats-card'],
@@ -907,7 +907,12 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
       { nickname: 'Lina', score: 90, correct_count: 9 },
     ] }));
     await page.route(`${HOST}/api/players`, json({ players: [{ nickname: 'Lina' }, { nickname: 'Ben' }] }));
-    await page.route(`${HOST}/api/challenges/stand`, json({ eingehend: [], ergebnisse: [], ausgehend: [
+    await page.route(`${HOST}/api/challenges/stand`, json({ eingehend: [
+      { id: 'c1', challenger_nickname: 'Ben', seed: 1, seed_date: '2026-11-28', created_at: Math.floor(Date.now() / 1000) - 60, reihen_config: { alleReihen: true, rechenart: 'mult' } },
+    ], ergebnisse: [
+      { id: 'e1', challenged_nickname: 'Lina', status: 'completed', result: 'won', myCorrect: 12, theirCorrect: 9, myScore: 120, theirScore: 90, responded_at: Math.floor(Date.now() / 1000) - 60, neu: true },
+      { id: 'e2', challenged_nickname: 'Ben', status: 'declined', responded_at: Math.floor(Date.now() / 1000) - 60, neu: false },
+    ], ausgehend: [
       { challenged_nickname: 'Lina', created_at: Math.floor(Date.now() / 1000) - 60, challenger_score: 80, challenger_correct: 8 },
     ] }));
     await page.evaluate(() => {
@@ -924,11 +929,16 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
     expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
   });
 
-  test('Gruppe (eingeloggt): Aktionsknöpfe deckend', async ({ page }) => {
+  test('Gruppe (eingeloggt): Einladung, Ergebnisse, wartende Duelle und Knöpfe deckend', async ({ page }) => {
     await einloggen(page);
-    await page.evaluate(() => { showScreen('mp-join'); mpUpdateStatusPanel(); });
-    await expect(page.locator('#mp-inbox-btn')).toBeVisible();
+    await page.evaluate(() => { showScreen('mp-join'); });
+    await expect(page.locator('#duell-einladungen .dl')).toHaveCount(1);
+    await expect(page.locator('#duell-ergebnisse .dl')).toHaveCount(2);
+    await expect(page.locator('#duell-wartend')).toContainText('Lina');
     expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
+    await page.click('#mp-gruppe-karte');
+    await expect(page.locator('#mp-verlassen')).toBeVisible();
+    expect(await durchsichtigeStellen(page, '#screen-mp-gruppe')).toEqual([]);
   });
 
   test('Rangliste: eigene Zeile, eigener Rang und Knöpfe deckend', async ({ page }) => {
@@ -940,27 +950,16 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
 
   test('Herausfordern: Spielerliste deckend', async ({ page }) => {
     await einloggen(page);
-    await page.evaluate(() => { showScreen('mp-challenge-send'); mpShowChallengeSend(); });
+    await page.evaluate(() => showScreen('mp-challenge-send'));
     await expect(page.locator('#challenge-player-list button')).toHaveCount(2);
     await expect(page.locator('#challenge-player-list')).toContainText('Lina');
     expect(await durchsichtigeStellen(page, '#screen-mp-challenge-send')).toEqual([]);
   });
 
-  test('Herausforderungen von dir: Einträge deckend', async ({ page }) => {
+  test('Startseite: Die Zahl auf der Karte „Gruppe“ liegt auf deckendem Grund', async ({ page }) => {
     await einloggen(page);
-    await page.evaluate(() => { showScreen('mp-challenge-outgoing'); mpShowOutgoingChallenges(); });
-    // Erst der echte Eintrag zählt, nicht der Platzhalter „Lade…“.
-    await expect(page.locator('#challenge-outgoing-list')).toContainText('Du hast Lina herausgefordert');
-    expect(await durchsichtigeStellen(page, '#screen-mp-challenge-outgoing')).toEqual([]);
-  });
-
-  // Absicherung: Die Abzeichen liegen in der deckenden „Gruppe“-Kachel und bleiben dort.
-  test('Startseite: Gruppen- und Challenge-Abzeichen liegen auf deckendem Grund', async ({ page }) => {
-    await page.evaluate(() => {
-      for (const id of ['mp-home-badge', 'mp-challenge-badge', 'mp-outgoing-badge']) {
-        const b = document.getElementById(id); b.textContent = 'x'; b.style.display = 'block';
-      }
-    });
+    await page.evaluate(() => mpCheckPendingChallenges());
+    await expect(page.locator('#mp-home-zahl')).toHaveText('2');
     expect(await durchsichtigeStellen(page, '#screen-home')).toEqual([]);
   });
 
@@ -971,31 +970,17 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
 });
 
 test.describe('#46 Multiplayer: weitere Zustände', () => {
-  const HOST = 'https://1x1-api.marco-moebus.workers.dev';
-  const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
-    headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
-
-  test('Challenge-Ergebnis: Ergebniszeilen deckend', async ({ page }) => {
+  test('Duell: Seiten vor der Runde und mit Ergebnis deckend', async ({ page }) => {
     await page.evaluate(() => {
       state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
-      showScreen('mp-leaderboard');
-      mpShowChallengeResult({ result: 'won', myScore: 120, myCorrect: 12, theirScore: 90, theirCorrect: 9, theirNickname: 'Lina' });
+      oeffneVorDuell({ richtung: 'neu', name: 'Lina' });
     });
-    await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(2);
-    expect(await durchsichtigeStellen(page, '#screen-mp-leaderboard')).toEqual([]);
-  });
-
-  test('Inbox mit Einträgen: deckend', async ({ page }) => {
-    await page.route(`${HOST}/api/challenges/stand`, json({ ausgehend: [], ergebnisse: [], eingehend: [
-      { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 1, seed_date: '2026-11-28',
-        reihen_config: { alleReihen: true, rechenart: 'mult' } },
-    ] }));
-    await page.evaluate(() => {
-      state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'MOCK-GROUP', nickname: 'Test', token: 'mock', pendingUploads: [] };
-      showScreen('mp-challenge-inbox'); mpShowChallengeInbox();
-    });
-    await expect(page.locator('#challenge-inbox-list')).toContainText('Lina fordert dich heraus');
-    expect(await durchsichtigeStellen(page, '#screen-mp-challenge-inbox')).toEqual([]);
+    await expect(page.locator('#screen-mp-vor')).toBeVisible();
+    expect(await durchsichtigeStellen(page, '#screen-mp-vor')).toEqual([]);
+    await page.evaluate(() => oeffneDuellSeite({ id: 'e1', richtung: 'neu', name: 'Lina', ich: 12, art: 'fertig',
+      e: { result: 'won', myScore: 120, myCorrect: 12, theirScore: 90, theirCorrect: 9 } }));
+    await expect(page.locator('#duell-zahlen .du-z')).toHaveText(['12', '9']);
+    expect(await durchsichtigeStellen(page, '#screen-mp-duell')).toEqual([]);
   });
 });
 
@@ -1006,9 +991,10 @@ test.describe('Zurück-Knöpfe überall oben', () => {
     { screen: 'settings',              ziel: 'home',    text: 'Zurück' },
     { screen: 'mp-join',               ziel: 'home',    text: 'Zurück' },
     { screen: 'mp-leaderboard',        ziel: 'mp-join', text: 'Gruppe' },
-    { screen: 'mp-challenge-send',     ziel: 'mp-join', text: 'Gruppe' },
-    { screen: 'mp-challenge-inbox',    ziel: 'mp-join', text: 'Gruppe' },
-    { screen: 'mp-challenge-outgoing', ziel: 'mp-join', text: 'Gruppe' },
+    { screen: 'mp-challenge-send',     ziel: 'mp-join', text: 'Zurück' },
+    { screen: 'mp-gruppe',             ziel: 'mp-join', text: 'Zurück' },
+    { screen: 'mp-vor',                ziel: 'mp-join', text: 'Zurück' },
+    { screen: 'mp-duell',              ziel: 'mp-join', text: 'Zurück' },
   ];
   for (const b of BILDSCHIRME) {
     test(`${b.screen}: „← ${b.text}“ steht oben über der Überschrift, unten gibt es keinen zweiten`, async ({ page }) => {

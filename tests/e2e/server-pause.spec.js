@@ -50,6 +50,16 @@ async function rundeBeenden(page) {
   // Der Ergebnisbildschirm steht nur 1,5 s, dann kommt die Rangliste: auf das Ende der Runde warten, nicht auf ihn.
   await expect.poll(() => page.evaluate(() => game.active)).toBe(false);
 }
+// Vom geöffneten Kind oder der Einladung bis zur laufenden Runde
+async function duellLos(page) {
+  await page.locator('#duell-los').click();
+  await laeuft(page);
+}
+async function duellBeenden(page) {
+  await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
+  await page.evaluate(() => endGame('timeout')); // die Uhr eines Duells folgt der echten Zeit
+  await expect(page.locator('#screen-mp-duell')).toBeVisible();
+}
 const wartend = page => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp.pendingUploads.length);
 const zeige = (page, name) => page.evaluate(n => showScreen(n), name);
 const pauseAus = async page => { delete w.env.PAUSE; await page.reload(); };
@@ -97,39 +107,39 @@ test('Angemeldet bleibt angemeldet, der offene Stand der Duelle kommt nach der P
   await expect.poll(() => w.status('/stand')).toContain(503);
   expect(await page.evaluate(() => state.mp.token)).toBe(w.token.Mia);
   await pauseAus(page);
-  await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 an dich');
+  await expect(page.locator('#mp-home-desc')).toHaveText('Tom fordert dich heraus!');
 });
 
-test('Ein Duell, das in der Pause gespielt wird, bleibt offen und kann danach gespielt werden', async ({ page }) => {
+test('Ein Duell, das in der Pause gespielt wird, wartet auf dem Gerät und zählt danach', async ({ page }) => {
   await w.ruf('Tom', 'POST', '/api/challenges', { challengedNickname: 'Mia', seed: 1, seedDate: '2026-12-27', score: 180, correctCount: 12,
     reihenConfig: { alleReihen: true, rechenart: 'mult' } });
-  const spiele = async () => {
-    await zeige(page, 'mp-challenge-inbox');
-    await page.locator('#challenge-inbox-list').getByRole('button', { name: /Annehmen/ }).click();
-    await rundeBeenden(page);
-  };
+  const duell = () => ({ ...w.db.prepare('SELECT status, challenged_correct FROM direct_challenges').get() });
   await oeffne(page, 'Mia');
-  await zeige(page, 'mp-challenge-inbox');
-  await expect(page.locator('#challenge-inbox-list').getByRole('button', { name: /Annehmen/ })).toBeVisible();
-  await page.locator('#challenge-inbox-list').getByRole('button', { name: /Annehmen/ }).click();
+  await zeige(page, 'mp-join');
+  await page.locator('#duell-einladungen').getByRole('button', { name: 'Spielen' }).click();
+  await duellLos(page);
   w.env.PAUSE = '1';
-  await rundeBeenden(page);
+  await duellBeenden(page);
   await expect.poll(() => w.status('/respond')).toEqual([503]);
-  expect(w.db.prepare('SELECT status FROM direct_challenges').get().status).toBe('pending');
+  expect(duell()).toEqual({ status: 'pending', challenged_correct: null });
   await pauseAus(page);
-  await spiele();
-  await expect.poll(() => w.db.prepare('SELECT status FROM direct_challenges').get().status).toBe('completed');
+  await expect.poll(duell).toEqual({ status: 'completed', challenged_correct: 1 });
+  // Kein zweiter Versuch
+  await zeige(page, 'mp-join');
+  await expect(page.locator('#duell-einladungen').getByRole('button', { name: 'Spielen' })).toHaveCount(0);
 });
 
-test('Eine Herausforderung in der Pause wird nicht angelegt, die Runde zählt trotzdem für die Rangliste', async ({ page }) => {
+test('Eine Herausforderung aus der Pause kommt danach genau einmal an, die Runde zählt für die Rangliste', async ({ page }) => {
   await oeffne(page, 'Mia');
   await zeige(page, 'mp-challenge-send');
   await page.locator('#challenge-player-list button', { hasText: 'Tom' }).click();
+  await duellLos(page);
   w.env.PAUSE = '1';
-  await rundeBeenden(page);
+  await duellBeenden(page);
   await expect.poll(() => w.status('/api/challenges')).toEqual([503]);
-  await expect.poll(() => wartend(page)).toBe(1);
-  await pauseAus(page);
-  await expect.poll(() => w.zeilen('blitz_runden')).toBe(1);
   expect(w.zeilen('direct_challenges')).toBe(0);
+  await pauseAus(page);
+  await expect.poll(() => w.zeilen('direct_challenges')).toBe(1);
+  await expect.poll(() => w.zeilen('blitz_runden')).toBe(1);
+  await expect.poll(() => wartend(page)).toBe(0);
 });
