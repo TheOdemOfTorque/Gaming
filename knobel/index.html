@@ -1625,7 +1625,8 @@ h1 { margin: 0; font-size: 26px; }
     if (!cur) return;
     var a = $('area');
     if (cur.modus === 'kaefige') {
-      var size = Math.floor(Math.min(a.clientWidth, a.clientHeight));
+      // offsetWidth: Das alte, zu hohe Brett kann gerade eine Rollleiste zeigen, das neue braucht keine.
+      var size = Math.floor(Math.min(a.offsetWidth, a.clientHeight));
       $('board').style.setProperty('--bs', Math.max(120, size) + 'px');
     } else {
       // Zahlenmauer: Steinhoehe an die verfuegbare Hoehe anpassen, sonst

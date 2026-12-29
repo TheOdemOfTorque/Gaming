@@ -127,3 +127,25 @@ test('ZH65: „Weiterknobeln“ nach einem Tipp und danach ein anderes Rätsel: 
   expect(await steinhoehe(page)).toBe(await nachResize(page));
   expect(await verdeckt(page)).toBe(0);
 });
+
+// Am Computer mit Maus nimmt eine Rollleiste Breite weg. Playwright blendet sie sonst aus, deshalb ein eigener Browser.
+test('ZH66: Rechenkäfige mit fester Rollleiste: Das Brett wird nach „Tipp“ nicht kleiner als nötig', async ({ browserName, playwright, baseURL }, info) => {
+  test.skip(browserName !== 'chromium', 'Nur Chromium lässt sich mit fester Rollleiste starten');
+  const browser = await playwright.chromium.launch({ ...info.project.use.launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    const page = await (await browser.newContext({ baseURL, serviceWorkers: 'block' })).newPage();
+    await start(page, 375, 690);
+    // Hier reicht die Höhe frisch für das volle Brett und nach „Tipp“ knapp nicht mehr.
+    for (const h of [682, 690]) {
+      await page.setViewportSize({ width: 375, height: h });
+      await oeffne(page, 'kaefige', 5, 7);
+      await spiel(page).locator('#t-hint').click();
+      await zweiBilder(page);
+      const brett = () => spiel(page).locator('#board').evaluate(b => b.style.getPropertyValue('--bs'));
+      const ist = await brett();
+      await nachResize(page);
+      expect(ist, `Fensterhöhe ${h}`).toBe(await brett());
+      await schliesse(page);
+    }
+  } finally { await browser.close(); }
+});
