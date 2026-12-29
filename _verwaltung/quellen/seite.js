@@ -202,6 +202,7 @@ const Verwaltung = (() => {
   function zeigeAnmelden(text) {
     raeume();
     const { titel, felder, knopfText, hinweis, pruefe, pfad, anfrage, falsch, was } = seite.anmelden(!!text);
+    const { oben } = Verwaltung;
     const f = formular({ class: 'feldblau stapel' }, [h('h2', null, titel), felder], [h('button', { class: 'k haupt' }, knopfText), h('p', { class: 'leise' }, hinweis)],
       async (werte, sage) => {
         const fehlt = pruefe(werte);
@@ -215,7 +216,7 @@ const Verwaltung = (() => {
         f.querySelector('[type=password]').value = '';
         return e.status === 401 || e.status === 403 ? falsch : e.status === 404 ? ALTER_SERVER : fehlerText(e, was);
       });
-    app.replaceChildren(h('header', null, h('div', { class: 'innen unten' }, h('p', { class: 'leise' }, 'Rechenheld · Verwaltung'), ueberschrift('Anmelden'))),
+    app.replaceChildren(h('header', null, h('div', { class: 'innen unten' }, oben ? h('div', { class: 'zeile' }, verweis(oben.text, oben.ziel, { 'data-f': 'zurueck' })) : h('p', { class: 'leise' }, 'Rechenheld · Verwaltung'), h('div', { class: oben && 'oben' }, ueberschrift('Anmelden')))),
       haupt(h('div', { class: 'login' }, f)));
     if (text) f.querySelector('[role=alert]').textContent = text;
   }

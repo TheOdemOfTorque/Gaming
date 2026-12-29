@@ -72,6 +72,11 @@ test.describe('AB1: Anmelden', () => {
     await expect(h1(page)).toHaveText('Klasse Eins');
     await knopf(page, 'Abmelden').click();
     await expect(h1(page)).toHaveText('Anmelden');
+    // Von hier führt ein Weg zum Master-Passwort, nur in dieser Fassung der Gruppenseite.
+    await page.getByRole('link', { name: '← Alle Gruppen' }).click();
+    await expect(page.getByLabel('Master-Passwort')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByLabel('Gruppen-Code')).toBeVisible();
     await page.goBack();
     await expect(page.getByLabel('Master-Passwort')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Klasse');
