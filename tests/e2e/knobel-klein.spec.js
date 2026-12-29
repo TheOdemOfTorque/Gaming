@@ -63,6 +63,12 @@ const befund = (page, art, [w, h]) => spiel(page).locator('#board').evaluate((b,
     for (const [k, r] of chips) if (trifft(r, z)) aus.push(`Zielzahl von ${k} auf Zahl ${wo}`);
     for (const [k, r] of kreuze) if (trifft(r, z)) aus.push(`✕ von ${k} auf Zahl ${wo} ${JSON.stringify([r, z])}`);
   }
+  // Notizen: jede Ziffer frei von Zielzahlen und im eigenen Feld
+  for (const n of b.querySelectorAll('.notes > span')) if (n.textContent) {
+    const z = tinte(n.firstChild), q = n.closest('.cell').getBoundingClientRect(), wo = `${n.closest('.cell').dataset.r}/${n.closest('.cell').dataset.c}`;
+    if (z.o < q.top || z.u > q.bottom || z.l < q.left || z.r > q.right) aus.push(`Notiz ${n.textContent} in ${wo} ragt hinaus`);
+    for (const [k, r] of chips) if (trifft(r, z)) aus.push(`Zielzahl von ${k} auf Notiz ${n.textContent} in ${wo}`);
+  }
   for (const [wo, x] of kreuze) {
     for (const [k, r] of kreise) if (imKreis(r, x)) aus.push(`Rechenzeichen von ${k} auf ✕ ${wo}`);
     for (const [k, r] of chips) if (trifft(r, x)) aus.push(`Zielzahl von ${k} auf ✕ ${wo}`);
@@ -126,7 +132,7 @@ for (const g of [...GROESSEN, [1024, 696]]) for (const art of ARTEN) {
         await knopf(page, '#t-check'); await pruefe('Prüfen ohne Fehler', 'Bis hier ist alles richtig.');
         if (art === 'kaefige') {
           await knopf(page, '#t-notes'); await pruefe('Notizen an', 'Notizen an: Zahlen erscheinen klein im Feld.');
-          for (const f of offen) { await feld(page, f); await taste(page, 1); await taste(page, 2); }
+          for (const f of offen) { await feld(page, f); for (let z = 1; z <= Math.round(Math.sqrt(await spiel(page).locator('#board .cell').count())); z++) await taste(page, z); }
           await pruefe('Notizen überall');
           await knopf(page, '#t-notes');
         }
@@ -160,17 +166,17 @@ test('ZH68: 320 × 456 mit dem Finger: Ein Tipp trifft genau das Feld, auch nebe
   await page.context().close();
 });
 
-for (const g of [[320, 456], [320, 568]]) test(`ZH70: ${g.join(' × ')}: größte Zahlen und Zielzahlen, alles als falsch markiert`, async ({ page }) => {
+for (const g of GROESSEN) for (const stufe of [2, 4, 5]) test(`ZH70, Stufe ${stufe}: ${g.join(' × ')}: größte Zahlen und Zielzahlen, alles als falsch markiert`, async ({ page }) => {
   await start(page, ...g);
   for (const art of ARTEN) {
-    const frei = await oeffne(page, art, 5, 7);
+    const frei = await oeffne(page, art, stufe, 7);
     if (art === 'kaefige') {
       // größte Zielzahl der App, dazu ein Häkchen an jedem Käfig
-      const max = await spiel(page).locator('body').evaluate(() => {
+      const max = await spiel(page).locator('body').evaluate((_, stufe) => {
         let m = 0;
-        for (let s = 1; s <= 300; s++) KnobelLogic.generatePuzzle('kaefige', 5, s).kaefige.forEach(k => { m = Math.max(m, k.ziel); });
+        for (let s = 1; s <= 300; s++) KnobelLogic.generatePuzzle('kaefige', stufe, s).kaefige.forEach(k => { m = Math.max(m, k.ziel); });
         return m;
-      });
+      }, stufe);
       for (const f of frei) { await feld(page, f); await taste(page, falsche(f[2])); }
       await knopf(page, '#t-check');
       await spiel(page).locator('#board').evaluate((b, max) => b.querySelectorAll('.chip').forEach(c => {
@@ -180,11 +186,15 @@ for (const g of [[320, 456], [320, 568]]) test(`ZH70: ${g.join(' × ')}: größt
     } else {
       for (const f of frei) { await feld(page, f); await taste(page, falsche(f[2])); }
       await knopf(page, '#t-check');
-      await spiel(page).locator('#board').evaluate(b => b.querySelectorAll('.stone').forEach(s => {
-        s.classList.add('big');
-        const t = [...s.childNodes].find(k => k.nodeType === 3);
-        if (t) t.textContent = '8888'; else s.append('8888');
-      }));
+      for (const zahl of ['88', '888', '8888']) {
+        await spiel(page).locator('#board').evaluate((b, zahl) => b.querySelectorAll('.stone').forEach(s => {
+          s.classList.toggle('big', zahl.length > 3);
+          const t = [...s.childNodes].find(k => k.nodeType === 3);
+          if (t) t.textContent = zahl; else s.append(zahl);
+        }), zahl);
+        await zweiBilder(page);
+        expect(await befund(page, art, g), `${art} ${zahl}`).toEqual([]);
+      }
     }
     await zweiBilder(page);
     expect(await befund(page, art, g), art).toEqual([]);
@@ -286,17 +296,86 @@ test('ZH77, ZH79: 320 × 456: „Hilfe“ erklärt Regel und Zeichen und lässt 
   }
 });
 
-test('ZH81: quer bleibt der Hinweis zum Drehen, danach passt das Brett', async ({ page }) => {
+for (const art of ARTEN) test(`ZH81: ${art}: quer bleibt der Hinweis zum Drehen, danach passt das Brett`, async ({ page }) => {
   await start(page, 320, 568);
-  await oeffne(page, 'mauer', 5, 7);
+  await oeffne(page, art, 5, 7);
   for (const [w, h] of [[568, 320], [734, 343], [844, 390]]) {
     await page.setViewportSize({ width: w, height: h });
     await expect(spiel(page).locator('#rotate-hint')).toBeVisible();
     await page.setViewportSize({ width: 320, height: 568 });
     await expect(spiel(page).locator('#rotate-hint')).toBeHidden();
     await zweiBilder(page);
-    expect(await befund(page, 'mauer', [320, 568])).toEqual([]);
+    expect(await befund(page, art, [320, 568])).toEqual([]);
   }
+});
+
+test('ZH82: Die Zielzahl bleibt bei 320 × 456 und quer bei 568 × 320 ganz zu sehen', async ({ page }) => {
+  for (const g of [[320, 456], [568, 320]]) {
+    await start(page, ...g);
+    await page.locator('#kachel-knobeln').click();
+    await spiel(page).locator('#start-ziel').click();
+    await expect(spiel(page).locator('#ziel')).toBeVisible();
+    const verdeckt = () => spiel(page).locator('#ziel').evaluate(z => [...z.querySelectorAll('button, #zl-weg li')].filter(e => e.getClientRects().length).filter(e => {
+      const q = e.getBoundingClientRect(); return q.top < 0 || q.bottom > innerHeight || q.left < 0 || q.right > innerWidth;
+    }).map(e => e.id || e.className || e.textContent));
+    expect(await verdeckt(), g + ' frisch').toEqual([]);
+    await spiel(page).locator('#zl-tipp').click();
+    await zweiBilder(page);
+    expect(await verdeckt(), g + ' nach Tipp').toEqual([]);
+    await verlasse(page);
+  }
+});
+
+for (const g of GROESSEN) test(`SB15: ${g.join(' × ')}: Nach den Rechenkäfigen ist auch die Pyramide ganz zu sehen`, async ({ page }) => {
+  await start(page, ...g);
+  await oeffne(page, 'kaefige', 5, 7);
+  await page.locator('#game-overlay-close').click(); // ins Menü derselben Seite, ohne neu zu laden
+  await spiel(page).locator('.mode[data-modus="plus"] .lvl[data-stufe="5"]').click();
+  await spiel(page).locator('#start-plus').click();
+  await expect(spiel(page).locator('#board.plus')).toBeVisible();
+  await zweiBilder(page);
+  expect(await befund(page, 'plus', g)).toEqual([]);
+});
+
+test('ZH75: Auch Pfeiltasten, 0, ein vorgegebenes Feld und „Rückgängig“ räumen die Meldung weg', async ({ page }) => {
+  await start(page, 320, 456);
+  const frei = await oeffne(page, 'mauer', 5, 7);
+  await feld(page, frei[1]);
+  const wege = {
+    Pfeil: () => page.keyboard.press('ArrowLeft'),
+    Null: () => taste(page, 0),
+    vorgegeben: () => spiel(page).locator('#board .fest').first().evaluate(e => e.click()),
+    zurueck: () => knopf(page, '#t-undo'),
+  };
+  for (const [name, weg] of Object.entries(wege)) {
+    await knopf(page, '#t-check');
+    await expect(meldung(page)).toBeVisible();
+    await weg();
+    await expect(meldung(page), name).toBeHidden();
+    await expect(spiel(page).locator('#streifen-gl')).toBeVisible();
+  }
+});
+
+test('320 × 456: Vor der ersten Auswahl steht im Hinweisfeld, was zu tun ist', async ({ page }) => {
+  await start(page, 320, 456);
+  await oeffne(page, 'mauer', 5, 7);
+  const satz = spiel(page).locator('#streifen-wort');
+  await expect(satz).toHaveText('Tippe einen leeren Stein an.');
+  expect((await satz.boundingBox()).height).toBeGreaterThan(10);
+});
+
+test('„?“ behält den Fokus beim Wechsel der Größe und nach dem Schließen der Hilfe', async ({ page }) => {
+  await start(page, 320, 756);
+  await oeffne(page, 'mauer', 5, 7);
+  const hilfe = spiel(page).locator('#game button[aria-label="Hilfe"]:visible');
+  await hilfe.focus();
+  for (const h of [456, 756]) {
+    await page.setViewportSize({ width: 320, height: h }); await zweiBilder(page);
+    await expect(hilfe).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await spiel(page).locator('#hilfe-schliessen').click();
+  await expect(hilfe).toBeFocused();
 });
 
 test('Direkt über /knobel/ bei 320 × 456 bleibt „Menü“, und das Brett ist frei', async ({ page }) => {
