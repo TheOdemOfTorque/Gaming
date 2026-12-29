@@ -77,11 +77,28 @@
 
   // Drei falsche Antworten, höchstens 12 daneben (unter 10 höchstens 3), nie negativ, nie die Lösung.
   // Der vergessene Zehner (genau 10 daneben) steht bei Zehnerübergang in mehr als jeder zweiten Aufgabe dabei.
+  // Glatte Zehner und Hunderter (P6, P9): Alle Antworten sind glatt und höchstens drei Schritte daneben,
+  // sonst verrät schon die letzte Ziffer die Lösung. Zuerst wird ausgelost, die wievielte Zahl die Lösung ist.
+  function glatteAblenker(ans, schritt, folge) {
+    var unten = [1, 2, 3].filter(function (d) { return ans - d * schritt >= 0; }), oben = [1, 2, 3], falsche = [];
+    var kleinere = Math.floor(folge() * (unten.length + 1));
+    function nimm(liste, vorzeichen, n) {
+      // Eine einzelne Zahl liegt öfter nah, sonst wäre die Lösung zu oft die Mitte der vier.
+      if (n === 1) { var z = folge(); falsche.push(ans + vorzeichen * schritt * liste[Math.floor(z * z * liste.length)]); return; }
+      while (n--) falsche.push(ans + vorzeichen * schritt * liste.splice(Math.floor(folge() * liste.length), 1)[0]);
+    }
+    nimm(unten, -1, kleinere);
+    nimm(oben, 1, 3 - kleinere);
+    return falsche;
+  }
   function ablenker(q, rng) {
     rng = rng || Math.random;
     var ans = q.ans, zehner = [ans + 10, ans - 10].filter(function (x) { return x >= 0; });
     var frueher = [ans + 1, ans - 1, ans + 2, ans - 2].filter(function (x) { return x >= 0; }).length + zehner.length;
     var folge = ANTWORTEN.folgeStattMischen(frueher, rng);
+    if ((q.paket === 'P6' || q.paket === 'P9') && q.a % 10 === 0 && q.b % 10 === 0) {
+      return glatteAblenker(ans, q.paket === 'P9' && q.a % 100 === 0 && q.b % 100 === 0 ? 100 : 10, folge);
+    }
     var weite = ans < 10 ? [1, 2, 3] : [1, 2, 3, 8, 9, 10, 11, 12], kandidaten = [];
     weite.forEach(function (d) { kandidaten.push(ans + d); if (ans - d >= 0) kandidaten.push(ans - d); });
     // Was ein Blick auf die Aufgabe ausschließt (27 + 5 = 24), möglichst nicht anbieten. Bleiben zu wenige
@@ -89,10 +106,8 @@
     var plus = q.rechenart === 'plus', grenze = plus ? Math.max(q.a, q.b) : q.a;
     var denkbar = q.luecke ? [] : kandidaten.filter(function (x) { return plus ? x > grenze : x < grenze; });
     if (denkbar.length >= (plus ? 10 : 12)) kandidaten = denkbar;
-    // Glatte Zehner und Hunderter: öfter eine zweite glatte Zahl
-    var anteil = q.a % 10 === 0 && q.b % 10 === 0 ? 0.65 : 0.55;
     // vorgabe: Lösungen bis 3 sind oft die kleinste oder zweitkleinste Zahl. Zum Ausgleich liegen größere dort seltener.
-    return ANTWORTEN.ziehe(ans, kandidaten, folge, { muss: ans >= 10 && folge() < anteil ? zehner : [], vorgabe: { kleinste: ans > 3 ? 12 : 0, zweitkleinste: ans > 3 ? 12 : 0 } });
+    return ANTWORTEN.ziehe(ans, kandidaten, folge, { muss: ans >= 10 && folge() < 0.55 ? zehner : [], vorgabe: { kleinste: ans > 3 ? 12 : 0, zweitkleinste: ans > 3 ? 12 : 0 } });
   }
 
   // Gewicht wie beim 1×1: Fehler zählen mehr, sichere Aufgaben seltener.

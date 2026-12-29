@@ -38,6 +38,15 @@ test.each(['plus', 'minus'].flatMap(b => ['P7', 'P8', 'P10'].map(p => [b, p])))(
     expect(mit / alle).toBeGreaterThanOrEqual(0.5);
   });
 
+test.each([['minus', '60-50', 'P6'], ['minus', '20-10', 'P6'], ['plus', '10+10', 'P6'], ['plus', '60+40', 'P6'], ['minus', '200-100', 'P9'],
+  ['plus', '500+500', 'P9'], ['plus', '100+100', 'P9'], ['minus', '1000-900', 'P9'], ['minus', '500-40', 'P9'], ['minus', '110-90', 'P9']])(
+  'AN20 %s %s: vier verschiedene glatte Antworten, keine negativ', (rechenart, key, paket) => {
+    const q = P.ausSchluessel(rechenart, key, [paket]), fehler = {};
+    for (let s = 1; s <= 200; s++) maengel({ ...q, art: 'pm', choices: [q.ans, ...P.ablenker(q, L.mulberry32(s))] }).forEach(m => { fehler[m] = s; });
+    for (const z of [0, 0.5, 0.999]) maengel({ ...q, art: 'pm', choices: [q.ans, ...P.ablenker(q, () => z)] }).forEach(m => { fehler[m] = z; });
+    expect(fehler).toEqual({});
+  });
+
 test('AN11: 9.000 Aufgaben im Blitz sind bei gleichem Startwert dieselben wie in 2.19', () => {
   expect(Folge.alle(L)).toEqual(FOLGE_219);
 });
