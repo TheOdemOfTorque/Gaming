@@ -208,9 +208,10 @@ test('R-13, R-14: Speicherplatz des Marathons; ein Stand ohne den Bereich bekomm
   expect(L.marathonSchluessel(B)).toBe('henry_marathon_bruchrechnen');
   const alt = L.defaultState();
   delete alt.pm[B];
-  alt.pm.brueche = { stats: { 'b:e:2/3:4': { correct: 3, wrong: 1, consecutiveCorrect: 2 } }, pakete: ['B1'], klasse: 5, blitzRekord: 9, marathonRekord: 7 };
+  alt.pm.brueche = { stats: { 'b:e:2/3:4': { correct: 3, wrong: 1, consecutiveCorrect: 2 } }, pakete: ['B1'], klasse: 5, blitzRekord: 9, marathonRekord: 7,
+    blitzListe: [{ score: 9, datum: '05.12.2026' }], marathonListe: [{ score: 7, datum: '06.12.2026' }] };
   const neu = L.migrateState(JSON.parse(JSON.stringify(alt)));
-  expect(neu.pm[B]).toEqual({ stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 });
+  expect(neu.pm[B]).toEqual({ stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] });
   const { [B]: _, ...rest } = neu.pm;
   expect(rest).toEqual(alt.pm);
 });

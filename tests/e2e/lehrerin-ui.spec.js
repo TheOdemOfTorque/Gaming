@@ -390,10 +390,10 @@ function zurueckVorTitel(k, h) {
 // ── #45 „Zurück“ oben ────────────────────────────────────────────────────────
 
 test.describe('#45 Zurück-Knopf oben', () => {
-  for (const screen of ['trophies', 'blitz-highscores', 'stats']) {
+  for (const screen of ['fortschritt', 'stats']) {
     test(`${screen}: „Zurück“ steht über der Überschrift und ist ohne Scrollen erreichbar`, async ({ page }) => {
-      // Rekorde und Trophäen merken sich, woher man kam (14.12.2026); hier: von der Einmaleins-Seite.
-      await page.evaluate((s) => s === 'stats' ? showScreen(s) : zeigeFortschritt(s, 'einmaleins'), screen);
+      // „Mein Fortschritt“ merkt sich, woher man kam; hier: von der Einmaleins-Seite.
+      await page.evaluate((s) => s === 'stats' ? showScreen(s) : zeigeFortschritt('einmaleins'), screen);
       const root = page.locator('#screen-' + screen);
       const zurueck = root.locator('.zurueck-oben');
       await expect(zurueck).toHaveCount(1);
@@ -416,7 +416,7 @@ test.describe('#45 Zurück-Knopf oben', () => {
 test.describe('#46 Lesbarkeit vor dem Sternenhintergrund', () => {
   const KACHELN = {
     home: ['.mode-card', '.rechen-kachel', '.btn-icon'],
-    trophies: ['.trophy-card'],
+    fortschritt: ['.trophy-card', '.fs-karte'],
     settings: ['.settings-row', '.btn-secondary', '.seg-btn'],
     stats: ['.stats-card'],
   };
@@ -632,13 +632,13 @@ test.describe('Handygrößen hoch und quer', () => {
       await ganzImBild(page, '#weiter-btn');
     });
 
-    test(`${name}: „Zurück“ bei den Trophäen ohne Scrollen erreichbar`, async ({ page }) => {
+    test(`${name}: „Zurück“ bei „Mein Fortschritt“ ohne Scrollen erreichbar`, async ({ page }) => {
       await page.setViewportSize(vp);
       // Startseite ganz nach unten gerollt, wie nach dem Tippen auf eine untere Kachel.
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-      await page.evaluate(() => showScreen('trophies'));
-      await ganzImBild(page, '#screen-trophies .zurueck-oben');
+      await page.evaluate(() => showScreen('fortschritt'));
+      await ganzImBild(page, '#screen-fortschritt .zurueck-oben');
     });
   }
 
@@ -698,18 +698,19 @@ test.describe('#46 Spiele-Leiste und Blitz-Rekorde', () => {
     erwarteDeckend(await deckend(karten), '.game-card');
   });
 
-  test('Blitz-Rekorde: die Einträge sind deckend', async ({ page }) => {
+  test('Rekorde: die Kästen sind deckend', async ({ page }) => {
     await page.evaluate(() => {
       state.highScores.blitzListe = [
         { score: 120, correct: 12, datum: '28.11.', reihen: [7], alleReihen: false, rechenart: 'mult', inputMode: 'tap' },
         { score: 90, correct: 9, datum: '27.11.', reihen: [7], alleReihen: false, rechenart: 'mult', inputMode: 'tap' },
       ];
       saveState();
-      showScreen('blitz-highscores');
+      zeigeFortschritt('home');
     });
-    const zeilen = page.locator('#blitz-highscores-list > div');
-    await expect(zeilen).toHaveCount(2);
-    erwarteDeckend(await deckend(zeilen), 'Rekord-Zeile');
+    await page.click('#fs-tab-rekorde');
+    const kaesten = page.locator('#fs-rekorde .fs-rek');
+    await expect(kaesten).toHaveCount(1);
+    erwarteDeckend(await deckend(kaesten), 'Rekord-Kasten');
   });
 });
 

@@ -17,7 +17,7 @@ describe('Migration v15 → v16', () => {
     expect(s._version).toBe(STATE_VERSION);
     expect(s.profil).toEqual({ klasse: null, schuljahr: null, gefragtSchuljahr: null, abgelehnt: 0, abgelehntAm: null, zusatz: [] });
     // Seit v18 kommen die Bereiche für Klasse 5 und 6 dazu, alle mit demselben leeren Stand.
-    const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
+    const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] };
     expect(s.pm.plus).toEqual(leer);
     expect(s.pm.minus).toEqual(leer);
     Object.values(s.pm).forEach(b => expect(b).toEqual(leer));
