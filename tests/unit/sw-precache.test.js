@@ -46,6 +46,12 @@ describe('Trainer-Service-Worker', () => {
     expect(skripte.filter((p) => !liste.includes(p))).toEqual([]);
   });
 
+  // Sonst zeigt eine installierte App die alte Verwaltung noch nach deren Umbau (Spec Admin-Seite, AD23).
+  test('die Verwaltung liegt nicht im Cache der App', () => {
+    const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
+    expect(block).not.toMatch(/admin/);
+  });
+
   test('jede gelistete Datei existiert', () => {
     const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
     const liste = [...block.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
