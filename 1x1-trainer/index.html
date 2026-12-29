@@ -1272,7 +1272,7 @@
   <div class="seiten-kopf">
     <button class="btn btn-secondary zurueck-oben zurueck-btn" onclick="showScreen('home')">← Zurück</button>
     <h1 class="bereich-titel" id="pm-titel">Plus</h1>
-    <button type="button" class="pm-hilfe" id="pm-hilfe" onclick="zeigeErklaerung(_pmBereich)" aria-label="So geht's" hidden>?</button>
+    <button type="button" class="pm-hilfe" id="pm-hilfe" onclick="zeigeErklaerung(_pmBereich)" aria-label="Hilfe" hidden>?</button>
   </div>
   <div class="modus-raster">
     <button class="mode-card pm-training" onclick="zeigePMPicker('training')">
@@ -1298,7 +1298,7 @@
   <div class="seiten-kopf">
     <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
     <h1 class="bereich-titel">Dino-Album</h1>
-    <button type="button" class="pm-hilfe" id="album-fragezeichen" onclick="zeigeAlbumHilfe()" aria-label="So geht's">?</button>
+    <button type="button" class="pm-hilfe" id="album-fragezeichen" onclick="zeigeAlbumHilfe()" aria-label="Hilfe">?</button>
   </div>
   <div class="album-kopfzeile" id="album-oben"></div>
   <div id="album-filter" role="group" aria-label="Bereich wählen"></div>
@@ -3309,7 +3309,7 @@ function updateLumoTimerDisplay() {
 }
 
 // Stern-Zeit 0:00: Lumo zeigt „Deine Stern-Zeit ist vorbei“, bestätigt das sofort per jnr:zeitende und
-// meldet per jnr:beenden, wenn das Kind „Zurück zum Trainer“ tippt; erst dann closeGame() (Vertrag
+// meldet per jnr:beenden, wenn das Kind „Zurück“ tippt; erst dann closeGame() (Vertrag
 // jumpnrun/core/host.js). Ein altes Lumo aus dem Cache kennt beide Nachrichten nicht: kommt nach
 // LUMO_BEENDEN_FALLBACK_MS (logic.js) keine Bestätigung, schließt der Trainer selbst. jnr:zeitende und
 // closeGame() (auch über das ✕) löschen den Fallback.
@@ -3421,7 +3421,7 @@ function openGame(gameId) {
 }
 
 // ✕ der Trainer-Leiste: im laufenden Lumo-Level zuerst pausieren (jnr:pause, Lumo zeigt den
-// Pause-Dialog; aus der Pause schließt das zweite ✕, oder „Zum Menü“ und dort „Zurück zum Trainer“),
+// Pause-Dialog; aus der Pause schließt das zweite ✕),
 // sonst schließen (schliessKnopfAktion).
 function schliessKnopf() {
   if (schliessKnopfAktion(currentGame, lumoAktiv) === 'pausieren') sendToGameFrame({ type: 'jnr:pause' });
@@ -3470,10 +3470,10 @@ window.addEventListener('message', (e) => {
     Object.assign(state, applyJnrTutorial(state, e.data));
     saveState();
   } else if (lumoZeitendeBestaetigt(currentGame, e.data)) {
-    // Lumo zeigt den Stern-Zeit-Dialog selbst: kein Fallback mehr, das Kind tippt „Zurück zum Trainer“
+    // Lumo zeigt den Stern-Zeit-Dialog selbst: kein Fallback mehr, das Kind tippt „Zurück“
     lumoBeendenFallbackStoppen();
   } else if (lumoBeendenGewuenscht(currentGame, e.data)) {
-    // „Zurück zum Trainer“ aus Lumos Menü oder nach dem Stern-Zeit-Dialog (jnr:beenden)
+    // „Zurück“ nach dem Stern-Zeit-Dialog, bis 2.19 auch aus Lumos Menü (jnr:beenden)
     closeGame();
   }
 });

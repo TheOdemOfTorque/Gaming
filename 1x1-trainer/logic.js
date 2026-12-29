@@ -765,8 +765,8 @@ function zeitAnzeige(sekunden) {
   return { text: `⏱ ${m}:${String(ss).padStart(2, '0')}`, warnung: sek <= ZEIT_WARNUNG_AB_SEK };
 }
 
-// Lumo will verlassen werden (Knopf "Zurück zum Trainer" im Menü oder im Dialog "Deine Stern-Zeit
-// ist vorbei", Vertrag jumpnrun/core/host.js, jnr:beenden): nur, wenn Lumo gerade im Overlay läuft.
+// Lumo will verlassen werden (Knopf "Zurück" im Dialog "Deine Stern-Zeit ist vorbei", bis 2.19 auch
+// "Zurück zum Trainer" im Menü, Vertrag jumpnrun/core/host.js, jnr:beenden): nur, wenn Lumo gerade im Overlay läuft.
 // Nach jnr:timeup wartet der Trainer LUMO_BEENDEN_FALLBACK_MS auf jnr:zeitende (Bestätigung, siehe
 // lumoZeitendeBestaetigt) oder jnr:beenden und schließt sonst selbst (altes Lumo aus dem Cache kennt
 // beide Nachrichten nicht). Tests: tests/unit/lumo-beenden.test.js
