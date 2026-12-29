@@ -18,7 +18,7 @@ async function richteEin(ordner) {
   db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
   db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','x',0)").run();
   token = {};
-  for (const [name, code] of [['Tom', 'TEST-0001'], ['Mia', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Eva', 'ANDR-0002']]) {
+  for (const [name, code] of [['Tom', 'TEST-0001'], ['Mia', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Eva', 'ANDR-0002'], ['Udo', 'ANDR-0002']]) {
     token[name] = (await ruf(null, 'POST', '/api/players/join', { groupCode: code, nickname: name, pinHash: 'PINWERT' })).body.token;
   }
 }
@@ -209,6 +209,7 @@ describe('„gespielt“ in „stand“', () => {
   test('KS14: nur eigene Duelle, keine Kennung eines Kindes', async () => {
     await fordere('Tom', 'Ben', K(1)); await spiele('Ben', K(1));
     await fordere('Tom', 'Mia', K(2)); await spiele('Mia', K(2));
+    await fordere('Eva', 'Udo', K(3)); await spiele('Udo', K(3));
     const antwort = await stand('Mia');
     expect(antwort.gespielt.map(d => d.id)).toEqual([K(2)]);
     expect((await stand('Eva')).gespielt).toEqual([]);
@@ -223,6 +224,7 @@ describe('„gespielt“ in „stand“', () => {
   });
 });
 
+// Gewollt anders ist nur die Wiederholung mit denselben Zahlen (KS8): 2.19 antwortete „duell_beendet“. Deshalb hier andere Zahlen.
 test('KS16: Aufrufe der App 2.19 bekommen dieselben Antworten wie vom Server 2.19, nur „gespielt“ und „kind_fehlt“ kommen dazu', async () => {
   const ablauf = async ordner => {
     uhr(JETZT);
