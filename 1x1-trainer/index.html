@@ -3469,6 +3469,11 @@ window.addEventListener('message', (e) => {
     // Lumos Mitmach-Tutorial ist durch oder übersprungen (Vertrag jumpnrun/core/host.js)
     Object.assign(state, applyJnrTutorial(state, e.data));
     saveState();
+  } else if (e.data.type === 'jnr:optionen') {
+    // Ein Schalter in Lumo wurde umgelegt: beim nächsten Öffnen schickt jnr:init ihn mit
+    if (currentGame !== 'jnr') return;
+    Object.assign(state, applyJnrOptionen(state, e.data));
+    saveState();
   } else if (lumoZeitendeBestaetigt(currentGame, e.data)) {
     // Lumo zeigt den Stern-Zeit-Dialog selbst: kein Fallback mehr, das Kind tippt „Zurück“
     lumoBeendenFallbackStoppen();

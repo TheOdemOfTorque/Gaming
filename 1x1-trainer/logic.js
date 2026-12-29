@@ -849,6 +849,15 @@ function applyJnrTutorial(state, msg) {
   return Object.assign({}, state, { jnr: Object.assign({}, state.jnr, { tutorialGesehen: true }) });
 }
 
+// msg: { type:'jnr:optionen', steuerung, mathe, farbhilfe } (Vertrag jumpnrun/core/host.js): Lumos drei Schalter.
+// Fehlt ein Wert oder ist einer unbekannt, bleibt derselbe State. Mutiert nichts.
+function applyJnrOptionen(state, msg) {
+  if (!msg || !['standard', 'einfach'].includes(msg.steuerung) || !['ziel', 'aus'].includes(msg.mathe)
+    || typeof msg.farbhilfe !== 'boolean') return state;
+  const options = Object.assign({}, state.jnr.options, { steuerung: msg.steuerung, mathe: msg.mathe, farbhilfe: msg.farbhilfe });
+  return Object.assign({}, state, { jnr: Object.assign({}, state.jnr, { options }) });
+}
+
 // Lernstand je Reihe fuer Lumo (Feld `lernstand` in jnr:init, Vertrag jumpnrun/core/host.js).
 // Wert je Reihe 2..10 = Mittel ueber die Faktoren 1..10 von min(consecutiveCorrect, 6) / 6,
 // also derselbe Leitner-Massstab wie im Statistik-Screen (6 richtige in Folge = gemeistert).
@@ -1432,7 +1441,7 @@ if (typeof module !== 'undefined') {
                      lumoAktivNeu, applyJnrAktiv, lumoTimerSollLaufen, invaderTimerSollLaufen, zeitAbgelaufenAktion, zeitAnzeige, sammleSpielzeit,
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
-                     applyJnrResult, applyJnrTutorial, computeLernstand,
+                     applyJnrResult, applyJnrTutorial, applyJnrOptionen, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };

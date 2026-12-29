@@ -61,7 +61,7 @@ describe('Schritte', () => {
     expect(TU.SCHRITTE).toEqual(['laufen', 'springen', 'zahlen', 'wicht', 'ziel']);
     const t = TU.create();
     expect(TU.schritt(t)).toBe('laufen');
-    expect(TU.fortschritt(t)).toBe('Schritt 1 von 5');
+    expect(TU.fortschritt(t)).toBe('1 von 5');
     expect(t.fertig).toBe(false);
   });
 
@@ -187,7 +187,7 @@ describe('Schritte', () => {
     bis(s, RIGHT, () => s.tut.fertig, 200);
     expect(s.tut.fertig).toBe(true);
     expect(s.game.status).toBe('won');
-    expect(TU.text(s.tut, { geraet: 'touch', reihe: 2 })).toMatch(/Geschafft/);
+    expect(TU.text(s.tut, { geraet: 'touch', reihe: 2 })).toBe('Geschafft! Jetzt geht es richtig los.');
   });
 });
 
@@ -222,12 +222,28 @@ describe('Texte', () => {
     expect(TU.text(amSchritt('ziel'), { geraet: 'touch', reihe: 2 })).toMatch(/Leuchtturm/);
   });
 
-  test('Hinweise stehen vor dem Schritt-Text, Lob beginnt mit Super', () => {
-    expect(TU.text(amSchritt('springen', { hinweis: 'schlucht' }), { geraet: 'touch', reihe: 2 })).toMatch(/^Hoppla.*Leben/);
-    expect(TU.text(amSchritt('zahlen', { hinweis: 'autsch' }), { geraet: 'touch', reihe: 2 })).toMatch(/^Autsch.*Lichtpunkt/);
-    expect(TU.text(amSchritt('wicht', { hinweis: 'seite' }), { geraet: 'touch', reihe: 2 })).toMatch(/von oben/);
-    expect(TU.text(amSchritt('zahlen', { hinweis: 'grenze' }), { geraet: 'touch', reihe: 2 })).toContain(String(TU.kristalle(2)[0].value));
-    expect(TU.text(amSchritt('springen', { lob: true }), { geraet: 'touch', reihe: 2 })).toMatch(/^Super!/);
+  // Wortlaut vom PO freigegeben (28.12.2026). Ein Hinweis ersetzt den Schritttext, damit die Box flach bleibt.
+  const T2 = { geraet: 'touch', reihe: 2 }, K2 = { geraet: 'tasten', reihe: 2 };
+  test.each([
+    ['laufen', {}, T2, 'Halte ▶ gedrückt, dann läuft Lumo los.'],
+    ['laufen', {}, K2, 'Halte die Pfeiltaste → (oder D) gedrückt, dann läuft Lumo los.'],
+    ['laufen', {}, { ...T2, einfach: true }, 'Lumo läuft von selbst. Halte „Halt“ gedrückt, dann bleibt er stehen.'],
+    ['laufen', {}, { ...K2, einfach: true }, 'Lumo läuft von selbst. Halte die Pfeiltaste ←, dann bleibt er stehen.'],
+    ['springen', { lob: true }, T2, 'Super! Eine Lücke! Tipp auf ▲, dann springt Lumo. Lange drücken springt höher.'],
+    ['springen', { lob: true }, K2, 'Super! Eine Lücke! Drück die Leertaste (oder ↑), dann springt Lumo. Lange drücken springt höher.'],
+    ['springen', { lob: true, hinweis: 'schlucht' }, T2, 'Hoppla, in die Schlucht! Beim Üben kostet das nichts. Versuch es noch mal.'],
+    ['zahlen', {}, { ...T2, reihe: 10 }, 'Sammle die 10er-Reihe: Hol die 30! Die 31 gehört nicht dazu, spring drüber.'],
+    ['zahlen', { hinweis: 'autsch' }, T2, 'Autsch, falsche Zahl! Das kostet einen Lichtpunkt ●. Hol dir die 6.'],
+    ['zahlen', { hinweis: 'nochmal' }, T2, 'Die 6 liegt noch da. Hol sie dir!'],
+    ['zahlen', { hinweis: 'grenze' }, T2, 'Hol dir zuerst die 6!'],
+    ['wicht', {}, T2, 'Ein Rechenwicht mit einer falschen Rechnung! Spring von oben auf ihn drauf.'],
+    ['wicht', { hinweis: 'seite' }, T2, 'Autsch! Das kostet einen Lichtpunkt ●. Spring von oben auf den Wicht.'],
+    ['wicht', { hinweis: 'nochmal' }, T2, 'Der Wicht wartet noch. Spring von oben drauf!'],
+    ['wicht', { hinweis: 'grenze' }, T2, 'Lauf zurück und spring von oben auf den Wicht!'],
+    ['wicht', { hinweis: 'autsch' }, T2, 'Autsch, falsche Zahl! Das kostet einen Lichtpunkt ●.'],
+    ['ziel', { lob: true, rechnung: '2×4=8' }, T2, 'Super! Richtig ist 2×4=8. Lauf jetzt zum Leuchtturm!']
+  ])('ZH31: Schritt %s mit %j, %j', (id, extra, ctx, soll) => {
+    expect(TU.text(amSchritt(id, extra), ctx)).toBe(soll);
   });
 
   test('ohne gültige Reihe gilt die 2er-Reihe', () => {
@@ -275,7 +291,7 @@ describe('Kein Festhängen (Einfach-Steuerung: Lumo läuft immer nach rechts)', 
     expect(s.tut.hinweis).toBe('nochmal');
     expect(s.game.player.x).toBeLessThan(k.tx * T16);
     expect(s.game.crystals[0].state).toBe('da');
-    expect(TU.text(s.tut, { geraet: 'touch', reihe: 2 })).toMatch(/^Nochmal!/);
+    expect(TU.text(s.tut, { geraet: 'touch', reihe: 2 })).toBe('Die 6 liegt noch da. Hol sie dir!');
   });
 
   test('über den Wicht gesprungen: an der Grenze zurück vor den Wicht; die Grenze liegt am Ende seiner Strecke', () => {
@@ -310,12 +326,5 @@ describe('Kein Festhängen (Einfach-Steuerung: Lumo läuft immer nach rechts)', 
     bis(s, (i) => { n = i; return RIGHT; }, () => TU.schritt(s.tut) !== 'laufen', 400);
     expect(n).toBeGreaterThanOrEqual(89);
     expect(s.game.player.x).toBeLessThan(TU.LUECKE.von * T16); // noch vor der Lücke
-  });
-});
-
-describe('Texte (Nachbesserung)', () => {
-  test('autsch sagt, dass man im Training kein Leben verliert', () => {
-    const t = Object.assign(TU.create(), { index: 2, hinweis: 'autsch' });
-    expect(TU.text(t, { geraet: 'touch', reihe: 2 })).toContain('Hier im Training verlierst du kein Leben.');
   });
 });
