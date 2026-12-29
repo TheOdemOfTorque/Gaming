@@ -35,9 +35,10 @@ test('die Startseite der App führt zum Trainer', () => {
   expect(fs.existsSync(path.join(ziel, adresse))).toBe(true);
 });
 
-test('Service Worker und Admin-Seite kommen nicht in die App', () => {
+test('Service Worker und Verwaltung kommen nicht in die App', () => {
+  expect(alleDateien(path.join(REPO, '1x1-trainer')).filter(d => /admin/.test(d)).length).toBeGreaterThan(5);
   kopiereWeb(REPO, ziel);
-  expect(alleDateien(ziel).filter(d => /(^|[\\/])(sw\.js|admin\.html)$/.test(d))).toEqual([]);
+  expect(alleDateien(ziel).filter(d => /(^|[\\/])sw\.js$|admin/.test(d))).toEqual([]);
 });
 
 test('Dateien aus einem früheren Bau verschwinden', () => {

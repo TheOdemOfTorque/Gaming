@@ -5,7 +5,7 @@ const path = require('path');
 
 const ORDNER = ['1x1-trainer', 'knobel', 'jumpnrun', 'zahlenjagd'];
 // In der App liegen alle Dateien auf dem Gerät, Service Worker gibt es dort nicht.
-const OHNE = new Set(['sw.js', 'admin.html', '.DS_Store']);
+const OHNE = /^(sw\.js|\.DS_Store|(super-)?admin[\w-]*\.(html|js|css))$/; // die Verwaltung gibt es nur im Browser
 // Eigene Startseite, weil der Trainer die Spiele über ../ aus den Nachbarordnern lädt.
 const START = `<!DOCTYPE html>
 <html lang="de">
@@ -19,7 +19,7 @@ function kopiereWeb(repo, ziel) {
   fs.rmSync(ziel, { recursive: true, force: true });
   for (const ordner of ORDNER) {
     fs.cpSync(path.join(repo, ordner), path.join(ziel, ordner), {
-      recursive: true, filter: quelle => !OHNE.has(path.basename(quelle)),
+      recursive: true, filter: quelle => !OHNE.test(path.basename(quelle)),
     });
   }
   fs.writeFileSync(path.join(ziel, 'index.html'), START);

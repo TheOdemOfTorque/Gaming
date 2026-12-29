@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1×1 Admin</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #0f0f1a; color: #e0e0e0; padding: 20px; max-width: 900px; margin: 0 auto; }
+h1 { color: #ffd700; margin-bottom: 20px; }
+h2 { color: #aaa; font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 8px; }
+input, select { padding: 8px 12px; border-radius: 6px; border: 1px solid #333; background: #1a1a2e; color: #e0e0e0; font-size: 1em; }
+button { cursor: pointer; padding: 8px 16px; border-radius: 6px; border: 1px solid #4a90d9; background: #4a90d9; color: #fff; font-size: 1em; }
+button:hover { background: #357abd; }
+button.danger { background: #c0392b; border-color: #c0392b; }
+button.secondary { background: #2a2a3e; border-color: #444; }
+.card { background: #1a1a2e; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #222; font-size: 0.9em; }
+th { color: #888; font-weight: normal; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.05em; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.8em; }
+.badge-green { background: #1a4a1a; color: #4caf50; }
+.badge-yellow { background: #3a3a00; color: #ffd700; }
+.badge-gray { background: #2a2a2a; color: #888; }
+#error { color: #e74c3c; margin: 8px 0; min-height: 1.2em; font-size: 0.9em; }
+#login-section { max-width: 340px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.tab { background: #2a2a3e; border-color: #2a2a3e; padding: 6px 16px; font-size: 0.9em; }
+.tab.active { background: #4a90d9; border-color: #4a90d9; }
+.privacy-note { font-size: 0.78em; color: #666; border-top: 1px solid #1e1e2e; margin-top: 40px; padding-top: 12px; }
+</style>
+</head>
+<body>
+<h1>1×1 Admin</h1>
+
+<!-- Login -->
+<div id="login-section">
+  <div class="card">
+    <h2>Anmelden</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+      <input id="l-code" type="text" placeholder="Gruppen-Code (z.B. IGEL-3B)" style="text-transform:uppercase" autocomplete="off">
+      <input id="l-pin" type="password" inputmode="numeric" placeholder="Admin-PIN (4 Ziffern)" maxlength="4">
+      <button onclick="adminLogin()">Anmelden →</button>
+      <div id="error"></div>
+    </div>
+  </div>
+
+  <!-- Neue Gruppe anlegen — durch Master-PIN gegated (siehe wrangler secret MASTER_ADMIN_PIN_HASH) -->
+  <div class="card" style="margin-top:16px">
+    <h2>Neue Gruppe anlegen</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+      <input id="c-name" type="text" placeholder="Gruppen-Name (z.B. Klasse 3B)" autocomplete="off">
+      <input id="c-code" type="text" placeholder="Gruppen-Code (z.B. IGEL-3B)" style="text-transform:uppercase" autocomplete="off">
+      <input id="c-pin" type="password" inputmode="numeric" placeholder="Admin-PIN für die neue Gruppe (4 Ziffern)" maxlength="4">
+      <input id="c-master" type="password" placeholder="Master-PIN (nur Marco)" autocomplete="off">
+      <button onclick="adminCreateGroup()">Gruppe anlegen →</button>
+      <div id="create-error" style="color:#e74c3c;min-height:1.2em;font-size:0.9em"></div>
+      <div id="create-success" style="color:#4ade80;min-height:1.2em;font-size:0.9em"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+    <span id="group-title" style="font-size:1.2em;color:#ffd700;font-weight:700"></span>
+    <button class="secondary" onclick="adminLogout()">Abmelden</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('tab-players')">👥 Spieler</button>
+    <button class="tab" onclick="showTab('tab-leaderboard')">⚡ Rangliste</button>
+    <button class="tab" onclick="showTab('tab-reihenpower')">📚 Reihen-Power</button>
+    <button class="tab" onclick="showTab('tab-usage')">📊 Nutzung</button>
+  </div>
+
+  <!-- Spieler -->
+  <div id="tab-players">
+    <div class="card" style="margin-bottom:12px;font-size:0.85em;color:#aaa">
+      Einladungscode: <strong id="invite-code" style="color:#ffd700;letter-spacing:0.1em"></strong>
+      — Diesen Code an Kinder weitergeben.
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Beigetreten</th><th>Aktion</th></tr></thead>
+      <tbody id="players-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Rangliste -->
+  <div id="tab-leaderboard" style="display:none">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+      <select id="lb-woche-select" onchange="loadLeaderboard()"></select>
+      <select id="lb-bereich-select" onchange="loadLeaderboard()">
+        <option value="einmaleins">Einmaleins</option>
+        <option value="plus">Plus</option>
+        <option value="minus">Minus</option>
+        <option value="quadrat">Quadratzahlen</option>
+        <option value="komma">Dezimalzahlen</option>
+        <option value="brueche">Brüche</option>
+        <option value="bruchrechnen">Bruchrechnen</option>
+        <option value="dezimalbrueche">Dezimalbrüche</option>
+      </select>
+    </div>
+    <p style="color:#888;font-size:0.85em;margin:0 0 8px">Beste Blitz-Runde je Kind von Montag bis Sonntag. Im Einmaleins zählen nur Runden mit allen Reihen.</p>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Richtig</th><th>Punkte</th><th>1×1</th><th>Offline?</th></tr></thead>
+      <tbody id="leaderboard-body"></tbody>
+    </table>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap">
+      <select id="lb-date-select"></select>
+      <button class="danger" onclick="resetScores()">Scores zurücksetzen</button>
+    </div>
+  </div>
+
+  <!-- Reihen-Power -->
+  <div id="tab-reihenpower" style="display:none">
+    <p style="color:#888;font-size:0.82em;margin-bottom:12px">
+      🟢 gemeistert (≥6 consecutive correct) &nbsp;·&nbsp; 🟡 in Übung &nbsp;·&nbsp; ⚪ nicht trainiert
+    </p>
+    <div id="reihenpower-container" style="overflow-x:auto"></div>
+    <p style="color:#555;font-size:0.78em;margin-top:12px">
+      Daten aus dem letzten Fortschritts-Snapshot (wird nach Training-Sessions hochgeladen).
+    </p>
+  </div>
+
+  <!-- Nutzung -->
+  <div id="tab-usage" style="display:none">
+    <p style="color:#888;font-size:0.82em;margin-bottom:12px">Spielzeit in Minuten — letzte 7 Tage.</p>
+    <table>
+      <thead><tr><th>Name</th><th>Aktive Tage (30d)</th><th>Blitz · 7d</th><th>Turnier · 7d</th><th>Training · 7d</th></tr></thead>
+      <tbody id="usage-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Danger Zone: Gruppe löschen -->
+  <div class="card" style="margin-top:32px;border:1px solid #c0392b;background:rgba(192,57,43,0.06)">
+    <h2 style="color:#e74c3c">⚠️ Gruppe löschen</h2>
+    <p style="font-size:0.85em;color:#aaa;margin:8px 0 12px">
+      Löscht die Gruppe <strong id="del-group-name" style="color:#e74c3c"></strong> samt
+      <strong>allen Spieler:innen</strong>, Scores, Sessions, Challenges und Lern-Snapshots.
+      <strong>Nicht rückgängig zu machen.</strong>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="del-confirm-code" type="text" placeholder="Gruppen-Code zum Bestätigen tippen" style="text-transform:uppercase" autocomplete="off">
+      <button class="danger" onclick="adminDeleteGroup()">Gruppe endgültig löschen</button>
+      <div id="del-error" style="color:#e74c3c;min-height:1.2em;font-size:0.9em"></div>
+    </div>
+  </div>
+</div>
+
+<p class="privacy-note">
+  ⚠️ Hinweis: Nickname und Lernfortschritt eines Kindes sind in der EU personenbezogene Daten.
+  Für die Nutzung in Gruppen wird Eltern-Einverständnis empfohlen, bevor Daten gespeichert werden.
+</p>
+
+<script src="logic.js"></script>
+<script>
+const MP_API = 'https://1x1-api.marco-moebus.workers.dev';
+
+let adminState = { code: '', pinHash: '' };
+let _playerStats = [];
+let _players     = []; // Cache der Player-Liste — damit renderPlayers nach loadPlayerStats nochmal aufrufbar ist (für Risiko-Badge mit activeDays30d aus _playerStats)
+
+async function sha256hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function adminLogin() {
+  const code = document.getElementById('l-code').value.trim().toUpperCase();
+  const pin  = document.getElementById('l-pin').value.trim();
+  const err  = document.getElementById('error');
+  err.textContent = '';
+  if (!code || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
+    err.textContent = 'Gruppen-Code und 4-stellige PIN erforderlich.';
+    return;
+  }
+  try {
+    const pinHash = await sha256hex(pin);
+    const res = await fetch(`${MP_API}/api/admin/group/${code}`, {
+      headers: { 'X-Admin-Pin': pinHash }
+    });
+    if (!res.ok) {
+      const d = res.status === 429 ? await res.json().catch(() => ({})) : {};
+      err.textContent = res.status === 429 ? sperrHinweis(d.retryAfter) : 'Falscher Code oder PIN.';
+      return;
+    }
+    const data = await res.json();
+    adminState = { code, pinHash };
+    document.getElementById('login-section').style.display = 'none';
+    document.getElementById('dashboard').style.display     = 'block';
+    document.getElementById('group-title').textContent     = `${data.name} (${code})`;
+    document.getElementById('invite-code').textContent     = code;
+    document.getElementById('del-group-name').textContent  = `${data.name} (${code})`;
+    _players = data.players || [];
+    renderPlayers(_players);
+    loadLeaderboard();
+    loadPlayerStats();
+  } catch (e) {
+    err.textContent = 'Netzwerkfehler — prüfe Verbindung und API-URL.';
+  }
+}
+
+function adminLogout() {
+  adminState = { code: '', pinHash: '' };
+  _playerStats = [];
+  document.getElementById('dashboard').style.display     = 'none';
+  document.getElementById('login-section').style.display = 'block';
+  document.getElementById('l-pin').value = '';
+  document.getElementById('error').textContent = '';
+}
+
+function showTab(tabId) {
+  ['tab-players', 'tab-leaderboard', 'tab-reihenpower', 'tab-usage'].forEach(id => {
+    document.getElementById(id).style.display = id === tabId ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('onclick').includes(tabId));
+  });
+}
+
+function renderPlayers(players) {
+  document.getElementById('players-body').innerHTML = players.map(p => {
+    // Risiko-Badge basiert auf activeDays30d (aus _playerStats, evtl. noch leer beim
+    // ersten Aufruf). 0 → 🔴 wahrscheinlich abgesprungen, 1-5 → 🟡 sporadisch,
+    // 6+ → 🟢 regelmäßig.
+    const stats = _playerStats.find(s => s.id === p.id);
+    const days  = stats?.activeDays30d;
+    let badge   = '';
+    if (days !== undefined) {
+      if      (days === 0) badge = '<span title="Keine Aktivität in 30 Tagen">🔴</span> ';
+      else if (days <= 5)  badge = `<span title="${days} aktive Tage in 30">🟡</span> `;
+      else                 badge = `<span title="${days} aktive Tage in 30">🟢</span> `;
+    }
+    return `<tr>
+      <td>${badge}${namensAnzeige(p.nickname)}</td>
+      <td>${new Date(p.created_at * 1000).toLocaleDateString('de-DE')}</td>
+      <td><button class="danger" data-id="${htmlSicher(p.id)}" data-nickname="${htmlSicher(p.nickname)}" onclick="removePlayer(this.dataset.id, this.dataset.nickname)">Entfernen</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="3" style="color:#666">Keine Spieler</td></tr>';
+}
+
+async function removePlayer(playerId, nickname) {
+  if (!confirm(`${nickname} aus der Gruppe entfernen? (Alle Daten werden gelöscht.)`)) return;
+  try {
+    const res = await fetch(`${MP_API}/api/admin/players/${playerId}?group=${adminState.code}`, {
+      method: 'DELETE',
+      headers: { 'X-Admin-Pin': adminState.pinHash }
+    });
+    if (res.ok) {
+      alert(`${nickname} wurde entfernt.`);
+      // Refresh player list
+      const groupRes = await fetch(`${MP_API}/api/admin/group/${adminState.code}`, {
+        headers: { 'X-Admin-Pin': adminState.pinHash }
+      });
+      const data = await groupRes.json();
+      _players = data.players || [];
+      renderPlayers(_players);
+      loadPlayerStats();
+    } else {
+      alert('Fehler beim Entfernen.');
+    }
+  } catch (e) { alert('Netzwerkfehler.'); }
+}
+
+// Montag (UTC) der Woche, in der `d` liegt, als YYYY-MM-DD.
+function montagVon(d) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+  return t.toISOString().slice(0, 10);
+}
+function fuelleAuswahl() {
+  const woche = document.getElementById('lb-woche-select');
+  if (!woche.options.length) {
+    for (let i = 0; i < 4; i++) {
+      const montag = montagVon(new Date(Date.now() - i * 7 * 86400000));
+      const opt = document.createElement('option');
+      opt.value = montag;
+      opt.textContent = i === 0 ? `Diese Woche (ab ${montag})` : i === 1 ? `Letzte Woche (ab ${montag})` : `Woche ab ${montag}`;
+      woche.appendChild(opt);
+    }
+  }
+  const tag = document.getElementById('lb-date-select');
+  if (!tag.options.length) {
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().split('T')[0];
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = i === 0 ? `Heute (${d})` : d;
+      tag.appendChild(opt);
+    }
+  }
+}
+
+// Wochen-Rangliste je Bereich, wie in der App (15.12.2026).
+async function loadLeaderboard() {
+  fuelleAuswahl();
+  const date = document.getElementById('lb-woche-select').value;
+  const bereich = document.getElementById('lb-bereich-select').value;
+  const umfangNamen = { klein: 'kleines 1×1', gross: 'großes 1×1' };
+  try {
+    const res = await fetch(`${MP_API}/api/leaderboard/${adminState.code}?zeitraum=woche&bereich=${encodeURIComponent(bereich)}&date=${encodeURIComponent(date)}`);
+    const data = await res.json();
+    document.getElementById('leaderboard-body').innerHTML = (data.entries || []).map((e, i) =>
+      `<tr>
+        <td>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
+        <td>${namensAnzeige(e.nickname)}</td>
+        <td>${htmlSicher(e.correct_count)}</td>
+        <td>${htmlSicher(e.score)}</td>
+        <td>${umfangNamen[e.umfang] || ''}</td>
+        <td>${e.offline_played ? '📴' : ''}</td>
+      </tr>`
+    ).join('') || '<tr><td colspan="6" style="color:#666">Keine Einträge</td></tr>';
+  } catch (e) {
+    document.getElementById('leaderboard-body').innerHTML =
+      '<tr><td colspan="6" style="color:#c0392b">Fehler beim Laden</td></tr>';
+  }
+}
+
+async function resetScores() {
+  const date = document.getElementById('lb-date-select').value;
+  if (!confirm(`Alle Scores vom ${date} für diese Gruppe löschen?`)) return;
+  try {
+    const res = await fetch(`${MP_API}/api/admin/scores/${adminState.code}?date=${encodeURIComponent(date)}`, {
+      method: 'DELETE',
+      headers: { 'X-Admin-Pin': adminState.pinHash }
+    });
+    const data = await res.json();
+    alert(`${data.deleted ?? 0} Score(s) gelöscht.`);
+    loadLeaderboard();
+  } catch (e) { alert('Netzwerkfehler.'); }
+}
+
+async function adminCreateGroup() {
+  const name   = document.getElementById('c-name').value.trim();
+  const code   = document.getElementById('c-code').value.trim().toUpperCase();
+  const pin    = document.getElementById('c-pin').value.trim();
+  const master = document.getElementById('c-master').value;
+  const err = document.getElementById('create-error');
+  const ok  = document.getElementById('create-success');
+  err.textContent = ''; ok.textContent = '';
+  if (!name || !code || !pin || !master) { err.textContent = 'Alle Felder ausfüllen.'; return; }
+  if (!/^\d{4}$/.test(pin)) { err.textContent = 'Admin-PIN muss 4 Ziffern sein.'; return; }
+  try {
+    const adminPinHash  = await sha256hex(pin);
+    const masterPinHash = await sha256hex(master);
+    const res = await fetch(`${MP_API}/api/groups`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, groupCode: code, adminPinHash, masterPinHash }),
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = res.status === 429 ? sperrHinweis(data.retryAfter) : res.status === 403 ? 'Master-PIN falsch.' : (data.error || `Fehler ${res.status}`); return; }
+    ok.textContent = `✓ Gruppe "${data.code}" angelegt. Admin-PIN ${pin} notieren!`;
+    document.getElementById('c-name').value = '';
+    document.getElementById('c-code').value = '';
+    document.getElementById('c-pin').value  = '';
+    // c-master bleibt — Marco kann mehrere Gruppen am Stück anlegen ohne Re-Eingabe
+  } catch (e) {
+    err.textContent = 'Netzwerkfehler: ' + e.message;
+  }
+}
+
+async function adminDeleteGroup() {
+  const typed = document.getElementById('del-confirm-code').value.trim().toUpperCase();
+  const err = document.getElementById('del-error');
+  err.textContent = '';
+  if (typed !== adminState.code) {
+    err.textContent = `Bestätigung: bitte "${adminState.code}" exakt eingeben.`;
+    return;
+  }
+  if (!confirm(`Wirklich Gruppe ${adminState.code} samt allen Daten unwiderruflich löschen?`)) return;
+  try {
+    const res = await fetch(`${MP_API}/api/admin/group/${adminState.code}`, {
+      method: 'DELETE',
+      headers: { 'X-Admin-Pin': adminState.pinHash }
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.error || `Fehler ${res.status}`; return; }
+    alert(`Gruppe ${adminState.code} gelöscht.`);
+    adminLogout();
+  } catch (e) {
+    err.textContent = 'Netzwerkfehler: ' + e.message;
+  }
+}
+
+async function loadPlayerStats() {
+  try {
+    const res = await fetch(`${MP_API}/api/admin/players/${adminState.code}`, {
+      headers: { 'X-Admin-Pin': adminState.pinHash }
+    });
+    const data = await res.json();
+    _playerStats = data.players || [];
+    renderPlayers(_players);  // re-render mit Risiko-Badges nachdem activeDays30d da ist
+    renderReihenPower();
+    renderUsage();
+  } catch (e) {
+    document.getElementById('reihenpower-container').textContent = 'Fehler beim Laden.';
+  }
+}
+
+function renderReihenPower() {
+  const reihen = Array.from({ length: 10 }, (_, i) => i + 1);
+  const header = `<tr><th>Spieler</th>${reihen.map(r => `<th style="text-align:center">${r}er</th>`).join('')}<th style="text-align:center">Gemeistert</th></tr>`;
+
+  const masteredCounts = [];
+  const rows = _playerStats.map(p => {
+    let mastered = 0;
+    const cells = reihen.map(r => {
+      const stats = p.reiheStats?.[r] || p.reiheStats?.[String(r)];
+      if (!stats || !stats.sessions) return '<td style="text-align:center">⚪</td>';
+      const consec = stats.consecutivePerfect ?? 0;
+      if (consec >= 6) { mastered++; return '<td style="text-align:center">🟢</td>'; }
+      if (stats.totalCorrect > 0) return '<td style="text-align:center">🟡</td>';
+      return '<td style="text-align:center">⚪</td>';
+    }).join('');
+    masteredCounts.push(mastered);
+    const summary = `<td style="text-align:center;font-weight:600;color:${mastered === 10 ? '#4caf50' : mastered >= 5 ? '#ffd700' : '#888'}">${mastered}/10</td>`;
+    return `<tr><td style="font-weight:500">${namensAnzeige(p.nickname)}</td>${cells}${summary}</tr>`;
+  }).join('') || `<tr><td colspan="12" style="color:#666">Keine Daten — erst nach Training-Sessions verfügbar</td></tr>`;
+
+  // Gruppen-Durchschnitt als Footer-Zeile
+  const avg = masteredCounts.length > 0
+    ? (masteredCounts.reduce((a, b) => a + b, 0) / masteredCounts.length).toFixed(1)
+    : '0.0';
+  const footer = masteredCounts.length > 0
+    ? `<tr style="border-top:2px solid #444;color:#aaa;font-size:0.85em">
+         <td colspan="11" style="text-align:right;padding-top:8px">Gruppen-Durchschnitt:</td>
+         <td style="text-align:center;padding-top:8px;font-weight:600">${avg}/10</td>
+       </tr>`
+    : '';
+
+  document.getElementById('reihenpower-container').innerHTML =
+    `<table><thead>${header}</thead><tbody>${rows}${footer}</tbody></table>`;
+}
+
+// Formatiert eine Modus-Zelle: "18 Min · 3× ⌀6m" — total + count + Ø pro Session.
+// Avg hilft "viele kurze Sessions" vs "wenige lange" zu unterscheiden.
+function fmtModeCell(modeData) {
+  if (!modeData || modeData.count === 0) return '—';
+  const totalMin = Math.round(modeData.total_s / 60);
+  const avgMin   = Math.round(modeData.total_s / modeData.count / 60);
+  return `${totalMin} Min · ${modeData.count}× <span style="color:#888;font-size:0.85em">⌀${avgMin}m</span>`;
+}
+
+function renderUsage() {
+  document.getElementById('usage-body').innerHTML = _playerStats.map(p => {
+    const modes = { blitz: null, turnier: null, training: null };
+    (p.sessions7d || []).forEach(s => { if (modes[s.game_mode] !== undefined) modes[s.game_mode] = s; });
+    return `<tr>
+      <td style="font-weight:500">${namensAnzeige(p.nickname)}</td>
+      <td>${htmlSicher(p.activeDays30d)}d</td>
+      <td>${fmtModeCell(modes.blitz)}</td>
+      <td>${fmtModeCell(modes.turnier)}</td>
+      <td>${fmtModeCell(modes.training)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="color:#666">Keine Daten</td></tr>';
+}
+</script>
+</body>
+</html>
