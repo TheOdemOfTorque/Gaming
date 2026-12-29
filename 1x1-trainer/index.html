@@ -2466,6 +2466,7 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     const res = await fetch(`${MP_API}/api/leaderboard/${state.mp.groupCode}?zeitraum=woche&bereich=${_ranglisteBereich}`);
     const data = await res.json();
     if (nr !== _ranglisteNr) return; // inzwischen anderer Reiter oder Duell-Ergebnis
+    if (!res.ok) throw new Error(res.status); // sonst sähe eine Störung aus wie eine leere Woche
     const entries = data.entries || [];
 
     tbody.innerHTML = entries.map((e, i) => {
@@ -2497,6 +2498,8 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
   } catch (e) {
     if (nr !== _ranglisteNr) return;
+    if (myCorrect != null) rankEl.textContent = `Diese Runde: ${myCorrect} Aufgaben`;
+    if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">Rangliste konnte nicht geladen werden.</td></tr>';
   }
 }
