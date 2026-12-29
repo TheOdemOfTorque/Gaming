@@ -496,10 +496,12 @@ test('ÜD24: „Überspringen“ nach 0, 1 und 2 Tipps; beim nächsten „?“ i
 });
 
 // ── Bedienung und Bestand ──
-for (const breite of [320, 344, 360, 375, 389, 390, 430, 639, 640, 700, 734, 768, 820, 1024]) {
+for (const breite of [320, 344, 360, 375, 389, 390, 409, 410, 430, 639, 640, 700, 734, 768, 799, 800, 820, 1024]) {
   test(`ÜD25: Zahl und Text überlappen „Meine Dinos ›“ nicht, ${breite} breit`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: 700 });
     await start(page, { klasse: 5 });
+    // Manche Geräte setzen dieselbe Schrift bis zu einem halben Pixel je Zeichen breiter
+    await page.addStyleTag({ content: '#album-kopf { letter-spacing: 0.53px; } #album-kopf b { letter-spacing: 0.31px; }' });
     for (const faecher of [{}, SIEBEN, ALLE]) {
       await setze(page, faecher);
       await oeffneAlbum(page);
