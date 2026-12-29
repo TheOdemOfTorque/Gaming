@@ -226,9 +226,8 @@ var STATE_MIGRATIONS = [
     }
     return s;
   },
-  // v12 → v13: lastRoundDate (nur endGame() bei gezählter Runde). Fehlt es,
-  // bleibt die Knobelwerkstatt bis zur nächsten Runde gesperrt; lastPlayDate
-  // wird bewusst nicht übernommen (Streak-Schutz setzt es ohne Runde).
+  // v12 → v13: lastRoundDate, bis 2.19 die Sperre der Knobelwerkstatt. Seit 2.20 liest
+  // und setzt es niemand mehr, das Feld bleibt in alten Ständen stehen.
   (s) => {
     if (s.lastRoundDate === undefined) s.lastRoundDate = null;
     return s;
@@ -656,37 +655,24 @@ function computeStreakProtection(state, todayStr) {
 // Von Marco bestätigt am 30.10.2026 (siehe Vault-Plan Spiele-Integration):
 // Space Invader und Lumo kosten Stern-Zeit und brauchen 3 Tage Streak (wie
 // bisher nur Invader); die Knobelwerkstatt ist ein Lernspiel ohne Sterne und
-// Streak-Mindestwert, im Trainer aber erst nach einer gezählten Runde am selben
-// Kalendertag spielbar (nachRundeHeute). Die Adresse /knobel/ bleibt offen.
+// Streak-Mindestwert. Es geht immer, auch ohne Training am selben Tag, und bringt keine XP
+// (Marco, 28.12.2026).
 const GAME_RULES = {
   invader: { kostetSternZeit: true,  minStreak: 3 },
   jnr:      { kostetSternZeit: true,  minStreak: 3 },
-  knobel:   { kostetSternZeit: false, minStreak: 0, nachRundeHeute: true },
+  knobel:   { kostetSternZeit: false, minStreak: 0 },
   jagd:     { kostetSternZeit: false, minStreak: 0 },
 };
 
 // Tests: tests/unit/spiele-zugang.test.js
-// heute: new Date().toDateString(); lastRoundDate setzt nur endGame() bei einer Runde. Kalendertag-Vergleich, keine 24-h-Rechnung.
-function getGameAccess(state, gameId, heute) {
+function getGameAccess(state, gameId) {
   const rule = GAME_RULES[gameId];
   if (!rule) return { spielbar: false, grund: 'unbekannt' };
-  if (rule.nachRundeHeute && state.lastRoundDate !== (heute || new Date().toDateString())) {
-    return { spielbar: false, grund: 'keine_runde' };
-  }
   if ((state.streak || 0) < rule.minStreak) return { spielbar: false, grund: 'streak' };
   if (rule.kostetSternZeit && (state.stars || 0) === 0 && (state.gameSecondsLeft || 0) <= 0) {
     return { spielbar: false, grund: 'keine_sterne' };
   }
   return { spielbar: true, grund: null };
-}
-
-// Zählt die Runde für die Knobel-Freischaltung (state.lastRoundDate)? Nur ein durchgespieltes
-// Training (endGame('complete')) mit mindestens einer beantworteten Aufgabe; Blitz und Marathon
-// schalten nichts frei (Marco, 26.10.2026). Die Streak-Logik in endGame() ist davon unabhängig.
-// Tests: tests/unit/spiele-zugang.test.js
-function rundeSchaltetKnobelFrei(game, reason) {
-  if (!game || game.mode !== 'training' || reason !== 'complete') return false;
-  return (game.correct || 0) + (game.wrong || 0) > 0;
 }
 
 // ── SPIELZEIT (gleiche Regel für Space Invader und Lumo, Marco 30.10.2026) ──
@@ -712,9 +698,9 @@ function lumoTimerSollLaufen(z, { sichtbar, sternZeit }) {
 }
 
 // Space Invader: die Zeit läuft im Spiel und im Menü (auch in den Einstellungen aus dem Menü). Sie steht
-// in der Pause, in Game Over, Namenseingabe und Bestenliste (Marco 31.10.2026, wie Lumos Dialoge), in
+// in der Pause, in Game Over und Bestenliste (Marco 31.10.2026, wie Lumos Dialoge), in
 // den Einstellungen aus Pause oder Bestenliste, solange der Stern-Dialog offen ist und im Hintergrund.
-const INVADER_ZEIT_STEHT = ['paused', 'dying', 'entering', 'scores'];
+const INVADER_ZEIT_STEHT = ['paused', 'dying', 'scores'];
 function invaderTimerSollLaufen({ invState, settFrom, sichtbar, sternDialog }) {
   if (!sichtbar || sternDialog) return false;
   if (INVADER_ZEIT_STEHT.includes(invState)) return false;
@@ -802,51 +788,17 @@ function spielGeladen(gameId, win) {
   try { return merkmal(win); } catch (e) { return false; }
 }
 
-// Lokales Kalenderdatum 'YYYY-MM-DD' (Knobel rechnet seinen Tages-XP-Deckel genauso,
-// knobel/index.html heute()). toISOString wäre UTC und kippt in DE um 0-2 Uhr falsch.
+// Lokales Kalenderdatum 'YYYY-MM-DD' (wie heute() in knobel/index.html). toISOString wäre UTC und kippt in DE um 0-2 Uhr falsch.
 function lokalesDatum(d) {
   const t = d || new Date();
   const p = (x) => (x < 10 ? '0' : '') + x;
   return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
 }
 
-// ── SPIEL-ERGEBNISSE (Knobelwerkstatt + Lumo) ───────────────────────────────
-// Beide Funktionen bekommen die Rechenfunktion des jeweiligen Spiels
-// injiziert (computeKnobelXP aus knobel/knobel-logic.js bzw. mergeResult
-// aus jumpnrun/core/rewards.js), damit logic.js dependency-frei bleibt.
-// index.html lädt die echten Module zusätzlich per <script>; Jest requirt sie
-// direkt. Tests: tests/unit/spiele-ergebnisse.test.js
-
-// msg: { type:'knobel:result', mode:'mauer'|'kaefige', stufe, tipps, xp, seed }
-// heute: 'YYYY-MM-DD' (oder jedes andere Tagesformat, solange konsistent).
-// computeKnobelXPFn: computeKnobelXP(opt, tagesXpBisher) -> { xp, gedeckelt, basis }
-function applyKnobelResult(state, msg, heute, computeKnobelXPFn) {
-  // Dieselbe Nachricht (z.B. durch doppeltes postMessage) nicht zweimal
-  // gutschreiben — Signatur des zuletzt verarbeiteten Ergebnisses merken.
-  const signatur = JSON.stringify([msg.mode, msg.stufe, msg.tipps, msg.xp, msg.seed]);
-  const letzte = state.knobel.letzteNachricht;
-  if (letzte && letzte.datum === heute && letzte.signatur === signatur) {
-    return { state: Object.assign({}, state), creditedXp: 0 };
-  }
-
-  const bisher = state.knobel.tagesXp.datum === heute ? state.knobel.tagesXp.xp : 0;
-  // tagesraetsel ist im Ergebnis nicht bekannt -> Obergrenze mit dem
-  // großzügigsten Fall (Tagesrätsel-Bonus) berechnen und darauf kappen.
-  const obergrenze = computeKnobelXPFn({ stufe: msg.stufe, tipps: msg.tipps, tagesraetsel: true }, bisher).xp;
-  // Nicht-numerische/absurde xp (gefälschte Nachricht) darf den Zähler nicht
-  // mit NaN zerstören — Math.min/-max geben bei nicht-numerischen Operanden NaN.
-  const gemeldeteXp = typeof msg.xp === 'number' && isFinite(msg.xp) ? msg.xp : 0;
-  const credit = Math.max(0, Math.min(gemeldeteXp, obergrenze));
-  const stufe = Object.assign({}, state.knobel.stufe);
-  if (msg.mode) stufe[msg.mode] = msg.stufe;
-  return {
-    state: Object.assign({}, state, {
-      xp: (state.xp || 0) + credit,
-      knobel: { tagesXp: { datum: heute, xp: bisher + credit }, stufe: stufe, letzteNachricht: { datum: heute, signatur: signatur } },
-    }),
-    creditedXp: credit,
-  };
-}
+// ── SPIEL-ERGEBNISSE (Lumo) ─────────────────────────────────────────────────
+// applyJnrResult bekommt mergeResult aus jumpnrun/core/rewards.js übergeben, damit logic.js
+// ohne Abhängigkeit bleibt. index.html lädt das Modul per <script>, Jest per require.
+// Tests: tests/unit/spiele-ergebnisse.test.js
 
 // msg: { type:'jnr:result', level, medaillen, funken, xp }
 // mergeResultFn: rewards.mergeResult(jnr, msg) -> neues jnr (idempotent)
@@ -1446,12 +1398,12 @@ if (typeof module !== 'undefined') {
                      nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,
-                     GAME_RULES, getGameAccess, tickStarTime, rundeSchaltetKnobelFrei,
+                     GAME_RULES, getGameAccess, tickStarTime,
                      ordneOhneDirekteWiederholung, zieheOhneWiederholung,
                      lumoAktivNeu, applyJnrAktiv, lumoTimerSollLaufen, invaderTimerSollLaufen, zeitAbgelaufenAktion, zeitAnzeige, sammleSpielzeit,
                      lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
-                     applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
+                     applyJnrResult, applyJnrTutorial, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };

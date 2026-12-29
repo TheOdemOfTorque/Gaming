@@ -29,7 +29,6 @@ async function seedState(page, over) {
   const base = migrateState(defaultState());
   const seeded = Object.assign({}, base, {
     name: 'TestKind', profil: profilFuer(5, aktuellesSchuljahr(heute)), streak: 5, stars: 0, gameSecondsLeft: 3,
-    lastRoundDate: heute.toDateString(), // Runde heute gespielt -> Knobelwerkstatt frei
     changelogSeenVersion: '9.9',
   }, typeof over === 'function' ? over(heute.toDateString()) : over);
   await page.evaluate((state) => {
@@ -44,20 +43,12 @@ async function seedState(page, over) {
 const zeitFastUm = page => page.evaluate(() => { state.gameSecondsLeft = 2; });
 
 test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
-  test('Knobelwerkstatt ist ohne Runde am selben Tag gesperrt, auch per openGame', async ({ page }) => {
-    await seedState(page, (heute) => ({ lastRoundDate: 'Sat Oct 24 2026', lastPlayDate: heute }));
-    const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card).toBeDisabled();
-    await page.evaluate(() => openGame('knobel'));
-    await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
-  });
-
-  test('Knobelwerkstatt schaltet nach einer echten Trainingsrunde ohne Reload frei', async ({ page }) => {
-    await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
+  test('Knobelwerkstatt ist vor und nach einer echten Trainingsrunde offen', async ({ page }) => {
+    await seedState(page, { lastPlayDate: null, streak: 0 });
     await page.evaluate(() => { state.settings.inputMode = 'tap'; saveState(); });
     const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card).toBeDisabled();
+    await expect(card.locator('.game-card-sub')).toHaveText('Rätsel gehen immer');
+    await expect(card).toBeEnabled();
     // Plus-Training über die Oberfläche bis zum Ergebnis durchspielen (10 Aufgaben)
     await page.locator('#kachel-plus').click();
     const erkl = page.locator('#erklaer-modal');
@@ -72,7 +63,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#screen-results')).toBeVisible({ timeout: 10000 });
     await page.locator('#screen-results .zurueck-oben').click();
     await page.evaluate(() => showScreen('home'));
-    await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
+    await expect(card.locator('.game-card-sub')).toHaveText('Rätsel gehen immer');
     await expect(card).toBeEnabled();
     await card.click();
     await expect(page.locator('#game-overlay')).toHaveClass(/active/);
@@ -99,41 +90,21 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   }
 
-  test('Blitz-Runde ohne eine einzige Antwort (Timeout) schaltet die Knobelwerkstatt nicht frei', async ({ page }) => {
+  test('Blitz-Runde ohne eine einzige Antwort (Timeout) zählt nicht für die Tage-Serie', async ({ page }) => {
     await page.clock.install(); // vor dem ersten Laden: der Blitz-Timer läuft dann über die Uhr
-    await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
-    const card = page.locator('.game-card[data-game="knobel"]');
+    await seedState(page, { lastPlayDate: null, streak: 0 });
     await blitzSpielen(page, 0);
-    expect(await page.evaluate(() => state.lastRoundDate)).toBe(null);
-    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card).toBeDisabled();
-    // Seit #50 zählt eine Runde ohne jede Antwort auch nicht für die Tage-Serie
     expect(await page.evaluate(() => [state.streak, state.lastPlayDate])).toEqual([0, null]);
   });
 
-  test('Blitz mit richtigen Antworten schaltet die Knobelwerkstatt nicht frei (zählt aber für die Tage-Serie)', async ({ page }) => {
+  test('Blitz mit richtigen Antworten zählt für die Tage-Serie', async ({ page }) => {
     await page.clock.install(); // vor dem ersten Laden: der Blitz-Timer läuft dann über die Uhr
-    await seedState(page, { lastRoundDate: null, lastPlayDate: null, streak: 0 });
-    const card = page.locator('.game-card[data-game="knobel"]');
+    await seedState(page, { lastPlayDate: null, streak: 0 });
     await blitzSpielen(page, 3);
-    expect(await page.evaluate(() => [state.lastRoundDate, state.streak])).toEqual([null, 1]);
-    await expect(card.locator('.game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-    await expect(card).toBeDisabled();
+    expect(await page.evaluate(() => state.streak)).toBe(1);
   });
 
-  test('Streak-Schutz (lastPlayDate heute ohne Runde) schaltet Knobelwerkstatt nicht frei', async ({ page }) => {
-    await seedState(page, (heute) => ({ lastRoundDate: null, lastPlayDate: heute }));
-    await expect(page.locator('#kachel-knobeln')).toBeDisabled();
-  });
-
-  test('Knobelwerkstatt nach Runde heute: Untertitel "heute offen", keine Stern-Zeit', async ({ page }) => {
-    await seedState(page, {});
-    const card = page.locator('.game-card[data-game="knobel"]');
-    await expect(card.locator('.game-card-sub')).toHaveText('heute offen');
-    await expect(card).toBeEnabled();
-  });
-
-  test('Knobelwerkstatt im iframe: Ergebnis kommt an, XP steigt, kostet keine Stern-Zeit', async ({ page }) => {
+  test('Knobelwerkstatt im iframe: öffnet ohne Stern-Zeit und kostet keine', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 0 });
     await page.locator('#kachel-knobeln').click();
 
@@ -141,14 +112,6 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-frame')).toHaveAttribute('src', /knobel\/index\.html/);
 
     await spielGeladen(page);
-    await page.frameLocator('#game-frame').locator('body').evaluate(() => {
-      window.parent.postMessage(
-        { type: 'knobel:result', mode: 'mauer', stufe: 1, tipps: 0, xp: 30, seed: 1 },
-        location.origin
-      );
-    });
-
-    await expect.poll(() => page.evaluate(() => state.xp)).toBe(30); // Stufe 1: 30 XP (Marco 30.10.2026)
     const secondsLeft = await page.evaluate(() => state.gameSecondsLeft);
     expect(secondsLeft).toBe(0); // Knobel kostet keine Stern-Zeit
 
@@ -724,7 +687,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect.poll(() => page.evaluate(() => state.gameSecondsLeft), { timeout: 3000 }).toBeLessThan(600);
   });
 
-  // Marco 31.10.2026: bei beiden Spielen steht die Zeit in Gewonnen, Game Over, Namenseingabe und
+  // Marco 31.10.2026: bei beiden Spielen steht die Zeit in Gewonnen, Game Over und
   // Bestenliste. Sie darf dort nicht ablaufen, und kein Stern-Dialog geht darüber auf.
   // Diese Tests installieren page.clock vor dem Laden; stehtFuer und keinAblaufHier spulen damit vor.
   const sekundenVon = (page) => page.evaluate(() => state.gameSecondsLeft);
@@ -746,7 +709,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.evaluate(() => { state.gameSecondsLeft = 600; starTimerSammelMs = 0; });
   };
 
-  test('Space Invader: Zeit steht in Game Over, Namenseingabe, Bestenliste und Einstellungen daraus, nach „Nochmal“ läuft sie', async ({ page }) => {
+  test('Space Invader: Zeit steht in Game Over, Bestenliste und Einstellungen daraus, nach „Nochmal“ läuft sie', async ({ page }) => {
     await page.clock.install();
     await seedState(page, { gameSecondsLeft: 600, stars: 1 });
     await zuSpiel(page, 'invader');
@@ -754,12 +717,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await page.evaluate(() => { lives = 1; puShield = 0; onHit(); }); // letztes Leben weg
     expect(await page.evaluate(() => invState)).toBe('dying');
     await stehtFuer(page, 1000); // Game-Over-Einblendung
-    await expect(page.locator('#goOv')).toHaveClass(/show/, { timeout: 4000 });
-    expect(await page.evaluate(() => invState)).toBe('entering');
-    await stehtFuer(page, 1500); // Namenseingabe
-    await keinAblaufHier(page);
-    await page.locator('#goSkip').click();
-    await expect(page.locator('#hsOv')).toHaveClass(/show/);
+    await expect(page.locator('#hsOv')).toHaveClass(/show/, { timeout: 4000 });
     await stehtFuer(page, 1500); // Bestenliste
     await keinAblaufHier(page);
     await page.locator('#hsSettings').click();
@@ -782,9 +740,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     // Rechner langsam (WebKit ohne Grafikkarte), dauert sie in echter Zeit länger. Deshalb Uhr der Seite,
     // mit einem Bild je 50 ms: runFor zeichnet dreimal so viele und brauchte dort eine halbe Minute.
     for (let i = 0; i < 50; i++) await page.clock.fastForward(50);
-    await expect(page.locator('#goOv')).toHaveClass(/show/);
+    await expect(page.locator('#hsOv')).toHaveClass(/show/);
     expect(await tr(page)).toMatchObject({ sek: 0, stars: 1, dialog: null, modal: false });
-    await page.locator('#goSkip').click();
     await sternTakte(page, 10);
     expect(await tr(page)).toMatchObject({ dialog: null, modal: false });
     await page.locator('#playAgain').click();

@@ -1,5 +1,6 @@
 // Zielzahl in der Knobelwerkstatt (Spec „Zielzahl Design“, Z10 bis Z17; Testfälle ZB1 bis ZB15).
 const { test, expect } = require('./fixtures');
+const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
 const L = require('../../knobel/knobel-logic.js');
 
 // Startwerte der Beispiele aus der Spec
@@ -42,7 +43,7 @@ const init = (page, inhalte, mehr = {}) => page.evaluate(d => window.postMessage
 const ohneTutorial = page => page.addInitScript(() => { if (!localStorage.getItem('henry_knobel_ui')) localStorage.setItem('henry_knobel_ui', JSON.stringify({ tutorialGesehen: { ziel: true } })); });
 
 for (const stufe of [1, 2, 3, 4, 5]) {
-  test(`Stufe ${stufe}: lösbar, zeigt Rechenweg, Tipps und XP, aber keine Zeit`, async ({ page }) => {
+  test(`Stufe ${stufe}: lösbar, zeigt Rechenweg und Lobsatz, aber keine Zeit`, async ({ page }) => {
     await auf(page, [stufe, 40]);
     const p = L.generatePuzzle('ziel', stufe, 40);
     await expect(page.locator('#zl-ziel')).toHaveText(String(p.ziel));
@@ -50,14 +51,14 @@ for (const stufe of [1, 2, 3, 4, 5]) {
     await loese(page);
     await expect(page.locator('#zl-weg li')).toHaveCount(p.kuerzester);
     await expect(page.locator('#zl-weg li').last()).toContainText(`= ${p.ziel}`);
-    await expect(page.locator('#zl-xp')).toHaveText(`+${L.BASIS_XP[stufe]} XP · Tipps: 0`);
+    await expect(page.locator('#zl-xp')).toHaveText('Ohne Tipp geschafft!');
     await expect(sagen(page)).toHaveText('Kürzer geht es nicht!');
     await expect(page.locator('#ziel')).not.toContainText(/Zeit|\d:\d\d/);
-    expect(await lies(page)).toMatchObject({ geloest: { ziel: 1, mauer: 0 }, ohneTipp: { ziel: 1 }, tagesXp: { xp: L.BASIS_XP[stufe] }, laufend: null });
+    expect(await lies(page)).toMatchObject({ geloest: { ziel: 1, mauer: 0 }, ohneTipp: { ziel: 1 }, laufend: null });
   });
 }
 
-test('Tipps: nennen die Rechnung, zählen je Stand einmal und senken die XP', async ({ page }) => {
+test('Tipps: nennen die Rechnung, zählen je Stand einmal und stehen im Lobsatz', async ({ page }) => {
   await auf(page, P52);
   await page.locator('#zl-tipp').click();
   await expect(sagen(page)).toHaveText(/^Probier \d+ . \d+\.$/);
@@ -77,7 +78,7 @@ test('Tipps: nennen die Rechnung, zählen je Stand einmal und senken die XP', as
   await page.locator('#zl-zurueck').click();
   await page.locator('#zl-zurueck').click();
   await loese(page);
-  await expect(page.locator('#zl-xp')).toHaveText('+32 XP · Tipps: 1');
+  await expect(page.locator('#zl-xp')).toHaveText('Mit 1 Tipp geschafft!');
 });
 
 test('Empfohlene Stufe: zwei saubere Lösungen führen eine höher, zwei verworfene eine tiefer', async ({ page }) => {
@@ -109,15 +110,6 @@ test('Tagesrätsel: verwirft ein angefangenes Rätsel wie jedes neue, ändert se
   expect(await stand()).toEqual(verworfen);
   await loese(page);
   expect(await stand()).toEqual(verworfen);
-});
-
-test('Tagesgrenze gilt gemeinsam mit den anderen Rätseln', async ({ page }) => {
-  await page.goto('/knobel/index.html');
-  await page.evaluate(() => { const d = new Date(), z = n => String(n).padStart(2, '0'); localStorage.setItem('henry_knobel', JSON.stringify({ tagesXp: { datum: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`, xp: 90 } })); });
-  await auf(page, [5, 40]);
-  await loese(page);
-  await expect(page.locator('#zl-xp')).toContainText('+20 XP');
-  await expect(page.locator('#zl-xp')).toContainText('Heute alle Knobel-XP geholt.');
 });
 
 test('Kürzer geht es: Angebot nur nach einem längeren Weg', async ({ page }) => {
@@ -403,7 +395,7 @@ test.describe('Sichtbarkeit', () => {
     await expect(page.locator('#zl-titel')).toHaveText('Zielzahl · Stufe 1 · Tagesrätsel');
     expect(await page.evaluate(() => window.__knobel.Z.seed)).toBe(L.dailySeed(tag, 'ziel'));
     await loese(page);
-    await expect(page.locator('#zl-xp')).toContainText('+45 XP');
+    await expect(page.locator('#zl-xp')).toHaveText('Ohne Tipp geschafft!');
     await page.goto('/knobel/index.html?debug=1');
     await expect(page.locator('#daily')).toBeDisabled();
     await page.evaluate(() => localStorage.clear());
@@ -479,7 +471,7 @@ test('Nur mit der Tastatur lösbar, der Fokus geht nicht verloren', async ({ pag
   await imSpiel();
 });
 
-test('In der App: genau ein Ergebnis mit denselben XP', async ({ page }) => {
+test('Eingebettet: auch nach zweimal Lösen geht keine Meldung an die App', async ({ page }) => {
   await page.route('**/rahmen.html', r => r.fulfill({ contentType: 'text/html', body: `<script>window.post = []; addEventListener('message', e => post.push(e.data));</script><iframe style="width:390px;height:640px" src="/knobel/index.html?debug=1&modus=ziel&stufe=2&seed=${P36[1]}"></iframe>` }));
   await page.goto('/rahmen.html');
   const f = page.frameLocator('iframe');
@@ -490,5 +482,6 @@ test('In der App: genau ein Ergebnis mit denselben XP', async ({ page }) => {
     if (!i) await f.locator('#zl-nochmal').evaluate(b => b.click());
   }
   await expect(f.locator('#zl-xp')).toHaveText('Nochmal gelöst!');
-  expect((await page.evaluate(() => window.post)).filter(d => d.type === 'knobel:result')).toEqual([{ type: 'knobel:result', mode: 'ziel', stufe: 2, tipps: 0, xp: 40, seed: P36[1] }]);
+  await nachrichtenRuhe(page);
+  expect((await page.evaluate(() => window.post)).filter(d => d && d.type)).toEqual([]);
 });

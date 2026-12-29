@@ -60,7 +60,7 @@ const DA = [
   '× Mal',
   '÷ Geteilt',
   'Kein Internet? Versuch es nochmal.',
-  'heute offen',
+  'Rätsel gehen immer',
   'Das kannst du nicht rückgängig machen.',
   'Rekorde zurücksetzen',
   'Ergebnis der Herausforderung',

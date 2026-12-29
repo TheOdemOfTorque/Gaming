@@ -185,7 +185,7 @@ h1 { margin: 0; font-size: 26px; }
   justify-content: center; gap: 14px; padding: 24px; text-align: center; z-index: 10; }
 #solved.on { display: flex; }
 #solved h2 { margin: 0; font-size: 34px; color: var(--gold); animation: pop .5s ease-out; }
-#solved .xp { font-size: 44px; font-weight: 700; color: var(--gold); }
+#solved .lob { font-size: 22px; line-height: 1.25; font-weight: 700; color: var(--kreide); }
 #solved .btns { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); margin-top: 8px; }
 @keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
@@ -250,7 +250,7 @@ h1 { margin: 0; font-size: 26px; }
 #zl-sagen { min-height: 44px; display: grid; place-items: center; font-size: 16px; color: var(--leise); text-wrap: balance; }
 #zl-sagen.stopp { color: #ff9aa4; } #zl-sagen.tipp { color: #ffd27a; }
 #zl-sagen.gut { color: var(--gut); font-size: 20px; font-weight: 700; }
-#zl-xp { color: var(--gold); font-size: 20px; font-weight: 700; white-space: pre-line; }
+#zl-xp { color: var(--gold); font-size: 20px; font-weight: 700; }
 #zl-zahlen { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .zl-zahl { width: calc((100% - 20px) / 3); height: 66px; border-radius: 14px; background: #353176; border: 3px solid transparent;
   padding: 0; font-size: 28px; font-weight: 700; }
@@ -314,7 +314,6 @@ h1 { margin: 0; font-size: 26px; }
   </div>
   <div>
     <h1>Knobelwerkstatt</h1>
-    <div class="sub" id="xpinfo">&nbsp;</div>
   </div>
   <button class="primary gold" id="resume" hidden>Weiterknobeln</button>
   <button class="secondary" id="daily">Tagesrätsel</button>
@@ -405,7 +404,7 @@ h1 { margin: 0; font-size: 26px; }
 
   <div id="solved" role="dialog" aria-modal="true" aria-label="Rätsel gelöst">
     <h2>Eingerastet!</h2>
-    <div class="xp" id="s-xp"></div>
+    <div class="lob" id="s-xp"></div>
     <div class="sub" id="s-info"></div>
     <div class="btns">
       <button class="primary gold" id="s-next">Weiter</button>
@@ -510,8 +509,7 @@ h1 { margin: 0; font-size: 26px; }
     set: function () { tone(880, 0.04, 'sine', 0.07); },
     wrong: function () { tone(180, 0.12, 'triangle', 0.09); },
     part: function () { tone(660, 0.08, 'sine', 0.07); tone(880, 0.1, 'sine', 0.07, 0.09); },
-    solved: function () { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.22, 'sine', 0.09, i * 0.11); }); },
-    tick: function (i) { tone(1200 + i * 30, 0.02, 'sine', 0.03, i * 0.04); }
+    solved: function () { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.22, 'sine', 0.09, i * 0.11); }); }
   };
 
   // ===== Spielzustand =====
@@ -1241,7 +1239,7 @@ h1 { margin: 0; font-size: 26px; }
     clearMarks();
     cur.sel = [h.r, h.c];
     snd.part();
-    afterMove(h.r, h.c, 'Tipp: Das Feld ist jetzt verraten. Jeder Tipp senkt die XP.');
+    afterMove(h.r, h.c, 'Tipp: Das Feld ist jetzt verraten.');
   }
 
   function moveSel(dr, dc) {
@@ -1276,15 +1274,12 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   // ===== Geloest =====
-  var XP_VOLL = 'Heute alle Knobel-XP geholt.';
-  function xpText(xp) { return xp > 0 ? '+' + xp + ' XP' : '0 XP'; }
-  // Bucht ein geloestes Raetsel jeder Art: XP, Zaehler, empfohlene Stufe, Tagesraetsel, Meldung an den Trainer.
+  function lobsatz(tipps) {
+    return tipps === 0 ? 'Ohne Tipp geschafft!' : 'Mit ' + tipps + (tipps === 1 ? ' Tipp' : ' Tipps') + ' geschafft!';
+  }
+  // Bucht ein geloestes Raetsel jeder Art: Zaehler, empfohlene Stufe, Tagesraetsel. Gibt die naechste Stufe zurueck.
   function verbuche(g) {
-    var datum = heute();
-    var bisher = L.tagesXpFuer(S.tagesXp, datum);
-    var res = L.computeKnobelXP({ modus: g.modus, stufe: g.stufe, tipps: g.tipps, tagesraetsel: g.tagesraetsel }, bisher);
     var naechsteStufe = g.stufe;
-    S.tagesXp = { datum: datum, xp: bisher + res.xp };
     S.geloest[g.modus]++;
     if (g.tipps === 0) S.ohneTipp[g.modus]++;
     if (!g.tagesraetsel && g.stufe === S.stufe[g.modus]) {
@@ -1292,36 +1287,25 @@ h1 { margin: 0; font-size: 26px; }
       S.stufe[g.modus] = nx.stufe; S.serie[g.modus] = nx.serie;
       naechsteStufe = nx.stufe;
     }
-    if (g.tagesraetsel) S.tagesraetsel = { datum: datum, modus: g.modus, geloest: true };
+    if (g.tagesraetsel) S.tagesraetsel = { datum: heute(), modus: g.modus, geloest: true };
     S.laufend = null;
     save();
-    if (embedded) {
-      try {
-        window.parent.postMessage({ type: 'knobel:result', mode: g.modus, stufe: g.stufe,
-          tipps: g.tipps, xp: res.xp, seed: g.seed }, location.origin);
-      } catch (e) { console.error('postMessage', e); }
-    }
-    return { xp: res.xp, voll: res.gedeckelt || S.tagesXp.xp >= L.TAGES_CAP, naechsteStufe: naechsteStufe };
+    return naechsteStufe;
   }
   function onSolved() {
     cur.solved = true;
     var best = S.bestSek[cur.modus][cur.stufe];
     var neuerRekord = !best || cur.sek < best;
     if (neuerRekord) S.bestSek[cur.modus][cur.stufe] = cur.sek;
-    var res = verbuche(cur);
-    cur.naechsteStufe = res.naechsteStufe;
+    cur.naechsteStufe = verbuche(cur);
 
-    $('s-xp').textContent = xpText(res.xp);
-    var info = 'Zeit ' + fmtTime(cur.sek) + (neuerRekord ? ' · neue Bestzeit' : '') + ' · Tipps: ' + cur.tipps;
-    if (res.voll) info += '\n' + XP_VOLL;
-    $('s-info').style.whiteSpace = 'pre-line';
-    $('s-info').textContent = info;
+    $('s-xp').textContent = lobsatz(cur.tipps);
+    $('s-info').textContent = 'Zeit ' + fmtTime(cur.sek) + (neuerRekord ? ' · neue Bestzeit' : '');
     renderAll();
     $('solved').classList.add('on');
     $('s-next').focus();
-    say('Gelöst! ' + $('s-xp').textContent);
+    say('Gelöst! ' + lobsatz(cur.tipps));
     snd.solved();
-    for (var i = 0; i < Math.min(8, Math.ceil(res.xp / 40)); i++) snd.tick(i);
   }
   function fmtTime(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
@@ -1401,7 +1385,7 @@ h1 { margin: 0; font-size: 26px; }
     $('zl-sagen').textContent = Z.satz;
     $('zl-sagen').className = Z.art;
     $('zl-xp').hidden = !Z.fertig || Z.tut !== null;
-    $('zl-xp').textContent = Z.xpText || '';
+    $('zl-xp').textContent = Z.lob || '';
     // Fuer Vorleseprogramme: Das Haekchen am Rechenweg sieht nur, wer hinschaut.
     $('zl-ansage').textContent = Z.fertig ? 'Gelöst: ' + weg.lastChild.textContent.replace('✓', '') + '.' : '';
     $('zl-zahlen').hidden = $('zl-zeichen').hidden = Z.fertig;
@@ -1494,19 +1478,18 @@ h1 { margin: 0; font-size: 26px; }
       zielSagt(Z.schritte.length <= k ? 'Kürzer geht es nicht!'
         : k === 1 ? 'Es geht auch mit einer Rechnung. Findest du sie?'
         : 'Es geht auch mit ' + k + ' Rechnungen. Findest du den Weg?', 'gut');
-      if (Z.nochmal) Z.xpText = 'Nochmal gelöst!';
+      if (Z.nochmal) Z.lob = 'Nochmal gelöst!';
       else {
         Z.tipps = Z.getippt.length;
-        var v = verbuche(Z);
-        Z.naechsteStufe = v.naechsteStufe;
-        Z.xpText = xpText(v.xp) + ' · Tipps: ' + Z.tipps + (v.voll ? '\n' + XP_VOLL : '');
+        Z.naechsteStufe = verbuche(Z);
+        Z.lob = lobsatz(Z.tipps);
       }
     }
     snd.solved();
     zeichneZiel();
     zielFokus('#zl-weiter');
   }
-  // Dasselbe Raetsel noch einmal, nur zum Spass: nichts wird gespeichert, gezaehlt oder gemeldet.
+  // Dasselbe Raetsel noch einmal, nur zum Spass: nichts wird gespeichert oder gezaehlt.
   function zielNochmal() {
     Z = neuesZiel(Z.p, { modus: 'ziel', stufe: Z.stufe, seed: Z.seed, tagesraetsel: Z.tagesraetsel, naechsteStufe: Z.naechsteStufe, nochmal: true });
     zeichneZiel();
@@ -1600,15 +1583,13 @@ h1 { margin: 0; font-size: 26px; }
         box.appendChild(b);
       });
     });
-    var rest = Math.max(0, L.TAGES_CAP - L.tagesXpFuer(S.tagesXp, heute()));
-    $('xpinfo').textContent = rest > 0 ? 'Heute noch ' + rest + ' Knobel-XP' : 'Heute alle Knobel-XP geholt';
     var lf = S.laufend;
     var fortsetzbar = !!(lf && lf.genVersion === L.GEN_VERSION && INHALTE[lf.modus] && INHALTE[lf.modus].indexOf(lf.stufe) !== -1);
     $('resume').hidden = !fortsetzbar;
     if (fortsetzbar) $('resume').textContent = 'Weiterknobeln: ' + NAMEN[lf.modus] + ', Stufe ' + lf.stufe;
     var d = S.tagesraetsel && S.tagesraetsel.datum === heute() && S.tagesraetsel.geloest;
     $('daily').disabled = !!d;
-    $('daily').textContent = d ? 'Tagesrätsel heute erledigt' : 'Tagesrätsel (mehr XP)';
+    $('daily').textContent = d ? 'Tagesrätsel heute erledigt' : 'Tagesrätsel';
     $('mute-menu').textContent = S.stumm ? 'Ton aus' : 'Ton an';
     $('mute-menu').setAttribute('aria-pressed', S.stumm ? 'true' : 'false');
     $('mute').textContent = S.stumm ? 'Ton aus' : 'Ton an';
@@ -1751,7 +1732,6 @@ h1 { margin: 0; font-size: 26px; }
     if (ev.origin !== location.origin) return;
     var d = ev.data;
     if (!d || d.type !== 'knobel:init') return;
-    if (d.tagesXp && typeof d.tagesXp.xp === 'number' && d.tagesXp.datum) S.tagesXp = { datum: d.tagesXp.datum, xp: d.tagesXp.xp };
     if (d.stufe) MODI.forEach(function (m) {
       var v = d.stufe[m];
       if (Number.isInteger(v) && v >= 1 && v <= 5) { S.stufe[m] = v; gewaehlt[m] = v; }

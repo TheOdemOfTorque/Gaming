@@ -441,7 +441,6 @@
     }
     #space-invader .inv-btn.pressed { background: rgba(100,200,255,0.30); }
     #space-invader #bFire {
-      width: 72px; height: 72px;
       background: rgba(255,80,80,0.15); border-color: rgba(255,80,80,0.45); font-size: 30px;
     }
     #space-invader #bFire.pressed { background: rgba(255,80,80,0.35); }
@@ -457,26 +456,22 @@
       background: linear-gradient(transparent, rgba(4,4,28,0.95) 35%);
     }
     #space-invader #menuBtns .ov-btn { width: 220px; font-size: 17px; padding: 14px 0; }
-    #space-invader #menuBtns .ov-btn.ghost { width: 220px; }
     #space-invader .ov {
       display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
       background: rgba(4,4,28,0.95); z-index: 50;
-      flex-direction: column; align-items: center; justify-content: center;
-      gap: 14px; padding: 24px; overflow-y: auto;
+      flex-direction: column; align-items: center;
+      gap: 14px; padding: 24px; overflow-y: auto; touch-action: pan-y;
       font-family: 'Courier New', monospace; color: var(--text);
     }
     #space-invader .ov.show { display: flex; }
+    /* Mittig über Außenabstände: justify-content: center schnitt im Querformat oben ab */
+    #space-invader .ov > :first-child { margin-top: auto; }
+    #space-invader .ov > :last-child { margin-bottom: auto; }
     #space-invader #pauseOv { background: rgba(4,4,28,0.88); }
     #space-invader .ov-title { font-size: 50px; font-weight: bold; text-align: center; text-shadow: 0 0 24px currentColor; }
     #space-invader .ov-score { font-size: 24px; font-weight: bold; color: #ffff44; text-shadow: 0 0 14px #ffff44; }
     #space-invader .ov-record { font-size: 16px; font-weight: bold; color: #ff88ff; text-shadow: 0 0 10px #ff88ff; }
     #space-invader .ov-label { font-size: 12px; color: #7788aa; text-align: center; text-transform: uppercase; letter-spacing: 0.06em; }
-    #space-invader .ov-input {
-      background: #080818; color: var(--text); border: 2px solid #4477ff; border-radius: 8px;
-      padding: 11px 20px; font: bold 20px 'Courier New'; text-align: center;
-      width: 230px; outline: none; caret-color: #88aaff;
-    }
-    #space-invader .ov-input:focus { border-color: #88aaff; box-shadow: 0 0 14px #4477ff55; }
     #space-invader .ov-btn {
       background: #1e40af; color: var(--text); border: none; border-radius: 8px;
       padding: 12px 32px; font: bold 16px 'Courier New'; cursor: pointer; touch-action: manipulation;
@@ -505,7 +500,7 @@
     #space-invader .hs-table td { padding: 7px 10px; border-bottom: 1px solid #111; }
     #space-invader .hs-table tr.new td { color: #ffff44; text-shadow: 0 0 8px #ffff44; font-weight: bold; }
     #space-invader .hs-rank { text-align: center; }
-    #space-invader .hs-name { text-align: left; font-weight: bold; }
+    #space-invader .hs-name { text-align: left; font-weight: bold; overflow-wrap: anywhere; }
     #space-invader .hs-pts  { text-align: right; font-variant-numeric: tabular-nums; }
     #invader-timer.warning { color: var(--schlecht-text) !important; border-color: rgba(239,68,68,0.5) !important; animation: pulse 0.5s infinite alternate; }
     /* ══════════════════════════════════════════════════════ */
@@ -757,7 +752,6 @@
     #kachel-knobeln { --farbe: var(--knobeln); --farbe-text: var(--knobeln-text); }
     #kachel-spiele { --farbe: var(--spiele); --farbe-text: var(--spiele-text); }
     .screen .hub-kachel.game-card { background: var(--karte); opacity: 1; }
-    .screen .hub-kachel.game-card.locked > * { opacity: 1; }
     .zurueck-btn { align-self: flex-start; }
     .bereich-titel { font-size: 1.6rem; font-weight: 900; margin: 4px 0 10px; align-self: flex-start; }
     #screen-pm[data-bereich="plus"]  { --farbe: var(--plus); --farbe-text: var(--plus-text); --farbe-grund: var(--plus-grund); }
@@ -1951,22 +1945,11 @@
     <button class="ov-btn" id="settBack" style="margin-top:16px">✓ Fertig</button>
   </div>
 
-  <!-- Game Over → Name Entry overlay -->
-  <div class="ov" id="goOv">
-    <div class="ov-title" style="color:#ff4444">GAME OVER</div>
-    <div class="ov-score" id="goScoreTxt">SCORE: 0</div>
-    <div class="ov-record" id="goRecord" style="display:none">🏆 NEUER REKORD!</div>
-    <div class="ov-label">Trag dich in die Highscore-Liste ein:</div>
-    <input class="ov-input" id="goName" type="text" maxlength="12"
-      placeholder="Dein Name" autocomplete="off" autocorrect="off"
-      autocapitalize="characters" inputmode="text" spellcheck="false">
-    <button class="ov-btn" id="goSubmit">Eintragen ✓</button>
-    <button class="ov-btn ghost" id="goSkip">Überspringen</button>
-  </div>
-
-  <!-- Highscore table overlay -->
+  <!-- Rundenende: Punkte und Bestenliste -->
   <div class="ov" id="hsOv">
-    <div class="ov-title" style="color:#ffff44;font-size:28px">🏆 HIGHSCORES</div>
+    <div class="ov-title" style="color:#ff4444;font-size:28px">GAME OVER</div>
+    <div class="ov-score" id="hsScore"></div>
+    <div class="ov-record" id="hsRecord">🏆 NEUER REKORD!</div>
     <div class="ov-label" id="hsDiffLabel" style="color:#8899bb;font-size:13px;text-transform:none;letter-spacing:0"></div>
     <table class="hs-table">
       <thead><tr><th class="hs-rank">#</th><th class="hs-name">Name</th><th class="hs-pts">Punkte</th></tr></thead>
@@ -1994,7 +1977,6 @@
 <script src="unterstufe-logic.js"></script>
 <script src="album-logic.js"></script>
 <script src="dinos.js"></script>
-<script src="../knobel/knobel-logic.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
 <script src="sicherung-logic.js"></script>
 <script>
@@ -3158,17 +3140,17 @@ function enterInvaderScreen() {
   // Space Invader Screen aktivieren
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('space-invader').classList.add('active');
-  buildSettingsUI();
   invStartGame();
   startInvaderTimer();
 }
 
 // Spielzeit-Regel wie bei Lumo (invaderTimerSollLaufen in logic.js): die Zeit steht in der Pause, in
-// Game Over, Namenseingabe und Bestenliste und solange der Stern-Dialog offen ist; Menü und Spiel zählen.
+// Game Over und Bestenliste und solange der Stern-Dialog offen ist; Menü und Spiel zählen.
 function invaderZeitSollLaufen() {
   return invaderTimerSollLaufen({ invState, settFrom, sichtbar: !document.hidden, sternDialog: sternDialogFuer !== null });
 }
 
+let invaderSchluss = null; // schließt das Spiel kurz nach dem Hinweis „Zeit abgelaufen“
 function startInvaderTimer() {
   startStarTimer(updateInvaderTimerDisplay, () => {
     if (zeitAbgelaufenAktion(state) === 'stern_anbieten') {
@@ -3181,7 +3163,7 @@ function startInvaderTimer() {
       zeigeSternDialog('invader');
     } else {
       showToast('⏱ Zeit abgelaufen!');
-      setTimeout(() => exitInvaderScreen(), 1500);
+      invaderSchluss = setTimeout(exitInvaderScreen, 1500);
     }
   }, invaderZeitSollLaufen);
 }
@@ -3198,6 +3180,7 @@ function updateInvaderTimerDisplay() {
 }
 
 function exitInvaderScreen() {
+  clearTimeout(invaderSchluss); // das Kind war schneller
   stopStarTimer();
   invShowMenu();
   updateHomeUI();
@@ -3368,8 +3351,7 @@ function openGame(gameId) {
     if (gameId === 'knobel') {
       // Empfohlene Stufe und Ton führt die Knobelwerkstatt selbst, von hier aus würden sie überschrieben.
       frame.contentWindow.postMessage({
-        type: 'knobel:init', tagesXp: state.knobel.tagesXp,
-        inhalte: inhalte().knobel,
+        type: 'knobel:init', inhalte: inhalte().knobel,
       }, location.origin);
     } else if (gameId === 'jnr') {
       // lernstand (logic.js) lässt Lumo die schwächsten geübten Reihen empfehlen.
@@ -3424,13 +3406,7 @@ window.addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow) return;
   if (!e.data || typeof e.data !== 'object') return;
 
-  if (e.data.type === 'knobel:result') {
-    const heute = lokalesDatum(); // wie Knobels eigener Tages-XP-Deckel (lokaler Kalendertag)
-    const { state: next } = applyKnobelResult(state, e.data, heute, KnobelLogic.computeKnobelXP);
-    Object.assign(state, next);
-    saveState();
-    updateHomeUI();
-  } else if (e.data.type === 'jnr:result') {
+  if (e.data.type === 'jnr:result') {
     const { state: next } = applyJnrResult(state, e.data, JNR.rewards.mergeResult); // Lumo gibt keine XP
     Object.assign(state, next);
     saveState();
@@ -4248,13 +4224,8 @@ function renderHubKacheln() {
   });
   document.getElementById('unterstufe-titel').hidden = unterstufe === 0;
   document.getElementById('hub-unterstufe').hidden = unterstufe === 0;
-  const knobel = getGameAccess(state, 'knobel');
-  const kk = document.getElementById('kachel-knobeln');
-  kk.disabled = !knobel.spielbar;
-  kk.classList.toggle('locked', !knobel.spielbar);
-  kk.classList.toggle('gesperrt', !knobel.spielbar);
   document.getElementById('kachel-knobeln-symbol').innerHTML = SYMBOLE.knobeln;
-  document.getElementById('kachel-knobeln-sub').textContent = knobel.spielbar ? 'heute offen' : '🔒 Erst ein Training durchspielen';
+  document.getElementById('kachel-knobeln-sub').textContent = 'Rätsel gehen immer';
   document.getElementById('kachel-spiele-symbol').innerHTML = SYMBOLE.spiele;
   const zugang = getGameAccess(state, 'invader');
   const sub = document.getElementById('kachel-spiele-sub');
@@ -5894,8 +5865,6 @@ function endGame(reason) {
     state.streak = state.lastPlayDate === yesterday.toDateString() ? state.streak+1 : 1;
     state.lastPlayDate = today;
   }
-  // Schaltet die Knobelwerkstatt für heute frei, aber nur nach einem durchgespielten Training
-  if (rundeSchaltetKnobelFrei(game, reason)) state.lastRoundDate = today;
 
   state.totalCorrect += game.correct;
   if (geuebt) state.totalGames++;
@@ -6272,12 +6241,8 @@ function renderStats() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  SPACE INVADER — eingebettet aus space-invader-revibed/
-//  Renames: invState, invStartGame, invShowMenu, invUpdate, invDraw,
-//           invLoop, invLast, invResize, invStars, invTickStars, invDrawStars
+//  SPACE INVADER
 // ═══════════════════════════════════════════════════════════════
-window.__1x1trainer = true;
-
 const C   = document.getElementById('c');
 const ctx = C.getContext('2d');
 const W = 360, H = 640;
@@ -6302,13 +6267,6 @@ window.addEventListener('resize', invResize);
 // ═══════════════════════════════════════════════════════════════
 
 const SETTINGS = { puChance: 0.05, diff: 1 };
-try {
-  const s = JSON.parse(localStorage.getItem('sb_settings') || '{}');
-  if (s.puChance !== undefined) SETTINGS.puChance = s.puChance;
-  if (s.diff     !== undefined) SETTINGS.diff     = s.diff;
-} catch(e) {}
-function saveSettings() { localStorage.setItem('sb_settings', JSON.stringify(SETTINGS)); }
-
 // Schwierigkeitsgrade — speedMul, bulletMul, diveMul (Tauch-CD), fireMul (Feuer-CD)
 const DIFF = [
   { label:'Sehr leicht', speedMul:0.55, bulletMul:0.50, diveMul:2.2,  fireMul:2.2  },
@@ -6318,28 +6276,32 @@ const DIFF = [
   { label:'Brutal',      speedMul:2.10, bulletMul:2.30, diveMul:0.28, fireMul:0.28 },
 ];
 
-// Highscores werden pro Schwierigkeitsgrad getrennt gespeichert
-// Schlüssel: 'hiscores_<diffIndex>'
-let gameDiff = SETTINGS.diff; // Schwierigkeit der laufenden/letzten Partie
-
-function hsKey(d) { return 'hiscores_'+(d !== undefined ? d : gameDiff); }
-function loadHs(d) {
-  try { return JSON.parse(localStorage.getItem(hsKey(d)) || '[]'); } catch { return []; }
-}
-function saveHs(name, pts, d) {
-  const list = loadHs(d);
-  const n = (name || '???').trim().toUpperCase().slice(0,12) || '???';
-  list.push({name:n, score:pts});
-  list.sort((a,b)=>b.score-a.score);
-  list.splice(10);
-  localStorage.setItem(hsKey(d), JSON.stringify(list));
-  return {list, name:n};
-}
-function bestScore(d) { return loadHs(d)[0]?.score ?? 0; }
-
 // wählbare Wahrscheinlichkeiten im Einstellungsmenü
 const PU_OPTS   = [0, 0.02, 0.05, 0.10, 0.20];
 const PU_LABELS = ['0 %','2 %','5 %','10 %','20 %'];
+
+try {
+  const s = JSON.parse(localStorage.getItem('sb_settings') || '{}');
+  if (PU_OPTS.includes(s.puChance)) SETTINGS.puChance = s.puChance;
+  if (DIFF[s.diff])                 SETTINGS.diff     = s.diff;
+} catch(e) {}
+function saveSettings() { try { localStorage.setItem('sb_settings', JSON.stringify(SETTINGS)); } catch(e) {} }
+
+// Bestenliste je Schwierigkeitsgrad unter 'hiscores_<diffIndex>': [{name, score}], höchstens zehn.
+// Schlüssel und Form stehen auch in der Sicherung (sicherung-logic.js).
+let gameDiff = SETTINGS.diff; // Schwierigkeit der laufenden/letzten Partie
+
+function loadHs(d) {
+  try { const l = JSON.parse(localStorage.getItem('hiscores_'+d)); return Array.isArray(l) ? l.filter(e => Number.isFinite(e?.score)) : []; } catch { return []; }
+}
+// Liefert den Platz des neuen Eintrags ab 0, oder -1, wenn er nicht in der Liste steht.
+function saveHs(name, pts, d) {
+  const neu = {name:(name || '').trim().toUpperCase() || '???', score:pts};
+  const list = [...loadHs(d), neu].sort((a,b)=>b.score-a.score).slice(0,10);
+  try { localStorage.setItem('hiscores_'+d, JSON.stringify(list)); } catch { return -1; }
+  return list.indexOf(neu);
+}
+function bestScore(d) { return loadHs(d)[0]?.score ?? 0; }
 
 // relative Häufigkeiten der Power-up-Typen [shield, rapid, multi]
 // multi ist halb so wahrscheinlich wie die anderen beiden
@@ -6356,11 +6318,12 @@ const MELODIES = [
 ];
 
 // ── Audio ─────────────────────────────────────────────────────
-let AC;
+// Derselbe AudioContext wie im Trainer. iOS gibt Ton nur nach einer Berührung frei, darum rufen ihn auch
+// die Stellen auf, an denen das Kind tippt.
 function getAC() {
-  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-  if (AC.state === 'suspended') AC.resume();
-  return AC;
+  const ac = getCtx();
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+  return ac;
 }
 function beep(freq, type, dur, vol=0.25, f2=null) {
   try {
@@ -6392,7 +6355,7 @@ let musStep=0, musTick=0, curMelody=0;
 const MUS_BEAT=0.14;
 
 function tickMusic(dt) {
-  if (!AC || invState==='menu' || invState==='entering' || invState==='scores' || invState==='settings') return;
+  if (invState!=='playing' && invState!=='dying') return;
   musTick-=dt;
   if (musTick>0) return;
   musTick=MUS_BEAT;
@@ -6414,28 +6377,27 @@ function tickMusic(dt) {
 // ── Input ─────────────────────────────────────────────────────
 const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
-  // Nur im Spiel, und dort nicht, während jemand seinen Namen eintippt. Ein ausgeblendetes Feld behält in Firefox den Fokus.
+  // Nur im Spiel: Außerhalb gehören die Tasten den Textfeldern.
   if (!document.getElementById('space-invader').classList.contains('active')) return;
-  if (e.target.matches('input') && e.target.getClientRects().length) return;
-  K[e.code]=true;
+  if (!e.repeat) K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();
 });
 document.addEventListener('keyup', e=>K[e.code]=false);
+window.addEventListener('blur', ()=>{ for (const k in K) K[k]=false; }); // das Loslassen käme nicht mehr an
 
-function tbtn(id, prop) {
-  const el=document.getElementById(id);
-  const on =e=>{e.preventDefault();T[prop]=true; el.classList.add('pressed');};
-  const off=e=>{e.preventDefault();T[prop]=false;el.classList.remove('pressed');};
+{
+  const el=document.getElementById('bFire');
+  const on =e=>{e.preventDefault();T.fire=true; el.classList.add('pressed');};
+  const off=()=>{T.fire=false;el.classList.remove('pressed');};
   el.addEventListener('touchstart',on, {passive:false});
-  el.addEventListener('touchend',  off,{passive:false});
+  el.addEventListener('touchend',  e=>{e.preventDefault();off();},{passive:false});
   el.addEventListener('touchcancel',off);
-  el.addEventListener('mousedown', on);
-  el.addEventListener('mouseup',   off);
+  // Maus: das Loslassen zählt auch neben dem Knopf
+  el.addEventListener('mousedown', e=>{on(e);document.addEventListener('mouseup',off,{once:true});});
 }
-tbtn('bFire','fire');
 
-// ── Joystick-Steuerung (ersetzt bL / bR) ─────────────────────
+// ── Joystick-Steuerung ───────────────────────────────────────
 {
   const joy  = document.getElementById('joystick');
   const knob = document.getElementById('joy-knob');
@@ -6451,7 +6413,7 @@ tbtn('bFire','fire');
   }
   function joyReset() {
     T.left = false; T.right = false;
-    joyId  = null;  joyX0  = 0;
+    joyId  = null;
     knob.style.transform = 'translateX(0)';
     joy.classList.remove('pressed');
   }
@@ -6472,7 +6434,7 @@ tbtn('bFire','fire');
   joy.addEventListener('touchend',    e => { e.preventDefault();
     for (const t of e.changedTouches) if (t.identifier === joyId) { joyReset(); break; }
   }, {passive:false});
-  joy.addEventListener('touchcancel', e => { joyReset(); });
+  joy.addEventListener('touchcancel', joyReset);
 
   // Maus-Fallback (Desktop-Test)
   let mouseDown = false;
@@ -6508,9 +6470,10 @@ function explode(x,y,color,n=22){
   }
 }
 function tickParts(dt){
+  const brems=Math.pow(0.93,dt*60); // Werte je Bild bei 60 Bildern je Sekunde
   for(let i=parts.length-1;i>=0;i--){
-    const p=parts[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.93; p.vy*=0.93;
-    p.life-=p.decay; if(p.life<=0) parts.splice(i,1);
+    const p=parts[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=brems; p.vy*=brems;
+    p.life-=p.decay*dt*60; if(p.life<=0) parts.splice(i,1);
   }
 }
 function drawParts(){
@@ -6574,6 +6537,7 @@ function tickPowerups(dt){
       addFloat(player.x,player.y-30,PU_ICON[p.type]+' '+p.type.toUpperCase(),PU_COLOR[p.type]);
     }
   }
+  if(clearTimer>0) return; // zwischen zwei Wellen läuft ihre Zeit nicht ab
   if(puShield>0) puShield=Math.max(0,puShield-dt);
   if(puRapid >0) puRapid =Math.max(0,puRapid -dt);
   if(puMulti >0) puMulti =Math.max(0,puMulti -dt);
@@ -6597,8 +6561,8 @@ function drawPuHUD(){
     ctx.save();
     ctx.font='14px serif'; ctx.textAlign='right'; ctx.textBaseline='middle';
     ctx.fillStyle=c; ctx.shadowColor=c; ctx.shadowBlur=6;
-    ctx.fillText(PU_ICON[type],ox,40);
-    ctx.fillStyle=c+'44'; ctx.fillRect(ox-12,48,12*(t/7),3);
+    ctx.fillText(PU_ICON[type],ox,82); // Zeile der Leben, darüber liegt die Uhr
+    ctx.fillStyle=c+'44'; ctx.fillRect(ox-12,90,12*(t/7),3);
     ctx.restore(); ox-=22;
   }
 }
@@ -6610,13 +6574,12 @@ function isBossLevel(lvl){return lvl>0&&lvl%5===0;}
 function spawnBoss(lvl){
   const hp=15+lvl*3;
   boss={x:W/2,y:-70,hp,maxHp:hp,vx:75+lvl*4,
-    entering:true,entryT:0,targetY:90,flash:0,fireCD:1.4,
-    phase:0,diveCD:5,diveT:0,diveOriginX:W/2,diveOriginY:90};
+    entering:true,entryT:0,targetY:130,flash:0,fireCD:1.4,
+    phase:0,diveCD:5,diveT:0,diveOriginX:W/2,diveOriginY:130};
   SFX.bossAlert();
   addFloat(W/2,H/2-40,'⚠  BOSS!  ⚠','#ff00aa');
 }
 function tickBoss(dt){
-  if(!boss) return;
   boss.flash=Math.max(0,boss.flash-dt*6);
   if(boss.entering){
     boss.entryT+=dt*0.7;
@@ -6635,7 +6598,7 @@ function tickBoss(dt){
     const prog=Math.sin(boss.diveT*0.5);
     boss.x=boss.diveOriginX+(player.x-boss.diveOriginX)*prog;
     boss.y=boss.diveOriginY+(H*0.6-boss.diveOriginY)*prog;
-    if(boss.diveT>=Math.PI){boss.phase=0;boss.y=boss.targetY;boss.x=boss.diveOriginX;}
+    if(boss.diveT>=Math.PI*2){boss.phase=0;boss.y=boss.targetY;boss.x=boss.diveOriginX;} // hin und zurück
   }
   boss.fireCD-=dt;
   if(boss.fireCD<=0){
@@ -6644,7 +6607,6 @@ function tickBoss(dt){
       eBullets.push({x:boss.x,y:boss.y+40,vx:Math.sin(ang)*spd,vy:Math.cos(ang)*spd});
     boss.fireCD=Math.max(0.55,1.4-level*0.06);
   }
-  if(player.inv<=0){const dx=boss.x-player.x,dy=boss.y-player.y;if(dx*dx+dy*dy<(38+20)*(38+20)) onHit();}
 }
 function drawBoss(b){
   ctx.save(); ctx.translate(b.x,b.y);
@@ -6693,10 +6655,11 @@ function drawPlayerShip(x,y,size=22){
   ctx.beginPath(); ctx.ellipse(0,-size*0.22,size*0.13,size*0.28,0,0,Math.PI*2); ctx.fill();
   ctx.restore();
 }
-const EC=['#ff4444','#44aaff','#ffff33','#ff44ee'];
+const EC=['#ff4444','#44aaff','#ffff33'];
+const ER=[14,13,17]; // Radius je Gegnertyp
 function drawEnemyShip(x,y,type,t){
   ctx.save(); ctx.translate(x,y);
-  const c=EC[type],s=[14,13,17,22][type];
+  const c=EC[type],s=ER[type];
   ctx.fillStyle=c; ctx.shadowColor=c; ctx.shadowBlur=12;
   if(type===0){
     ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s,0); ctx.lineTo(0,s); ctx.lineTo(-s,0); ctx.closePath(); ctx.fill();
@@ -6707,24 +6670,18 @@ function drawEnemyShip(x,y,type,t){
     ctx.moveTo(0,-s*1.1); ctx.lineTo(s*0.45,-s*0.4); ctx.lineTo(s*1.1,-s*0.15);
     ctx.lineTo(s*0.5,s*0.55); ctx.lineTo(0,s*0.95); ctx.lineTo(-s*0.5,s*0.55);
     ctx.lineTo(-s*1.1,-s*0.15); ctx.lineTo(-s*0.45,-s*0.4); ctx.closePath(); ctx.fill();
-  }else if(type===2){
+  }else{
     ctx.beginPath();
     for(let i=0;i<6;i++){const a=(i/6)*Math.PI*2-Math.PI/6;ctx[i?'lineTo':'moveTo'](Math.cos(a)*s,Math.sin(a)*s);}
     ctx.closePath(); ctx.fill();
     ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(0,0,s*0.4,0,Math.PI*2); ctx.fill();
-  }else{
-    ctx.beginPath();
-    ctx.moveTo(0,-s*1.3); ctx.lineTo(s*0.7,-s*0.6); ctx.lineTo(s*1.3,s*0.4);
-    ctx.lineTo(s*0.5,s*1.0); ctx.lineTo(-s*0.5,s*1.0); ctx.lineTo(-s*1.3,s*0.4);
-    ctx.lineTo(-s*0.7,-s*0.6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(0,0,s*0.35,0,Math.PI*2); ctx.fill();
   }
   ctx.restore();
 }
 
 // ── Game state ────────────────────────────────────────────────
 let invState='menu';
-let score,lives,level,tick,shake,clearTimer,goDelay,playerDead,nextLife;
+let score,lives,level,tick=0,shake,clearTimer,goDelay,playerDead,nextLife;
 let hiScore=0;
 
 const player={x:0,y:0,speed:285,fireCD:0,fireRate:0.21,inv:0};
@@ -6734,9 +6691,7 @@ let fDir=1,fX=0,fSpeed=40,fDrop=0,diveCD=3,fireCD=2;
 
 // ── Wave ──────────────────────────────────────────────────────
 function spawnWave(){
-  enemies.length=0; pBullets.length=0; eBullets.length=0;
-  parts.length=0; floats.length=0; powerups.length=0;
-  boss=null; diver=null; fX=0; fDir=1; fDrop=0;
+  enemies.length=0; eBullets.length=0; boss=null; diver=null; fX=0; fDir=1; fDrop=0;
   curMelody=Math.floor(Math.random()*MELODIES.length);
   musStep=0; musTick=0;
 
@@ -6748,7 +6703,7 @@ function spawnWave(){
   if(isBossLevel(level)){spawnBoss(level);return;}
 
   const cols=8,rows=Math.min(2+Math.floor(level/2),5),gX=38,gY=46;
-  const sx=W/2-(cols-1)*gX/2,sy=90;
+  const sx=W/2-(cols-1)*gX/2,sy=114; // unter der Zeile mit den Leben
   for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
     const type=r===0?2:r===1?1:0,hp=type===2?2:1;
     enemies.push({x:sx+c*gX,y:-60-r*gY,hx:sx+c*gX,hy:sy+r*gY,
@@ -6770,12 +6725,14 @@ function addScore(pts,x,y,color){
 
 // ── Overlay helpers ───────────────────────────────────────────
 function hideAll(){
-  ['goOv','hsOv','settOv','pauseOv'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  ['hsOv','settOv','pauseOv'].forEach(id=>document.getElementById(id).classList.remove('show'));
   document.getElementById('menuBtns').style.display='none';
   document.getElementById('ui').style.display='none';
 }
 function invShowMenu(){
   starTimerZwischenstand();
+  rundeBeenden();
+  K.Enter=K.Space=false; // die Taste, die hierher geführt hat, startet keine Runde
   hideAll();
   document.getElementById('menuBtns').style.display='flex';
   invState='menu';
@@ -6789,7 +6746,10 @@ function showPause(){
   invState='paused';
 }
 function resumeGame(){
+  getAC();
   starTimerZwischenstand(); // die Pause zählt nicht
+  wertungDiff=Math.min(wertungDiff,gameDiff); // erst wer weiterspielt, hat die neue Stufe benutzt
+  hiScore=bestScore(wertungDiff);
   document.getElementById('pauseOv').classList.remove('show');
   document.getElementById('ui').style.display='flex';
   invState='playing';
@@ -6822,7 +6782,6 @@ function buildSettingsUI(){
       gameDiff=i; // sofort wirksam für nächste Welle
       saveSettings();
       buildSettingsUI();
-      hiScore=bestScore(gameDiff); // HUD aktualisieren
     });
     diffRow.appendChild(btn);
   });
@@ -6839,21 +6798,29 @@ document.getElementById('settBack').addEventListener('click',()=>{
   starTimerZwischenstand();
   document.getElementById('settOv').classList.remove('show');
   if      (settFrom==='pause')  { document.getElementById('pauseOv').classList.add('show'); invState='paused'; }
-  else if (settFrom==='scores') showHsOverlay(null);
+  else if (settFrom==='scores') showHsOverlay();
   else                          invShowMenu();
 });
 
-// ── Game Over / Highscore overlays ────────────────────────────
-function showGoOverlay(){
-  document.getElementById('goScoreTxt').textContent='SCORE: '+score;
-  document.getElementById('goRecord').style.display=score>=bestScore(gameDiff)&&score>0?'block':'none';
-  document.getElementById('goName').value='';
-  hideAll();
-  document.getElementById('goOv').classList.add('show');
-  invState='entering';
-  setTimeout(()=>document.getElementById('goName').focus(),200);
+// ── Rundenende und Bestenliste ────────────────────────────────
+// Einzige Stelle, an der eine Runde endet: beim letzten Leben oder beim Abbruch (Menü, ✕, Zeit um).
+// Der Name kommt aus den Einstellungen der App. Wurde die Schwierigkeit unterwegs geändert, zählt die
+// leichteste Stufe der Runde, sonst kämen leicht verdiente Punkte in die Liste von „Brutal“.
+let rundeOffen=false, wertungDiff=0;
+let runde={platz:-1,rekord:false};
+function rundeBeenden(){
+  if(!rundeOffen) return;
+  rundeOffen=false;
+  gameDiff=wertungDiff;
+  runde={platz:-1,rekord:score>0&&score>bestScore(gameDiff)};
+  if(score>0) runde.platz=saveHs(state.name,score,gameDiff);
+  hiScore=Math.max(bestScore(gameDiff),score);
 }
-function showHsOverlay(highlightName){
+function showHsOverlay(){
+  const eigene=gameDiff===wertungDiff; // sonst steht hier die Liste einer anderen Schwierigkeit
+  document.getElementById('hsScore').textContent='SCORE: '+score;
+  document.getElementById('hsScore').style.display=eigene?'block':'none';
+  document.getElementById('hsRecord').style.display=eigene&&runde.rekord?'block':'none';
   const list=loadHs(gameDiff);
   document.getElementById('hsDiffLabel').textContent='Schwierigkeit: '+DIFF[gameDiff].label;
   const tb=document.getElementById('hsTbody');
@@ -6863,9 +6830,8 @@ function showHsOverlay(highlightName){
     tb.innerHTML='<tr><td colspan="3" style="text-align:center;padding:16px;color:#555">Noch keine Einträge</td></tr>';
   }else{
     list.forEach((e,i)=>{
-      const isNew=highlightName&&e.name===highlightName&&e.score===score;
       const tr=document.createElement('tr');
-      if(isNew) tr.className='new';
+      if(eigene&&i===runde.platz) tr.className='new';
       else tr.style.color=i<3?['#ffd700','#c0c0c0','#cd7f32'][i]:'#bbb';
       tr.innerHTML=`<td class="hs-rank">${medals[i]||i+1}</td><td class="hs-name">${htmlSicher(e.name)}</td><td class="hs-pts">${zahl(e.score).toLocaleString('de')}</td>`;
       tb.appendChild(tr);
@@ -6877,34 +6843,24 @@ function showHsOverlay(highlightName){
 }
 
 // ── Overlay button wiring ─────────────────────────────────────
-document.getElementById('btnPlay').addEventListener('click',()=>{getAC();invStartGame();});
+document.getElementById('btnPlay').addEventListener('click',()=>invStartGame());
 document.getElementById('btnSettings').addEventListener('click',()=>showSettings('menu'));
 
-document.getElementById('goSubmit').addEventListener('click',()=>{
-  const {list,name}=saveHs(document.getElementById('goName').value,score,gameDiff);
-  hiScore=list[0]?.score??hiScore;
-  showHsOverlay(name);
-});
-document.getElementById('goName').addEventListener('keydown',e=>{
-  if(e.code==='Enter') document.getElementById('goSubmit').click();
-});
-document.getElementById('goSkip').addEventListener('click',()=>{
-  const {list}=saveHs('???',score,gameDiff);
-  hiScore=list[0]?.score??hiScore;
-  showHsOverlay(null);
-});
 document.getElementById('playAgain').addEventListener('click',()=>invStartGame());
 document.getElementById('hsSettings').addEventListener('click',()=>showSettings('scores'));
 
 // ── Game logic ────────────────────────────────────────────────
 function invStartGame(){
   if (sternDialogFuer !== null) return; // unter dem Stern-Dialog startet kein Spiel (Review B2)
+  getAC();
   starTimerZwischenstand(); // Bestenliste zählte nicht, Menü schon
-  score=0;lives=3;level=1;tick=0;shake=0;clearTimer=0;goDelay=0;
+  score=0;lives=3;level=1;shake=0;clearTimer=0;goDelay=0;
+  pBullets.length=0;parts.length=0;floats.length=0;powerups.length=0;
   nextLife=8000;playerDead=false;
   puShield=0;puRapid=0;puMulti=0;
   player.x=W/2;player.y=H-110;player.fireCD=0;player.inv=0; // oberhalb der Touch-Controls
-  gameDiff=SETTINGS.diff;
+  gameDiff=wertungDiff=SETTINGS.diff;
+  rundeOffen=true;
   hiScore=bestScore(gameDiff);
   hideAll();
   document.getElementById('ui').style.display='flex';
@@ -6913,44 +6869,45 @@ function invStartGame(){
 }
 
 function onHit(){
-  if(puShield>0) return;
+  if(puShield>0||player.inv>0) return;
   lives--;shake=1;
   explode(player.x,player.y,'#00eeff',30);
   player.inv=2.5; SFX.hit();
   if(lives<=0){
     explode(player.x,player.y,'#ff4400',55);
     playerDead=true; SFX.die();
-    hiScore=Math.max(hiScore,score);
     starTimerZwischenstand(); // bis hier war Spielzeit, Game Over zählt nicht
+    rundeBeenden();
     invState='dying'; goDelay=2.0;
     document.getElementById('ui').style.display='none';
   }
 }
 
+// Trifft ein feindlicher Schuss das Schiff? Höchstens ein Treffer je Bild.
+function pruefeFeindschuesse(){
+  if(player.inv>0) return;
+  const i=eBullets.findIndex(b=>(b.x-player.x)**2+(b.y-player.y)**2<11*11);
+  if(i>=0){eBullets.splice(i,1);onHit();}
+}
+
 // ── Update ────────────────────────────────────────────────────
 function invUpdate(dt){
-  tick++;
+  tick+=dt*60; // zählt Bilder bei 60 je Sekunde
   invTickStars(dt); tickParts(dt); tickFloats(dt); tickMusic(dt);
 
   if(invState==='dying'){
     goDelay-=dt; if(shake>0) shake=Math.max(0,shake-dt*8);
-    if(goDelay<=0) showGoOverlay();
+    if(goDelay<=0) showHsOverlay();
     return;
   }
-  if(invState==='entering'||invState==='scores'||invState==='settings'||invState==='paused') return;
   if(invState==='menu'){
-    if(K['Space']||K['Enter']){getAC();invStartGame();}
+    if(K['Space']||K['Enter']) invStartGame();
     return;
   }
+  if(invState!=='playing') return;
   if(K['KeyP']||K['Escape']){showPause();return;}
 
   if(shake>0) shake=Math.max(0,shake-dt*8);
-
-  if(clearTimer>0){
-    clearTimer-=dt;
-    if(clearTimer<=0){level++;spawnWave();SFX.levelup();}
-    return;
-  }
 
   if(isLeft())  player.x-=player.speed*dt;
   if(isRight()) player.x+=player.speed*dt;
@@ -6976,6 +6933,14 @@ function invUpdate(dt){
     const b=pBullets[i]; b.y-=520*dt; b.x+=b.vx*dt;
     if(b.y<-15||b.x<-10||b.x>W+10) pBullets.splice(i,1);
   }
+
+  // Zwischen zwei Wellen: Schiff, Schüsse und Power-ups laufen weiter, Gegner gibt es keine
+  if(clearTimer>0){
+    clearTimer-=dt;
+    if(clearTimer<=0){level++;spawnWave();SFX.levelup();}
+    return;
+  }
+
   const dm=DIFF[gameDiff];
   const eSpd=Math.min(300,200+level*15)*dm.bulletMul;
   for(let i=eBullets.length-1;i>=0;i--){
@@ -6999,17 +6964,12 @@ function invUpdate(dt){
           explode(boss.x+20,boss.y-10,'#ffff00',35);
           addScore(pts,boss.x,boss.y-20,'#ff00aa');
           addFloat(W/2,H/2-20,'BOSS BESIEGT!  +'+pts,'#ff00aa');
-          boss=null; SFX.levelup(); clearTimer=2.8;
+          boss=null; eBullets.length=0; SFX.levelup(); clearTimer=2.8;
         }
         break;
       }
     }
-    if(player.inv<=0){
-      for(let i=eBullets.length-1;i>=0;i--){
-        const b=eBullets[i],dx=b.x-player.x,dy=b.y-player.y;
-        if(dx*dx+dy*dy<11*11){eBullets.splice(i,1);onHit();break;}
-      }
-    }
+    pruefeFeindschuesse();
     return;
   }
 
@@ -7025,7 +6985,7 @@ function invUpdate(dt){
     if(e.diving){
       e.dp+=dt*2.2;
       const prog=Math.sin(e.dp*0.5);
-      e.x=e.hx+(player.x-e.hx)*prog;
+      e.x=e.hx+fX+(player.x-e.hx-fX)*prog;
       e.y=e.hy+fDrop+(H*0.75-e.hy-fDrop)*prog;
       if(e.dp>=Math.PI*2){e.diving=false;e.dp=0;diver=null;}
     }else{e.x=e.hx+fX;e.y=e.hy+fDrop;}
@@ -7033,12 +6993,10 @@ function invUpdate(dt){
 
   if(allIn()){
     fX+=fDir*fSpeed*dt;
-    const st=enemies.filter(e=>!e.diving);
-    if(st.length){
-      const minX=Math.min(...st.map(e=>e.hx+fX)),maxX=Math.max(...st.map(e=>e.hx+fX));
-      const drop=Math.max(5,14-level);
-      if(maxX>W-22){fDir=-1;fDrop+=drop;} if(minX<22){fDir=1;fDrop+=drop;}
-    }
+    // Auch Gegner im Sturzflug zählen mit: Ihr Platz wandert mit der Formation.
+    const xs=enemies.map(e=>e.hx+fX),drop=Math.max(5,14-level);
+    // nur beim Wechsel der Richtung vorrücken, sonst zählt der Rand bei kürzeren Bildern mehrfach
+    if(Math.max(...xs)>W-22&&fDir>0){fDir=-1;fDrop+=drop;} else if(Math.min(...xs)<22&&fDir<0){fDir=1;fDrop+=drop;}
     diveCD-=dt;
     if(diveCD<=0&&!diver){
       const cd=enemies.filter(e=>!e.diving);
@@ -7054,13 +7012,13 @@ function invUpdate(dt){
   }
 
   for(let i=pBullets.length-1;i>=0;i--){
-    const b=pBullets[i]; let hit=false;
+    const b=pBullets[i];
     for(let j=enemies.length-1;j>=0;j--){
-      const e=enemies[j],r=[14,13,17,22][e.type];
+      const e=enemies[j],r=ER[e.type];
       if(Math.abs(b.x-e.x)<r&&Math.abs(b.y-e.y)<r){
-        e.hp--;e.flash=1;pBullets.splice(i,1);hit=true;
+        e.hp--;e.flash=1;pBullets.splice(i,1);
         if(e.hp<=0){
-          const pts=[100,150,200,350][e.type];
+          const pts=[100,150,200][e.type];
           addScore(pts,e.x,e.y-10,EC[e.type]);
           explode(e.x,e.y,EC[e.type],28); SFX.explode();
           maybeDropPowerup(e.x,e.y);
@@ -7069,22 +7027,16 @@ function invUpdate(dt){
         break;
       }
     }
-    if(hit) continue;
   }
 
-  if(player.inv<=0){
-    for(let i=eBullets.length-1;i>=0;i--){
-      const b=eBullets[i],dx=b.x-player.x,dy=b.y-player.y;
-      if(dx*dx+dy*dy<11*11){eBullets.splice(i,1);onHit();break;}
-    }
-    for(const e of enemies){
-      if(!e.entering){const dx=e.x-player.x,dy=e.y-player.y;if(dx*dx+dy*dy<14*14){onHit();break;}}
-    }
-  }
+  pruefeFeindschuesse();
 
-  if(allIn()&&enemies.some(e=>e.y+fDrop>H-75)){onHit();fDrop=0;}
+  // Die Formation landet, sobald sie auf Höhe des Schiffs ist. e.y enthält fDrop schon.
+  if(allIn()&&enemies.some(e=>!e.diving&&e.y>player.y-22)){onHit();fDrop=0;}
+  if(invState!=='playing') return;
 
-  if(enemies.length===0&&clearTimer<=0){
+  if(enemies.length===0){
+    eBullets.length=0;
     const bonus=level*500,nextLvl=level+1;
     const warn=isBossLevel(nextLvl)?'  ⚠ BOSS!':'';
     addScore(bonus);
@@ -7100,12 +7052,10 @@ function invDraw(){
 
   if(shake>0){ctx.save();ctx.translate((Math.random()-0.5)*shake*7,(Math.random()-0.5)*shake*7);}
 
-  if     (invState==='menu')                       {drawScene();drawMenu();}
-  else if(invState==='playing')                    {drawScene();}
-  else if(invState==='paused')                     {drawScene();}  // HTML overlay zeigt die Buttons
-  else if(invState==='dying')                      {drawScene();drawDyingOverlay();}
-  else if(invState==='entering'||invState==='scores'
-       || invState==='settings')                   {drawParts();drawFloats();}
+  if(invState==='scores'||invState==='settings'){drawParts();drawFloats();}
+  else drawScene();
+  if(invState==='menu')  drawMenu();
+  if(invState==='dying') drawDyingOverlay();
 
   if(shake>0) ctx.restore();
 }
@@ -7138,8 +7088,8 @@ function drawScene(){
   drawPowerups();
   ctx.fillStyle='#00ffff';ctx.shadowColor='#00ffff';ctx.shadowBlur=10;
   pBullets.forEach(b=>ctx.fillRect(b.x-2,b.y-7,4,14));
-  ctx.shadowBlur=0; ctx.shadowColor='#ff4444'; ctx.shadowBlur=8;
-  eBullets.forEach(b=>{ctx.fillStyle='#ff4444';ctx.fillRect(b.x-3,b.y-7,6,14);});
+  ctx.fillStyle='#ff4444';ctx.shadowColor='#ff4444';ctx.shadowBlur=8;
+  eBullets.forEach(b=>ctx.fillRect(b.x-3,b.y-7,6,14));
   ctx.shadowBlur=0;
   drawParts();drawFloats();drawHUD();drawPuHUD();
   if(clearTimer>0){
@@ -7209,8 +7159,6 @@ document.getElementById('c').addEventListener('touchstart',e=>{
   if(invState==='menu') invStartGame();
 },{passive:false});
 
-// buildSettingsUI() und invShowMenu() werden von enterInvaderScreen() aufgerufen
-
 // Timer pausiert wenn Tab/App in den Hintergrund geht; SW-Update-Check beim Aufwachen (max. 1×/h)
 // Lumo bekommt zusätzlich jnr:pause (Vertrag jumpnrun/core/host.js), damit der
 // Spiel-Loop beim App-Wechsel nicht im Hintergrund weiterläuft.
@@ -7220,10 +7168,11 @@ document.addEventListener('visibilitychange', () => {
     pauseMarathon(); // #43: wer die App verlässt, findet den Marathon pausiert wieder
     stopStarTimer();
     if (currentGame === 'jnr') sendToGameFrame({ type: 'jnr:pause' });
+    if (invState === 'playing') showPause();
   } else {
     if (document.getElementById('space-invader').classList.contains('active')) startInvaderTimer();
     else if (currentGame === 'jnr') syncLumoTimer(); // startet nur, wenn Lumo gerade aktiv ist
-    // Nach Mitternacht ist die Knobel-Freischaltung von gestern abgelaufen: Karten neu berechnen.
+    // Klasse und Schuljahr können sich über Nacht ändern: Karten neu berechnen.
     if (!currentGame) { renderHubKacheln(); renderSpieleSeite(); }
     if (_swReg && Date.now() - _lastSwCheck > 3_600_000) { _swReg.update(); _lastSwCheck = Date.now(); }
   }
