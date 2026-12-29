@@ -149,7 +149,7 @@ h1 { margin: 0; font-size: 26px; }
 #board.kaefige { display: grid; width: var(--bs); height: var(--bs); background: var(--tafel);
   border-radius: 16px; padding: 4px; }
 .cell { position: relative; background: var(--feld); display: flex; align-items: flex-end; justify-content: center;
-  padding: 0 0 clamp(3px, calc(var(--bs) / var(--n) * .06), 6px) 0; line-height: 1;
+  --unten: clamp(3px, calc(var(--bs) / var(--n) * .06), 6px); padding: 0 0 var(--unten) 0; line-height: 1;
   font-size: max(16px, calc(var(--bs) / var(--n) * .36)); font-weight: 700; min-width: 0; min-height: 0;
   border: 1px solid rgba(18,17,43,.9); color: var(--kreide); }
 .cell.op-plus { --c: var(--plus); } .cell.op-mal { --c: var(--mal); } .cell.op-minus { --c: var(--minus); }
@@ -166,8 +166,8 @@ h1 { margin: 0; font-size: 26px; }
 .cell.sel { outline: 3px solid var(--wahl); outline-offset: -4px; }
 .cell.conf { color: var(--fehler); }
 .cell .kreuz { bottom: 4px; right: 5px; }
-.cell.err { padding-right: 7px; } /* Platz für das ✕ neben der Zahl */
-.cell.err { box-shadow: inset 0 0 0 3px var(--err); }
+.cell.err { padding-right: 7px; padding-bottom: calc(var(--unten) + 1.5px); } /* Platz für das ✕ neben der Zahl und Luft zum roten Rand */
+.cell.err { box-shadow: inset 0 0 0 2px var(--err); }
 .cell.done { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--gut) 20%, transparent); }
 .chip { position: absolute; top: 2px; left: 2px; display: flex; align-items: center; gap: 3px; z-index: 1;
   background: var(--nacht); border-radius: 7px; padding: 1px 5px 1px 1px;
@@ -175,12 +175,12 @@ h1 { margin: 0; font-size: 26px; }
 .chip .op-sym { width: 1.3em; height: 1.3em; border-radius: 50%; background: var(--c); color: #141233;
   display: grid; place-items: center; font-weight: 700; }
 .chip .ok { color: var(--gut); font-size: .85em; margin-left: 1px; }
-.klein .cell { padding-bottom: 0; font-size: 16px; line-height: .85; }
+.klein .cell { --unten: 0px; font-size: 16px; line-height: .85; }
 .klein .cell .kreuz { font-size: 10px; bottom: 3px; right: 3px; }
 .klein .notes { top: 12px; bottom: 0; font-size: 8px; }
-.klein .chip { top: 0; left: 0; gap: 1px; padding: 0 1px 0 0; line-height: 1; }
+.klein .chip { top: -1px; left: 0; gap: 1px; padding: 0 1px 0 0; line-height: 1; }
 .klein .chip .op-sym { width: 12px; height: 12px; }
-.klein .chip .ok { position: absolute; top: 100%; left: 2px; margin: 0; } /* neben dreistelligen Zielzahlen ist kein Platz */
+.klein .chip .ok { position: absolute; top: 100%; left: calc(var(--bs) / var(--n) - 17px); margin: 0; } /* neben dreistelligen Zielzahlen ist kein Platz, darum rechts darunter */
 .notes { position: absolute; inset: calc(clamp(10px, calc(var(--bs) / var(--n) * .14), 15px) * 1.3 + 4px) 8% 2% 8%; line-height: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr);
   font-size: calc(var(--bs) / var(--n) * .2); color: var(--muted); font-weight: 400; pointer-events: none; text-align: center; align-items: center; }
 
@@ -251,6 +251,22 @@ h1 { margin: 0; font-size: 26px; }
 #hilfe.on, #tutorial.on { display: flex; }
 .hilfe-knopf { font-weight: 700; }
 .karte { margin: auto 0; width: min(360px, 100%); display: flex; flex-direction: column; gap: 16px; }
+/* Wird die Hilfe länger als der Bildschirm, rollt nur der Text, die Knöpfe bleiben stehen */
+#hilfe .karte { max-height: 100%; min-height: 0; }
+#hilfe-text { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
+#hilfe-text > * { flex: none; }
+#hilfe .btns { flex: none; }
+@media (max-height: 600px) {
+  #hilfe { padding: 12px 20px; }
+  #hilfe .karte { margin-top: 0; gap: 10px; }
+  #hilfe-text { gap: 8px; }
+  #hilfe-text .regel { margin: 0; }
+  #hilfe .beispiel { padding: 8px 10px; gap: 8px; }
+  #hilfe .beispiel:has(.mini-brett) { flex-direction: row; justify-content: center; }
+  #hilfe .mini-brett { width: 104px; flex: none; }
+  #hilfe .streifen { padding: 6px 8px; }
+  #hilfe .legende { gap: 4px 12px; }
+}
 .karte .regel { font-size: 16px; line-height: 1.35; color: var(--kreide); }
 .karte .btns { display: flex; flex-direction: column; gap: 10px; }
 .beispiel { background: var(--tafel); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
@@ -466,9 +482,11 @@ h1 { margin: 0; font-size: 26px; }
 
 <div id="hilfe" role="dialog" aria-modal="true" aria-label="Regelkarte">
   <div class="karte">
-    <p class="regel" id="hilfe-regel"></p>
-    <div class="beispiel" id="hilfe-beispiel"></div>
-    <div class="legende" id="hilfe-zeichen"></div>
+    <div id="hilfe-text">
+      <p class="regel" id="hilfe-regel"></p>
+      <div class="beispiel" id="hilfe-beispiel"></div>
+      <div class="legende" id="hilfe-zeichen"></div>
+    </div>
     <div class="btns">
       <button class="primary" id="hilfe-tutorial">Tutorial nochmal spielen</button>
       <button class="secondary" id="hilfe-schliessen">Schließen</button>

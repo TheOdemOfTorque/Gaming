@@ -60,8 +60,19 @@ const befund = (page, art, [w, h]) => spiel(page).locator('#board').evaluate((b,
   }
   for (const [wo, z] of zahlen) {
     for (const [k, r] of kreise) if (imKreis(r, z)) aus.push(`Rechenzeichen von ${k} auf Zahl ${wo}`);
-    for (const [k, r] of chips) if (trifft(r, z)) aus.push(`Zielzahl von ${k} auf Zahl ${wo}`);
+    for (const [k, r] of chips) if (trifft(r, z)) aus.push(`Zielzahl von ${k} auf Zahl ${wo} ${JSON.stringify([r, z])}`);
     for (const [k, r] of kreuze) if (trifft(r, z)) aus.push(`✕ von ${k} auf Zahl ${wo} ${JSON.stringify([r, z])}`);
+  }
+  // Rechenkäfige: Luft zwischen Ziffer und rotem Rand, Häkchen frei
+  if (art === 'kaefige') for (const e of b.querySelectorAll('.cell')) {
+    const t = [...e.childNodes].find(k => k.nodeType === 3), wo = `${e.dataset.r}/${e.dataset.c}`;
+    if (!t) continue;
+    const z = tinte(t), q = e.getBoundingClientRect(), s = getComputedStyle(e), haken = e.querySelector('.chip .ok');
+    if (haken && trifft(tinte(haken), z)) aus.push(`✓ auf Zahl ${wo} ${JSON.stringify([tinte(haken), z])}`);
+    if (!e.classList.contains('err')) continue;
+    const rot = parseFloat(s.boxShadow.match(/([\d.]+)px inset/)[1]);
+    const luft = { unten: q.bottom - parseFloat(s.borderBottomWidth) - rot - z.u, links: z.l - q.left - parseFloat(s.borderLeftWidth) - rot };
+    for (const k in luft) if (luft[k] < 2) aus.push(`${wo} nur ${luft[k].toFixed(1)} px Luft ${k} zum roten Rand`);
   }
   // Notizen: jede Ziffer frei von Zielzahlen und im eigenen Feld
   for (const n of b.querySelectorAll('.notes > span')) if (n.textContent) {
@@ -269,6 +280,36 @@ for (const g of [[320, 456], [390, 844]]) test(`ZH76: ${g.join(' × ')}: Die Vor
       await knopf(page, '#t-hint'); await page.waitForTimeout(200);
       expect(await zaehle('Tipp: Das Feld ist jetzt verraten.'), `${art}, Tipp ${i}`).toBe(i);
     }
+    await verlasse(page);
+  }
+});
+
+// Knöpfe und Beispiel der Hilfe: ohne Rollen ganz im Bild. Wird der Regeltext länger, rollt nur er.
+const hilfeBefund = page => spiel(page).locator('#hilfe').evaluate(h => {
+  const aus = [], ganz = (id, e = document.getElementById(id)) => {
+    const q = e.getBoundingClientRect();
+    if (q.top < 0 || q.bottom > innerHeight || q.left < 0 || q.right > innerWidth) aus.push(`${id} ragt hinaus: ${Math.round(q.top)} bis ${Math.round(q.bottom)} von ${innerHeight}`);
+    if (!e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2))) aus.push(`${id} verdeckt`);
+  };
+  ['hilfe-tutorial', 'hilfe-schliessen'].forEach(id => { ganz(id); if (document.getElementById(id).offsetHeight < 44) aus.push(`${id} zu niedrig`); });
+  if (h.scrollHeight > h.clientHeight) aus.push('Die ganze Hilfe rollt');
+  return aus;
+});
+for (const g of GROESSEN) test(`ZH77: ${g.join(' × ')}: Beide Knöpfe der Hilfe sind bei jeder Rätselart ohne Rollen zu sehen`, async ({ page }) => {
+  await start(page, ...g);
+  for (const art of ARTEN) {
+    await oeffne(page, art, 5, 7);
+    await spiel(page).locator('#game button[aria-label="Hilfe"]:visible').click();
+    await zweiBilder(page);
+    expect(await hilfeBefund(page), art).toEqual([]);
+    const text = spiel(page).locator('#hilfe-text');
+    // Heute passt alles ohne Rollen
+    expect(await text.evaluate(e => e.scrollHeight - e.clientHeight), `${art}: Text rollt`).toBeLessThanOrEqual(0);
+    await spiel(page).locator('#hilfe-regel').evaluate(e => { e.textContent = 'Eine sehr lange Regel. '.repeat(60); });
+    await zweiBilder(page);
+    expect(await hilfeBefund(page), `${art}, langer Text`).toEqual([]);
+    expect(await text.evaluate(e => { e.scrollTop = 1e5; return document.getElementById('hilfe-zeichen').getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom + 1 && e.scrollTop > 0; })).toBe(true);
+    await spiel(page).locator('#hilfe-schliessen').click();
     await verlasse(page);
   }
 });
