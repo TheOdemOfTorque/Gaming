@@ -10,5 +10,5 @@ compatibility_date = "2024-09-23"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "1x1-trainer-db"
-database_id = "b3ffb45b-6670-4c81-8f0b-f3b24875a576"
+database_name = "rechenheld-db-eu"
+database_id = "ac69d2ac-a2e5-45a2-b029-a0800fe7cbce"
