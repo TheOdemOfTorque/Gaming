@@ -277,6 +277,7 @@ test.describe('mit dem Finger', () => {
       await doppelt(page, kachel(page, id));
       await expect(page.locator('#reihenwahl')).toBeVisible();
       expect(await page.evaluate(() => window.__jnr.reihenwahl() && window.__jnr.reihenwahl().level)).toBe(id);
+      expect(await page.evaluate(() => window.__jnr.reihenwahl().sel), 'vorausgewählte Reihe').toBe(2);
       await expect(page.locator('#rw-hilfe')).toBeHidden();
       await page.waitForTimeout(400); // die Sperre gilt 350 ms
       await page.locator('#rw-zurueck').tap();
@@ -290,6 +291,13 @@ test.describe('mit dem Finger', () => {
     await page.waitForTimeout(400);
     await doppelt(page, page.locator('#btn-start'));
     expect(await lumo(page)).toMatchObject({ mode: 'play', level: '2-1' });
+  });
+  test('Ein Klick knapp neben „Losspielen“ und gleich darauf der richtige: das Spiel startet', async ({ page }) => {
+    await allein(page, {});
+    const r = await page.locator('#btn-start').boundingBox();
+    await page.mouse.click(r.x + r.width / 2, r.y - 4);
+    await page.mouse.click(r.x + r.width / 2, r.y + 10);
+    expect(await lumo(page)).toMatchObject({ mode: 'play', level: '1-2' });
   });
   test('Zwei schnelle Tipps an verschiedenen Stellen zählen beide, ein Schalter lässt sich über seinen Text umlegen', async ({ page }) => {
     await allein(page, {});

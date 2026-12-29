@@ -550,6 +550,9 @@
     ensureAudio();
     if (KEYMAP[e.code] && mode === 'play') setGeraet('tasten');
     if (mode === 'reihenwahl') {
+      // Eine Taste, die schon vor dem Öffnen gedrückt war, wählt hier nichts
+      if (e.repeat ? !rwTasten[e.code] : performance.now() < rwAb) { if (KEYMAP[e.code] || e.repeat) { e.preventDefault(); return; } }
+      rwTasten[e.code] = true;
       if (RW_KEYS[e.code]) { rwSelect(RW.naechsteReihe(rwSel, RW_KEYS[e.code]), true); e.preventDefault(); }
       else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
         // Fokus auf Zurück/Hilfe: deren eigene Aktion laufen lassen
@@ -586,14 +589,19 @@
   // Er zählt nicht, wenn er kurz nach dem ersten an derselben Stelle ein anderes Element trifft. Tasten
   // (detail 0) und der Klick, den ein Text an seinen eigenen Schalter weitergibt, zählen immer.
   var DOPPELTIPP_MS = 350, DOPPELTIPP_PX = 24, letzterKlick = null;
+  function klickZiel(e) { var z = e.target.closest('button, label') || e.target; return z.control || z; }
+  function doppeltipp(e) {
+    var l = letzterKlick;
+    return !!l && l.ziel !== klickZiel(e) && performance.now() - l.t <= DOPPELTIPP_MS &&
+      Math.abs(l.x - e.clientX) <= DOPPELTIPP_PX && Math.abs(l.y - e.clientY) <= DOPPELTIPP_PX;
+  }
+  // Schon das Drücken würde den Fokus verschieben, in der Reihenwahl also eine andere Reihe wählen
+  document.addEventListener('mousedown', function (e) { if (doppeltipp(e)) e.preventDefault(); }, true);
   document.addEventListener('click', function (e) {
     if (!e.detail) return;
-    var l = letzterKlick, ziel = e.target.closest('button, label') || e.target;
-    if (ziel.control) ziel = ziel.control;
-    var jetzt = performance.now(), nah = l && Math.abs(l.x - e.clientX) <= DOPPELTIPP_PX && Math.abs(l.y - e.clientY) <= DOPPELTIPP_PX;
-    if (!nah || l.ziel === ziel || jetzt - l.t > DOPPELTIPP_MS) { letzterKlick = { t: jetzt, x: e.clientX, y: e.clientY, ziel: ziel }; return; }
-    l.t = jetzt;
-    e.preventDefault(); e.stopPropagation();
+    if (doppeltipp(e)) { e.preventDefault(); e.stopPropagation(); return; }
+    var ziel = klickZiel(e); // ein Klick daneben hat nichts ausgelöst und sperrt deshalb auch nichts
+    letzterKlick = /^(BUTTON|INPUT)$/.test(ziel.tagName) ? { t: performance.now(), x: e.clientX, y: e.clientY, ziel: ziel } : null;
   }, true);
 
   // ---------- Layout (ganzzahlige Skalierung, Pixel-Look, Welt fuellt den Bildschirm) ----------
@@ -722,9 +730,11 @@
   // fest: Reihe, die vorgewählt sein soll ("Nächstes Level" bringt die zuletzt gespielte Reihe mit, K4);
   // sie geht der Empfehlung aus dem Lernstand vor (RW.vorauswahl). rwFest merkt sie fuer ein jnr:init.
   var rwFest = null;
+  var rwTasten = {}, rwAb = 0, RW_RUHE_MS = 500; // rwAb: bis dahin zählen Lauf- und Sprungtasten nicht
   function showReihenwahl(id, fest) {
     var m = LV.byId(id); if (!m) return showMenu();
     tutAus();
+    rwTasten = {}; rwAb = 0;
     setMode('reihenwahl'); rwLevel = id; rwFest = RW.istReihe(fest) ? fest : null; game = null;
     keys.l = keys.r = keys.j = false; padL = {}; padJ = {};
     $('hud').classList.add('hidden'); $('msg').classList.add('hidden'); $('menu').classList.add('hidden'); $('optionen').classList.add('hidden');
@@ -964,7 +974,11 @@
     tut.fertig = true;
     renderTut();
     var fertig = tut;
-    setTimeout(function () { if (mode === 'won' && tut === fertig) tutorialWeiter(); }, FERTIG_MS);
+    setTimeout(function () {
+      if (mode !== 'won' || tut !== fertig) return;
+      tutorialWeiter();
+      rwAb = performance.now() + RW_RUHE_MS; // die Reihenwahl kam von selbst, das Kind springt vielleicht noch
+    }, FERTIG_MS);
   }
   $('tut-skip').addEventListener('click', function () { ensureAudio(); tutorialUeberspringen(); });
   $('btn-tutorial').addEventListener('click', function () { ensureAudio(); $('btn-tutorial').blur(); startTutorial(losspielen()); });
@@ -1021,9 +1035,10 @@
     ]);
   }
   function resume() {
+    if (mode === 'won' && tut) startInPause = false;
     if (mode !== 'pause' || querSperre()) return;
     $('msg').classList.add('hidden'); setMode('play'); last = 0; acc = 0;
-    if (tut) return;
+    if (tut) { tutAnzeigen(); return; } // hinter dem Dialog ließ sich der Streifen nicht messen
     if (!tippFertig) showTipp(0);
   }
   // "Nochmal" (Pause, Game Over, Geschafft) startet sofort dasselbe Level mit derselben Reihe in

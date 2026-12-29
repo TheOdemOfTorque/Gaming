@@ -247,6 +247,73 @@ test.describe('ZH34: während „Geschafft!“ steht', () => {
   });
 });
 
+test('„Weiter“ vom Trainer, bevor „Geschafft!“ vorbei ist, hebt die gemerkte Pause wieder auf', async ({ page }) => {
+  await page.clock.install();
+  await harness(page);
+  await senden(page, { type: 'jnr:init', jnr: {} });
+  const f = page.frameLocator('#f');
+  await f.locator('#btn-start').click();
+  await expect(f.locator('#tut-box')).toBeVisible();
+  await uhrAnhalten(page);
+  await zumLeuchtturm(page);
+  await page.clock.runFor(300);
+  await expect(text(f)).toHaveText(FERTIG);
+  await senden(page, { type: 'jnr:pause' });
+  await senden(page, { type: 'jnr:weiter' });
+  await nachrichtenRuhe(page);
+  await page.clock.runFor(2000);
+  expect(await lumo(page)).toMatchObject({ mode: 'play', level: '1-2', tutorial: null });
+});
+
+// Die Reihenwahl erscheint hier von selbst, während das Kind noch läuft oder springt
+for (const taste of ['ArrowRight', 'Space']) {
+  test(`Am Leuchtturm noch gehaltene oder getippte Taste (${taste}) wählt in der Reihenwahl nichts`, async ({ page }) => {
+    await page.clock.install();
+    await allein(page, NEU);
+    await page.locator('button.lvl[data-level="1-2"]').click();
+    await expect(page.locator('#tut-box')).toBeVisible();
+    await uhrAnhalten(page);
+    await page.keyboard.down(taste);
+    await zumLeuchtturm(page);
+    await page.clock.runFor(2000);
+    await expect(page.locator('#reihenwahl')).toBeVisible();
+    const wahl = () => page.evaluate(() => ({ offen: window.__jnr.state().mode, sel: (window.__jnr.reihenwahl() || {}).sel }));
+    for (let i = 0; i < 20; i++) { await page.keyboard.down(taste); await page.clock.runFor(33); } // Wiederholung beim Halten
+    expect(await wahl()).toEqual({ offen: 'reihenwahl', sel: 2 });
+    await page.keyboard.up(taste);
+    await page.keyboard.press(taste); // danach wirkt die Taste wie immer
+    expect(await wahl()).toEqual(taste === 'Space' ? { offen: 'play' } : { offen: 'reihenwahl', sel: 3 });
+  });
+}
+test('Ein schneller Tipp auf die Leertaste gleich nach dem Öffnen startet kein Level', async ({ page }) => {
+  await page.clock.install();
+  await allein(page, NEU);
+  await page.locator('button.lvl[data-level="1-2"]').click();
+  await expect(page.locator('#tut-box')).toBeVisible();
+  await uhrAnhalten(page);
+  await zumLeuchtturm(page);
+  await page.clock.runFor(200);
+  await expect(text(page)).toHaveText(FERTIG);
+  for (let i = 0; i < 80 && (await lumo(page)).mode !== 'reihenwahl'; i++) await page.clock.runFor(33);
+  await page.clock.runFor(200);
+  await page.keyboard.press('Space');
+  expect((await lumo(page)).mode).toBe('reihenwahl');
+  await page.clock.runFor(500);
+  await page.keyboard.press('Space');
+  expect((await lumo(page)).mode).toBe('play');
+});
+
+test('Fenster während der Pause im Tutorial verkleinert: Leben und Zähler stehen danach unter dem Streifen', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Handys zeigen hochkant den Drehhinweis');
+  await allein(page, NEU, TUTORIAL);
+  await expect(page.locator('#tut-box')).toBeVisible();
+  await page.locator('#btn-pause').click();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.locator('#msg').getByRole('button', { name: 'Weiter' }).click();
+  const [s, l] = [await page.locator('#tut-box').boundingBox(), await page.locator('#vital').boundingBox()];
+  expect(l.y).toBeGreaterThanOrEqual(s.y + s.height);
+});
+
 for (const [weg, start, ziel] of [
   ['Losspielen', page => page.locator('#btn-start').click(), { mode: 'play', level: '1-3', tutorial: null }],
   ['Kachel', page => page.locator('button.lvl[data-level="1-2"]').click(), { mode: 'reihenwahl' }]
