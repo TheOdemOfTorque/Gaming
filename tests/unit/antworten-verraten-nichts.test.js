@@ -38,6 +38,15 @@ test.each(['plus', 'minus'].flatMap(b => ['P7', 'P8', 'P10'].map(p => [b, p])))(
     expect(mit / alle).toBeGreaterThanOrEqual(0.5);
   });
 
+test.each([['minus', '60-50', 'P6'], ['minus', '20-10', 'P6'], ['plus', '10+10', 'P6'], ['plus', '60+40', 'P6'], ['minus', '200-100', 'P9'],
+  ['plus', '500+500', 'P9'], ['plus', '100+100', 'P9'], ['minus', '1000-900', 'P9'], ['minus', '500-40', 'P9'], ['minus', '110-90', 'P9']])(
+  'AN20 %s %s: vier verschiedene glatte Antworten, keine negativ', (rechenart, key, paket) => {
+    const q = P.ausSchluessel(rechenart, key, [paket]), fehler = {};
+    for (let s = 1; s <= 200; s++) maengel({ ...q, art: 'pm', choices: [q.ans, ...P.ablenker(q, L.mulberry32(s))] }).forEach(m => { fehler[m] = s; });
+    for (const z of [0, 0.5, 0.999]) maengel({ ...q, art: 'pm', choices: [q.ans, ...P.ablenker(q, () => z)] }).forEach(m => { fehler[m] = z; });
+    expect(fehler).toEqual({});
+  });
+
 test('AN11: 9.000 Aufgaben im Blitz sind bei gleichem Startwert dieselben wie in 2.19', () => {
   expect(Folge.alle(L)).toEqual(FOLGE_219);
 });
@@ -63,6 +72,28 @@ test('AN13: gleicher Startwert, gleiche vier Antworten auf denselben Plätzen, u
     try { return Object.values(Folge.UMFANG).map(cfg => Folge.folge(L, cfg, 4242).map(q => q.choices)); } finally { Math.random = echt; }
   };
   expect(runde(0.1)).toEqual(runde(0.9));
+});
+
+// Alle Aufgabenarten außer dem Einmaleins: Züge wie beim Mischen in 2.19, und nur aus der übergebenen Folge.
+const ZIEHER = [
+  ...['plus', 'minus'].flatMap(b => P.PAKETE.map(p => [`${b} ${p}`, rng => P.erzeugeAufgabe(b, p, rng), P.ablenker,
+    q => [1, -1, 2, -2, 10, -10].filter(d => q.ans + d >= 0).length])),
+  ...U.BEREICHE.flatMap(b => U.PAKETE_JE_BEREICH[b].map(p => [`${b} ${p}`, rng => U.erzeugeAufgabe(b, p, rng), U.ablenker,
+    q => (U.typischeFehler(q).kandidaten || []).length])),
+];
+test.each(ZIEHER)('AN11, AN13 %s: so viele Züge wie in 2.19, unabhängig von Math.random', (name, aufgabe, ablenker, kandidaten) => {
+  const rng = L.mulberry32(11), echt = Math.random, falsch = [];
+  for (let i = 0; i < 500; i++) {
+    const q = aufgabe(rng);
+    const ziehe = zufall => {
+      const folge = L.mulberry32(i + 1); let zuege = 0;
+      Math.random = () => zufall;
+      try { return [ablenker(q, () => { zuege++; return folge(); }), zuege]; } finally { Math.random = echt; }
+    };
+    const [a, zuege] = ziehe(0.1), [b] = ziehe(0.9);
+    if (zuege !== Math.max(0, kandidaten(q) - 1) || a.join() !== b.join()) falsch.push(`${q.display} ${zuege}`);
+  }
+  expect(falsch).toEqual([]);
 });
 
 test('Dieselbe Aufgabe bekommt nicht immer dieselben falschen Antworten', () => {
