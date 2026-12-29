@@ -22,6 +22,8 @@ async function appStart(page, over = {}, { klasse = 3 } = {}) {
 }
 const BEREIT = { jnr: '#menu', knobel: '#menu', jagd: '#stufen' };
 async function oeffneSpiel(page, id) {
+  // Direkt nach closeGame() steht das vorige Spiel noch kurz im Rahmen: Ein Klick träfe dessen Menü.
+  await expect.poll(() => page.evaluate(() => document.getElementById('game-frame').contentWindow.location.href)).toBe('about:blank');
   if (id === 'knobel') await page.evaluate(() => { showScreen('home'); openGame('knobel'); });
   else await zuSpiel(page, id);
   if (id === 'invader') return expect(page.locator('#space-invader')).toBeVisible();

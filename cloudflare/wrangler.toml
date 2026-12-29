@@ -4,6 +4,9 @@ compatibility_date = "2024-09-23"
 
 [vars]
 # No vars — secrets are set via `wrangler secret put`
+# Pausenschalter für den Umzug der Datenbank: Jeder Text in Anführungszeichen außer "" schaltet sie ein, auch "0" und "nein".
+# Zum Einschalten die Raute entfernen und bereitstellen, danach wieder davorsetzen und noch einmal bereitstellen.
+# PAUSE = "1"
 
 [[d1_databases]]
 binding = "DB"

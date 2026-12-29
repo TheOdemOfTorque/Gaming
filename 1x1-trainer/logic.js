@@ -1058,20 +1058,6 @@ function changelogSince(changelog, seenVersion, currentVersion) {
   return filtered.slice().sort((a, b) => compareVersion(b.version, a.version));
 }
 
-// Cleart aktive Challenge-Felder aus state.mp — pure, kein Side-Effect.
-// Wird von quitGame gerufen, damit ein abgebrochener Challenge-Run keinen
-// stale _activeChallengeId zurücklässt, der spätere endGames ungewollt
-// als Challenge-Submit deuten würde.
-function resetActiveChallengeState(state) {
-  const mp = (state && state.mp) || {};
-  return Object.assign({}, state, {
-    mp: Object.assign({}, mp, {
-      _activeChallengeId: null,
-      _activeChallengeTheirScore: null,
-    }),
-  });
-}
-
 // #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
 // Ohne eigene Wahl (null) gilt der Standard: 1 s, in Klasse 1 2 s (Marco, 08.12.2026).
 // Im Bruchrechnen wird ohne eigene Wahl nicht verdeckt: vier Zahlen lassen sich nicht in 1 s merken.
@@ -1107,23 +1093,6 @@ function rundeHatAntworten(game) {
   return (game.correct || 0) + (game.wrong || 0) - (game.uebersprungen || 0) > 0;
 }
 
-// Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
-// Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
-// wo eine 0-Punkte-Challenge an den Gegner ginge.
-function shouldSubmitOutgoingChallenge(game) {
-  if (!game) return false;
-  return (game.correct || 0) > 0;
-}
-
-// Bestimmt die Labels für die Challenge-Ergebnis-Tabelle (Bug 4).
-// Echte Nicknames werden bevorzugt; "Du"/"Gegner" als Fallback wenn fehlend.
-function formatChallengeResultLabels(myNickname, opponentNickname) {
-  return {
-    myLabel:    (myNickname    && String(myNickname).trim())    || 'Du',
-    theirLabel: (opponentNickname && String(opponentNickname).trim()) || 'Gegner',
-  };
-}
-
 // Formatiert ein "vor X Sekunden/Minuten/Stunden/Tagen"-Label für Challenge-Alter.
 // Eingabe: secondsAgo (kann auch negativ sein bei Uhr-Drift). Pure.
 // Tests: tests/unit/challenge-format.test.js
@@ -1138,47 +1107,11 @@ function formatChallengeAge(secondsAgo) {
   return days === 1 ? 'gestern' : `vor ${days} Tagen`;
 }
 
-// Formatiert eine ausgehende Challenge für die UI-Anzeige.
-// Eingabe: challenge-Objekt vom Worker, nowSec = aktueller Unix-Timestamp in Sekunden.
-// Output: { title, subtitle } — pure, kein DOM.
-function formatOutgoingChallengeRow(challenge, nowSec) {
-  const nick = challenge.challenged_nickname || 'Unbekannt';
-  const age  = formatChallengeAge(nowSec - (challenge.created_at || nowSec));
-  const score = challenge.challenger_score ?? 0;
-  const correct = challenge.challenger_correct ?? 0;
-  return {
-    title:    `Du hast ${nick} herausgefordert`,
-    subtitle: `${age} · ${score} Punkte, ${correct} richtig`,
-  };
-}
-
 // ── Duelle: Texte und Regeln (Spec „Duelle rund machen Design“, Abschnitt 5) ──
 function duellAusgangText(result, name) {
   return result === 'won' ? `🏆 Gewonnen gegen ${name}!`
     : result === 'tied' ? `🤝 Unentschieden mit ${name}!`
     : `💪 ${name} war diesmal besser.`;
-}
-
-// Zahlen beider Kinder. Die Punkte stehen nur dabei, wenn sie den Ausgang erklären.
-function duellZahlen(e, name) {
-  const mitPunkten = e.myCorrect === e.theirCorrect && e.myScore !== e.theirScore;
-  const wer = (n, richtig, punkte) => `${n} ${richtig} richtig` + (mitPunkten ? `, ${punkte} Punkte` : '');
-  return { mitPunkten, ich: wer('Du', e.myCorrect, e.myScore), anderes: wer(name, e.theirCorrect, e.theirScore) };
-}
-
-// Eintrag unter „Ergebnisse“ aus GET /api/challenges/stand.
-function duellErgebnisZeilen(e, nowSec) {
-  const name = e.challenged_nickname;
-  const alter = formatChallengeAge(nowSec - e.responded_at);
-  if (e.status === 'declined') return { titel: `${name} möchte gerade nicht spielen.`, zeile: alter };
-  const z = duellZahlen(e, name);
-  return { titel: duellAusgangText(e.result, name), zeile: `${z.ich} · ${z.anderes} · ${alter}` };
-}
-
-// Einblendung für ein angenommenes Duell, wenn das Kind den Ergebnisbildschirm schon verlassen hat.
-function duellEinblendung(e) {
-  const z = duellZahlen(e, e.theirNickname);
-  return `${duellAusgangText(e.result, e.theirNickname)} ${z.ich}${z.mitPunkten ? ' ·' : ','} ${z.anderes}.`;
 }
 
 // Zweite Zeile in der Auswahlliste „Wen willst du herausfordern?“, null ohne offenes Duell.
@@ -1188,9 +1121,9 @@ const DUELLE_OFFEN_SEK = 7 * 86400;
 function duellAuswahlHinweis(name, eingehend, ausgehend, nowSec) {
   const eigene = ausgehend.filter(c => c.challenged_nickname === name);
   if (eigene.filter(c => nowSec - c.created_at < DUELLE_OFFEN_SEK).length >= DUELLE_OFFEN_MAX)
-    return { text: `📤 Warte, bis ${name} gespielt hat`, gesperrt: true };
-  if (eingehend.some(c => c.challenger_nickname === name)) return { text: '📬 wartet auf dich', gesperrt: false };
-  return eigene.length ? { text: '📤 hat noch nicht gespielt', gesperrt: false } : null;
+    return { text: `Warte, bis ${name} gespielt hat`, gesperrt: true };
+  if (eingehend.some(c => c.challenger_nickname === name)) return { text: 'fordert dich heraus', gesperrt: false };
+  return eigene.length ? { text: 'hat noch nicht gespielt', gesperrt: false } : null;
 }
 
 // Pause bis zur nächsten Nachfrage nach dem Stand der Duelle, in Millisekunden.
@@ -1426,10 +1359,8 @@ if (typeof module !== 'undefined') {
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
                      compareVersion, changelogSince,
-                     formatChallengeAge, formatOutgoingChallengeRow,
-                     duellErgebnisZeilen, duellEinblendung, duellAuswahlHinweis, duellStandAbstand,
-                     resetActiveChallengeState, shouldSubmitOutgoingChallenge,
-                     formatChallengeResultLabels,
+                     formatChallengeAge, duellAusgangText,
+                     duellAuswahlHinweis, duellStandAbstand,
                      STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
                      STATE_MIGRATIONS, migrateState, getLevelInfo,

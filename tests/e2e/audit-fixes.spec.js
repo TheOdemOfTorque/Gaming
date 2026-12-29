@@ -6,11 +6,6 @@ const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 const { blitzMinuteAblaufen } = require('./helfer/uhr-schritte');
 
-
-const HOST = 'https://1x1-api.marco-moebus.workers.dev';
-const json = (body) => (route) => route.fulfill({ contentType: 'application/json',
-  headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
-
 test.beforeEach(async ({ page }) => {
   // Uhr der Seite vor dem ersten Laden; sie läuft in Echtzeit, bis ein Test sie anhält (Blitz-Minute).
   await page.clock.install();
@@ -32,27 +27,6 @@ test.beforeEach(async ({ page }) => {
     state.trainingConfig.reihen = [7]; state.trainingConfig.alleReihen = false; state.trainingConfig.rechenart = 'mult';
     saveState();
   });
-});
-
-// ── 1. Challenge-Ergebnis: Spalten passen zu den Überschriften ─────────────────
-
-test('1: Challenge-Ergebnis hat so viele Spalten wie Überschriften, Punkte stehen unter „Punkte“', async ({ page }) => {
-  await page.evaluate(() => {
-    state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [] };
-    mpShowChallengeResult({ result: 'won', myScore: 120, myCorrect: 12, theirScore: 90, theirCorrect: 9, theirNickname: 'Lina' });
-  });
-  const kopf = await page.locator('#screen-mp-leaderboard thead th').allTextContents();
-  const zeilen = page.locator('#mp-leaderboard-body tr');
-  await expect(zeilen).toHaveCount(2);
-  for (let i = 0; i < 2; i++) {
-    expect(await zeilen.nth(i).locator('td').count()).toBe(kopf.length);
-  }
-  const spalte = (name) => kopf.findIndex(k => k.trim() === name);
-  const zelle = (zeile, name) => zeilen.nth(zeile).locator('td').nth(spalte(name)).textContent();
-  expect((await zelle(0, 'Name')).trim()).toContain('Henry');
-  expect((await zelle(0, 'Punkte')).trim()).toBe('120');
-  expect((await zelle(0, 'Aufgaben')).trim()).toBe('12');
-  expect((await zelle(1, 'Punkte')).trim()).toBe('90');
 });
 
 // ── 2. Blitz-Ergebnis: Rekord der gespielten Rechenart, „Neuer Rekord“ ───────────
@@ -94,21 +68,6 @@ test('2: Blitz ohne neuen Rekord zeigt kein „Neuer Rekord“', async ({ page }
   await expect(page.locator('#results-title')).not.toContainText('Neuer Rekord');
 });
 
-// ── 3. Challenge-Einladung: „× ÷“ wird angezeigt ───────────────────────────────
-
-test('3: Einladung zu einer gemischten Challenge zeigt „× ÷“', async ({ page }) => {
-  await page.route(`${HOST}/api/challenges/stand`, json({ ausgehend: [], ergebnisse: [], eingehend: [
-    { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 1, seed_date: '2026-12-01',
-      reihen_config: { alleReihen: true, rechenart: 'gemischt' } },
-  ] }));
-  await page.evaluate(() => {
-    state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [] };
-    showScreen('mp-challenge-inbox'); mpShowChallengeInbox();
-  });
-  await expect(page.locator('#challenge-inbox-list')).toContainText('Lina');
-  await expect(page.locator('#challenge-inbox-list')).toContainText('× ÷');
-});
-
 // ── 4. Antwortart-Dialog lässt sich verlassen ──────────────────────────────────
 
 const MODI = [
@@ -138,36 +97,6 @@ test('4: Tippen außerhalb schließt den Antwortart-Dialog wie die anderen Dialo
   await page.locator('#input-type-modal').click({ position: { x: 10, y: 10 } });
   await expect(page.locator('#input-type-modal')).not.toHaveClass(/active/);
   await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
-});
-
-test('4: Abbrechen bei einer angenommenen Challenge hinterlässt keinen Challenge-Zustand', async ({ page }) => {
-  // Eingehende Herausforderung mit eigenen Einstellungen (÷) und festem Seed, angenommen über den Knopf im Posteingang.
-  await page.route(`${HOST}/api/challenges/stand`, json({ ausgehend: [], ergebnisse: [], eingehend: [
-    { id: 'c1', challenger_nickname: 'Lina', challenger_score: 90, seed: 4242, seed_date: '2026-12-01',
-      reihen_config: { alleReihen: true, reihen: [], rechenart: 'div' } },
-  ] }));
-  await page.evaluate(() => {
-    state.settings.inputMode = 'both';
-    state.mp = { ...(state.mp || {}), enabled: true, groupCode: 'G', nickname: 'Henry', token: 't', pendingUploads: [] };
-    saveState();
-    showScreen('mp-challenge-inbox'); mpShowChallengeInbox();
-  });
-  await page.locator('#challenge-inbox-list button', { hasText: 'Annehmen' }).click();
-  await expect(page.locator('#input-type-modal')).toHaveClass(/active/);
-  // Vorbedingung: die Challenge ist wirklich angenommen
-  expect(await page.evaluate(() => ({ challenge: state.mp._activeChallengeId, config: _challengeConfig && _challengeConfig.rechenart })))
-    .toEqual({ challenge: 'c1', config: 'div' });
-  await page.click('#input-type-modal button:has-text("Abbrechen")');
-  const rest = await page.evaluate(() => ({
-    challenge: state.mp._activeChallengeId || null,
-    gespeichert: JSON.parse(localStorage.getItem('henry_einmaleins')).mp._activeChallengeId || null,
-    config: _challengeConfig,
-    // Nach resetRNG ist _rng wieder die Math.random-Funktion, nicht der feste Generator.
-    zufallFrei: String(_rng).includes('Math.random'),
-  }));
-  expect(rest).toEqual({ challenge: null, gespeichert: null, config: null, zufallFrei: true });
-  await expect(page.locator('#screen-home')).toHaveClass(/active/);
-  await expect(page.locator('#blitz-modal')).not.toHaveClass(/active/);
 });
 
 // ── 5. Trophäe „Perfekter Marathon“ ist erreichbar ─────────────────────────────

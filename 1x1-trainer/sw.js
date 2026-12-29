@@ -13,6 +13,7 @@ const ASSETS = [
   './icon-512.png',
   './antworten-logic.js',
   './logic.js',
+  './duell-logic.js',
   './profil-logic.js',
   './thema-logic.js',
   './plusminus-logic.js',

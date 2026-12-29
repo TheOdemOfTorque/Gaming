@@ -84,6 +84,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 - `prime-empire/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
 - `1x1-trainer/` keeps the UI in `index.html` and the testable logic in plain-script modules that Jest also requires:
   - `logic.js`: Leitner scheduling, XP, state migrations, streak protection, marathon save slots, multiplayer payloads.
+  - `duell-logic.js` (`DuellLogic`): duels: the round's clock by real time, waiting and resending results, which server answers are final, texts and lists.
   - `profil-logic.js` (`ProfilLogic`): grade profile, school year (starts 1 August; a choice in July counts for the coming year), the question about changing grade, content per grade.
   - `plusminus-logic.js` (`PlusMinusLogic`): addition and subtraction task packs P1 to P10, distractors, weighting.
   - `antworten-logic.js` (`AntwortenLogic`): picks the three wrong answers so that comparing the four numbers gives nothing away (no simple trick above 35 %). Integer maths only and a fixed number of draws from the shared random sequence, so duels between app versions keep the same tasks.

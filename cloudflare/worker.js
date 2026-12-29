@@ -13,6 +13,10 @@ export default {
     // Ohne Max-Age fragt der Browser vor jedem Abruf erneut um Erlaubnis.
     if (method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'Access-Control-Max-Age': '7200' } });
 
+    // Pausenschalter für den Umzug der Datenbank (PAUSE in wrangler.toml): vor jeder Anmeldung und jedem Datenbankzugriff.
+    // Den Text zeigt die App beim Beitreten und Anmelden. Blitz-Runden behält sie bei 503 und schickt sie später.
+    if (env.PAUSE) return json({ error: 'Die Gruppen machen gerade Pause. Versuch es später nochmal.' }, 503, cors);
+
     try {
       const res = await route(request, url, method, path, env);
       const headers = new Headers(res.headers);
@@ -603,22 +607,49 @@ async function handleGetGroupPlayers(request, env) {
   return json({ players: rows.results });
 }
 
+// Kennung, die das Gerät selbst erzeugt (Klare Duelle, KD37). Nur Kleinbuchstaben: Die Datenbank unterscheidet
+// Groß und Klein, sonst gäbe es dasselbe Duell zweimal.
+const DUELL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Gibt es die Kennung schon? Dieselbe Herausforderung noch einmal: Erfolg. Sonst 400, ohne Hinweis auf ein fremdes Duell.
+async function schonAngelegt(env, id, playerId, { challengedNickname, seed, score, correctCount }) {
+  const d = await env.DB.prepare(
+    `SELECT dc.challenger_id, dc.seed, dc.challenger_score, dc.challenger_correct, dc.status, p.nickname
+     FROM direct_challenges dc
+     JOIN players p ON p.id = dc.challenged_id
+     WHERE dc.id = ?`
+  ).bind(id).first();
+  if (!d) return null;
+  const gleich = d.challenger_id === playerId && d.nickname === challengedNickname && d.seed === seed
+    && d.challenger_score === score && d.challenger_correct === correctCount;
+  return gleich ? json({ id, status: d.status }) : json({ error: 'Invalid id' }, 400);
+}
+
 async function handleCreateDirectChallenge(request, env) {
   const player = await requirePlayer(request, env);
-  const { challengedNickname, seed, seedDate, score, correctCount, reihenConfig } = await getBody(request);
+  const body = await getBody(request);
+  const { challengedNickname, seed, seedDate, score, correctCount, reihenConfig } = body;
   if (!challengedNickname || seed == null || !seedDate || score == null || correctCount == null) {
     return json({ error: 'challengedNickname, seed, seedDate, score, correctCount required' }, 400);
   }
   if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
   }
+  const eigeneId = body.id !== undefined;
+  if (eigeneId) {
+    if (typeof body.id !== 'string' || !DUELL_ID.test(body.id)) return json({ error: 'Invalid id' }, 400);
+    // Vor Gegenüber und Grenze, damit das Nachsenden auch gelingt, wenn sich dort etwas geändert hat
+    const vorhanden = await schonAngelegt(env, body.id, player.id, body);
+    if (vorhanden) return vorhanden;
+  }
   const challenged = await env.DB.prepare(
     'SELECT id FROM players WHERE group_id = ? AND nickname = ?'
   ).bind(player.group_id, challengedNickname).first();
-  if (!challenged) return json({ error: 'Player not found in group' }, 404);
+  // code: Nur damit verwirft die App eine wartende Herausforderung, ein anderes 404 heißt weiter warten.
+  if (!challenged) return json({ error: 'Player not found in group', code: 'kind_fehlt' }, 404);
   if (challenged.id === player.id) return json({ error: 'Cannot challenge yourself' }, 400);
 
-  const id = uuid(), jetzt = now();
+  const id = eigeneId ? body.id : uuid(), jetzt = now();
   const configJson = JSON.stringify(reihenConfig || { alleReihen: true, rechenart: 'mult' });
   // Zählen und Anlegen in einem Befehl: Zwei gleichzeitige Anfragen kommen so nicht über die Grenze.
   const r = await env.DB.prepare(
@@ -626,10 +657,14 @@ async function handleCreateDirectChallenge(request, env) {
      (id, group_id, challenger_id, challenged_id, seed, seed_date, reihen_config, challenger_score, challenger_correct, created_at)
      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      WHERE (SELECT COUNT(*) FROM direct_challenges
-            WHERE challenger_id = ? AND challenged_id = ? AND status = 'pending' AND created_at > ?) < ?`
+            WHERE challenger_id = ? AND challenged_id = ? AND status = 'pending' AND created_at > ?) < ?
+     ON CONFLICT(id) DO NOTHING`
   ).bind(id, player.group_id, player.id, challenged.id, seed, seedDate, configJson, score, correctCount, jetzt,
     player.id, challenged.id, jetzt - OFFEN_FENSTER_S, OFFEN_MAX).run();
-  if (!r.meta.changes) return json({ error: 'Too many open challenges' }, 409);
+  if (!r.meta.changes) {
+    // Seit dem Nachschlagen oben kann eine zweite Anfrage mit derselben Kennung schneller gewesen sein.
+    return (eigeneId && await schonAngelegt(env, id, player.id, body)) || json({ error: 'Too many open challenges' }, 409);
+  }
   return json({ id, status: 'pending' });
 }
 // Höchstens so viele offene Duelle gegen dasselbe Kind; ältere zählen nicht, damit niemand dauerhaft gesperrt ist.
@@ -692,11 +727,30 @@ async function duellErgebnisse(env, playerId) {
     return e;
   });
 }
+// Duelle, zu denen das Kind herausgefordert war und die es gespielt hat, aus seiner Sicht
+async function gespielteDuelle(env, playerId) {
+  const rows = await env.DB.prepare(
+    `SELECT dc.id, dc.responded_at, p.nickname AS challenger_nickname,
+            dc.challenger_score, dc.challenger_correct, dc.challenged_score, dc.challenged_correct
+     FROM direct_challenges dc
+     JOIN players p ON p.id = dc.challenger_id
+     WHERE dc.challenged_id = ? AND dc.status = 'completed' AND dc.responded_at > ?
+     ORDER BY dc.responded_at DESC, dc.created_at DESC
+     LIMIT ?`
+  ).bind(playerId, now() - ERGEBNIS_FENSTER_S, ERGEBNIS_MAX).all();
+  return (rows.results || []).map(d => ({
+    id: d.id, challenger_nickname: d.challenger_nickname,
+    result: duellAusgang(d.challenged_correct, d.challenged_score, d.challenger_correct, d.challenger_score),
+    myCorrect: d.challenged_correct, myScore: d.challenged_score,
+    theirCorrect: d.challenger_correct, theirScore: d.challenger_score,
+    responded_at: d.responded_at,
+  }));
+}
 async function handleDuellStand(request, env) {
   const player = await requirePlayer(request, env);
-  const [eingehend, ausgehend, ergebnisse] = await Promise.all(
-    [eingehendeDuelle, ausgehendeDuelle, duellErgebnisse].map(f => f(env, player.id)));
-  return json({ eingehend, ausgehend, ergebnisse });
+  const [eingehend, ausgehend, ergebnisse, gespielt] = await Promise.all(
+    [eingehendeDuelle, ausgehendeDuelle, duellErgebnisse, gespielteDuelle].map(f => f(env, player.id)));
+  return json({ eingehend, ausgehend, ergebnisse, gespielt });
 }
 
 async function handleDuelleGesehen(request, env) {
@@ -728,21 +782,26 @@ async function handleRespondToChallenge(request, path, env) {
   if (score == null || correctCount == null) return json({ error: 'score, correctCount required' }, 400);
   if (!punkteGueltig(score, correctCount)) return json({ error: 'Score implausible' }, 400);
 
-  const challenge = await env.DB.prepare(
+  const lies = () => env.DB.prepare(
     `SELECT dc.*, p.nickname AS challenger_nickname
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.challenger_id
-     WHERE dc.id = ? AND dc.challenged_id = ? AND dc.status = ?`
-  ).bind(id, player.id, 'pending').first();
-  if (!challenge) return duellBeendet();
+     WHERE dc.id = ? AND dc.challenged_id = ?`
+  ).bind(id, player.id).first();
+  // Kam nur unsere Antwort nicht an, schickt die App dieselben Zahlen noch einmal und bekommt denselben Ausgang.
+  const schonGezaehlt = d => !!d && d.status === 'completed' && d.challenged_score === score && d.challenged_correct === correctCount;
+  const challenge = await lies();
+  if (!challenge || (challenge.status !== 'pending' && !schonGezaehlt(challenge))) return duellBeendet();
 
   // Ein anderes Gerät kann das Duell seit der Abfrage oben gespielt oder abgelehnt haben.
-  const r = await env.DB.prepare(
-    `UPDATE direct_challenges
-     SET challenged_score = ?, challenged_correct = ?, status = 'completed', responded_at = ?
-     WHERE id = ? AND status = 'pending'`
-  ).bind(score, correctCount, now(), id).run();
-  if (!r.meta.changes) return duellBeendet();
+  if (challenge.status === 'pending') {
+    const r = await env.DB.prepare(
+      `UPDATE direct_challenges
+       SET challenged_score = ?, challenged_correct = ?, status = 'completed', responded_at = ?
+       WHERE id = ? AND status = 'pending'`
+    ).bind(score, correctCount, now(), id).run();
+    if (!r.meta.changes && !schonGezaehlt(await lies())) return duellBeendet();
+  }
 
   return json({
     result: duellAusgang(correctCount, score, challenge.challenger_correct, challenge.challenger_score),
