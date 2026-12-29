@@ -136,7 +136,7 @@ const ERWARTET_AUSGENOMMEN = {
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
   stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 10, 'space-invader': 2,
-  'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 22,
+  'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 25,
   'home (Duelle)': 24, 'mp-join (Duelle)': 28, 'mp-gruppe': 5, 'mp-challenge-send': 11, 'mp-vor': 13,
   'mp-duell (fertig)': 16, 'mp-duell (laedt)': 15, 'mp-duell (dran)': 16, 'mp-duell (null)': 15,
 });

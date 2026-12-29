@@ -415,7 +415,7 @@ test('HB27, HB29: Verlorenes Duell, danach ein besserer Blitz aus der Rangliste:
   await page.locator('#screen-mp-join').getByRole('button', { name: /Rangliste/ }).click();
   await expect(text(page, 'mp-leaderboard-title')).toHaveText('⚡ Rangliste dieser Woche');
   await expect(page.locator('#mp-leaderboard-body td').nth(1)).toContainText('Mia');
-  await page.locator('#screen-mp-leaderboard').getByRole('button', { name: 'Nochmal ⚡' }).click();
+  await page.locator('#screen-mp-leaderboard').getByRole('button', { name: /^Blitz spielen/ }).click();
   await laeuft(page);
   expect(await page.evaluate(() => [game.mode, game.duell])).toEqual(['blitz', null]);
   await page.evaluate(() => { game.correct = 30; game.score = 500; });
