@@ -1,5 +1,6 @@
 // Zahlenjagd im Trainer (Spec „Zahlenjagd Design“, T16, T17, T19, T20). T18 steht in offline.spec.js.
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { frischerStart, zuSpiel } = require('./helfer/start');
 const J = require('../../zahlenjagd/jagd-logic.js');
 
@@ -88,7 +89,7 @@ for (const lage of ['in der laufenden Welle', 'bei offener Erklärung']) test(`T
     w.document.dispatchEvent(new w.Event('visibilitychange'));
     document.getElementById('game-overlay').style.display = '';
   });
-  await page.locator('#game-overlay-close').click();
+  await verlasse(page);
   await expect(page.locator('#game-overlay')).toBeHidden();
   await page.waitForTimeout(200);
   expect(fehler).toEqual([]);
@@ -175,7 +176,7 @@ test('T17: mitten in der Runde schließen: neu geöffnet kommt die Stufenwahl, k
   await frischerStart(page, { klasse: 3 });
   await zuSpiel(page, 'jagd');
   await starteWelle(page);
-  await page.locator('#game-overlay button').first().click();
+  await verlasse(page);
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   expect(await page.evaluate(() => document.getElementById('game-frame').src)).toBe('about:blank');
   await zuSpiel(page, 'jagd');

@@ -1,6 +1,7 @@
 // Knobeln ist immer offen und bringt keine XP (Spec „Knobeln immer offen Design“, O1 bis O12; Testfälle KOB1 bis KOB22).
 // KOB10 steht in spiele-seite.spec.js, KOB11 in offline.spec.js, KOB18 in knobel.spec.js.
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const fs = require('fs');
 const path = require('path');
 const { profilDerSeite, HEUTE, heuteEinsetzen } = require('./helfer/start');
@@ -30,7 +31,7 @@ async function oeffne(page) {
   await expect(spiel(page).locator('#menu')).toBeVisible();
 }
 async function schliesse(page) {
-  await page.locator('#game-overlay-close').click();
+  await verlasse(page);
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
 }
 async function istOffen(page) {
@@ -161,7 +162,8 @@ test.describe('Trainer: immer offen', () => {
       await zumMenue(spiel(page), art);
     }
     await nachrichtenRuhe(page);
-    const post = await page.evaluate(() => window.__post);
+    // „← Zurück“ fragt nur nach dem nächsten Schritt und trägt kein Ergebnis
+    const post = await page.evaluate(() => window.__post.filter(d => d.type !== 'spiel:zurueck'));
     expect(post.map(d => d.type)).toEqual(['knobel:init']);
     expect(Object.keys(post[0]).sort()).toEqual(['inhalte', 'type']);
   });
@@ -346,7 +348,7 @@ test.describe('Knobelwerkstatt ohne XP', () => {
         return { zeilen, luft, drin: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight };
       });
       expect(lage).toEqual({ zeilen: 1, luft: true, drin: true });
-      for (const id of art === 'ziel' ? ['#zl-weiter', '#zl-menue', '#zl-nochmal'] : ['#s-next', '#s-menu']) await expect(spiel(page).locator(id)).toBeInViewport({ ratio: 1 });
+      for (const id of art === 'ziel' ? ['#zl-weiter', '#zl-nochmal'] : ['#s-next']) await expect(spiel(page).locator(id)).toBeInViewport({ ratio: 1 });
       await zumMenue(spiel(page), art);
       await expect(spiel(page).locator('#menu')).toBeVisible();
     }

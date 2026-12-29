@@ -1,4 +1,5 @@
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { defaultState, migrateState, LUMO_BEENDEN_FALLBACK_MS } = require('../../1x1-trainer/logic.js');
 const { profilFuer, aktuellesSchuljahr, heuteDerSeite, zuSpiel } = require('./helfer/start');
 const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
@@ -236,8 +237,8 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(page.locator('#game-frame')).toHaveAttribute('src', 'about:blank');
   });
 
-  test('Altes Lumo ohne Zeitende-Meldung: ✕ nach Zeitablauf, der Fallback verfällt und ein sofort neu geöffnetes Lumo bleibt offen', async ({ page }) => {
-    // Zuerst ein altes Lumo ohne Bestätigung: nur dann läuft der Fallback noch, wenn das Kind ✕ tippt.
+  test('Altes Lumo ohne Zeitende-Meldung: „← Zurück“ nach Zeitablauf, der Fallback verfällt und ein sofort neu geöffnetes Lumo bleibt offen', async ({ page }) => {
+    // Zuerst ein altes Lumo ohne Bestätigung: nur dann läuft der Fallback noch, wenn das Kind „← Zurück“ tippt.
     // Ein aktuelles Lumo meldet sofort jnr:zeitende, und der Trainer löscht den Fallback schon dabei.
     let altesLumo = true;
     await page.route('**/jumpnrun/index.html*', route => (altesLumo
@@ -401,31 +402,6 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     }))).toEqual([['⏱ 2:01', false], ['⏱ 2:00', true]]);
     const farbe = await timer.evaluate(el => getComputedStyle(el).color);
     expect(farbe).toBe('rgb(239, 68, 68)');
-  });
-
-  test('✕ im laufenden Level pausiert Lumo zuerst (Pause-Dialog), das zweite ✕ schließt; im Menü schließt ✕ sofort', async ({ page }) => {
-    const base = migrateState(defaultState());
-    await seedState(page, { gameSecondsLeft: 600, jnr: Object.assign({}, base.jnr, { tutorialGesehen: true }) });
-    await page.setViewportSize({ width: 844, height: 390 });
-    await zuSpiel(page, 'jnr');
-    const frame = page.frameLocator('#game-frame');
-    await frame.locator('button[data-level="1-2"]').click();
-    await frame.locator('#rw-los').click();
-    await expect(frame.locator('#hud')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => lumoAktiv.aktiv)).toBe(true);
-    await page.locator('#game-overlay-close').click();
-    await expect(page.locator('#game-overlay')).toHaveClass(/active/); // kein Rauswurf mitten im Sprung (B6)
-    await expect(frame.locator('#msg-title')).toHaveText('Pause');
-    await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', 'Hilfe', 'Zum Menü']);
-    await expect.poll(() => page.evaluate(() => lumoAktiv.aktiv)).toBe(false);
-    await page.locator('#game-overlay-close').click(); // Notausgang aus der Pause
-    await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
-    await expect(page.locator('#game-frame')).toHaveAttribute('src', 'about:blank');
-
-    await zuSpiel(page, 'jnr');
-    await expect(frame.locator('#menu')).toBeVisible();
-    await page.locator('#game-overlay-close').click();
-    await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   });
 
   // K1: Im Trainer bleiben Lumo bei 844×390 nur rund 340 px unter der Schließen-Leiste. Mit Maus
@@ -846,7 +822,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     expect(gespeichert).toBe(true);
     expect(await page.evaluate(() => state.xp)).toBe(0); // das Tutorial bringt keine XP
 
-    await page.locator('#game-overlay-close').click();
+    await verlasse(page);
     await zuSpiel(page, 'jnr');
     frame = page.frameLocator('#game-frame');
     await frame.locator('button[data-level="1-2"]').click();
@@ -854,7 +830,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     await expect(frame.locator('#tut-box')).toBeHidden();
   });
 
-  test('Space Invader spielbar: Figur fährt und schießt, Stern-Zeit läuft, ✕ führt zur Spiele-Seite', async ({ page }) => {
+  test('Space Invader spielbar: Figur fährt und schießt, Stern-Zeit läuft, „← Zurück“ führt zur Spiele-Seite', async ({ page }) => {
     await seedState(page, { gameSecondsLeft: 600 });
     await zuSpiel(page, 'invader');
     await expect(page.locator('#space-invader')).toHaveClass(/active/);
@@ -871,7 +847,7 @@ test.describe('Spiele-Integration (Knobelwerkstatt + Lumo)', () => {
     // Stern-Zeit läuft sichtbar herunter (Start 10:00)
     await expect(page.locator('#invader-timer')).not.toHaveText('⏱ 10:00', { timeout: 5000 });
     await expect(page.locator('#invader-timer')).toHaveText(/^⏱ 9:\d\d$/);
-    await page.locator('#invader-exit-btn').click();
+    await verlasse(page);
     await expect(page.locator('#screen-spiele')).toHaveClass(/active/);
     expect(await page.evaluate(() => invState)).toBe('menu');
   });

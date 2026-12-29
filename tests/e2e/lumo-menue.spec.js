@@ -1,6 +1,7 @@
 // Lumo: Startmenü, Einstellungen und Dialoge (Spec „Spiele einheitlich bedienen“, SB11, SB12, SB14;
 // Testfälle ZH38 bis ZH50 und ZH52 bis ZH58). Das Tutorial prüft lumo-tutorial.spec.js.
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { profilFuer, aktuellesSchuljahr, heuteDerSeite, zuSpiel } = require('./helfer/start');
 const { lumo, allein, medaillen, harness, senden } = require('./helfer/lumo');
@@ -175,6 +176,8 @@ test('ZH47: im Trainer umgelegte Schalter bleiben nach dem Schließen und nach d
   await f.locator('#opt-einfach').check();
   await f.locator('#opt-mathe').uncheck();
   await f.locator('#opt-farbhilfe').uncheck();
+  // Gespeichert wird gleich beim Umlegen, nicht erst beim Schließen
+  await expect.poll(() => page.evaluate(() => { const o = JSON.parse(localStorage.getItem('henry_einmaleins')).jnr.options; return [o.steuerung, o.mathe, o.farbhilfe]; })).toEqual(['einfach', 'aus', false]);
   await f.locator('#opt-fertig').click();
   const pruefe = async () => {
     await f.locator('#btn-opt').click();
@@ -182,7 +185,7 @@ test('ZH47: im Trainer umgelegte Schalter bleiben nach dem Schließen und nach d
     await expect(f.locator('#opt-mathe')).not.toBeChecked();
     await expect(f.locator('#opt-farbhilfe')).not.toBeChecked();
   };
-  await page.locator('#game-overlay-close').click();
+  await verlasse(page);
   f = await oeffneLumo(page);
   await pruefe();
   await page.reload();

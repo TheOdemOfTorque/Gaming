@@ -781,11 +781,11 @@ function lumoZeitendeBestaetigt(currentGame, data) {
   return currentGame === 'jnr' && !!data && typeof data === 'object' && data.type === 'jnr:zeitende';
 }
 
-// Das ✕ der Trainer-Leiste bleibt Notausgang, löst aber im laufenden Level zuerst die Pause aus
-// (Soll-Struktur im Review, B6): 'pausieren', wenn Lumo läuft und per jnr:aktiv aktiv meldet, sonst
-// 'schliessen' (Pause, Menü, Dialoge, anderes Spiel, altes Lumo ohne jnr:aktiv).
-function schliessKnopfAktion(currentGame, z) {
-  return currentGame === 'jnr' && !!z && z.meldet && z.aktiv ? 'pausieren' : 'schliessen';
+// Antwort eines Spiels auf „← Zurück“ (spiel:zurueck). nr ist die Nummer des Tipps, auf den der Trainer
+// noch wartet, sonst null. 'bleiben': Das Spiel ist selbst einen Schritt zurückgegangen. null: zählt nicht.
+function spielZurueckAntwort(nr, data) {
+  if (nr === null || !data || data.type !== 'spiel:zurueck' || data.nr !== nr || typeof data.raus !== 'boolean') return null;
+  return data.raus ? 'schliessen' : 'bleiben';
 }
 
 // Eine Sekunde geteilte Stern-Zeit verbrauchen. Pure — der setInterval-Loop
@@ -1439,7 +1439,7 @@ if (typeof module !== 'undefined') {
                      GAME_RULES, getGameAccess, tickStarTime,
                      ordneOhneDirekteWiederholung, zieheOhneWiederholung,
                      lumoAktivNeu, applyJnrAktiv, lumoTimerSollLaufen, invaderTimerSollLaufen, zeitAbgelaufenAktion, zeitAnzeige, sammleSpielzeit,
-                     lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
+                     lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, spielZurueckAntwort,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
                      applyJnrResult, applyJnrTutorial, applyJnrOptionen, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,

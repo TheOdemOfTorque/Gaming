@@ -2,6 +2,7 @@
 // SB17a; ZH62 bis ZH66). Das Fenster ändert nach dem Öffnen nie die Größe: Sonst passt sich das Brett von selbst an,
 // und der Fehler verschwindet.
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { frischerStart } = require('./helfer/start');
 const { ohneTutorials } = require('./helfer/knobel');
 const L = require('../../knobel/knobel-logic.js');
@@ -31,7 +32,7 @@ async function oeffne(page, modus, stufe, seed, mehr = {}) {
   for (let r = 0; r < p.n; r++) for (let c = 0; c < breite(modus, p.n, r); c++) if (!L.istFest(modus, p, r, c)) frei.push([r, c, p.loesung[r][c]]);
   return frei;
 }
-const schliesse = page => page.locator('#game-overlay-close').click();
+const schliesse = verlasse;
 const steinhoehe = page => spiel(page).locator('#board [data-r]').first().evaluate(e => Math.round(e.getBoundingClientRect().height));
 async function nachResize(page) {
   await spiel(page).locator('body').evaluate(() => { dispatchEvent(new Event('resize')); });

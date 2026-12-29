@@ -602,18 +602,18 @@
          überlappt der Button das HUD der Spiele selbst (z.B. Lumos
          Missionstext oben links im Querformat auf dem iPhone). */
       flex: 0 0 auto; z-index: 310;
-      display: flex; justify-content: space-between; align-items: center;
-      padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
-               10px calc(14px + env(safe-area-inset-left));
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+      padding: calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+               6px calc(12px + env(safe-area-inset-left));
     }
-    .game-overlay-bar > * { pointer-events: all; }
-    #game-overlay-close {
-      background: rgba(0,0,0,0.6); border: 1px solid var(--linie);
-      border-radius: 10px; color: var(--text); font-size: 1rem; font-weight: 700;
-      padding: 6px 12px; cursor: pointer;
+    .spiel-zurueck {
+      justify-self: start; min-height: 44px; padding: 0 14px; border-radius: 16px; white-space: nowrap;
+      background: #24234f; border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 0.95rem; font-weight: 800; cursor: pointer;
     }
+    .spiel-zurueck:focus-visible, .mit-tasten .spiel-zurueck:focus { outline: 3px solid #fff; outline-offset: 2px; }
+    #game-overlay-titel { color: #fff; font-size: 1.05rem; font-weight: 900; white-space: nowrap; }
     .game-overlay-timer {
-      display: none;
+      display: none; justify-self: end; white-space: nowrap;
       background: rgba(0,0,0,0.6); border: 1px solid var(--linie);
       border-radius: 10px; color: var(--text); font-size: 1rem; font-weight: 800; padding: 6px 12px;
     }
@@ -1933,10 +1933,8 @@
 <div id="space-invader" class="screen" style="padding:0;max-width:none;overflow:hidden;background:#000;--text:#fff;--text2:rgba(255,255,255,0.8);--text3:rgba(255,255,255,0.6);--linie:rgba(255,255,255,0.25);--flaeche:rgba(255,255,255,0.1);--karte:#1a1a3e;--schlecht-text:#EF4444;--gut-text:#10B981;--gold:#F59E0B;color-scheme:dark;">
 
   <!-- Trainer overlay: timer + exit button (z-index 200, above invader) -->
-  <div style="position:fixed;top:0;left:0;right:0;z-index:200;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;pointer-events:none;">
-    <button id="invader-exit-btn" onclick="exitInvaderScreen()"
-      style="pointer-events:all;background:rgba(0,0,0,0.6);border:1px solid var(--linie);
-             border-radius:10px;color:var(--text);font-size:1rem;font-weight:700;padding:6px 12px;cursor:pointer;">✕</button>
+  <div style="position:fixed;top:0;left:0;right:0;z-index:200;display:flex;justify-content:space-between;align-items:center;padding:6px 12px;pointer-events:none;">
+    <button type="button" id="invader-exit-btn" class="spiel-zurueck" style="pointer-events:all" onclick="spielZurueck()">← Zurück</button>
     <div id="invader-timer"
       style="pointer-events:none;background:rgba(0,0,0,0.6);border:1px solid var(--linie);
              border-radius:10px;color:var(--text);font-size:1rem;font-weight:800;padding:6px 12px;">⏱ 10:00</div>
@@ -2001,7 +1999,8 @@
 <!-- GAME OVERLAY: Lumo + Knobelwerkstatt (Same-Origin-iframe, ADR-0001) -->
 <div id="game-overlay" class="game-overlay">
   <div class="game-overlay-bar">
-    <button id="game-overlay-close" onclick="schliessKnopf()">✕</button>
+    <button type="button" id="game-overlay-close" class="spiel-zurueck" onclick="spielZurueck()">← Zurück</button>
+    <div id="game-overlay-titel"></div>
     <div id="game-overlay-timer" class="game-overlay-timer"></div>
   </div>
   <iframe id="game-frame" class="game-frame" allow="autoplay" title="Spiel"></iframe>
@@ -3227,10 +3226,21 @@ function updateInvaderTimerDisplay() {
 
 function exitInvaderScreen() {
   clearTimeout(invaderSchluss); // das Kind war schneller
+  invaderSchluss = null;
   stopStarTimer();
   invShowMenu();
   updateHomeUI();
   showScreen('spiele'); // zurück dorthin, wo das Spiel gestartet wurde
+  fokusNachSpiel('invader');
+}
+// „← Zurück“ in Space Invader: Spiel, Pause, Startbild, Seite „Spiele“
+function invaderZurueck() {
+  if (invaderSchluss || invState === 'menu') exitInvaderScreen(); // auch wenn die Stern-Zeit um ist
+  else if (invState === 'playing') showPause();
+  else if (invState === 'settings') einstellungenZu();
+  else invShowMenu();
+  const knopf = document.getElementById('invader-exit-btn');
+  if (!mitTasten()) knopf.blur(); // nach Maus oder Finger ginge die Leertaste sonst noch einen Schritt
 }
 
 // ── STERN-DIALOG bei 0:00 (Invader und Lumo gleich, zeitAbgelaufenAktion in logic.js) ──
@@ -3294,7 +3304,8 @@ function sternDialogAufhoeren() {
 // ADR-0001: Same-Origin-iframe, Trainer bleibt einziger Schreiber von
 // henry_einmaleins. GAME_SRC ist relativ zu 1x1-trainer/index.html.
 const GAME_SRC = { jnr: '../jumpnrun/index.html', knobel: '../knobel/index.html', jagd: '../zahlenjagd/index.html' };
-let currentGame = null; // 'jnr' | 'knobel' | null — welches Spiel im Overlay läuft
+const SPIEL_NAME = { jnr: 'Lumo', knobel: 'Knobelwerkstatt', jagd: 'Zahlenjagd' }; // steht in der Leiste
+let currentGame = null; // 'jnr' | 'knobel' | 'jagd' | null — welches Spiel im Overlay läuft
 // Lädt das Spiel so lange nicht (hängendes Netz), schließt der Trainer das Overlay ohne Stern.
 let SPIEL_LADE_TIMEOUT_MS = 8000;
 let spielLadeTimer = null;
@@ -3314,7 +3325,7 @@ function updateLumoTimerDisplay() {
 // meldet per jnr:beenden, wenn das Kind „Zurück“ tippt; erst dann closeGame() (Vertrag
 // jumpnrun/core/host.js). Ein altes Lumo aus dem Cache kennt beide Nachrichten nicht: kommt nach
 // LUMO_BEENDEN_FALLBACK_MS (logic.js) keine Bestätigung, schließt der Trainer selbst. jnr:zeitende und
-// closeGame() (auch über das ✕) löschen den Fallback.
+// closeGame() (auch über „← Zurück“) löschen den Fallback.
 let lumoBeendenFallback = null;
 function lumoBeendenFallbackStoppen() {
   if (lumoBeendenFallback) { clearTimeout(lumoBeendenFallback); lumoBeendenFallback = null; }
@@ -3367,6 +3378,8 @@ function openGame(gameId) {
 
   const rule = GAME_RULES[gameId];
   currentGame = gameId;
+  spielBereit = false;
+  document.getElementById('game-overlay-titel').textContent = SPIEL_NAME[gameId];
   lumoAktiv = lumoAktivNeu();
   lumoSternZeit = false;
   lumoZeitEnde = false;
@@ -3384,6 +3397,7 @@ function openGame(gameId) {
       closeGame();
       return;
     }
+    spielBereit = true;
     if (rule.kostetSternZeit) {
       Object.assign(state, sternZeitEinloesen(state, gameId).state);
       saveState();
@@ -3422,15 +3436,71 @@ function openGame(gameId) {
   }, SPIEL_LADE_TIMEOUT_MS);
 }
 
-// ✕ der Trainer-Leiste: im laufenden Lumo-Level zuerst pausieren (jnr:pause, Lumo zeigt den
-// Pause-Dialog; aus der Pause schließt das zweite ✕),
-// sonst schließen (schliessKnopfAktion).
-function schliessKnopf() {
-  if (schliessKnopfAktion(currentGame, lumoAktiv) === 'pausieren') sendToGameFrame({ type: 'jnr:pause' });
-  else closeGame();
+// ── „← Zurück“ in allen Spielen: ein Tipp, ein Schritt ──
+// Lumo, Knobelwerkstatt und Zahlenjagd gehen den Schritt selbst und antworten, ob sie geschlossen werden
+// sollen (spiel:zurueck, Vertrag in jumpnrun/core/host.js). Ohne Antwort schließt der Trainer: Das Spiel
+// hängt oder ist eine alte Fassung aus dem Cache.
+// War die letzte Eingabe eine Taste? :focus-visible reicht nicht: Safari setzt es nach focus() aus dem Skript nicht.
+const mitTasten = () => document.documentElement.classList.contains('mit-tasten');
+document.addEventListener('keydown', () => document.documentElement.classList.add('mit-tasten'), true);
+document.addEventListener('pointerdown', () => document.documentElement.classList.remove('mit-tasten'), true);
+const ZURUECK_WARTEN_MS = 1000;
+const ZURUECK_SPERRE_MS = 350;
+let spielBereit = false;    // das Spiel im Overlay ist geladen
+let zurueckNr = 0;
+let zurueckWartet = null;   // { nr, timer, tastatur } bis zur Antwort
+let zurueckZuletzt = -Infinity;
+function spielZurueck() {
+  if (performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS) return;
+  zurueckZuletzt = performance.now();
+  ruheVorTipps(document.body); // ein Doppeltipp trifft weder den Knopf noch die Seite dahinter
+  if (sternDialogFuer) sternDialogAufhoeren();
+  else if (!currentGame) invaderZurueck();
+  else if (!spielBereit || lumoZeitEnde) closeGame();
+  else if (!zurueckWartet) {
+    zurueckWartet = { nr: ++zurueckNr, tastatur: mitTasten(), timer: setTimeout(closeGame, ZURUECK_WARTEN_MS) };
+    sendToGameFrame({ type: 'spiel:zurueck', nr: zurueckNr });
+  }
 }
+function zurueckFertig() {
+  if (zurueckWartet) clearTimeout(zurueckWartet.timer);
+  zurueckWartet = null;
+}
+// Das Spiel ist einen Schritt gegangen. Wer mit der Tastatur geht, bleibt auf dem Knopf, sonst gehen die
+// Tasten wieder ins Spiel.
+function zurueckGeblieben() {
+  const { tastatur } = zurueckWartet;
+  zurueckFertig();
+  const frame = document.getElementById('game-frame');
+  if (tastatur) document.getElementById('game-overlay-close').focus();
+  else if (document.activeElement !== frame) frame.contentWindow.focus();
+}
+// Nach dem Schließen steht der Fokus dort, wo das Kind das Spiel geöffnet hat.
+function fokusNachSpiel(id) {
+  document.querySelector(id === 'knobel' ? '#kachel-knobeln' : `.game-card[data-game="${id}"] button`)?.focus({ preventScroll: true });
+}
+// Eine gehaltene oder doppelt gedrückte Taste geht nur einen Schritt. Schließt er das Spiel, steht der Fokus
+// schon auf „Spielen“, dort würde sie es sofort wieder öffnen. Die Leertaste löst erst beim Loslassen aus.
+let zurueckGehalten = false;
+const zurueckTasteZuViel = e => (e.code === 'Enter' || e.code === 'Space')
+  && (zurueckGehalten && e.repeat || performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS);
+let zurueckVerschluckt = false;
+document.addEventListener('keydown', e => {
+  const aufZurueck = !!e.target.closest?.('.spiel-zurueck');
+  if (!e.repeat) zurueckGehalten = aufZurueck;
+  if (e.code === 'Space' && e.repeat && aufZurueck) return; // zählt erst beim Loslassen, also ohnehin einmal
+  zurueckVerschluckt = !!e.target.closest?.('button') && zurueckTasteZuViel(e);
+  if (zurueckVerschluckt) e.preventDefault();
+}, true);
+document.addEventListener('keyup', e => {
+  if (zurueckVerschluckt && e.code === 'Space') e.preventDefault();
+  zurueckVerschluckt = false;
+}, true);
 function closeGame() {
+  const war = currentGame;
   stopStarTimer();
+  zurueckFertig();
+  spielBereit = false;
   if (sternDialogFuer === 'jnr') sternDialogSchliessen();
   spielLadeTimerStoppen();
   lumoBeendenFallbackStoppen();
@@ -3444,6 +3514,7 @@ function closeGame() {
   lumoZeitEnde = false;
   updateHomeUI();
   renderSpieleSeite();
+  if (war) fokusNachSpiel(war);
 }
 
 window.addEventListener('message', (e) => {
@@ -3452,7 +3523,10 @@ window.addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow) return;
   if (!e.data || typeof e.data !== 'object') return;
 
-  if (e.data.type === 'jnr:result') {
+  const zurueck = spielZurueckAntwort(zurueckWartet && zurueckWartet.nr, e.data);
+  if (zurueck === 'schliessen') closeGame();
+  else if (zurueck === 'bleiben') zurueckGeblieben();
+  else if (e.data.type === 'jnr:result') {
     const { state: next } = applyJnrResult(state, e.data, JNR.rewards.mergeResult); // Lumo gibt keine XP
     Object.assign(state, next);
     saveState();
@@ -6417,6 +6491,7 @@ const K={}, T={left:false,right:false,fire:false};
 document.addEventListener('keydown', e=>{
   // Nur im Spiel: Außerhalb gehören die Tasten den Textfeldern.
   if (!document.getElementById('space-invader').classList.contains('active')) return;
+  if ((e.code==='Space'||e.code==='Enter') && e.target.id==='invader-exit-btn') return; // lösen „← Zurück“ aus
   if (!e.repeat) K[e.code]=true;
   if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].includes(e.code))
     e.preventDefault();
@@ -6599,8 +6674,8 @@ function drawPuHUD(){
     ctx.save();
     ctx.font='14px serif'; ctx.textAlign='right'; ctx.textBaseline='middle';
     ctx.fillStyle=c; ctx.shadowColor=c; ctx.shadowBlur=6;
-    ctx.fillText(PU_ICON[type],ox,82); // Zeile der Leben, darüber liegt die Uhr
-    ctx.fillStyle=c+'44'; ctx.fillRect(ox-12,90,12*(t/7),3);
+    ctx.fillText(PU_ICON[type],ox,90+hudTiefer()); // Zeile der Leben, darüber liegt die Uhr
+    ctx.fillStyle=c+'44'; ctx.fillRect(ox-12,98+hudTiefer(),12*(t/7),3);
     ctx.restore(); ox-=22;
   }
 }
@@ -6612,8 +6687,8 @@ function isBossLevel(lvl){return lvl>0&&lvl%5===0;}
 function spawnBoss(lvl){
   const hp=15+lvl*3;
   boss={x:W/2,y:-70,hp,maxHp:hp,vx:75+lvl*4,
-    entering:true,entryT:0,targetY:130,flash:0,fireCD:1.4,
-    phase:0,diveCD:5,diveT:0,diveOriginX:W/2,diveOriginY:130};
+    entering:true,entryT:0,targetY:146,flash:0,fireCD:1.4,
+    phase:0,diveCD:5,diveT:0,diveOriginX:W/2,diveOriginY:146};
   SFX.bossAlert();
   addFloat(W/2,H/2-40,'⚠  BOSS!  ⚠','#ff00aa');
 }
@@ -6660,7 +6735,7 @@ function drawBoss(b){
   ctx.beginPath(); ctx.arc(0,0,s*0.28,0,Math.PI*2); ctx.fill();
   ctx.fillStyle='#110011'; ctx.beginPath(); ctx.arc(0,0,s*0.13,0,Math.PI*2); ctx.fill();
   ctx.restore();
-  const bw=160,bh=6,bx=W/2-80,by=35;
+  const bw=160,bh=6,bx=W/2-80,by=57; // unter „← Zurück“ und der Uhr
   ctx.save();
   ctx.fillStyle='#330000'; ctx.fillRect(bx,by,bw,bh);
   const frac=b.hp/b.maxHp;
@@ -6789,6 +6864,7 @@ function resumeGame(){
   wertungDiff=Math.min(wertungDiff,gameDiff); // erst wer weiterspielt, hat die neue Stufe benutzt
   hiScore=bestScore(wertungDiff);
   document.getElementById('pauseOv').classList.remove('show');
+  document.getElementById('invader-exit-btn').blur(); // sonst ginge die Leertaste zurück, statt zu schießen
   document.getElementById('ui').style.display='flex';
   invState='playing';
 }
@@ -6832,16 +6908,17 @@ function showSettings(from){
   document.getElementById('settOv').classList.add('show');
   invState='settings';
 }
-document.getElementById('settBack').addEventListener('click',()=>{
+function einstellungenZu(){
   starTimerZwischenstand();
   document.getElementById('settOv').classList.remove('show');
   if      (settFrom==='pause')  { document.getElementById('pauseOv').classList.add('show'); invState='paused'; }
   else if (settFrom==='scores') showHsOverlay();
   else                          invShowMenu();
-});
+}
+document.getElementById('settBack').addEventListener('click',einstellungenZu);
 
 // ── Rundenende und Bestenliste ────────────────────────────────
-// Einzige Stelle, an der eine Runde endet: beim letzten Leben oder beim Abbruch (Menü, ✕, Zeit um).
+// Einzige Stelle, an der eine Runde endet: beim letzten Leben oder beim Abbruch (Menü, „← Zurück“, Zeit um).
 // Der Name kommt aus den Einstellungen der App. Wurde die Schwierigkeit unterwegs geändert, zählt die
 // leichteste Stufe der Runde, sonst kämen leicht verdiente Punkte in die Liste von „Brutal“.
 let rundeOffen=false, wertungDiff=0;
@@ -6891,6 +6968,7 @@ document.getElementById('hsSettings').addEventListener('click',()=>showSettings(
 function invStartGame(){
   if (sternDialogFuer !== null) return; // unter dem Stern-Dialog startet kein Spiel (Review B2)
   getAC();
+  document.getElementById('invader-exit-btn').blur();
   starTimerZwischenstand(); // Bestenliste zählte nicht, Menü schon
   score=0;lives=3;level=1;shake=0;clearTimer=0;goDelay=0;
   pBullets.length=0;parts.length=0;floats.length=0;powerups.length=0;
@@ -7141,15 +7219,18 @@ function drawScene(){
   }
 }
 
+// Beim Boss steht dessen Balken über der Zeile mit den Punkten, sie rückt dann etwas tiefer.
+function hudTiefer(){return boss?8:0;}
 function drawHUD(){
+  const y=70+hudTiefer();
   ctx.save();ctx.shadowBlur=0;ctx.font='bold 15px "Courier New"';
   // Score-Zeile: versetzt nach unten, damit der HTML-Timer-Overlay (oben ~51px) sie nicht verdeckt
-  ctx.textAlign='left';  ctx.fillStyle='#ffffff';ctx.fillText('SCORE: '+score,8,62);
-  ctx.textAlign='center';ctx.fillStyle='#8888ff';ctx.fillText('LEVEL '+level,W/2,62);
-  ctx.textAlign='right'; ctx.fillStyle='#555577';ctx.fillText('HI: '+hiScore,W-8,62);
+  ctx.textAlign='left';  ctx.fillStyle='#ffffff';ctx.fillText('SCORE: '+score,8,y);
+  ctx.textAlign='center';ctx.fillStyle='#8888ff';ctx.fillText('LEVEL '+level,W/2,y);
+  ctx.textAlign='right'; ctx.fillStyle='#555577';ctx.fillText('HI: '+hiScore,W-8,y);
   // Leben: in der oberen sicheren Zone (unter Score-Zeile), nicht am unteren Rand,
   // der von den Touch-Controls (position:fixed; bottom:0) verdeckt wird
-  for(let i=0;i<lives;i++) drawPlayerShip(16+i*28,82,10);
+  for(let i=0;i<lives;i++) drawPlayerShip(16+i*28,y+20,10);
   ctx.restore();
 }
 
