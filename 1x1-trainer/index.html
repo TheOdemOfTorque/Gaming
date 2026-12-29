@@ -3011,7 +3011,13 @@ async function werteDuellAntwort({ duell }, res) {
   if (art === 'endgueltig') {
     // Ist die Seite noch offen, steht es dort. Sonst kommt eine Einblendung.
     const neu = richtung === 'neu' ? { art: 'abgelehnt', satz: DuellLogic.endSatz(res.status, name) } : res.status !== 400 ? { art: 'beendet' } : null;
-    if (!neu || !fuelleDuellSeite(id, neu)) meldeDuell(DuellLogic.endText(richtung, res.status, name));
+    const text = DuellLogic.endText(richtung, res.status, name);
+    if (!neu || !fuelleDuellSeite(id, neu)) meldeDuell(text);
+    else if (document.hidden) {
+      // Noch hat es niemand gelesen. Beendet das Gerät die App vorher, kommt beim nächsten Start die Einblendung.
+      state.mp.duellMeldungen = (state.mp.duellMeldungen || []).concat(text);
+      _ungeleseneSeite.push(text);
+    }
     return true;
   }
   if (richtung === 'neu') {
@@ -3028,6 +3034,13 @@ async function werteDuellAntwort({ duell }, res) {
   _gespieltLokal.push({ nr: _standNr, e });
   if (!fuelleDuellSeite(id, { art: 'fertig', e: { ...e, name } })) state.mp.duelleNeu = (state.mp.duelleNeu || []).concat(id);
   return true;
+}
+let _ungeleseneSeite = []; // Texte, die auf der Seite „Duell“ stehen, während die App verdeckt ist
+function duellSeiteGelesen() {
+  if (!_ungeleseneSeite.length) return;
+  _ungeleseneSeite.forEach(text => { state.mp.duellMeldungen = ohneEintrag(state.mp.duellMeldungen || [], text); });
+  _ungeleseneSeite = [];
+  saveState();
 }
 // Meldungen, die das Kind genau einmal lesen soll, auch wenn die App vorher geschlossen wird
 function meldeDuell(text) {
@@ -7701,6 +7714,7 @@ window.addEventListener('load', () => {
   // manuellem Reload (siehe Issue #21).
   document.addEventListener('visibilitychange', () => {
     duellTick(); // Im Hintergrund lief die Zeit weiter.
+    if (!document.hidden) duellSeiteGelesen();
     if (!document.hidden && state.mp && state.mp.enabled) {
       mpSyncPending();
       mpCheckPendingChallenges();
