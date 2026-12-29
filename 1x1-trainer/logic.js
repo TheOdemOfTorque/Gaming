@@ -1188,9 +1188,9 @@ const DUELLE_OFFEN_SEK = 7 * 86400;
 function duellAuswahlHinweis(name, eingehend, ausgehend, nowSec) {
   const eigene = ausgehend.filter(c => c.challenged_nickname === name);
   if (eigene.filter(c => nowSec - c.created_at < DUELLE_OFFEN_SEK).length >= DUELLE_OFFEN_MAX)
-    return { text: `📤 Warte, bis ${name} gespielt hat`, gesperrt: true };
-  if (eingehend.some(c => c.challenger_nickname === name)) return { text: '📬 wartet auf dich', gesperrt: false };
-  return eigene.length ? { text: '📤 hat noch nicht gespielt', gesperrt: false } : null;
+    return { text: `Warte, bis ${name} gespielt hat`, gesperrt: true };
+  if (eingehend.some(c => c.challenger_nickname === name)) return { text: 'fordert dich heraus', gesperrt: false };
+  return eigene.length ? { text: 'hat noch nicht gespielt', gesperrt: false } : null;
 }
 
 // Pause bis zur nächsten Nachfrage nach dem Stand der Duelle, in Millisekunden.
