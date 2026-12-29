@@ -86,6 +86,7 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
   - `logic.js`: Leitner scheduling, XP, state migrations, streak protection, marathon save slots, multiplayer payloads.
   - `profil-logic.js` (`ProfilLogic`): grade profile, school year (starts 1 August; a choice in July counts for the coming year), the question about changing grade, content per grade.
   - `plusminus-logic.js` (`PlusMinusLogic`): addition and subtraction task packs P1 to P10, distractors, weighting.
+  - `antworten-logic.js` (`AntwortenLogic`): picks the three wrong answers so that comparing the four numbers gives nothing away (no simple trick above 35 %). Integer maths only and a fixed number of draws from the shared random sequence, so duels between app versions keep the same tasks.
   - `thema-logic.js`: background themes Auto, Tag, Nacht, Dino (Auto shows day from 7 to 19 o'clock).
   - `sicherung-logic.js` (`SicherungLogic`): save file for backup and restore: build, check, replace all storage keys or none. A new storage key that belongs to a child's progress must be added here and to `resetAll`; nothing from `state.mp` may enter the file.
   - `album-logic.js` (`AlbumLogic`): rules of the dino album: which egg belongs to which task pack or times table, points per day, cracks, hatching, converting existing progress. `dinos.js` (`DINOS`) holds the drawings and facts. A new task pack needs its own dino.
