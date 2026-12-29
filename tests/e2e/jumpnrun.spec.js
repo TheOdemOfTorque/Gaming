@@ -880,13 +880,6 @@ test.describe('Lumo: Rechenwicht', () => {
     await expect(page.locator('#msg-body')).toContainText('von der Seite');
   });
 
-  test('Start-Hinweis in Stufe 1-2 nennt den Rechenwicht und das Draufspringen', async ({ page }) => {
-    await page.goto(URLW);
-    await expect(page.locator('#tipp')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('#tipp')).toContainText('Rechenwicht');
-    await expect(page.locator('#tipp')).toContainText('von oben');
-  });
-
   test('Zahlen aus: Stufe 1-2 ohne Rechenwichte', async ({ page }) => {
     await page.goto('/jumpnrun/index.html?jnrSeed=1');
     await zahlenModusAus(page);

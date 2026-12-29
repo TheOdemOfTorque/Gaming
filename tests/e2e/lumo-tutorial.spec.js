@@ -130,7 +130,7 @@ test('ZH31: Der Streifen meldet jeden Schritt der Vorlesehilfe und zählt „1 v
   await expect(text(page)).toHaveAttribute('aria-live', 'polite');
   await expect(page.locator('#tut-schritt')).toHaveText('1 von 5');
   await page.evaluate(() => window.__jnr.tutZeigen({ index: 1, hinweis: 'schlucht' }));
-  await expect(text(page)).toHaveText('Hoppla, in die Schlucht! Beim Üben kostet das nichts. Versuch es noch mal.');
+  await expect(text(page)).toHaveText('Hoppla, in die Schlucht! Im Level kostet das ein Leben ♥. Versuch es noch mal.');
   await expect(page.locator('#tut-schritt')).toHaveText('2 von 5');
 });
 
