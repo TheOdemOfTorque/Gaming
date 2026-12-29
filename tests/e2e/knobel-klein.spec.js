@@ -194,6 +194,13 @@ for (const g of GROESSEN) for (const stufe of [2, 4, 5]) test(`ZH70, Stufe ${stu
         c.childNodes[1].textContent = max;
         if (!c.querySelector('.ok')) { const o = document.createElement('span'); o.className = 'ok'; o.textContent = '✓'; c.append(o); }
       }), max);
+      // Runde Ziffern reichen tiefer als 1 und 2
+      for (const ziffer of '123456') {
+        await spiel(page).locator('#board').evaluate((b, ziffer) => b.querySelectorAll('.cell').forEach(z => {
+          [...z.childNodes].find(k => k.nodeType === 3).textContent = ziffer;
+        }), ziffer);
+        expect(await befund(page, art, g), `${art}, Ziffer ${ziffer}`).toEqual([]);
+      }
     } else {
       for (const f of frei) { await feld(page, f); await taste(page, falsche(f[2])); }
       await knopf(page, '#t-check');
