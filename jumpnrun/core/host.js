@@ -32,7 +32,6 @@
 //       aktiv  true nur in mode 'play' (ein Level oder das Mitmach-Tutorial laeuft), false in Menue/
 //              Levelauswahl, Reihenwahl, Pause-Dialog (auch Hilfe daraus, Dreh-Hinweis), Game Over,
 //              Gewonnen-Dialog und nach jnr:timeup. Die Hilfe im Menue bleibt mode 'menu'.
-//              Der Trainer nutzt aktiv fuer das X seiner Leiste (im Level erst Pause, schliessKnopfAktion).
 //       zeit   true, solange die Stern-Zeit laufen soll: in Menue/Levelauswahl (auch Hilfe dort),
 //              Reihenwahl und mode 'play'; false in Pause (auch Hilfe daraus, Dreh-Hinweis), Game Over,
 //              Gewonnen-Dialog und nach jnr:timeup (zeitLaeuft). Gleiche Regel wie Space Invader
@@ -77,9 +76,14 @@
 //                schwaechsten Reihen auf dem Reihen-Auswahlbildschirm. Fehlt das Feld oder ist es
 //                ungueltig, ist lernstand null: alle Reihen waehlbar, keine Empfehlung. Ungueltige
 //                Eintraege fallen einzeln weg. Nur fluechtig, landet nie im Spielstand.
-//     { type: 'jnr:pause' }   pausiert das Spiel (App-Wechsel, Dialog über dem Spiel; auch das X der
-//                             Trainer-Leiste, solange Lumo aktiv meldet: erst Pause, das zweite X schliesst;
-//                             auch beim Stern-Zeit-Ablauf, wenn der Trainer „Stern einsetzen“ anbietet)
+//     { type: 'jnr:pause' }   pausiert das Spiel (App-Wechsel, Dialog über dem Spiel; auch beim
+//                             Stern-Zeit-Ablauf, wenn der Trainer „Stern einsetzen“ anbietet)
+//     { type: 'spiel:zurueck', nr }  „← Zurück“ in der Leiste der App. Das Spiel geht genau einen Schritt
+//                             zurueck (Level -> Pause -> Menue; Hilfe, Einstellungen, Reihenwahl zu) und
+//                             antwortet { type: 'spiel:zurueck', nr, raus: false }. Gibt es keinen Schritt
+//                             mehr (Menue, Stern-Zeit vorbei), antwortet es raus: true und der Trainer
+//                             schliesst. Bleibt die Antwort 1 s aus (altes Spiel), schliesst er auch.
+//                             Knobelwerkstatt und Zahlenjagd halten denselben Vertrag ein.
 //     { type: 'jnr:weiter' }  das Kind hat im Trainer einen Stern eingesetzt: Lumo setzt die Pause fort
 //                             (resume), sonst nichts. Ein altes Lumo ignoriert die Nachricht, das Kind
 //                             tippt dann selbst „Weiter“.
@@ -116,6 +120,8 @@
   // Antwort auf jnr:timeup: der Dialog steht, der Trainer soll auf jnr:beenden warten (kein Fallback).
   function buildZeitendeMessage() { return { type: 'jnr:zeitende' }; }
 
+  function buildZurueckMessage(nr, raus) { return { type: 'spiel:zurueck', nr: nr, raus: raus }; }
+
   function sanitizeLernstand(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     var out = {}, any = false;
@@ -133,6 +139,7 @@
     if (data.type === 'jnr:pause') return { kind: 'pause' };
     if (data.type === 'jnr:timeup') return { kind: 'timeup' };
     if (data.type === 'jnr:weiter') return { kind: 'weiter' };
+    if (data.type === 'spiel:zurueck') return { kind: 'zurueck', nr: data.nr };
     if (data.type === 'jnr:init') {
       var merged = Object.assign({}, data.jnr && typeof data.jnr === 'object' ? data.jnr : {});
       if (data.options && typeof data.options === 'object') merged.options = data.options;
@@ -183,5 +190,5 @@
 
   function isEmbedded(win) { return win.parent !== win; }
 
-  return { buildResultMessage: buildResultMessage, buildTutorialMessage: buildTutorialMessage, buildOptionenMessage: buildOptionenMessage, buildBeendenMessage: buildBeendenMessage, buildZeitendeMessage: buildZeitendeMessage, buildAktivMessage: buildAktivMessage, istAktiv: istAktiv, zeitLaeuft: zeitLaeuft, createAktivMelder: createAktivMelder, debugErlaubt: debugErlaubt, parseHostMessage: parseHostMessage, sanitizeLernstand: sanitizeLernstand, isTrustedMessage: isTrustedMessage, isEmbedded: isEmbedded };
+  return { buildResultMessage: buildResultMessage, buildTutorialMessage: buildTutorialMessage, buildOptionenMessage: buildOptionenMessage, buildBeendenMessage: buildBeendenMessage, buildZeitendeMessage: buildZeitendeMessage, buildZurueckMessage: buildZurueckMessage, buildAktivMessage: buildAktivMessage, istAktiv: istAktiv, zeitLaeuft: zeitLaeuft, createAktivMelder: createAktivMelder, debugErlaubt: debugErlaubt, parseHostMessage: parseHostMessage, sanitizeLernstand: sanitizeLernstand, isTrustedMessage: isTrustedMessage, isEmbedded: isEmbedded };
 });

@@ -73,6 +73,9 @@ h1 { margin: 0; font-size: 26px; }
 /* Menue */
 #menu { overflow-y: auto; gap: 12px; }
 .topline { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+#tag-zeile { display: flex; gap: 8px; } #daily { flex: 1; }
+/* In der App stehen Titel und „← Zurück“ in der Leiste über dem Spiel. */
+.in-app :is(.topline, h1, #back, #zl-menue, #s-menu) { display: none; }
 .linkbtn { background: var(--card); border-radius: 12px; padding: 0 14px; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; color: var(--text); text-decoration: none; font-size: 15px; }
 .mode { background: var(--card); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -316,7 +319,7 @@ h1 { margin: 0; font-size: 26px; }
     <h1>Knobelwerkstatt</h1>
   </div>
   <button class="primary gold" id="resume" hidden>Weiterknobeln</button>
-  <button class="secondary" id="daily">Tagesrätsel</button>
+  <div id="tag-zeile"><button class="secondary" id="daily">Tagesrätsel</button></div>
 
   <div class="mode" data-modus="plus">
     <h2>Plus-Pyramide</h2>
@@ -1518,6 +1521,7 @@ h1 { margin: 0; font-size: 26px; }
   function zielHilfe() {
     var davor = Z;
     zielTutorial(function () { Z = davor; zeichneZiel(); zielFokus(Z.fertig ? '#zl-weiter' : '[data-platz]'); });
+    Z.ausRaetsel = true;
   }
   function zielOderTutorial(start) {
     if (UI.tutorialGesehen.ziel) start(); else zielTutorial(start);
@@ -1728,13 +1732,23 @@ h1 { margin: 0; font-size: 26px; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) persistRun(); });
 
   // ===== Trainer-Anbindung (Integrations-Vertrag siehe knobel-logic.js) =====
-  // .hidden-Attribut allein reicht nicht: .linkbtn setzt display:inline-flex mit
-  // derselben Spezifität wie das UA-Default für [hidden] und gewinnt per Reihenfolge
-  // -> der Link blieb sichtbar/klickbar und hätte den Trainer im iframe verschachtelt.
-  if (embedded) { $('backlink').hidden = true; $('backlink').style.display = 'none'; }
+  if (embedded) { document.body.classList.add('in-app'); $('tag-zeile').appendChild($('mute-menu')); }
+  // „← Zurück“ in der Leiste der App: ein Schritt. true: Es gibt keinen mehr, die Knobelwerkstatt wird geschlossen.
+  function schrittZurueck() {
+    if ($('tutorial').classList.contains('on')) { $('tutorial').classList.remove('on'); tut = null; } // gilt nicht als gesehen
+    else if ($('hilfe').classList.contains('on')) closeHelp();
+    else if ($('menu').classList.contains('on')) return true;
+    else if ($('ziel').classList.contains('on') && Z.ausRaetsel) Z.danach();
+    else { $('solved').classList.remove('on'); persistRun(); show('menu'); }
+    return false;
+  }
   window.addEventListener('message', function (ev) {
     if (ev.origin !== location.origin) return;
     var d = ev.data;
+    if (d && d.type === 'spiel:zurueck' && embedded && ev.source === window.parent) { // Vertrag in jumpnrun/core/host.js
+      window.parent.postMessage({ type: 'spiel:zurueck', nr: d.nr, raus: schrittZurueck() }, location.origin);
+      return;
+    }
     if (!d || d.type !== 'knobel:init') return;
     if (d.stufe) MODI.forEach(function (m) {
       var v = d.stufe[m];

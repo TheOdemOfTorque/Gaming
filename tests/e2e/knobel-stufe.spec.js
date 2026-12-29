@@ -1,6 +1,7 @@
 // Die Knobelwerkstatt behält beim Öffnen aus der App ihre eigene Empfehlung und den Ton
 // (Spec „Empfohlene Stufe beim Knobeln Design“, E1 bis E6).
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { frischerStart } = require('./helfer/start');
 const { defaultKnobelState } = require('../../knobel/knobel-logic.js');
 
@@ -35,7 +36,7 @@ async function oeffne(page) {
   return init;
 }
 async function schliesse(page) {
-  await page.locator('#game-overlay-close').click();
+  await verlasse(page);
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
 }
 

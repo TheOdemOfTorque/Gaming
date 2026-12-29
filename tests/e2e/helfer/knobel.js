@@ -51,6 +51,7 @@ const ohneTutorials = page => page.addInitScript(() => {
   if (!localStorage.getItem('henry_knobel_ui')) localStorage.setItem('henry_knobel_ui', JSON.stringify({ tutorialGesehen: { plus: true, mauer: true, kaefige: true, ziel: true } }));
 });
 const lobsatz = (ort, art) => ort.locator(art === 'ziel' ? '#zl-xp' : '#s-xp');
-const zumMenue = (ort, art) => ort.locator(art === 'ziel' ? '#zl-menue' : '#s-menu').click();
+// In der App führt „← Zurück“ in der Leiste ins Menü, direkt unter /knobel/ der Knopf im Rätsel.
+const zumMenue = (ort, art) => (ort.owner ? ort.owner().page().locator('#game-overlay-close') : ort.locator(art === 'ziel' ? '#zl-menue' : '#s-menu')).click();
 
 module.exports = { ARTEN, stand, loeseRaetsel, starteRaetsel, ohneTutorials, lobsatz, zumMenue };

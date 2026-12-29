@@ -876,6 +876,7 @@
     var btns = [{ text: 'Verstanden', main: true, fn: back }];
     if (ausMenue) btns.push({ text: 'Tutorial', fn: function () { startTutorial(losspielen()); } });
     showMsg('Hilfe', HILFE, btns);
+    hilfeZu = back;
   }
   $('btn-hilfe').addEventListener('click', function () {
     ensureAudio(); $('btn-hilfe').blur();
@@ -987,10 +988,11 @@
   // Tastatur in Dialogen: Enter und Esc loesen den Hauptknopf aus (main, er hat den Fokus und steht
   // zuerst); esc: true an einem anderen Knopf waere eine bewusste Ausnahme (derzeit keine).
   var msgKeys = { enter: null, esc: null };
+  var hilfeZu = null; // steht im Dialog gerade die Hilfe: führt dorthin, wo sie geöffnet wurde
   function showMsg(title, bodyHtml, buttons) {
     $('msg-title').textContent = title; $('msg-body').innerHTML = bodyHtml;
     var bb = $('msg-buttons'), mainEl = null; bb.innerHTML = '';
-    msgKeys = { enter: null, esc: null };
+    msgKeys = { enter: null, esc: null }; hilfeZu = null;
     buttons.forEach(function (b) {
       var el = document.createElement('button'); el.className = 'big' + (b.main ? ' main' : ''); el.textContent = b.text;
       el.addEventListener('click', function () { ensureAudio(); el.blur(); b.fn(); });
@@ -1109,6 +1111,16 @@
     setTimeout(function () { if (mode === 'won') showMsg('Geschafft!', rows, btns); }, 900);
   }
 
+  // „← Zurück“ in der Leiste der App: ein Schritt. true: Es gibt keinen mehr, Lumo wird geschlossen.
+  function schrittZurueck() {
+    if (mode === 'play') pause();
+    else if (msgOffen() && hilfeZu) hilfeZu();
+    else if (mode === 'menu' && optionenOffen()) optionenZu();
+    else if (mode === 'menu' || mode === 'ended') return true;
+    else showMenu(); // Pause, Reihenwahl, „Geschafft!“, „Alle Leben verbraucht“
+    return false;
+  }
+
   // ---------- Host-Nachrichten (Trainer -> Spiel) ----------
   if (embedded) {
     window.addEventListener('message', function (ev) {
@@ -1116,6 +1128,7 @@
       var m = H.parseHostMessage(ev.data);
       if (!m) return;
       if (m.kind === 'pause') pause();
+      else if (m.kind === 'zurueck') window.parent.postMessage(H.buildZurueckMessage(m.nr, schrittZurueck()), location.origin);
       else if (m.kind === 'timeup') endByTime();
       else if (m.kind === 'weiter') resume(); // Stern im Trainer eingesetzt: die Pause vom Ablauf endet
       else if (m.kind === 'init') {

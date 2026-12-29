@@ -1,4 +1,5 @@
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { defaultState } = require('../../1x1-trainer/logic.js');
 const { profilDerSeite, heuteEinsetzen, frischerStart } = require('./helfer/start');
 
@@ -87,8 +88,7 @@ test('Space Invader verlassen führt zurück auf die Spiele-Seite', async ({ pag
   await page.locator('#kachel-spiele').click();
   await page.locator('#spiele-karten .game-card[data-game="invader"] button').click();
   await expect(page.locator('#space-invader')).toHaveClass(/active/);
-  // Das ✕ oben links, so wie das Kind das Spiel verlässt
-  await page.locator('#invader-exit-btn').click();
+  await verlasse(page);
   await expect(page.locator('#screen-spiele')).toBeVisible();
   await expect(page.locator('#spiele-sterne')).toHaveText('1'); // der Start hat einen Stern gekostet
 });
@@ -107,7 +107,7 @@ test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ pag
   // gameSecondsLeft auf 0; „unter 600“ allein wäre dann schon vor dem Einsetzen erfüllt.
   await expect.poll(() => page.evaluate(() => ({ sterne: state.stars, offen: state.gameSecondsLeft > 0 && state.gameSecondsLeft < 600 })))
     .toEqual({ sterne: 1, offen: true });
-  // ✕ der Trainer-Leiste: im Lumo-Menü schließt es sofort
+  // Aus dem Lumo-Menü schließt der erste Tipp
   await page.locator('#game-overlay-close').click();
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   await expect(page.locator('#screen-spiele')).toBeVisible();
