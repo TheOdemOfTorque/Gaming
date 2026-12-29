@@ -115,7 +115,7 @@ const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   'home (Duelle)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
-  'mp-leaderboard': ['td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji'],
+  'mp-leaderboard': ['span.rl-zeichen „⚡“: nur Emoji', 'td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji', 'span.rl-zeichen „⚔️“: nur Emoji'],
 });
 // Inaktive Bedienelemente nimmt WCAG 1.4.3 aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe
 // nein.“ Ausgenommen bleiben nur Knopfbeschriftungen (Regel in helfer/bild-kontrast.js): die

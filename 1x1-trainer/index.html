@@ -6319,6 +6319,7 @@ function endGame(reason) {
   state.totalCorrect += game.correct;
   if (geuebt) state.totalGames++;
   const pmRunde = istPM();
+  if (game.mode === 'blitz' && !game.duell) _ranglisteWahl = pmRunde ? game.bereich : 'einmaleins'; // auch wenn das Kind geht, bevor die Rangliste kommt
   if (pmRunde && game.mode === 'blitz') {
     // Plus/Minus-Blitz: eigener Rekord, keine Einmaleins-Rekorde und keine Rangliste (#37)
     const pmStand = state.pm[game.bereich];

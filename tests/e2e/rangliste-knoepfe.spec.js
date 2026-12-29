@@ -385,6 +385,10 @@ for (const [name, kind] of Object.entries(EINGESCHRAENKT)) {
       await geladen(page);
       await expect(unter(page)).toHaveText(OHNE);
     }
+    await reiter(page, 'Plus').click(); // dort zählt die Runde, also steht dort das Gewohnte
+    await geladen(page);
+    await expect(unter(page)).toHaveText(HOL);
+    await reiter(page, 'Einmaleins').click();
     await blitzKnopf(page).click();
     await laeuft(page);
     expect(await reihenDer(page)).toEqual(KERN);
@@ -505,6 +509,14 @@ for (const [name, start] of [['Einmaleins', p => blitzStarten(p)], ['Minus', p =
   });
 }
 
+test('RP18: Verlässt das Kind die Ergebnisseite, bevor die Rangliste kommt, ist trotzdem der gespielte Bereich offen', async ({ page }) => {
+  await app(page, EINGESCHRAENKT['Klasse 2 am 31.01.2027']);
+  await blitzStarten(page);
+  await bisErgebnis(page);
+  await zurRangliste(page); // die Uhr steht, von selbst hat sich noch nichts geöffnet
+  await expect(offenerReiter(page)).toHaveText('Einmaleins');
+});
+
 test('RP19: Der erste Reiter der anderen Kinder', async ({ page }) => {
   await app(page);
   const kind = async (klasse, erwartet) => {
@@ -519,6 +531,21 @@ test('RP19: Der erste Reiter der anderen Kinder', async ({ page }) => {
   await uhrAnhalten(page);
   await page.clock.pauseAt(new Date('2027-02-01T08:00:00+01:00'));
   await kind(2, 'Einmaleins');
+});
+
+test('RP1: Mit „Eintippen“ steht der Cursor nach dem Start aus der Rangliste im Eingabefeld', async ({ page }) => {
+  await app(page, { einst: { inputMode: 'type' } });
+  await page.evaluate(() => {
+    window.vorgehalten = 0;
+    const alt = window.tastaturVorhalten;
+    window.tastaturVorhalten = (...a) => { window.vorgehalten++; return alt(...a); };
+  });
+  await zurRangliste(page);
+  await blitzKnopf(page).click();
+  await laeuft(page);
+  await expect(page.locator('#type-answer-input')).toBeFocused();
+  // Auf dem iPhone geht die Tastatur nur auf, wenn das Feld schon beim Antippen vorgehalten wird.
+  expect(await page.evaluate(() => window.vorgehalten)).toBeGreaterThan(0);
 });
 
 test('RP20: „Zum Duell herausfordern“ steht nur im Einmaleins, unter der Liste', async ({ page }) => {
