@@ -57,12 +57,18 @@ function kandidaten219(a, b, art) {
   return new Set([...k].filter(x => x > 0 && x !== ans));
 }
 const gueltig = (x, ans) => x != null && Number.isFinite(x) && x > 0 && text(x) !== text(ans) && Math.abs(x * 1000 - Math.round(x * 1000)) < 1e-6;
-function maengel({ ans, choices, art, a, b, q }) {
+// Glatte Aufgaben in P6 und P9: Schrittweite der Antworten, sonst 0
+const schrittweite = (paket, a, b) => !/^P[69]$/.test(paket) || a % 10 || b % 10 ? 0 : paket === 'P9' && a % 100 === 0 && b % 100 === 0 ? 100 : 10;
+const kommaVerschoben = (x, ans) => [10, 100, 0.1, 0.01].some(f => Math.abs(x - ans * f) < 1e-6);
+function maengel({ ans, choices, art, a, b, q, paket }) {
   const falsche = choices.filter(x => x !== ans), m = [];
   if (choices.length !== 4 || falsche.length !== 3 || new Set(choices.map(text)).size !== 4) m.push('AN4 nicht vier verschiedene');
   if (choices.some(x => !(x >= 0) || Math.abs(x * 1000 - Math.round(x * 1000)) > 1e-6)) m.push('AN4 negativ oder mehr als drei Nachkommastellen');
   if (art !== 'pm' && falsche.includes(0)) m.push('AN5 falsche 0');
-  if (art === 'pm' && falsche.some(x => !Number.isInteger(x) || Math.abs(x - ans) > (ans < 10 ? 3 : 12))) m.push('AN7 zu weit daneben');
+  const s = art === 'pm' ? schrittweite(paket, a, b) : 0;
+  if (s && choices.some(x => x % s)) m.push('AN18, AN19 nicht glatt');
+  if (s && falsche.some(x => Math.abs(x - ans) > 3 * s)) m.push('AN18, AN19 mehr als drei Schritte daneben');
+  if (art === 'pm' && !s && falsche.some(x => !Number.isInteger(x) || Math.abs(x - ans) > (ans < 10 ? 3 : 12))) m.push('AN7 zu weit daneben');
   if (art === 'mult' || art === 'div') {
     const k = kandidaten219(a, b, art);
     if (falsche.some(x => !k.has(x))) m.push('AN6 kein Kandidat aus 2.19');
@@ -72,19 +78,19 @@ function maengel({ ans, choices, art, a, b, q }) {
     const f = U.typischeFehler(q), nur = l => (l || []).filter(x => gueltig(x, ans)).map(text), fest = nur(f.fest), kand = nur(f.kandidaten);
     if (fest.length && !falsche.some(x => fest.includes(text(x)))) m.push('AN9 kein typischer Fehler');
     const nah = x => (x >= ans / 2 - 1e-9 && x <= ans * 2 + 1e-9) || (ans < 10 && Math.abs(x - ans) <= (ans < 1 ? 1 : 3) + 1e-9);
-    if (falsche.some(x => !nah(x) && !fest.includes(text(x)) && !kand.includes(text(x)))) m.push('AN10 unglaubwürdig');
+    if (falsche.some(x => !nah(x) && !(q.paket === 'D2' && kommaVerschoben(x, ans)) && !fest.includes(text(x)) && !kand.includes(text(x)))) m.push('AN10 unglaubwürdig');
   }
   return m;
 }
 
 // Wer zuerst streicht, was schon mit einem Blick auf die Aufgabe ausscheidet, und dann rät, trifft höchstens so oft (in %).
-// Plus: kleiner als eine der beiden Zahlen. Minus: größer als die Ausgangszahl. P6 und P9: kein glatter Zehner. D2: andere Ziffern.
+// Plus: kleiner als eine der beiden Zahlen. Minus: größer als die Ausgangszahl. P6 und P9: dazu alles, was nicht glatt ist (AN21). D2: andere Ziffern (AN22).
 const BLICK = { 'plus P3': 42, 'plus P4': 32, 'plus P5': 30, 'plus P7': 35, 'minus P3': 42, 'minus P4': 30, 'minus P5': 34, 'minus P7': 37,
-  'plus P6': 65, 'plus P9': 65, 'minus P6': 65, 'minus P9': 65, 'komma D2': 47 };
+  'plus P6': 40, 'plus P9': 40, 'minus P6': 40, 'minus P9': 40, 'komma D2': 40 };
 const ziffern = x => String(Math.round(x * 1000)).replace(/0+$/, '');
 function moeglich(name, { a, b, ans, q }, x) {
   if (name === 'komma D2') return ziffern(x) === ziffern(q.ans);
-  if (/P[69]$/.test(name)) return x % 10 === 0;
+  if (x % (schrittweite(name.slice(-2), a, b) || 1)) return false;
   return name.startsWith('plus') ? x > Math.max(a, b) : x < a;
 }
 
@@ -116,4 +122,4 @@ function messe(passt) { describe.each(FAELLE.filter(f => passt(f[0])))('%s', (na
   });
 }); }
 
-module.exports = { messe, FAELLE, N, einmaleins, kandidaten219, maengel, sortiert };
+module.exports = { kommaVerschoben, messe, FAELLE, N, einmaleins, kandidaten219, maengel, sortiert };

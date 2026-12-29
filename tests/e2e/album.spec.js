@@ -259,10 +259,10 @@ test('DB11: Einführung kommt einmal von selbst und über „?“ immer', async 
     await expect(page.locator('#hilfe-weiter')).toBeHidden();
     await page.locator('#uebungs-ei').click();
   }
-  await expect(page.locator('#hilfe-titel')).toHaveText('So knackt ein Ei!');
-  await expect(page.locator('#hilfe-text')).toHaveText('Deine Eier knacken, wenn du rechnest. Je mehr Aufgaben du schaffst, desto mehr Risse.');
+  await expect(page.locator('#hilfe-titel')).toHaveText('So geht ein Ei auf!');
+  await expect(page.locator('#hilfe-text')).toHaveText('Dieses hier war nur zum Üben und ist leer. In deinen Eiern sitzen Dinos. Rechne, dann knacken sie.');
   await page.locator('#hilfe-weiter').click();
-  await expect(hilfe).toContainText('Ist das Ei voll, schlüpft ein Dino');
+  await expect(hilfe).toContainText('Wer ist das?');
   await page.locator('#hilfe-weiter').click();
   await expect(hilfe).toBeHidden();
   await page.reload();
@@ -452,6 +452,7 @@ test('Doppeltipp trifft nicht den Knopf, der an derselben Stelle neu erscheint',
   await page.locator('#album-fragezeichen').click();
   for (let i = 0; i < 3; i++) await page.locator('#uebungs-ei').click();
   await page.evaluate(() => document.querySelector('#album-hilfe .modal-sheet').getAnimations().forEach(a => a.finish()));
+  await ausgeruht(page);
   await doppelt(page.locator('#hilfe-weiter'));
   await expect(page.locator('#hilfe-titel')).toHaveText('Ist das Ei voll, schlüpft ein Dino');
   await page.waitForTimeout(450);

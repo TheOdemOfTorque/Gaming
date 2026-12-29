@@ -231,7 +231,7 @@ describe('Texte', () => {
     ['laufen', {}, { ...K2, einfach: true }, 'Lumo läuft von selbst. Halte die Pfeiltaste ←, dann bleibt er stehen.'],
     ['springen', { lob: true }, T2, 'Super! Eine Lücke! Tipp auf ▲, dann springt Lumo. Lange drücken springt höher.'],
     ['springen', { lob: true }, K2, 'Super! Eine Lücke! Drück die Leertaste (oder ↑), dann springt Lumo. Lange drücken springt höher.'],
-    ['springen', { lob: true, hinweis: 'schlucht' }, T2, 'Hoppla, in die Schlucht! Beim Üben kostet das nichts. Versuch es noch mal.'],
+    ['springen', { lob: true, hinweis: 'schlucht' }, T2, 'Hoppla, in die Schlucht! Im Level kostet das ein Leben ♥. Versuch es noch mal.'],
     ['zahlen', {}, { ...T2, reihe: 10 }, 'Sammle die 10er-Reihe: Hol die 30! Die 31 gehört nicht dazu, spring drüber.'],
     ['zahlen', { hinweis: 'autsch' }, T2, 'Autsch, falsche Zahl! Das kostet einen Lichtpunkt ●. Hol dir die 6.'],
     ['zahlen', { hinweis: 'nochmal' }, T2, 'Die 6 liegt noch da. Hol sie dir!'],

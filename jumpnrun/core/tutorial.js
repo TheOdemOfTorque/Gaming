@@ -157,7 +157,7 @@
   // Ein Hinweis ersetzt den Schritttext und sagt gleich, was zu tun ist.
   function hinweisText(tut, r) {
     var h = tut.hinweis, id = schritt(tut), z = kristalle(r)[0].value;
-    if (h === 'schlucht') return 'Hoppla, in die Schlucht! Beim Üben kostet das nichts. Versuch es noch mal.';
+    if (h === 'schlucht') return 'Hoppla, in die Schlucht! Im Level kostet das ein Leben ♥. Versuch es noch mal.';
     if (h === 'autsch') return 'Autsch, falsche Zahl! Das kostet einen Lichtpunkt ●.' + (id === 'zahlen' ? ' Hol dir die ' + z + '.' : '');
     if (h === 'nochmal') return id === 'zahlen' ? 'Die ' + z + ' liegt noch da. Hol sie dir!' : 'Der Wicht wartet noch. Spring von oben drauf!';
     if (h === 'seite') return 'Autsch! Das kostet einen Lichtpunkt ●. Spring von oben auf den Wicht.';
