@@ -11,7 +11,7 @@ const LANG = 'W'.repeat(20), BOESE = '<img src=x onerror=window.__xss=1>', BOESE
 const auswahl = (page, name) => page.getByRole('combobox', { name: new RegExp(`^${name}`) });
 const dialog = page => page.getByRole('dialog');
 const zeile = (page, name) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
-const namen = page => page.getByRole('main').getByRole('rowheader').allTextContents();
+const namen = page => page.getByRole('main').getByRole('rowheader'); // mit toHaveText prüfen: das wartet auf die Liste
 let w, kinder;
 
 test.beforeEach(async ({ page, context }) => {
@@ -404,7 +404,7 @@ test.describe('AB8: Kinder und Üben', () => {
         w.zeit(Mia, 'training', 60); w.zeit(Mia, 'training', 60, 1); w.zeit(Mia, 'blitz', 60, 9); w.zeit(Tom, 'training', 60, 12);
         await alsAdmin(page);
         await expect(page.getByRole('heading', { name: '1 von 4 Kindern war in den letzten 7 Tagen aktiv' })).toBeVisible();
-        expect(await namen(page)).toEqual(['Mia', 'Tom', 'Ägidius', 'Alt']);
+        await expect(namen(page)).toHaveText(['Mia', 'Tom', 'Ägidius', 'Alt']);
         const spalten = async n => (await zeile(page, n).getByRole('cell').allTextContents()).slice(0, 2);
         expect(await spalten('Mia')).toEqual(['heute', '3']);
         expect(await spalten('Tom')).toEqual(['vor 12 Tagen', '1']);
@@ -424,7 +424,7 @@ test.describe('AB8: Kinder und Üben', () => {
     w.stand(Mia, 'kaputt');
     await alsAdmin(page);
     await reiter(page, 'Üben');
-    expect(await namen(page)).toEqual(['Ägidius', 'Mia', 'Tom', 'Ägidius', 'Mia', 'Tom']);
+    await expect(namen(page)).toHaveText(['Ägidius', 'Mia', 'Tom', 'Ägidius', 'Mia', 'Tom']);
     const zeiten = page.getByRole('table').first(), stand = page.getByRole('table').nth(1);
     expect((await zeiten.locator('tbody tr').nth(2).getByRole('cell').allTextContents()).map(t => t.replace(/\u00a0/g, ' '))).toEqual(['1 Std. 2 Min.', '1 Min.', '10 Min.']);
     expect(await zeiten.locator('tbody tr').nth(0).getByRole('cell').allTextContents()).toEqual(['–', '–', '–']);
@@ -488,7 +488,7 @@ test.describe('AB9: Rangliste', () => {
     await expect(page.getByRole('main')).toContainText('Mia');
     los[0]();
     await page.waitForTimeout(300);
-    expect(await namen(page)).toEqual(['Mia']);
+    await expect(namen(page)).toHaveText(['Mia']);
   });
 });
 
@@ -516,7 +516,7 @@ test('AB10: Herausforderungen mit allen Ständen und Filtern', async ({ page }) 
   await reiter(page, /Herausforderungen/);
   await expect(page.getByRole('heading', { name: '2 Herausforderungen warten auf eine Antwort' })).toBeVisible();
   const alles = () => page.locator('tbody tr').evaluateAll(l => l.map(z => [...z.children].map(c => c.textContent)).map(([wer, , ...rest]) => [wer, ...rest].join('|')));
-  expect(await alles()).toEqual([
+  await expect.poll(alles).toEqual([
     'Tom gegen Mia|Einmaleins, alle Reihen|wartet|31, Antwort fehlt noch', 'Tom gegen Ägidius|Geteilt, Reihen: 3, 4|gespielt|29 : 29, Tom gewinnt nach Punkten',
     'Mia gegen Tom|Plus|gespielt|9 : 12, Tom gewinnt', 'Mia gegen Tom|Einmaleins, alle Reihen|gespielt|9 : 9, unentschieden',
     'Mia gegen Tom|Einmaleins, alle Reihen|abgelehnt|–', 'Mia gegen Tom|Einmaleins, alle Reihen|wartet|10, Antwort fehlt noch']);
@@ -692,7 +692,7 @@ test.describe('AB13: Übersicht', () => {
     w.blitz(Tom, 9); w.blitz(Tom, 8); w.zeit(Mia, 'training', 60, 0); w.zeit(Mia, 'training', 60, 6); w.zeit(Eva, 'training', 60, 20);
     w.duell(Tom, Mia); w.duell(Tom, Mia, gespielt(9, 1, 8, 1)); w.duell(Mia, Tom, gespielt(9, 1, 8, 1));
     await alsMaster(page);
-    expect(await namen(page)).toEqual(['Klasse EinsEINS-0001', 'Klasse ZweiZWEI-0002', 'LeerLEER-0003']);
+    await expect(namen(page)).toHaveText(['Klasse EinsEINS-0001', 'Klasse ZweiZWEI-0002', 'LeerLEER-0003']);
     await expect(page.getByRole('banner')).toContainText(/3\s*Gruppen/);
     await expect(page.getByRole('banner')).toContainText(/4\s*Kinder in Gruppen/);
     await expect(page.getByRole('banner')).toContainText(/2\s*davon aktiv in den letzten 7 Tagen/);
