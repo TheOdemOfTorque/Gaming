@@ -293,9 +293,9 @@ function fange(z) {
   $('ansage').textContent = `${runde.gefangen.length} von ${J.FAENGE_JE_WELLE} gefangen`;
   if (runde.gefangen.length < J.FAENGE_JE_WELLE) return;
   runde.vorbei = true;
-  const diese = runde;
+  const diese = runde, { nr } = runde;
   setTimeout(() => { // den letzten Fang noch sehen lassen
-    if (runde !== diese) return;
+    if (runde !== diese || runde.nr !== nr) return;
     if (dialog) runde.wartet = true; // inzwischen in der Pause: Es geht nach „Weiter jagen“ weiter
     else naechsteWelle();
   }, 700);
@@ -508,6 +508,7 @@ function zurueck() {
 function schrittZurueck() {
   if (dialog === 'hilfe' || tutSchritt) { tutSchritt = 0; zurueck(); } // so verlassen gilt das Tutorial nicht als gesehen
   else if (dialog === 'pause' || $('ende').classList.contains('an')) zeigeStufen();
+  else if (runde && runde.vorbei && runde.nr === J.WELLEN - 1) naechsteWelle(); // geschafft: gleich zum Ergebnis, sonst ginge der Rekord verloren
   else if (runde) { falscheWeg(); oeffne('pause'); }
   else return true;
   return false;

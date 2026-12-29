@@ -1,6 +1,8 @@
 // „← Zurück“ in allen Spielen (Spec „Spiele einheitlich bedienen“, SB5 bis SB7; Testfälle ZH1 bis ZH14, ZH59 bis ZH61)
 const { test, expect } = require('./fixtures');
 const { SPERRE_MS, spiel, knopf, appStart, oeffneSpiel, zurueck, zuGenau } = require('./helfer/spiele');
+const { defaultState } = require('../../1x1-trainer/logic.js');
+const { zuModus } = require('./helfer/start');
 const { starteRaetsel, stand: knobelStand, loeseRaetsel } = require('./helfer/knobel');
 
 const SPIELE = ['jnr', 'knobel', 'jagd', 'invader'];
@@ -209,6 +211,19 @@ test.describe('ZH6, ZH59: Knobelwerkstatt', () => {
   });
 });
 
+test('ZH14: Aussparung am Bildschirmrand, hoch oben und quer links: Die Leiste liegt daneben', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Eine Aussparung lässt sich nur über CDP nachstellen, das gibt es nur in Chromium');
+  await appStart(page);
+  await oeffneSpiel(page, 'jnr');
+  const cdp = await page.context().newCDPSession(page);
+  for (const [width, height, top, left] of [[390, 844, 47, 0], [844, 390, 0, 47]]) {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, left } });
+    await expect.poll(async () => { const k = await knopf(page).boundingBox(); return [k.x, k.y]; }).toEqual([12 + left, 6 + top]);
+    expect((await page.locator('.game-overlay-bar').boundingBox()).height).toBe(56 + top);
+  }
+});
+
 test('ZH60: direkt über /knobel/ bleiben Titel und „Menü“', async ({ page }) => {
   await hochkant(page);
   await appStart(page);
@@ -219,6 +234,12 @@ test('ZH60: direkt über /knobel/ bleiben Titel und „Menü“', async ({ page 
     await page.locator(art === 'ziel' ? '#zl-menue' : '#back').click();
     await expect(page.locator('#menu')).toBeVisible();
   }
+  await starteRaetsel(page, page, 'plus', 1);
+  await page.locator('#hilfe-knopf').click();
+  await page.locator('#hilfe-tutorial').click();
+  await page.locator('#tut-ueberspringen').click();
+  await page.locator('#back').click();
+  await expect(page.locator('#menu')).toBeVisible();
 });
 
 test.describe('ZH7: Zahlenjagd', () => {
@@ -265,6 +286,17 @@ test.describe('ZH7: Zahlenjagd', () => {
     await spiel(page).getByRole('button', { name: 'Weiter jagen' }).click();
     await da(page, 'neue-regel');
     expect(await intern(page, 'runde.nr')).toBe(1);
+  });
+  test('direkt nach dem letzten Fang der Runde: Das Ergebnis kommt sofort, der Rekord bleibt', async ({ page }) => {
+    await jagdRunde(page);
+    await intern(page, 'runde.nr = J.WELLEN - 1; runde.gefangen = [1,2,3,4,5].map(n => n * runde.regel.zahl); const p = J.passt; J.passt = () => true; gewechselt = -Infinity; fange(runde.zahlen[0]); J.passt = p');
+    await zurueck(page);
+    await da(page, 'ende');
+    expect(await intern(page, 'stand.rekorde[1].medaillen')).toBe(3);
+    await zurueck(page);
+    await da(page, 'stufen');
+    await page.waitForTimeout(700); // der Rest der Wartezeit nach dem Fang
+    await da(page, 'stufen');
   });
   test('Hilfe und Tutorial führen dorthin, wo sie geöffnet wurden, das Ergebnis zur Stufenwahl', async ({ page }) => {
     await spiel(page).locator('#stufen .rund').click();
@@ -364,6 +396,52 @@ test.describe('ZH2: Tastatur', () => {
     await page.keyboard.up('Enter');
     expect(await page.evaluate(() => invState)).toBe('paused');
   });
+  for (const id of SPIELE) for (const taste of ['Enter', 'Space']) test(`${id}: ${taste} doppelt oder gehalten öffnet das Spiel nicht wieder`, async ({ page }) => {
+    await vorbereiten(page, id);
+    await appStart(page);
+    const zumLetztenSchritt = async () => {
+      await oeffneSpiel(page, id);
+      if (id === 'invader') await page.evaluate(() => invShowMenu());
+      await knopf(page).focus();
+    };
+    const offen = () => page.evaluate(() => !!currentGame || document.getElementById('space-invader').classList.contains('active'));
+    await zumLetztenSchritt();
+    await page.keyboard.press(taste);
+    await page.waitForTimeout(120);
+    await page.keyboard.press(taste);
+    await page.waitForTimeout(400);
+    expect(await offen(), 'doppelt').toBe(false);
+    await zumLetztenSchritt();
+    await page.keyboard.down(taste);
+    for (let i = 0; i < 12; i++) { await page.waitForTimeout(50); await page.keyboard.down(taste); }
+    await page.keyboard.up(taste); // die Leertaste schließt erst hier, danach gilt noch die Sperre
+    await page.waitForTimeout(SPERRE_MS + 30);
+    expect(await offen(), 'gehalten').toBe(false);
+    await page.keyboard.press(taste); // ein neuer Druck danach zählt wieder
+    await expect.poll(offen).toBe(true);
+  });
+  test('Dialog „Stern einsetzen“: doppeltes Enter kostet keinen Stern', async ({ page }) => {
+    await appStart(page, { stars: 3 });
+    await oeffneSpiel(page, 'jnr');
+    await page.evaluate(() => { state.gameSecondsLeft = 1; });
+    await expect(page.locator('#star-expired-modal')).toBeVisible();
+    await knopf(page).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    await zuGenau(page, 'jnr');
+    expect(await page.evaluate(() => state.stars)).toBe(3);
+  });
+  test('Space Invader: nach einem Mausklick auf „← Zurück“ beendet die Leertaste die Runde nicht', async ({ page }) => {
+    await appStart(page);
+    await oeffneSpiel(page, 'invader');
+    await zurueck(page);
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => invState)).toBe('paused');
+  });
   test('Space Invader: nach „Fortsetzen“ mit P schießt die Leertaste wieder', async ({ page }) => {
     await appStart(page);
     await oeffneSpiel(page, 'invader');
@@ -396,11 +474,19 @@ test.describe('ZH9, ZH10: Stern-Zeit und Spielstände', () => {
     expect(await zeit()).toBe(b);
   });
   test('Ein wartender Marathon bleibt unverändert', async ({ page }) => {
-    await appStart(page);
-    const alt = JSON.stringify({ probe: 1 });
-    await page.evaluate(v => localStorage.setItem('henry_marathon_probe', v), alt);
+    await appStart(page, { settings: { ...defaultState().settings, inputMode: 'tap' } });
+    await zuModus(page, 'turnier');
+    await page.click('#turnier-modal button:has-text("Los geht")');
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+    await page.evaluate(() => document.getElementById('choice-' + game.q.choices.indexOf(game.q.ans)).click());
+    await expect.poll(() => page.evaluate(() => game.active && !game.answered)).toBe(true);
+    await page.click('#pause-btn');
+    await page.click('#spaeter-btn');
+    const marathon = () => page.evaluate(() => localStorage.getItem(marathonSchluessel('einmaleins')));
+    const alt = await marathon();
+    expect(alt).toBeTruthy();
     for (const id of SPIELE) { await oeffneSpiel(page, id); for (let i = 0; i < 3 && await knopf(page).isVisible(); i++) await zurueck(page); await zuGenau(page, id); }
-    expect(await page.evaluate(() => localStorage.getItem('henry_marathon_probe'))).toBe(alt);
+    expect(await marathon()).toBe(alt);
   });
 });
 
@@ -452,6 +538,18 @@ test.describe('ZH12: Das Spiel antwortet nicht oder spät', () => {
     await knopf(page).click();
     await page.waitForTimeout(1400);
     await expect(page.locator('#game-overlay')).toBeVisible();
+  });
+  test('Die späte Antwort des alten Fensters schließt das neu geöffnete Spiel nicht, auch wenn dort ein Tipp wartet', async ({ page }) => {
+    await attrappe(page, null);
+    await appStart(page); await oeffneSpiel(page, 'jagd');
+    await knopf(page).click();
+    await zuGenau(page, 'jagd');
+    await oeffneSpiel(page, 'jagd');
+    await knopf(page).click();
+    const alt = await page.evaluate(() => zurueckNr) - 1;
+    await spiel(page).locator('body').evaluate((_, nr) => parent.postMessage({ type: 'spiel:zurueck', nr, raus: true }, location.origin), alt);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => [!!currentGame, !!zurueckWartet])).toEqual([true, true]);
   });
   test('Eine Antwort zu einem früheren Tipp ändert nichts am nächsten Spiel', async ({ page }) => {
     await appStart(page); await oeffneSpiel(page, 'jagd');

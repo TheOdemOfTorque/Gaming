@@ -3239,6 +3239,8 @@ function invaderZurueck() {
   else if (invState === 'playing') showPause();
   else if (invState === 'settings') einstellungenZu();
   else invShowMenu();
+  const knopf = document.getElementById('invader-exit-btn');
+  if (!knopf.matches(':focus-visible')) knopf.blur(); // nach Maus oder Finger ginge die Leertaste sonst noch einen Schritt
 }
 
 // ── STERN-DIALOG bei 0:00 (Invader und Lumo gleich, zeitAbgelaufenAktion in logic.js) ──
@@ -3474,9 +3476,23 @@ function zurueckGeblieben() {
 function fokusNachSpiel(id) {
   document.querySelector(id === 'knobel' ? '#kachel-knobeln' : `.game-card[data-game="${id}"] button`)?.focus({ preventScroll: true });
 }
-document.querySelectorAll('.spiel-zurueck').forEach(b => b.addEventListener('keydown', e => {
-  if (e.repeat) e.preventDefault(); // eine gehaltene Taste geht nur einen Schritt
-}));
+// Eine gehaltene oder doppelt gedrückte Taste geht nur einen Schritt. Schließt er das Spiel, steht der Fokus
+// schon auf „Spielen“, dort würde sie es sofort wieder öffnen. Die Leertaste löst erst beim Loslassen aus.
+let zurueckGehalten = false;
+const zurueckTasteZuViel = e => (e.code === 'Enter' || e.code === 'Space')
+  && (zurueckGehalten && e.repeat || performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS);
+let zurueckVerschluckt = false;
+document.addEventListener('keydown', e => {
+  const aufZurueck = !!e.target.closest?.('.spiel-zurueck');
+  if (!e.repeat) zurueckGehalten = aufZurueck;
+  if (e.code === 'Space' && e.repeat && aufZurueck) return; // zählt erst beim Loslassen, also ohnehin einmal
+  zurueckVerschluckt = !!e.target.closest?.('button') && zurueckTasteZuViel(e);
+  if (zurueckVerschluckt) e.preventDefault();
+}, true);
+document.addEventListener('keyup', e => {
+  if (zurueckVerschluckt && e.code === 'Space') e.preventDefault();
+  zurueckVerschluckt = false;
+}, true);
 function closeGame() {
   const war = currentGame;
   stopStarTimer();
