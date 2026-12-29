@@ -1637,6 +1637,9 @@ h1 { margin: 0; font-size: 26px; }
     }
   }
   window.addEventListener('resize', fit);
+  // Auch eine Meldung unter dem Brett nimmt ihm Platz. border-box: Eine Rollleiste, die durch fit() kommt oder
+  // geht, löst den Beobachter nicht erneut aus.
+  new ResizeObserver(fit).observe($('area'), { box: 'border-box' });
 
   // ===== Verdrahtung =====
   document.addEventListener('pointerdown', function () { audio(); }, { once: true });
