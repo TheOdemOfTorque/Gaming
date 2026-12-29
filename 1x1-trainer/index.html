@@ -1174,8 +1174,32 @@
     .du-pause i { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--karte2); box-shadow: inset 0 0 0 1px var(--linie); overflow: hidden; }
     .du-pause i::after { content: ''; display: block; height: 100%; border-radius: 4px; background: var(--text2); transform-origin: left; animation: du-pause 3s linear both; }
     @keyframes du-pause { from { transform: scaleX(0); } }
+    .sicherung-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .sicherung-kopf .modal-title { min-width: 0; overflow-wrap: anywhere; }
+    #sicherung-uhr { display: none; flex: none; font-size: 1.5rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    #sicherung-uhr.zeit-gruen { color: var(--gut-text); }
+    #sicherung-uhr.zeit-gelb { color: var(--gold); }
+    #sicherung-uhr.zeit-rot { color: var(--schlecht-text); }
+    /* „Schau dir die Lösung an“ bekommt seinen Platz schon vorher, sonst rutscht „Runde beenden“ weg. */
+    #screen-game.active.duell .feedback-text { min-height: 48px; }
+    #screen-game.active.duell #runde-beenden-btn { min-height: 44px; }
+    #screen-mp-challenge-send .bereich-titel { font-size: min(1.6rem, 6vw); }
     @media (prefers-reduced-motion: reduce) { .du-warte { animation: none; } .du-pause i { display: none; } }
+    @media (orientation: portrait) and (max-height: 640px) { /* „Los!“ ohne Rollen zu sehen */
+      .screen#screen-mp-vor { padding-top: 10px; padding-bottom: 10px; }
+      #screen-mp-vor .seiten-kopf { margin-bottom: 10px; }
+      .du-vor .du-zwei { padding: 10px; }
+      .du-vor .du-k .fr-bild { width: 48px; height: 48px; border-radius: 24px; font-size: 1.3rem; margin-bottom: 4px; }
+      .du-vor .du-regel { margin: 10px 0 4px; padding: 2px 14px; }
+      .du-vor .du-regel li { min-height: 44px; line-height: 1.25; }
+    }
     @media (orientation: landscape) and (max-height: 500px) {
+      /* Der Dialog verdeckt quer die Uhr der Runde */
+      #sicherung-uhr:not([hidden]) { display: block; }
+      .screen#screen-mp-vor { max-width: 640px; padding-top: 8px; padding-bottom: 8px; }
+      #screen-mp-vor .seiten-kopf { margin-bottom: 8px; }
+      #screen-mp-vor .du-regel { padding: 2px 14px; }
+      #screen-mp-vor .du-regel li { min-height: 44px; line-height: 1.25; }
       .du-zwei { padding: 10px; }
       .du-k .fr-bild { width: 44px; height: 44px; border-radius: 22px; font-size: 1.2rem; margin-bottom: 4px; }
       .du-z { font-size: 2.4rem; margin-top: 4px; }
@@ -1838,7 +1862,7 @@
 <input type="file" id="sicherung-datei" hidden onchange="sicherungGewaehlt(this)">
 <div class="modal-overlay" id="sicherung-dialog" role="dialog" aria-modal="true" aria-labelledby="sicherung-titel" aria-describedby="sicherung-zeilen" onclick="if (event.target === this) schliesseSicherungDialog()">
   <div class="modal-sheet">
-    <div class="modal-title" id="sicherung-titel"></div>
+    <div class="sicherung-kopf"><div class="modal-title" id="sicherung-titel"></div><span id="sicherung-uhr" aria-hidden="true" hidden></span></div>
     <div id="sicherung-zeilen"></div>
     <div class="sicherung-knoepfe">
       <button class="btn btn-secondary" id="sicherung-abbrechen" onclick="schliesseSicherungDialog()">Abbrechen</button>
@@ -2932,6 +2956,7 @@ function frageDuellEnde() {
       (richtung === 'antwort' ? 'zählt, was du bis jetzt geschafft hast.' : `bekommt ${name} keine Herausforderung.`)],
     knopf: 'Beenden', zurueck: 'Weiterspielen', lieberZurueck: true, ja: beendeDuellRunde, zu: duellWeiter,
   });
+  document.getElementById('sicherung-uhr').hidden = false;
   gegenDoppeltipp('sicherung-dialog');
 }
 function duellWeiter() {
@@ -3809,6 +3834,7 @@ function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 
     document.getElementById(id).className = 'btn ' + (betont ? 'btn-primary' : 'btn-secondary');
   }
   document.getElementById('sicherung-titel').textContent = titel;
+  document.getElementById('sicherung-uhr').hidden = true;
   document.getElementById('sicherung-zeilen').replaceChildren(...zeilen.map(z => {
     const div = document.createElement('div');
     div.textContent = z;
@@ -5769,6 +5795,9 @@ function zeigeRestzeit() {
   el.textContent = sek;
   el.classList.remove('zeit-gruen', 'zeit-gelb', 'zeit-rot');
   el.classList.add('zeit-' + blitzZeitStufe(sek));
+  const uhr = document.getElementById('sicherung-uhr');
+  uhr.textContent = sek + ' Sek';
+  uhr.className = 'zeit-' + blitzZeitStufe(sek);
 }
 
 // ── MARATHON-PAUSE (#43) ───────────────────────────────

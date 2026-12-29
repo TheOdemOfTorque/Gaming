@@ -2,7 +2,7 @@
 // Spec: Vault dev/gaming/specs/Klare Duelle Design.md. Runde und Nachsenden: klare-duelle.spec.js.
 const { test, expect } = require('./fixtures');
 const { STAND, NICHT, TAG, gruppe, oeffne, neuLaden, zeige, standDa, einblendung, dialog, knopf, aktiv, laufe, laufeBis, halte, antwort,
-  einladung, seiteDuell, zumSpielen, waehle, los, nimmAn, fordereHeraus, antworte, bisEnde, beenden, ruhig } = require('./helfer/duell');
+  einladung, seiteDuell, zumSpielen, waehle, los, nimmAn, fordereHeraus, antworte, tippe, bisEnde, beenden, ruhig } = require('./helfer/duell');
 
 test.use({ serviceWorkers: 'block' });
 const RESPOND = '/respond';
@@ -455,3 +455,52 @@ test('KG16: Bewegung reduzieren: gleiche Inhalte, nichts blinkt', async ({ page 
   expect(await page.locator('[aria-live] #duell-zahlen').count()).toBe(0);
   await expect(einblendung(page)).toBeEmpty();
 });
+
+// ── KG17: kleine und quere Fenster (Durchsicht des Designs, 29.12.2026) ──
+for (const [width, height] of [[320, 568], [390, 760], [734, 343], [568, 320]]) {
+  test(`KG17: ${width} × ${height}: „Los!“ und Restzeit zu sehen, „Runde beenden“ bleibt am Platz`, async ({ page }) => {
+    const w = await gruppe(), quer = width > height;
+    await page.setViewportSize({ width, height });
+    await oeffne(page, w, 'Tom');
+    const kasten = async wahl => { const b = await page.locator(wahl).boundingBox(); return { oben: b.y, unten: b.y + b.height, rechts: b.x + b.width, hoch: b.height }; };
+    await page.evaluate(() => oeffneVorDuell({ richtung: 'antwort', id: 'x', name: 'Mia' })); // der längere Satz
+    expect((await kasten('#duell-los')).unten).toBeLessThanOrEqual(height);
+    await zeige(page, 'mp-challenge-send');
+    await expect(page.locator('#challenge-player-list button')).toHaveCount(2);
+    const titel = await page.evaluate(() => {
+      const r = document.createRange(); r.selectNodeContents(document.querySelector('#screen-mp-challenge-send h1'));
+      return [r.getBoundingClientRect().right, document.querySelector('#challenge-player-list button').getBoundingClientRect().right];
+    });
+    expect(titel[0]).toBeLessThanOrEqual(titel[1]);
+    await waehle(page, 'Mia');
+    await los(page);
+    const vorher = await kasten('#runde-beenden-btn');
+    expect(vorher.hoch).toBeGreaterThanOrEqual(44);
+    expect(vorher.unten).toBeLessThanOrEqual(height);
+    await tippe(page, false);
+    await expect(page.locator('.du-pause')).toBeVisible();
+    expect(Math.abs((await kasten('#runde-beenden-btn')).oben - vorher.oben)).toBeLessThanOrEqual(1);
+    await page.locator('#runde-beenden-btn').click();
+    await expect(dialog(page)).toBeVisible();
+    await page.clock.runFor(600);
+    const uhr = page.locator('#sicherung-uhr');
+    if (quer) {
+      const zeiten = () => page.evaluate(() => ['game-timer', 'sicherung-uhr'].map(id => document.getElementById(id)).map(e => [parseInt(e.textContent, 10), getComputedStyle(e).color]));
+      await expect(uhr).toBeVisible();
+      await expect(uhr).toBeInViewport({ ratio: 1 });
+      await expect(uhr).toHaveAttribute('aria-hidden', 'true');
+      const [a, b] = await zeiten();
+      expect(b).toEqual(a);
+      await page.clock.runFor(3000);
+      const [c, d] = await zeiten();
+      expect(d).toEqual(c);
+      expect(d[0]).toBeLessThan(b[0]);
+    } else {
+      await expect(uhr).toBeHidden();
+      const blatt = await kasten('#sicherung-dialog .modal-sheet');
+      expect((await kasten('#game-timer')).unten).toBeLessThanOrEqual(blatt.oben);
+    }
+    await page.evaluate(() => { quitGame(true); showScreen('settings'); oeffneSicherungDialog({ titel: 'x', zeilen: ['y'], knopf: 'z', ja: () => {} }); });
+    await expect(uhr).toBeHidden(); // andere Rückfragen haben keine Uhr
+  });
+}
