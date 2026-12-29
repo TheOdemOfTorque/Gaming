@@ -459,7 +459,7 @@ test('KG16: Bewegung reduzieren: gleiche Inhalte, nichts blinkt', async ({ page 
 // ── KG17: kleine und quere Fenster (Durchsicht des Designs, 29.12.2026) ──
 for (const [width, height] of [[320, 568], [390, 760], [734, 343], [568, 320]]) {
   test(`KG17: ${width} × ${height}: „Los!“ und Restzeit zu sehen, „Runde beenden“ bleibt am Platz`, async ({ page }) => {
-    const w = await gruppe(), quer = width > height;
+    const w = await gruppe();
     await page.setViewportSize({ width, height });
     await oeffne(page, w, 'Tom');
     const kasten = async wahl => { const b = await page.locator(wahl).boundingBox(); return { oben: b.y, unten: b.y + b.height, rechts: b.x + b.width, hoch: b.height }; };
@@ -484,22 +484,17 @@ for (const [width, height] of [[320, 568], [390, 760], [734, 343], [568, 320]]) 
     await expect(dialog(page)).toBeVisible();
     await page.clock.runFor(600);
     const uhr = page.locator('#sicherung-uhr');
-    if (quer) {
-      const zeiten = () => page.evaluate(() => ['game-timer', 'sicherung-uhr'].map(id => document.getElementById(id)).map(e => [parseInt(e.textContent, 10), getComputedStyle(e).color]));
-      await expect(uhr).toBeVisible();
-      await expect(uhr).toBeInViewport({ ratio: 1 });
-      await expect(uhr).toHaveAttribute('aria-hidden', 'true');
-      const [a, b] = await zeiten();
-      expect(b).toEqual(a);
-      await page.clock.runFor(3000);
-      const [c, d] = await zeiten();
-      expect(d).toEqual(c);
-      expect(d[0]).toBeLessThan(b[0]);
-    } else {
-      await expect(uhr).toBeHidden();
-      const blatt = await kasten('#sicherung-dialog .modal-sheet');
-      expect((await kasten('#game-timer')).unten).toBeLessThanOrEqual(blatt.oben);
-    }
+    // Hochkant liegt die Uhr der Runde unter der Abdunkelung und ist kaum zu lesen, deshalb steht sie überall auch hier.
+    const zeiten = () => page.evaluate(() => ['game-timer', 'sicherung-uhr'].map(id => document.getElementById(id)).map(e => [parseInt(e.textContent, 10), getComputedStyle(e).color]));
+    await expect(uhr).toBeVisible();
+    await expect(uhr).toBeInViewport({ ratio: 1 });
+    await expect(uhr).toHaveAttribute('aria-hidden', 'true');
+    const [a, b] = await zeiten();
+    expect(b).toEqual(a);
+    await page.clock.runFor(3000);
+    const [c, d] = await zeiten();
+    expect(d).toEqual(c);
+    expect(d[0]).toBeLessThan(b[0]);
     await page.evaluate(() => { quitGame(true); showScreen('settings'); oeffneSicherungDialog({ titel: 'x', zeilen: ['y'], knopf: 'z', ja: () => {} }); });
     await expect(uhr).toBeHidden(); // andere Rückfragen haben keine Uhr
   });

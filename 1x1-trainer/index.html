@@ -1176,7 +1176,8 @@
     @keyframes du-pause { from { transform: scaleX(0); } }
     .sicherung-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
     .sicherung-kopf .modal-title { min-width: 0; overflow-wrap: anywhere; }
-    #sicherung-uhr { display: none; flex: none; font-size: 1.5rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    /* Die Uhr der Runde liegt unter der Abdunkelung oder ist verdeckt */
+    #sicherung-uhr { flex: none; font-size: 1.5rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
     #sicherung-uhr.zeit-gruen { color: var(--gut-text); }
     #sicherung-uhr.zeit-gelb { color: var(--gold); }
     #sicherung-uhr.zeit-rot { color: var(--schlecht-text); }
@@ -1194,8 +1195,6 @@
       .du-vor .du-regel li { min-height: 44px; line-height: 1.25; }
     }
     @media (orientation: landscape) and (max-height: 500px) {
-      /* Der Dialog verdeckt quer die Uhr der Runde */
-      #sicherung-uhr:not([hidden]) { display: block; }
       .screen#screen-mp-vor { max-width: 640px; padding-top: 8px; padding-bottom: 8px; }
       #screen-mp-vor .seiten-kopf { margin-bottom: 8px; }
       #screen-mp-vor .du-regel { padding: 2px 14px; }
