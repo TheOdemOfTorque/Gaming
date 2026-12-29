@@ -28,16 +28,21 @@
   .hidden { display: none !important; }
 
   /* HUD */
-  #hud { position: absolute; inset: 0; pointer-events: none; }
+  /* --chip: Schrift im Ziel-Chip. --tipp: Oberkante des Tipps, unter Leben und Ziel-Chip (der ist 1,6-mal so hoch wie seine Schrift) */
+  #hud {
+    position: absolute; inset: 0; pointer-events: none; --chip: clamp(17px, calc(1.1vw + 2.1vh + 3px), 38px);
+    --tipp: calc(var(--sat) + max(58px, 1.6 * var(--chip) + 14px));
+  }
   /* Ziel-Chip oben mittig (Reihe + gesammelt/gesamt), Funken klein darunter. Oben links bleibt frei. */
   #hud-mitte {
     position: absolute; top: calc(6px + var(--sat)); left: 50%; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; gap: 4px;
-    max-width: calc(100% - 2 * (200px + var(--sar))); --chip: clamp(17px, calc(1.1vw + 2.1vh + 3px), 38px);
+    max-width: calc(100% - 2 * (200px + var(--sar)));
   }
   /* Schmales Hochformat: unter die Knoepfe oben rechts ruecken, statt sie zu ueberdecken */
   @media (max-width: 560px) {
-    #hud-mitte { top: calc(62px + var(--sat)); max-width: calc(100% - 20px); --chip: clamp(17px, 5.6vw, 26px); }
+    #hud { --chip: clamp(17px, 5.6vw, 26px); --tipp: calc(var(--sat) + max(98px, 1.6 * var(--chip) + 69px)); }
+    #hud-mitte { top: calc(62px + var(--sat)); max-width: calc(100% - 20px); }
   }
   #ziel {
     display: flex; align-items: center; gap: .55em; white-space: nowrap; padding: .22em .75em;
@@ -53,7 +58,7 @@
   }
   /* Grosse Zielansage beim Stufenstart (ca. 2 s) */
   #ziel-intro {
-    position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: none;
+    position: absolute; left: 50%; top: max(42%, var(--tipp) + 40px + 1em); transform: translate(-50%, -50%); pointer-events: none; /* unter dem Tipp */
     padding: .35em .8em; border-radius: 26px; background: rgba(13, 13, 43, .82); border: 3px solid #fde68a;
     color: #fff; font-weight: 900; text-align: center; line-height: 1.1;
     width: max-content; max-width: calc(100vw - 24px); overflow-wrap: break-word;
@@ -85,19 +90,20 @@
   #energie i.leer { background: transparent; box-shadow: none; border-color: #5b57a0; }
   #vital.autsch { animation: autsch .45s ease-out; }
   @keyframes autsch { 0%, 60% { border-color: #fb7185; background: rgba(120, 20, 50, .8); } 100% { border-color: rgba(253,230,138,.25); } }
+  /* Schmale Zeile unter der oberen Reihe. Der kleine Funken-Zähler macht ihr solange Platz. */
   #tipp {
-    position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); max-width: min(92%, 560px);
-    padding: 8px 14px; border-radius: 14px; background: rgba(20, 20, 60, .9); border: 2px solid rgba(108, 99, 255, .7);
-    font-size: 15px; line-height: 1.4; text-align: center; transition: opacity .6s;
+    position: absolute; top: var(--tipp); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px);
+    padding: 3px 12px; border-radius: 14px; background: rgba(20, 20, 60, .9); border: 2px solid rgba(108, 99, 255, .7);
+    font-size: 15px; line-height: 20px; text-align: center; transition: opacity .6s;
   }
   #tipp.aus { opacity: 0; }
-  /* Hochformat: die Welt liegt mittig, der Hinweis gehoert darueber und nicht auf den Boden */
-  @media (orientation: portrait) { #tipp { top: 30%; } }
+  body.tipp #funken { display: none; }
   @media (min-width: 1000px) and (min-height: 560px) {
     #vital { padding: 8px 16px; gap: 16px; }
     #leben { font-size: 34px; }
     #energie i { width: 26px; height: 26px; }
-    #tipp { font-size: 18px; }
+    #hud { --tipp: calc(var(--sat) + max(68px, 1.6 * var(--chip) + 14px)); } /* 8 px unter den großen Herzen */
+    #tipp { font-size: 18px; line-height: 24px; }
   }
   .help p { margin: 0 0 8px; line-height: 1.45; font-size: 15px; }
   .help b { color: #fde68a; }
@@ -316,7 +322,7 @@
     <div id="ziel-intro" class="hidden" aria-hidden="true"></div>
     <div id="ziel-live" class="sr-only" aria-live="polite"></div>
     <div id="vital-live" class="sr-only" aria-live="polite"></div>
-    <div id="tipp" class="hidden"></div>
+    <div id="tipp" class="hidden">Fehler kosten einen Lichtpunkt <b style="color:#fde68a">●</b>. Die Schlucht kostet ein Leben <b style="color:#fb7185">♥</b>.</div>
     <div id="tut-box" class="hidden" role="region" aria-label="Tutorial">
       <span id="tut-schritt"></span>
       <p id="tut-text" aria-live="polite"></p>
@@ -822,7 +828,7 @@
     aktReihe = o.mode === 'ziel' ? o.reihe : null;
     updateHud();
     if (o.mode === 'ziel') showZielIntro(o.reihe); else $('ziel-intro').classList.add('hidden');
-    showTipp(o.mode === 'ziel' ? 2200 : 0);
+    showTipp(o.mode === 'ziel' ? 2000 : 0);
     jnr.lastLevel = id;
     spielLosOderPause();
   }
@@ -840,29 +846,27 @@
   function autsch() {
     var v = $('vital'); v.classList.remove('autsch'); void v.offsetWidth; v.classList.add('autsch');
   }
-  // Kurzer Hinweis beim ersten Levelstart dieser Sitzung (blockiert nicht, verschwindet von selbst).
-  // Er kommt erst nach der Zielansage (#ziel-intro, ca. 2 s), weil beide in der Bildmitte stehen.
-  // Pause, Game Over oder Menue unterbrechen ihn (stopTipp); er gilt erst als gezeigt, wenn er ganz
-  // durchgelaufen ist, und kommt nach "Weiter" bzw. beim naechsten Start wieder.
-  var tippFertig = false, tippTimer = null;
-  function showTipp(verzoegerung) {
-    var t = $('tipp');
-    clearTimeout(tippTimer);
-    t.classList.add('hidden');
+  // Kurzer Tipp beim ersten Levelstart, seit Lumo offen ist (blockiert nicht, verschwindet von selbst). Er steht
+  // schon neben der Zielansage und danach noch 6 s. Pause, Game Over oder Menue unterbrechen ihn (stopTipp); er
+  // gilt erst als gezeigt, wenn er ganz gestanden hat oder Lumo ihm zu nahe kam. Nach dem Tutorial entfällt er.
+  var tippFertig = false, tippTimer = null, TIPP_ABSTAND = 8;
+  function showTipp(ansageMs) {
+    stopTipp();
     if (tippFertig) return;
-    t.innerHTML = 'Oben links: <b style="color:#fb7185">♥ Leben</b> und <b style="color:#fde68a">● Energie</b>. ' +
-      (game && game.enemies.length ? 'Falsche Zahlen, Dornen und Rechenwichte von der Seite kosten 1 Energie, die Schlucht ein ganzes Leben. ' +
-        'Spring von oben auf einen Rechenwicht, dann zeigt er die richtige Rechnung.'
-        : 'Falsche Zahlen und Dornen kosten 1 Energie, die Schlucht ein ganzes Leben.');
+    $('tipp').classList.remove('hidden', 'aus'); document.body.classList.add('tipp');
     tippTimer = setTimeout(function () {
-      t.classList.remove('hidden', 'aus');
-      tippTimer = setTimeout(function () {
-        tippFertig = true;
-        t.classList.add('aus'); tippTimer = setTimeout(function () { t.classList.add('hidden'); }, 700);
-      }, 6000);
-    }, verzoegerung || 0);
+      tippFertig = true;
+      $('tipp').classList.add('aus'); tippTimer = setTimeout(stopTipp, 700);
+    }, ansageMs + 6000);
   }
-  function stopTipp() { clearTimeout(tippTimer); $('tipp').classList.add('hidden'); }
+  function stopTipp() { clearTimeout(tippTimer); $('tipp').classList.add('hidden'); document.body.classList.remove('tipp'); }
+  // Kommt Lumo der Zeile nahe, ist sie noch im selben Bild weg (vor dem Zeichnen aufrufen)
+  function tippAusweichen() {
+    if (!document.body.classList.contains('tipp')) return;
+    var t = $('tipp').getBoundingClientRect(), c = canvas.getBoundingClientRect(), f = c.height / VH, p = game.player;
+    var l = c.left + (p.x - 3 - cam) * f, o = c.top + (p.y - 4) * f, d = TIPP_ABSTAND;
+    if (l < t.right + d && l + 16 * f > t.left - d && o < t.bottom + d && o + 16 * f > t.top - d) { tippFertig = true; stopTipp(); }
+  }
 
   // ---------- Hilfe ----------
   var HILFE = '<div class="help">' +
@@ -976,6 +980,7 @@
   var FERTIG_MS = 1500;
   function tutorialFertig() {
     setMode('won'); sfx.ziel(); markTutorialGesehen();
+    tippFertig = true; // die Regeln kennt das Kind jetzt
     keys.l = keys.r = keys.j = false; padL = {}; padJ = {}; setBtnVisual();
     tut.fertig = true;
     renderTut();
@@ -1089,7 +1094,7 @@
   }
 
   function win() {
-    setMode('won');
+    setMode('won'); stopTipp();
     var st = GM.stats(game);
     var res = R.buildResult(meta.id, st, jnr);
     var d = res.details;
@@ -1529,6 +1534,7 @@
       var p = game.player;
       var target = CAM.computeCameraTarget(p.x, J.physics.W, p.facing, VW);
       cam += (target - cam) * 0.12;
+      tippAusweichen();
     }
     render();
   }
