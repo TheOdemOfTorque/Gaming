@@ -2,8 +2,9 @@
 // Tom fordert heraus, Mia wurde herausgefordert. Die Seiten davor und danach: klare-duelle-seiten.spec.js.
 const { test, expect } = require('./fixtures');
 const { STAND, antwort, gruppe, oeffne, neuLaden, zeige, einblendung, dialog, knopf, aktiv, laufe, laufeBis, verdecke, einladung, seiteDuell,
-  zumSpielen, nimmAn, fordereHeraus, antworte, tippe, naechste, bisEnde, beenden, ruhig, wartende, mp } = require('./helfer/duell');
+  verbinde, zumSpielen, nimmAn, fordereHeraus, antworte, tippe, naechste, bisEnde, beenden, ruhig, wartende, mp } = require('./helfer/duell');
 const S = require('../../1x1-trainer/sicherung-logic.js');
+const { STAND_2_19 } = require('../unit/helfer/worker-d1');
 
 test.use({ serviceWorkers: 'block' });
 
@@ -706,7 +707,7 @@ test('KW10: ein Fehler hält die übrigen nicht auf, nie zwei Läufe, jedes komm
     if (erste) { erste = false; return antwort(500, { error: 'x' }); }
     return undefined;
   };
-  await page.evaluate(() => { mpSyncPending(); mpSyncPending(); window.dispatchEvent(new Event('online')); });
+  await page.evaluate(() => { mpSyncPending(); mpSyncPending(); });
   await verdecke(page, true); await verdecke(page, false);
   await expect.poll(() => wartende(page)).toEqual(['challenges']);
   expect(hoechstens).toBe(1);
@@ -727,4 +728,207 @@ test('KW11: Bei 409 zählt die Runde trotzdem genau einmal in der Rangliste', as
   await expect(ausgang(page)).toHaveText('Geschafft!');
   expect(w.db.prepare('SELECT correct_count n FROM blitz_runden').all().map(z => z.n)).toEqual([1]);
   expect(await wartende(page)).toEqual([]);
+});
+
+// ── Zwei Fenster, volle und unsichere Netze (Nachträge aus dem Review) ──
+async function zweitesFenster(page, w, wer) {
+  const b = await page.context().newPage();
+  await verbinde(b, w);
+  await b.clock.install({ time: new Date() });
+  await b.goto(page.url());
+  await expect(b.locator('#screen-home')).toBeVisible();
+  expect(await b.evaluate(() => state.mp.nickname)).toBe(wer);
+  return b;
+}
+const imSpeicher = page => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp.pendingUploads.map(u => u.type));
+for (const [wer, als, starte] of beidesmal) {
+  test(`KD20: Ein zweites Fenster speichert, das wartende Ergebnis bleibt (${wer})`, async ({ page }) => {
+    const { w } = await als(page);
+    const b = await zweitesFenster(page, w, wer);
+    w.stoerung = (p, m) => (m === 'POST' ? 'netz' : undefined);
+    await starte(page);
+    await antworte(page, 1);
+    await bisEnde(page);
+    await ruhig(page);
+    const typ = (await imSpeicher(page)).filter(t => t.startsWith('challenges'));
+    expect(typ).toHaveLength(1);
+    await expect.poll(() => wartende(b)).toEqual(typ);
+    await b.evaluate(() => saveState());
+    expect((await imSpeicher(b)).filter(t => t.startsWith('challenges'))).toEqual(typ);
+    await page.close();
+    await zeige(b, 'mp-join');
+    await expect(spielen(b)).toHaveCount(0);
+    w.stoerung = null;
+    await b.reload();
+    await ruhig(b);
+    expect(duelle(w).map(d => [d.status, wer === 'Mia' ? d.challenged_correct : d.challenger_correct])).toEqual([[wer === 'Mia' ? 'completed' : 'pending', 1]]);
+    expect(await wartende(b)).toEqual([]);
+  });
+}
+test('KD20: Ein Fenster mit einem anderen Kind übernimmt nichts', async ({ page }) => {
+  const { w } = await alsMia(page);
+  const b = await zweitesFenster(page, w, 'Mia');
+  await b.evaluate(m => { mpLogout(); Object.assign(state.mp, m); }, mp(w, 'Ben')); // nicht gespeichert
+  await eintragNeu(page);
+  await b.waitForTimeout(300);
+  expect(await wartende(b)).toEqual([]);
+});
+test('KW10: Ein Fehler, dann bleibt die App offen: Die nächste Nachfrage sendet nach', async ({ page }) => {
+  const { w, id } = await alsMia(page);
+  await nimmAn(page, 'Tom');
+  await antworte(page, 1);
+  w.stoerung = p => (p.endsWith(RESPOND) ? antwort(503, { error: 'x' }) : undefined);
+  await bisEnde(page);
+  await ruhig(page);
+  await zeige(page, 'mp-join');
+  await expect(imWarten(page)).toHaveCount(1);
+  w.stoerung = null;
+  await laufe(page, 65000, 1000);
+  await ruhig(page);
+  expect(duelle(w).find(d => d.id === id).status).toBe('completed');
+  await expect(imWarten(page)).toHaveCount(0);
+});
+test('KD10: Wartende sperren das Kind schon, bevor der Stand geladen ist', async ({ page }) => {
+  const { w } = await alsTom(page);
+  for (let i = 0; i < 3; i++) await eintragNeu(page);
+  w.stoerung = (p, m) => (p === STAND || m === 'POST' ? new Promise(() => {}) : undefined);
+  await zeige(page, 'mp-challenge-send');
+  await expect(page.locator('#challenge-player-list button', { hasText: 'Mia' })).toBeDisabled();
+  await expect(page.locator('#challenge-player-list button', { hasText: 'Ben' })).toBeEnabled();
+});
+test('„Alle Daten löschen“ vergisst auch die Duelle', async ({ page }) => {
+  await alsMia(page);
+  await expect(page.locator('#mp-home-desc')).toHaveText('Tom fordert dich heraus!');
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => resetAll());
+  expect(await page.evaluate(() => _pendingChallenges)).toEqual([]);
+});
+
+// ── Gegenproben ──
+test('KR1: Ein Tipp nach Ablauf der Zeit zählt nicht, auch wenn der Takt noch aussteht', async ({ page }) => {
+  const { w, id } = await alsMia(page);
+  await nimmAn(page, 'Tom');
+  await antworte(page, 1);
+  await verstelle(page, { date: 61000, perf: 61000 });
+  await page.evaluate(() => selectAnswer(game.q.choices.indexOf(game.q.ans)));
+  await ruhig(page);
+  expect(duelle(w).find(d => d.id === id).challenged_correct).toBe(1);
+});
+test('KW2: Antwort 200 ohne JSON (Anmeldeseite eines WLANs) gilt als nicht angekommen', async ({ page }) => {
+  const { w } = await alsTom(page);
+  await eintragNeu(page);
+  w.stoerung = (p, m) => (m === 'POST' ? { ...HTML, status: 200 } : undefined);
+  await page.evaluate(() => mpSyncPending());
+  await ruhig(page);
+  expect(await wartende(page)).toEqual(['challenges']);
+  w.stoerung = null;
+  await page.evaluate(() => mpSyncPending());
+  await ruhig(page);
+  expect(duelle(w)).toHaveLength(1);
+});
+test('KW5: 400 und auch der Stand fehlt: Die Herausforderung wartet weiter', async ({ page }) => {
+  const { w } = await alsTom(page);
+  await eintragNeu(page);
+  w.stoerung = (p, m) => (m === 'POST' ? antwort(400, { error: 'x' }) : p === STAND ? 'netz' : undefined);
+  await page.evaluate(() => mpSyncPending());
+  await ruhig(page);
+  await laufe(page, 2000);
+  expect(await wartende(page)).toEqual(['challenges']);
+  await expect(einblendung(page)).toBeEmpty();
+});
+test('KR13: Der Stand passt nicht mehr auf das Gerät: Die angefangene Runde bleibt liegen', async ({ page }) => {
+  const { w, id } = await alsMia(page);
+  await nimmAn(page, 'Tom');
+  await antworte(page, 1);
+  w.stoerung = (p, m) => (m === 'POST' ? 'netz' : undefined);
+  await page.evaluate(() => {
+    const setze = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'henry_einmaleins') throw new DOMException('voll', 'QuotaExceededError'); setze.call(this, k, v); };
+  });
+  await bisEnde(page);
+  await ruhig(page);
+  await neuLaden(page);
+  await zeige(page, 'mp-join');
+  await expect(spielen(page)).toHaveCount(0);
+  expect((await wartende(page))[0]).toBe(`challenges/${id}/respond`);
+});
+test('KW8: Am Rundenende ist ein anderes Kind angemeldet: Das Ergebnis geht nicht unter seinem Namen raus', async ({ page }) => {
+  const { w, id } = await alsMia(page);
+  await nimmAn(page, 'Tom');
+  await antworte(page, 1);
+  await page.evaluate(m => { Object.assign(state.mp, m); }, mp(w, 'Ben'));
+  await bisEnde(page);
+  await ruhig(page);
+  expect(w.zahl(RESPOND)).toBe(0);
+  expect(w.status(id)).toBe('pending');
+});
+test('KD21: Ergebnis angekommen, danach kein Stand: nicht mehr spielbar, Ausgang in der Liste', async ({ page }) => {
+  const { w } = await alsMia(page);
+  await nimmAn(page, 'Tom');
+  await antworte(page, 1);
+  w.stoerung = p => (p === STAND ? 'netz' : undefined);
+  await bisEnde(page);
+  await ruhig(page);
+  await zeige(page, 'mp-join');
+  await expect(spielen(page)).toHaveCount(0);
+  await expect(page.locator('#duell-ergebnisse .dl')).toContainText('Tom war diesmal besser.');
+});
+for (const [sek, da] of [[15, true], [21, false]]) {
+  test(`KW1: Die Antwort des Servers kommt nach ${sek} Sekunden`, async ({ page }) => {
+    const { w } = await alsMia(page);
+    await nimmAn(page, 'Tom');
+    await antworte(page, 1);
+    let frei;
+    const halt = new Promise(r => { frei = r; });
+    w.stoerung = async p => { if (p.endsWith(RESPOND)) await halt; };
+    await bisEnde(page);
+    await laufe(page, sek * 1000, 1000);
+    if (da) frei();
+    await expect(ausgang(page)).toContainText(da ? 'Tom war diesmal besser.' : 'Gerade gibt es kein Internet.');
+    frei();
+  });
+}
+
+// ── KW12, KW13: ältere Stände und älterer Server ──
+test('KW12: Stand von 2.19 mit offenem Duell und wartender Blitz-Runde', async ({ page }) => {
+  const { w, id } = await alsMia(page);
+  await page.evaluate(i => {
+    Object.assign(state.mp, { _activeChallengeId: i, _activeChallengeName: 'Tom', _outgoingChallengeTo: null, lastChallengeId: i });
+    delete state.mp.duelleNeu; delete state.mp.duellMeldungen;
+    state.mp.pendingUploads = [{ type: 'blitz-runden', payload: buildBlitzRundePayload({ bereich: 'plus', correct: 4, score: 40, wrong: 0 }, heuteUTC(), true), createdAt: Date.now() }];
+    saveState();
+  }, id);
+  await neuLaden(page);
+  await ruhig(page);
+  expect(w.db.prepare('SELECT correct_count n FROM blitz_runden').all().map(z => z.n)).toEqual([4]);
+  await nimmAn(page, 'Tom');
+  await antworte(page, 1);
+  await bisEnde(page);
+  await ruhig(page);
+  expect(duelle(w).map(d => [d.status, d.challenged_correct])).toEqual([['completed', 1]]);
+});
+test('KW13: Neue App am Server von 2.19: herausfordern, nachsenden, spielen, ablehnen', async ({ page }) => {
+  const w = await gruppe(STAND_2_19);
+  const id = await w.fordere('Mia', 'Tom');
+  await w.fordere('Ben', 'Tom');
+  await oeffne(page, w, 'Tom');
+  await nimmAn(page, 'Mia');
+  await antworte(page, 1);
+  await bisEnde(page);
+  await expect(ausgang(page)).toContainText('Mia war diesmal besser.');
+  await ruhig(page);
+  expect(w.status(id)).toBe('completed');
+  await zeige(page, 'mp-join');
+  await knopf(einladung(page, 'Ben'), 'Ablehnen').click();
+  await laufeBis(page, () => dialog(page).isVisible());
+  await page.clock.runFor(600);
+  await knopf(dialog(page), 'Ablehnen').click();
+  await expect(page.locator('#duell-einladungen .dl')).toHaveCount(0);
+  await eintragNeu(page);
+  await page.evaluate(() => mpSyncPending());
+  await ruhig(page);
+  expect(await wartende(page)).toEqual([]);
+  await expect(imWarten(page)).toContainText('Mia hat noch nicht gespielt');
+  await laufe(page, 1500);
+  await expect(einblendung(page)).toBeEmpty();
 });

@@ -2703,7 +2703,7 @@ function planeStand() {
     const seite = document.querySelector('.screen.active');
     const dran = seite && ['screen-home', 'screen-mp-join'].includes(seite.id) && !currentGame && !document.hidden &&
       navigator.onLine && state.mp.enabled && state.mp.token && state.mp.token !== _standGesperrt;
-    if (dran) mpCheckPendingChallenges();
+    if (dran) { mpCheckPendingChallenges(); mpSyncPending(); }
     else planeStand();
   }, duellStandAbstand(_standFehler));
 }
@@ -2831,13 +2831,14 @@ async function mpShowChallengeSend() {
     // Die Liste wartet nicht auf den Stand: Ohne ihn stehen dort nur Hinweise, die das Gerät selbst kennt.
     const knoepfe = [...list.children];
     knoepfe.forEach(b => b.addEventListener('click', () => oeffneVorDuell({ richtung: 'neu', name: b.dataset.nickname })));
-    await standDa;
-    knoepfe.forEach(b => {
+    const hinweise = () => knoepfe.forEach(b => {
       const h = duellHinweis(b.dataset.nickname);
-      if (!h) return;
-      b.querySelector('.duell-hinweis').textContent = h.text;
-      b.disabled = h.gesperrt;
+      b.querySelector('.duell-hinweis').textContent = h ? h.text : '';
+      b.disabled = !!h && h.gesperrt;
     });
+    hinweise();
+    await standDa;
+    hinweise();
   } catch (e) {
     list.innerHTML = '<p class="fx-t">Kein Internet? Versuch es nochmal.</p>';
   }
@@ -2882,6 +2883,19 @@ function merkeDuellRunde() {
   const { richtung, id, name, token } = game.duell;
   try { localStorage.setItem(DUELL_RUNDE, JSON.stringify({ richtung, id, name, richtig: game.correct, punkte: game.score, token })); } catch {}
 }
+// Ein zweites Fenster schreibt beim Speichern seinen eigenen Stand über den gemeinsamen. Damit dabei kein
+// wartendes Duell verloren geht, übernimmt es jedes, das ein anderes Fenster ablegt. Geht eins dadurch
+// zweimal raus, erkennt der Server die Kennung wieder.
+window.addEventListener('storage', ev => {
+  if (ev.key !== 'henry_einmaleins' || !ev.newValue || !state.mp.token) return;
+  let mp = null;
+  try { mp = JSON.parse(ev.newValue).mp; } catch {}
+  if (!mp || mp.token !== state.mp.token) return;
+  const neu = (mp.pendingUploads || []).filter(u => u.duell && !wartetDuell(u.duell.id));
+  if (!neu.length) return;
+  state.mp.pendingUploads.push(...neu);
+  zeigeDuellStand();
+});
 function vergissDuellRunde() { try { localStorage.removeItem(DUELL_RUNDE); } catch {} }
 function uebernehmeAngefangeneRunde() {
   if (standDefekt) return;
@@ -4111,6 +4125,8 @@ function resetHighscores() {
 function resetAll() {
   if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.')) return;
   state = mitAlbum(defaultState());
+  duelleVergessen();
+  vergissDuellRunde();
   trainedSet = new Set();
   MARATHON_BEREICHE.forEach(b => loescheMarathon(b));
   try { ['henry_zahlenjagd', 'henry_knobel', 'henry_knobel_ui', DEFEKT_KOPIE].forEach(k => localStorage.removeItem(k)); } catch {}

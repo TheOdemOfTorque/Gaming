@@ -15,8 +15,8 @@ const KOPF = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const antwort = (status, body) => ({ status, headers: KOPF, contentType: 'application/json', body: JSON.stringify(body) });
 
 // ── Server ──
-async function gruppe() {
-  const { db, env, worker } = neueUmgebung();
+async function gruppe(ordner) {
+  const { db, env, worker } = neueUmgebung(ordner);
   db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
   const token = {};
   const ruf = async (wer, methode, pfad, body) => {

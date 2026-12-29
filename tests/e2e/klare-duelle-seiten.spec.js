@@ -406,7 +406,7 @@ for (const boese of ['<img src=x>Mia', 'W'.repeat(20)]) {
 }
 
 // ── KG15: jede Seite in vier Größen ──
-const GROESSEN = [[320, 568], [390, 844], [844, 390], [1024, 768]];
+const GROESSEN = [[320, 568], [390, 760], [734, 343], [1100, 800]]; // KD41
 for (const [width, height] of GROESSEN) {
   test(`KG15: ${width} × ${height}: alles erreichbar, nur mit Tastatur`, async ({ page }) => {
     const w = await gruppe();
