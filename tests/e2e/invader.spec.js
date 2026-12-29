@@ -140,6 +140,19 @@ test.describe('Rundenende', () => {
     await expect(page.locator('#hsTbody .hs-name')).toHaveText(['MIA']);
   });
 
+  test('Auf dem kleinsten Bildschirm berührt die Überschrift der vollen Bestenliste die Uhr nicht', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await starte(page, { listen: { 1: Array.from({ length: 10 }, (_, i) => ({ name: 'BEN', score: 900 - i })) } });
+    await stirb(page, 5000);
+    await expect(page.locator('#hsOv')).toBeVisible();
+    const [titel, uhr] = await page.evaluate(() => {
+      const text = document.createRange();
+      text.selectNodeContents(document.querySelector('#hsOv .ov-title'));
+      return [text, document.getElementById('invader-timer')].map((x) => { const r = x.getBoundingClientRect(); return { oben: r.top, unten: r.bottom, links: r.left, rechts: r.right }; });
+    });
+    expect(titel.oben >= uhr.unten || titel.rechts <= uhr.links, JSON.stringify({ titel, uhr })).toBe(true);
+  });
+
   test('Im Querformat ist die volle Bestenliste von oben bis unten erreichbar', async ({ page }) => {
     await page.setViewportSize({ width: 734, height: 343 });
     await starte(page, { listen: { 1: Array.from({ length: 10 }, (_, i) => ({ name: 'BEN', score: 900 - i })) } });

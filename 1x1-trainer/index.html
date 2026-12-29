@@ -467,6 +467,8 @@
     /* Mittig über Außenabstände: justify-content: center schnitt im Querformat oben ab */
     #space-invader .ov > :first-child { margin-top: auto; }
     #space-invader .ov > :last-child { margin-bottom: auto; }
+    /* Schmale Bildschirme: Die Überschrift reicht bis an die Uhr oben rechts, darum beginnt sie darunter */
+    @media (max-width: 359px) { #space-invader #hsOv { padding-top: 56px; } }
     #space-invader #pauseOv { background: rgba(4,4,28,0.88); }
     #space-invader .ov-title { font-size: 50px; font-weight: bold; text-align: center; text-shadow: 0 0 24px currentColor; }
     #space-invader .ov-score { font-size: 24px; font-weight: bold; color: #ffff44; text-shadow: 0 0 14px #ffff44; }
