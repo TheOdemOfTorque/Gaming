@@ -541,7 +541,9 @@ test.describe('ZH12: Das Spiel antwortet nicht oder spät', () => {
   const attrappe = (page, ms) => page.route('**/zahlenjagd/index.html*', r => r.fulfill({ contentType: 'text/html', body:
     `<body><p id="stufen">Attrappe</p><script>window.JagdLogic = {}; addEventListener('message', e => {
       if (e.data.type !== 'spiel:zurueck' || ${ms} === null) return;
-      const p = parent; setTimeout(() => p.postMessage({ type: 'spiel:zurueck', nr: e.data.nr, raus: false }, location.origin), ${ms}); });</script>` }));
+      // In kurzen Schritten warten: Einen langen Timer legt Firefox mit dem der App (1 s) zusammen und meldet sich zu spät.
+      const p = parent, ab = performance.now(), uhr = setInterval(() => { if (performance.now() - ab < ${ms}) return;
+        clearInterval(uhr); p.postMessage({ type: 'spiel:zurueck', nr: e.data.nr, raus: false }, location.origin); }, 10); });</script>` }));
   test('keine Antwort: zu nach höchstens einer Sekunde, ohne Fehlermeldung', async ({ page }) => {
     await attrappe(page, null);
     await appStart(page); await oeffneSpiel(page, 'jagd');

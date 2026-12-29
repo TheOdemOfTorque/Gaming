@@ -3733,7 +3733,8 @@ function zurueckGeblieben() {
   const { tastatur } = zurueckWartet;
   zurueckFertig();
   const frame = document.getElementById('game-frame');
-  if (tastatur) document.getElementById('game-overlay-close').focus();
+  // Firefox holt den Fokus nicht aus dem Rahmen zurück auf den Knopf, der ihn eben noch hatte: erst das Fenster.
+  if (tastatur) { window.focus(); document.getElementById('game-overlay-close').focus(); }
   else if (document.activeElement !== frame) frame.contentWindow.focus();
 }
 // Nach dem Schließen steht der Fokus dort, wo das Kind das Spiel geöffnet hat.

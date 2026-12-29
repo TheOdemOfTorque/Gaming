@@ -211,7 +211,8 @@ h1 { margin: 0; font-size: 26px; }
 .k3 #streifen .gl:empty { display: none; }
 .k3 #streifen .slot { width: 18px; height: 22px; }
 .k3 #streifen > div { position: relative; }
-.k3 #streifen .gl:not(:empty) + .wort:not(.fehler) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* Als Klasse statt „.gl:not(:empty) + .wort“: Das rechnet Firefox nach dem Leeren und Füllen von .gl nicht neu aus. */
+.k3 #streifen.mit-rechnung .wort:not(.fehler) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .k3 #streifen:has(.wort.fehler:not(:empty)) .gl { display: none; }
 .k3 #streifen .wort.fehler { margin: 0; line-height: 1.15; }
 .k3 #board:is(.mauer, .plus) { gap: 6px 0; }
@@ -925,6 +926,7 @@ h1 { margin: 0; font-size: 26px; }
     if (!cur || cur.solved) { wrap.hidden = true; return; }
     wrap.hidden = false;
     glHost.innerHTML = '';
+    wrap.classList.toggle('mit-rechnung', !!cur.sel);
     if (!cur.sel) {
       wrap.style.removeProperty('--c');
       wort.textContent = L.istMauer(cur.modus) ? 'Tippe einen leeren Stein an.' : 'Tippe ein leeres Feld an.';

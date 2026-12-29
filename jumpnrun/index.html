@@ -297,7 +297,7 @@
     .menu-row { flex-wrap: wrap; }
     .menu-row .big { flex: 1 1 40%; }
   }
-  @media (max-width: 340px) { .lvl { font-size: 14px; gap: 6px; padding: 6px 8px; } .lvl .medals { font-size: 16px; letter-spacing: 0; } }
+  @media (max-width: 340px) { .lvl { font-size: 13px; gap: 6px; padding: 6px 8px; } .lvl .medals { font-size: 16px; letter-spacing: 0; } }
   /* Schmales Fenster: Schritt und „Überspringen“ oben, der Text bekommt darunter die ganze Breite */
   @media (max-width: 560px) {
     #tut-box { flex-wrap: wrap; row-gap: 2px; padding: 4px 6px 8px 12px; }
@@ -1011,7 +1011,8 @@
       if (b.esc) msgKeys.esc = b.fn;
     });
     $('msg').classList.remove('hidden');
-    if (mainEl) { try { mainEl.focus({ preventScroll: true }); } catch (e) { mainEl.focus(); } }
+    // Kommt der Dialog von selbst, hat noch der Trainer den Fokus: Firefox gibt ihn erst dem Fenster, dann dem Knopf.
+    if (mainEl) { window.focus(); try { mainEl.focus({ preventScroll: true }); } catch (e) { mainEl.focus(); } }
   }
   function msgOffen() { return !$('msg').classList.contains('hidden'); }
   var pauseTon = 0; // nur fuer Tests (window.__jnr.state)
