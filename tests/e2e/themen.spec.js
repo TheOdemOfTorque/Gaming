@@ -100,7 +100,7 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 // Hintergrundmotiv die ungünstigste Motivfarbe unter dem Element (auch beim Rollen), bei
 // pulsierender Deckkraft der ungünstigste Keyframe.
 // Bildschirme in der Reihenfolge, in der der Test sie öffnet; Telefonformat wie im Entwurf (390 × 844).
-const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'space-invader'];
+const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'mp-beitritt', 'space-invader'];
 
 // Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
 // 56 Emoji-Texte, davon 45 gesperrte Trophäen.
@@ -111,7 +111,7 @@ const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   home: ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   'fortschritt (Trophäen)': ['span.fs-avatar „🚀“: nur Emoji', 'span.trophy-icon „🌟“: nur Emoji', ...gesperrteTrophaeen.slice(1).map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`)],
   'fortschritt (Rekorde)': ['span.fs-avatar „🚀“: nur Emoji'],
-  'mp-join': ['span „💡“: nur Emoji'],
+  'mp-beitritt': ['span „💡“: nur Emoji'],
   'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   'home (Duelle)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
@@ -123,7 +123,7 @@ const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
 // gesperrten Knobel-Kachel sind Hinweistexte und werden auf home gemessen.
 const ERWARTET_AUSGENOMMEN = {
   // „Weiter“ auf der Elternseite, solange die Häkchen fehlen
-  'mp-join': ['button#mp-eltern-weiter.btn.btn-primary „Weiter“: ausgenommen: inaktiv (WCAG 1.4.3)'],
+  'mp-beitritt': ['button#mp-eltern-weiter.btn.btn-primary „Weiter“: ausgenommen: inaktiv (WCAG 1.4.3)'],
   spiele: [
     'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
     'button.spielen-btn „Spielen“: ausgenommen: inaktiv (WCAG 1.4.3)',
@@ -137,9 +137,9 @@ const ERWARTET_AUSGENOMMEN = {
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 62 : 61,
-  stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 14, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
+  stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 7, 'mp-beitritt': 14, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
   'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 25,
-  'home (Duelle)': 24, 'mp-join (Duelle)': 28, 'mp-gruppe': 6, 'mp-challenge-send': 11, 'mp-vor': 13,
+  'home (Duelle)': 24, 'mp-join (Duelle)': 30, 'mp-gruppe': 6, 'mp-challenge-send': 11, 'mp-vor': 13,
   'mp-duell (fertig)': 16, 'mp-duell (laedt)': 15, 'mp-duell (dran)': 16, 'mp-duell (null)': 15,
 });
 
@@ -189,7 +189,7 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
 
       for (const s of STATISCH) {
         // Space Invader ist ein eigener Bildschirm ohne „screen-“-Präfix.
-        const wurzel = s === 'space-invader' ? '#space-invader' : `#screen-${s}`;
+        const wurzel = s === 'space-invader' ? '#space-invader' : `#screen-${s === 'mp-beitritt' ? 'mp-join' : s}`; // dieselbe Seite mit dem Formular
         await page.evaluate(({ s, wurzel }) => {
           if (s === 'space-invader') { document.querySelectorAll('.screen').forEach((x) => x.classList.remove('active')); document.querySelector(wurzel).classList.add('active'); }
           else { showScreen(s); if (s === 'settings') populateSettings(); }

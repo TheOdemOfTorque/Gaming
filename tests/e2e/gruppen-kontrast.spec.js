@@ -2,7 +2,7 @@
 // Übernommen aus der Abnahme von PR 67: Die roten Meldungen standen direkt auf dem Hintergrundbild (3,89 bei Tag, 2,53 bei Dino).
 const { test, expect } = require('./fixtures');
 const { pruefeKontrast } = require('./helfer/bild-kontrast');
-const { w, neueWelt, oeffne, zeige, feld, knopf } = require('./helfer/gruppen');
+const { w, neueWelt, oeffne, zeige, feld, knopf, zumFormular } = require('./helfer/gruppen');
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 test.beforeEach(() => neueWelt());
@@ -27,6 +27,8 @@ for (const thema of ['tag', 'dino', 'nacht', 'sterne']) {
     await oeffne(page, null);
     await page.evaluate(t => setzeHintergrund(t), thema);
     await zeige(page, 'mp-join');
+    await miss('Freunde und Gruppe', '#screen-mp-join');
+    await zumFormular(page);
     await page.evaluate(() => mpShowTab('login'));
     await falsch('login', 'Anmelden →');
     await knopf(page, 'Neu beitreten').click();

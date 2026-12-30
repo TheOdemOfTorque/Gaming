@@ -923,6 +923,9 @@ test.describe('#46 Multiplayer-Bildschirme deckend', () => {
 
   test('Gruppe (nicht eingeloggt): Hinweis, Reiter und Felder deckend', async ({ page }) => {
     await page.evaluate(() => showScreen('mp-join'));
+    await expect(page.locator('#mp-wege')).toBeVisible();
+    expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
+    await page.click('#mp-gruppe-karte');
     await expect(page.locator('#mp-tab-join')).toBeVisible();
     expect(await durchsichtigeStellen(page, '#screen-mp-join')).toEqual([]);
     await page.click('#mp-tab-login');

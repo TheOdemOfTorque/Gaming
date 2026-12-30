@@ -303,6 +303,7 @@ test('GV15 (V6) „Trotzdem verlassen“: weg ist nur, was gewartet hat', async 
   await netz(page, true); await sichtbar(page); await ruhe(page);
   await page.reload(); await ruhe(page);
   await page.evaluate(() => showScreen('mp-join'));
+  await page.locator('#mp-gruppe-karte').click();
   await alsBen(page);
   await page.evaluate(() => mpUploadBlitzRunde({ bereich: 'plus', correctCount: 9 }));
   await sichtbar(page); await ruhe(page);

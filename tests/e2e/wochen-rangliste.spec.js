@@ -52,6 +52,7 @@ test.beforeEach(async ({ page }) => {
       return json({ von: '2026-12-14', bis: '2026-12-20', bereich: u.searchParams.get('bereich'), entries: api.eintraege });
     }
     if (u.pathname === '/api/challenges/stand') return json({ eingehend: [], ausgehend: [], ergebnisse: [] });
+    if (u.pathname === '/api/freunde') return json({ error: 'x', code: 'freunde_zustimmung_fehlt' }, 403);
     if (u.pathname === '/api/sessions' || u.pathname === '/api/progress') return json({ ok: true });
     unmocked.push(`${req.method()} ${u.pathname}`);
     return json({ error: 'nicht gemockt' }, 501);

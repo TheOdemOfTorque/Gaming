@@ -39,7 +39,7 @@ test('KG2: alles leer', async ({ page }) => {
   await oeffne(page, w, 'Tom');
   await zeige(page, 'mp-join');
   await expect(page.locator('#duell-einladungen')).toHaveText('Gerade keine. Fordere doch selbst jemanden heraus!');
-  await expect(page.locator('#mp-gruppe-an h2:visible')).toHaveText(['Herausforderungen an dich', 'Eure Gruppe']);
+  await expect(page.locator('#mp-gruppe-an h2:visible')).toHaveText(['Herausforderungen an dich', 'Deine Leute']);
   await expect(page.locator('#mp-herausfordern')).toHaveClass(/btn-primary/);
   await expect(page.locator('#mp-karte-gruppe')).toHaveText('TEST-0001');
   await expect(page.locator('#mp-karte-name')).toHaveText('Du heißt hier Tom');
@@ -55,7 +55,7 @@ test('KG2: alles voll', async ({ page }) => {
   await w.fordere('Mia', 'Tom'); await w.ergebnis(); await w.fordere('Tom', 'Ben', 7);
   await oeffne(page, w, 'Tom');
   await zeige(page, 'mp-join');
-  await expect(page.locator('#mp-gruppe-an h2:visible')).toHaveText(['Herausforderungen an dich', 'Ergebnisse', 'Wartet auf Antwort', 'Eure Gruppe']);
+  await expect(page.locator('#mp-gruppe-an h2:visible')).toHaveText(['Herausforderungen an dich', 'Ergebnisse', 'Wartet auf Antwort', 'Deine Leute']);
   await expect(page.locator('#mp-herausfordern')).toHaveClass(/btn-secondary/);
   await expect(page.locator('#duell-wartend .dl')).toHaveText(/Ben hat noch nicht gespielt\s*Du 7 richtig · gerade eben/);
 });
