@@ -73,9 +73,19 @@
     return 12 / gleich;
   }
 
+  // „Von den Zahlen mit den Ziffern der Lösung die kleinste“: Bei mal und geteilt durch 10, 100, 1000 sieht ein Kind
+  // die Ziffern schon an der Aufgabe, es zählt nur noch das Komma.
+  function ohneNullen(m) { while (m && m % 10 === 0) m /= 10; return m; }
+  function kleinsteMitZiffern(z) {
+    var ziffern = ohneNullen(z[0]);
+    for (var i = 1; i < 4; i++) if (z[i] < z[0] && ohneNullen(z[i]) === ziffern) return 0;
+    return 12;
+  }
+
   // Drei falsche Antworten aus kandidaten.
   // muss: Liste, aus der mindestens eine Zahl zur Wahl steht (leer = egal).
   // gern, oft: Mit dem Anteil oft (0 bis 1) kommt eine weitere Antwort aus der Liste gern statt aus kandidaten.
+  // komma: Es geht nur um die Stelle des Kommas, dann zählt „kleinsteMitZiffern“ als weiterer Trick mit.
   // vorgabe: { Trick: Zwölftel } gilt als schon getroffen, der Trick trifft bei dieser Aufgabe dann seltener.
   function ziehe(ans, kandidaten, rng, optionen) {
     var o = optionen || {}, a = round(ans * 1000), z = [], i, k;
@@ -95,9 +105,10 @@
         if (neu(m)) satz.push(m);
       }
       saetze.push(satz);
-      werte.push(treffer([a, satz[0], satz[1], satz[2]]));
+      var vier = [a, satz[0], satz[1], satz[2]];
+      werte.push(o.komma ? treffer(vier).concat(kleinsteMitZiffern(vier)) : treffer(vier));
     }
-    var stand = TRICKS.map(function (name) { return (o.vorgabe && o.vorgabe[name]) || 0; }), liste = [];
+    var stand = (o.komma ? TRICKS.concat('kleinsteMitZiffern') : TRICKS).map(function (name) { return (o.vorgabe && o.vorgabe[name]) || 0; }), liste = [];
     for (var runde = 0; runde < RUNDEN; runde++) {
       var bester = 0, bestWert = 9e15;
       for (i = 0; i < SAETZE; i++) {

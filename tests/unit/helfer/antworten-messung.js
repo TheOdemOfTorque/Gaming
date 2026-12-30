@@ -94,15 +94,20 @@ function moeglich(name, { a, b, ans, q }, x) {
   return name.startsWith('plus') ? x > Math.max(a, b) : x < a;
 }
 
+// Bei D2 sieht ein Kind die Ziffern der Lösung schon an der Aufgabe. Nimmt es davon einfach die kleinste Zahl, trifft es
+// höchstens so oft (in %). Grenze vom PO, Spec Abschnitt 6 „Bekannte Grenzen“.
+const KLEINSTE_MIT_ZIFFERN = { 'komma D2': 45 };
+
 function messe(passt) { describe.each(FAELLE.filter(f => passt(f[0])))('%s', (name, ziehe) => {
   const treffer = Object.fromEntries(Object.keys(TRICKS).map(t => [t, 0])), fehler = {};
-  let blick = 0;
+  let blick = 0, kleinste = 0;
   beforeAll(() => {
     const rng = L.mulberry32(31 + FAELLE.findIndex(f => f[0] === name));
     L.initSeededRNG(1000 + FAELLE.findIndex(f => f[0] === name));
     for (let i = 0; i < N; i++) {
       const q = ziehe(rng);
       maengel(q).forEach(m => { fehler[m] = fehler[m] || `${q.display} ${q.choices}`; });
+      if (KLEINSTE_MIT_ZIFFERN[name] && Math.min(...q.choices.filter(x => ziffern(x) === ziffern(q.ans))) === q.ans) kleinste += 100 / N;
       if (BLICK[name]) blick += 100 / q.choices.filter(x => moeglich(name, q, x)).length / N;
       for (const t in TRICKS) { const c = TRICKS[t](q.choices); if (c.includes(q.ans)) treffer[t] += 100 / c.length / N; }
     }
@@ -115,6 +120,7 @@ function messe(passt) { describe.each(FAELLE.filter(f => passt(f[0])))('%s', (na
   });
   test('AN4 bis AN7, AN9, AN10: Antworten gültig und glaubwürdig', () => expect(fehler).toEqual({}));
   if (BLICK[name]) test(`Ein Blick auf die Aufgabe streicht nicht zu viel (höchstens ${BLICK[name]} %)`, () => expect(blick).toBeLessThanOrEqual(BLICK[name]));
+  if (KLEINSTE_MIT_ZIFFERN[name]) test(`„Gleiche Ziffern, davon die kleinste“ trifft höchstens in ${KLEINSTE_MIT_ZIFFERN[name]} %`, () => expect(kleinste).toBeLessThanOrEqual(KLEINSTE_MIT_ZIFFERN[name]));
   if (AUSNAHMEN[name]) test('AN3: die Ausnahme ist nötig und besser als 2.19', () => {
     expect(Math.max(...Object.values(treffer))).toBeGreaterThan(GRENZE);
     expect(AUSNAHMEN[name][0]).toBeLessThan(AUSNAHMEN[name][1]);
