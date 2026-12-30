@@ -57,9 +57,11 @@
   // ── Lage des Kindes ──
   // Ohne Gruppe ist groupCode leer. Freunde sind eingeschaltet, sobald es mp.freunde gibt.
   // abgemeldet: Nur der Eltern-Code hilft weiter. In einer Gruppe meldet sich das Kind dort neu an.
+  // schonDabei: Auf einem anderen Gerät ist das Kind einer Gruppe beigetreten. Dann gilt der Eltern-Code nicht mehr.
   function lage(mp) {
     const da = !!(mp && mp.enabled && mp.nickname), gruppe = da && !!mp.groupCode, freunde = da && !!mp.freunde;
-    return { gruppe, freunde, abgemeldet: freunde && !gruppe && !!mp.abgelaufen };
+    const ohne = freunde && !gruppe, schonDabei = ohne && !!mp.inGruppe;
+    return { gruppe, freunde, abgemeldet: ohne && !!mp.abgelaufen, schonDabei };
   }
 
   // Steuert nur die Rückfrage. Was ein Kind darf, prüft der Server. Vorn in der Anmeldung steht die Kennung.

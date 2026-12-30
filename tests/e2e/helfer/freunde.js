@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { expect } = require('../fixtures');
 const { w, neueWelt, verbinde, mp } = require('./gruppen');
 const { frischerStart } = require('./start');
+const DuellLogic = require('../../../1x1-trainer/duell-logic.js');
 
 const PHASE_B = '2027-02-01T06:00:00Z';
 const uuid = () => crypto.randomUUID();
@@ -62,7 +63,22 @@ async function erlaube(page) {
   await seite(page).getByRole('checkbox').check();
   await druecke(page, 'Weiter');
 }
+// Wartende Duelle, wie die App sie ablegt. freundschaft: unter Freunden, sonst aus der Gruppe
+const wartendNeu = (name, freundschaft, richtig = 3) => {
+  const id = uuid();
+  return DuellLogic.wartendesNeu({ id, name, freundschaft, richtig, punkte: richtig * 13, jetzt: w.uhr(),
+    payload: { ...(freundschaft ? { freundschaft } : { challengedNickname: name }), seed: 5, seedDate: '2027-02-01', score: richtig * 13, correctCount: richtig,
+      reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } } });
+};
+const wartendAntwort = (id, name, freundschaft, richtig = 4) => DuellLogic.wartendeAntwort({ id, name, freundschaft, richtig, punkte: richtig * 13, jetzt: w.uhr() });
+// Der Dialog nimmt im ersten Moment keinen Tipp an.
+async function antworte(page, name) {
+  const d = page.locator('#sicherung-dialog');
+  await expect(d).toBeVisible();
+  await expect(d).not.toHaveClass(/frisch/);
+  await d.getByRole('button', { name, exact: true }).click();
+}
 const pfade = () => w.anfragen.map(a => `${a.methode} ${new URL(a.url).pathname.replace('/api/', '')}`);
 const gespeichert = page => page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
 
-module.exports = { neueFreundeWelt, oeffneAls, seite, titel, druecke, karte, zuFreunde, erlaube, pfade, gespeichert, mp, PHASE_B, uuid };
+module.exports = { neueFreundeWelt, oeffneAls, seite, titel, druecke, karte, zuFreunde, erlaube, pfade, gespeichert, mp, PHASE_B, uuid, wartendNeu, wartendAntwort, antworte };

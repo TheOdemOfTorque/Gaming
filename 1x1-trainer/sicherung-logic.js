@@ -54,7 +54,7 @@
     var teil = function (platz) { return lesbar(lies(platz)); };
     var s = {
       art: ART, version: VERSION, appVersion: opt.appVersion, erstellt: opt.jetzt.toISOString(),
-      inGruppe: istAngemeldet(stand), spielstand: spielstand,
+      inGruppe: istInGruppe(stand), spielstand: spielstand,
       marathons: sammle(T.MARATHON_BEREICHE, function (b) { return marathonFuer(b, teil(T.marathonSchluessel(b))); }),
     };
     var knobel = spielTeil(teil(KNOBEL)), jagd = spielTeil(teil(JAGD));
@@ -64,6 +64,8 @@
     return s;
   }
   function istAngemeldet(stand) { return !!(stand.mp && stand.mp.enabled && stand.mp.nickname); }
+  // Mit Freunden ist ein Kind auch ohne Gruppe angemeldet.
+  function istInGruppe(stand) { return istAngemeldet(stand) && !!stand.mp.groupCode; }
 
   function dateiname(name, jetzt) {
     var zwei = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -117,7 +119,7 @@
   function gruppeNachHolen(p, jetzigerStand) {
     var angemeldet = istAngemeldet(jetzigerStand);
     if (angemeldet && jetzigerStand.name === p.spielstand.name) return { mp: jetzigerStand.mp, neuAnmelden: false };
-    return { mp: T.defaultState().mp, neuAnmelden: angemeldet || p.inGruppe };
+    return { mp: T.defaultState().mp, neuAnmelden: istInGruppe(jetzigerStand) || p.inGruppe };
   }
 
   // Schreibt alle Plätze oder keinen. Scheitert einer (Speicher voll), kommen die schon geänderten zurück:

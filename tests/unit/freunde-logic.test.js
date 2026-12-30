@@ -77,7 +77,13 @@ describe('was für das Kind gilt (FC29, FC31)', () => {
     ['beides', mp({ groupCode: 'EINS-0001', freunde: {} }), true, true, false],
     ['abgemeldet ohne Gruppe', mp({ freunde: {}, abgelaufen: true }), false, true, true],
     ['abgelaufen in der Gruppe', mp({ groupCode: 'EINS-0001', freunde: {}, abgelaufen: true }), true, true, false],
-  ])('%s', (_, stand, gruppe, freunde, abgemeldet) => expect(F.lage(stand)).toEqual({ gruppe, freunde, abgemeldet }));
+  ])('%s', (_, stand, gruppe, freunde, abgemeldet) => expect(F.lage(stand)).toEqual({ gruppe, freunde, abgemeldet, schonDabei: false }));
+  test('auf einem anderen Gerät einer Gruppe beigetreten (FC24b)', () => {
+    const mp = { enabled: true, nickname: 'Ben', freunde: {}, inGruppe: true };
+    expect(F.lage(mp).schonDabei).toBe(true);
+    expect(F.lage({ ...mp, groupCode: 'EINS-0001' }).schonDabei).toBe(false);
+    expect(F.lage({ ...mp, freunde: undefined }).schonDabei).toBe(false);
+  });
 });
 
 describe('Eltern-Code eines anderen Kindes (FC35)', () => {
