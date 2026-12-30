@@ -152,6 +152,51 @@ describe('je Adresse', () => {
 // Befund 5 der Hilfeseite (Marco, 16.12.2026): Zähler mit Internet-Adressen nicht ewig aufheben.
 // Eine Zeile, deren längstes Fenster (1 Stunde) abgelaufen und die nicht gesperrt ist, wirkt
 // nicht mehr und wird beim nächsten Versuch gelöscht.
+// Bei IPv6 hat ein Anschluss meist ein ganzes /64-Netz. Mit immer neuen Adressen daraus käme man sonst um jede Sperre herum.
+describe('IPv6: Das Netz zählt, nicht die einzelne Adresse', () => {
+  const v6 = (n, netz = 2) => ({ 'CF-Connecting-IP': `2001:db8:1:${netz}::${n}` });
+  test('Kind: Fehlversuche aus einem Netz sperren dieses Netz, ein anderes nicht', async () => {
+    for (let i = 1; i <= 6; i++) expect((await login('falsch', 'Anna', v6(i))).status).toBe(i <= 5 ? 401 : 429);
+    expect((await login('pin-ok', 'Anna', v6(9))).status).toBe(429);
+    expect((await login('pin-ok', 'Anna', v6(9, 3))).status).toBe(200);
+  });
+  test('Gruppen-Admin: ebenso', async () => {
+    for (let i = 1; i <= 5; i++) await admin('falsch', 'TEST-0001', v6(i));
+    expect((await admin('admin-ok', 'TEST-0001', v6(9))).status).toBe(429);
+    expect((await admin('admin-ok', 'TEST-0001', v6(9, 3))).status).toBe(200);
+  });
+  test('Codes raten über die Anmeldung: nach 20 Versuchen ist das Netz gesperrt', async () => {
+    const rate = (n, netz) => anfrage('POST', '/api/players/auth', { groupCode: `RATE-${n}`, nickname: 'x', pinHash: 'x' }, v6(n, netz));
+    for (let i = 1; i <= 20; i++) expect((await rate(i)).status).toBe(404);
+    expect((await rate(21)).status).toBe(429);
+    expect((await rate(22, 3)).status).toBe(404);
+  });
+});
+
+describe('Was von außen kommt, landet nur gekürzt in der Tabelle', () => {
+  test('sehr langer Code und Name', async () => {
+    const r = await anfrage('POST', '/api/players/auth', { groupCode: 'C'.repeat(5000), nickname: 'n'.repeat(5000), pinHash: 'x' }, ip());
+    expect(r.status).toBe(404);
+    const zeilen = db.prepare('SELECT schluessel FROM fehlversuche').all().map(z => z.schluessel);
+    expect(zeilen.length).toBe(3);
+    for (const k of zeilen) expect(k.length).toBeLessThan(250);
+  });
+  test.each([['Code', { groupCode: 5 }], ['Code als Liste', { groupCode: ['TEST-0001'] }], ['PIN', { pinHash: 5 }], ['PIN als Objekt', { pinHash: {} }]])('%s ist kein Text: 400, ohne zu zählen', async (_, falsch) => {
+    for (const pfad of ['auth', 'join']) {
+      expect((await anfrage('POST', `/api/players/${pfad}`, { groupCode: 'TEST-0001', nickname: 'Neu', pinHash: 'x', ...falsch }, ip())).status).toBe(400);
+    }
+    expect(db.prepare('SELECT COUNT(*) AS n FROM fehlversuche').get().n).toBe(0);
+  });
+});
+
+test('Ein unerwarteter Fehler verrät nichts über die Datenbank, das Protokoll nennt ihn', async () => {
+  const protokoll = jest.spyOn(console, 'error').mockImplementation(() => {});
+  db.exec('ALTER TABLE fehlversuche RENAME TO weg');
+  const r = await login('pin-ok');
+  expect([r.status, r.body]).toEqual([500, { error: 'Internal error' }]);
+  expect(protokoll.mock.calls.join(' ')).toMatch(/fehlversuche/);
+});
+
 describe('Aufräumen alter Zähler', () => {
   const adressen = () => db.prepare('SELECT schluessel FROM fehlversuche').all()
     .map(z => z.schluessel).filter(k => k.includes('203.0.113.1'));

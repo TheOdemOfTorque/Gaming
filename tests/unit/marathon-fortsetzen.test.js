@@ -19,7 +19,7 @@ describe('marathonSicherung', () => {
     expect(marathonSicherung(laufenderMarathon(), 1234)).toEqual({
       v: 1, mode: 'turnier', inputType: 'tap', rechenart: 'mult', bereich: 'einmaleins', pakete: null, gesichertUm: 1234,
       score: 46, correct: 4, wrong: 1, combo: 2, maxCombo: 3,
-      lives: 2, xpEarned: 30, qCount: 5, q: FRAGE, ersterFehlerNach: null, frageMs: 0,
+      lives: 2, xpEarned: 30, qCount: 5, q: FRAGE, ersterFehlerNach: null, frageMs: 0, falsch: [],
     });
   });
 

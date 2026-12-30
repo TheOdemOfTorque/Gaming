@@ -10,9 +10,9 @@ describe('invaderTimerSollLaufen', () => {
       expect(invaderTimerSollLaufen({ invState, settFrom: 'menu', sichtbar })).toBe(true);
     });
   });
-  // Marco 31.10.2026: bei beiden Spielen steht die Zeit in Game Over, Namenseingabe und Bestenliste.
-  test('steht in Game Over, Namenseingabe und Bestenliste', () => {
-    ['dying', 'entering', 'scores'].forEach((invState) => {
+  // Marco 31.10.2026: bei beiden Spielen steht die Zeit in Game Over und Bestenliste.
+  test('steht in Game Over und Bestenliste', () => {
+    ['dying', 'scores'].forEach((invState) => {
       expect(invaderTimerSollLaufen({ invState, settFrom: 'menu', sichtbar })).toBe(false);
     });
   });

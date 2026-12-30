@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS players (
   id           TEXT PRIMARY KEY,
   group_id     TEXT NOT NULL REFERENCES groups(id),
   nickname     TEXT NOT NULL,
-  pin_hash     TEXT NOT NULL,  -- SHA-256 der PIN, nur noch für den Rückweg zum Server von 2.17; leer = geleert
+  pin_hash     TEXT NOT NULL,  -- SHA-256 der PIN, nur noch für den Rückweg zum vorigen Server; leer = geleert
   created_at   INTEGER NOT NULL,
   pin_wert     TEXT,           -- „Zufallswert:HMAC“, leer (NULL) = noch nicht umgestellt
   anmeldung_ab INTEGER,        -- in Millisekunden; ältere Anmeldungen hat „Neue PIN“ beendet

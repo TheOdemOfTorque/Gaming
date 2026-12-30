@@ -1,5 +1,5 @@
 /*
- * Knobelwerkstatt - reine Logik (Phase 1: Zahlenmauer, Rechenkaefige)
+ * Knobelwerkstatt - reine Logik (Plus-Pyramide, Zahlenmauer, Rechenkaefige, Zielzahl)
  *
  * Kein DOM, kein localStorage, keine Globals. Im Browser per <script> als
  * window.KnobelLogic, in Jest per require().
@@ -14,36 +14,28 @@
  *
  * Eingebettet = (window.parent !== window). Dann gilt:
  *
- * 1. Knobelwerkstatt -> Trainer, nach JEDEM geloesten Raetsel:
- *      parent.postMessage({
- *        type:  'knobel:result',
- *        mode:  'mauer' | 'kaefige',
- *        stufe: 1..5,
- *        tipps: <Anzahl benutzter Tipps>,
- *        xp:    <vom Spiel berechnete XP, nach Tagescap>,
- *        seed:  <Seed des Raetsels>
- *      }, location.origin)
- *    Der Trainer darf die XP mit computeKnobelXP() nachrechnen und selbst
- *    verbuchen; die Knobelwerkstatt schreibt nie nach henry_einmaleins.
+ * 1. Knobelwerkstatt -> Trainer: nichts. Raetsel gehen immer und bringen keine
+ *    Punkte im Trainer (Marco, 28.12.2026).
  *
  * 2. Trainer -> Knobelwerkstatt (optional, beliebig oft):
  *      iframe.contentWindow.postMessage({
  *        type: 'knobel:init',
- *        tagesXp: { datum: 'YYYY-MM-DD', xp: <heute bereits geholte Knobel-XP> },
  *        stufe:   { mauer: 1..5, kaefige: 1..5 },   // empfohlene Stufen
- *        stumm:   true | false                      // Ton aus
+ *        stumm:   true | false,                     // Ton aus
+ *        inhalte: { plus: [Stufen], mauer: [Stufen], kaefige: [Stufen], ziel: [Stufen],
+ *                   zielTagesraetsel: true | false }   // Arten und Stufen fuer die Klasse
  *      }, location.origin)
- *    Alle Felder sind optional. Die Knobelwerkstatt uebernimmt sie fuer den
- *    Tagescap, die Stufen-Empfehlung und den Stummschalter.
+ *    Fehlt `ziel` in `inhalte` (aelterer Trainer), bleibt die Zielzahl eingebettet verborgen.
+ *    Alle Felder sind optional, unbekannte (aelterer Trainer) werden ignoriert.
+ *    Der Trainer schickt nur `inhalte`.
  *
- * 3. Beide Seiten pruefen event.origin === location.origin und akzeptieren
- *    nur die Typen 'knobel:init' bzw. 'knobel:result'. Alles andere wird
- *    ignoriert.
+ * 3. Die Knobelwerkstatt prueft event.origin === location.origin und akzeptiert
+ *    nur den Typ 'knobel:init'. Alles andere wird ignoriert.
  * ---------------------------------------------------------------------------
  * SPEICHER-UEBERSICHT (drei getrennte localStorage-Schluessel)
  * ---------------------------------------------------------------------------
  * - henry_einmaleins  : nur der Trainer schreibt hier (siehe oben).
- * - henry_knobel      : Raetsel-Fortschritt, Stufen, XP (knobelMigration()).
+ * - henry_knobel      : Raetsel-Fortschritt und Stufen (knobelMigration()).
  * - henry_knobel_ui   : rein praesentationsbezogene Einstellungen, kein
  *   Raetsel-Zustand. Aktuell { dubletteWarnung: bool, tutorialGesehen: {
  *   mauer: bool, kaefige: bool } }. Laden/Speichern lebt in index.html
@@ -108,6 +100,14 @@
       3: { n: 4, groessen: [2, 2, 3, 3],    ops: ['×', '×', '÷', '−', '+'] },
       4: { n: 5, groessen: [2, 2, 3, 3],    ops: ['×', '×', '÷', '−', '+'] },
       5: { n: 6, groessen: [2, 3, 3, 4], ops: ['×', '×', '÷', '−', '+'], verzweigung: true }
+    },
+    // Zielzahl: n Karten aus min..max, davon eine aus gross; weg = erlaubte Laengen des kuerzesten Weges.
+    ziel: {
+      1: { n: 3, min: 1, max: 10, gross: [],           ziel: [10, 50],   weg: [1, 2] },
+      2: { n: 4, min: 2, max: 10, gross: [],           ziel: [20, 100],  weg: [2, 3] },
+      3: { n: 4, min: 2, max: 12, gross: [15, 20, 25], ziel: [50, 200],  weg: [2, 3] },
+      4: { n: 5, min: 2, max: 12, gross: [20, 25],     ziel: [100, 300], weg: [3, 4] },
+      5: { n: 5, min: 2, max: 12, gross: [25, 50, 75], ziel: [100, 500], weg: [3, 4] }
     }
   };
   var MAX_STEIN = 9999;
@@ -537,11 +537,123 @@
     return p;
   }
 
+  // ===== Zielzahl =====
+  var ZIEL_OPS = ['+', '−', '×', '÷'];
+  var ZIEL_MAX = 9999;
+
+  // { wert } oder { satz }, warum die Rechnung nicht geht.
+  function zielRechne(a, op, b) {
+    if (op === '÷' && b === 0) return { satz: 'Durch 0 kann man nicht teilen.' };
+    if (op === '÷' && a % b !== 0) return { satz: a + ' ÷ ' + b + ' geht nicht auf.' };
+    if (op === '−' && a < b) return { satz: a + ' − ' + b + ' geht hier nicht, das Ergebnis wäre kleiner als 0.' };
+    var wert = op === '+' ? a + b : op === '−' ? a - b : op === '×' ? a * b : a / b;
+    return wert > ZIEL_MAX ? { satz: 'Das wird zu groß. Probier etwas anderes.' } : { wert: wert };
+  }
+
+  // Ruft fn(i, op, j, wert) fuer jede moegliche Rechnung auf, bis fn true liefert. a + b und b + a zaehlen einmal.
+  function zielZuege(karten, fn) {
+    for (var i = 0; i < karten.length; i++) for (var j = 0; j < karten.length; j++) {
+      if (i === j) continue;
+      for (var o = 0; o < ZIEL_OPS.length; o++) {
+        var op = ZIEL_OPS[o];
+        if (i > j && (op === '+' || op === '×')) continue;
+        var wert = zielRechne(karten[i], op, karten[j]).wert;
+        if (wert !== undefined && fn(i, op, j, wert)) return true;
+      }
+    }
+    return false;
+  }
+  function zielNach(karten, i, j, wert) {
+    var rest = karten.filter(function (_, k) { return k !== i && k !== j; });
+    rest.push(wert);
+    return rest;
+  }
+  function zielSchluessel(karten) { return karten.slice().sort(function (a, b) { return a - b; }).join(','); }
+
+  // Alle erreichbaren Werte mit der Laenge ihres kuerzesten Weges.
+  function zielWerte(zahlen) {
+    var weg = {}, stufe = [zahlen];
+    for (var n = 1; n < zahlen.length; n++) {
+      var naechste = [], gesehen = {};
+      stufe.forEach(function (karten) {
+        zielZuege(karten, function (i, op, j, wert) {
+          if (weg[wert] === undefined) weg[wert] = n;
+          var rest = zielNach(karten, i, j, wert), k = zielSchluessel(rest);
+          if (!gesehen[k]) { gesehen[k] = true; naechste.push(rest); }
+        });
+      });
+      stufe = naechste;
+    }
+    return weg;
+  }
+
+  // Erste Rechnung eines kuerzesten Weges oder null, wenn das Ziel nicht mehr erreichbar ist.
+  function zielErsterZug(karten, ziel) {
+    var zug = null;
+    function geht(z, n, merken) {
+      return zielZuege(z, function (i, op, j, wert) {
+        var ok = n === 1 ? wert === ziel : geht(zielNach(z, i, j, wert), n - 1, false);
+        if (ok && merken) zug = { a: z[i], op: op, b: z[j] };
+        return ok;
+      });
+    }
+    for (var n = 1; n < karten.length && !zug; n++) geht(karten, n, true);
+    return zug;
+  }
+
+  function generateZiel(stufe, rng) {
+    var P = STUFEN.ziel[stufe], vorrat = [];
+    for (var v = P.min; v <= P.max; v++) vorrat.push(v);
+    for (;;) { // fand im Probelauf immer etwas, fast immer im ersten Versuch
+      var zahlen = shuffle(rng, vorrat).slice(0, P.gross.length ? P.n - 1 : P.n);
+      if (P.gross.length) zahlen.push(pick(rng, P.gross));
+      zahlen.sort(function (a, b) { return a - b; });
+      var werte = zielWerte(zahlen), laenge = pick(rng, P.weg);
+      var ziele = Object.keys(werte).map(Number).filter(function (z) {
+        return werte[z] === laenge && z >= P.ziel[0] && z <= P.ziel[1] && zahlen.indexOf(z) === -1;
+      });
+      if (ziele.length) return { modus: 'ziel', stufe: stufe, zahlen: zahlen, ziel: pick(rng, ziele), kuerzester: laenge };
+    }
+  }
+
+  // Karten nach den Rechnungen; ein Schritt { i, op, j } nennt die Plaetze. null, wenn eine Rechnung nicht geht.
+  function zielStand(p, schritte) {
+    if (!Array.isArray(schritte)) return null;
+    var karten = p.zahlen.slice();
+    for (var n = 0; n < schritte.length; n++) {
+      var s = schritte[n];
+      if (!s || s.i === s.j || ZIEL_OPS.indexOf(s.op) === -1 || typeof karten[s.i] !== 'number' || typeof karten[s.j] !== 'number') return null;
+      var wert = zielRechne(karten[s.i], s.op, karten[s.j]).wert;
+      if (wert === undefined) return null;
+      karten[s.i] = null;
+      karten[s.j] = wert;
+    }
+    var da = zielKarten(karten), geloest = schritte.length > 0 && da.indexOf(p.ziel) !== -1;
+    return { karten: karten, geloest: geloest,
+      satz: da.length === 1 && !geloest ? 'Das ist ' + da[0] + ', gesucht ist ' + p.ziel + '. Nimm einen Schritt zurück.' : null };
+  }
+  function zielKarten(karten) { return karten.filter(function (k) { return k !== null; }); }
+
+  function zielTipp(p, schritte) {
+    var karten = zielStand(p, schritte).karten, zug = zielErsterZug(zielKarten(karten), p.ziel);
+    if (!zug) return { zurueck: true, satz: 'So geht es nicht mehr auf. Nimm einen Schritt zurück.' };
+    zug.i = karten.indexOf(zug.a);
+    zug.j = karten.findIndex(function (k, x) { return k === zug.b && x !== zug.i; });
+    zug.satz = 'Probier ' + zug.a + ' ' + zug.op + ' ' + zug.b + '.';
+    return zug;
+  }
+  // Staende mit gezaehltem Tipp: Gleich sind zwei, wenn dieselben Zahlen daliegen.
+  function zielTippZaehlen(gezaehlt, p, schritte) {
+    var k = zielSchluessel(zielKarten(zielStand(p, schritte).karten));
+    return zielTipp(p, schritte).zurueck || gezaehlt.indexOf(k) !== -1 ? gezaehlt : gezaehlt.concat(k);
+  }
+
   // ===== Raetsel, Pruefen, Tipp, Zuege =====
   function generatePuzzle(modus, stufe, seed) {
     var rng = mulberry32(seed), p;
     if (istMauer(modus)) p = generatePyramid(stufe, rng, modus);
     else if (modus === 'kaefige') p = generateCages(stufe, rng);
+    else if (modus === 'ziel') p = generateZiel(stufe, rng);
     else throw new Error('Unbekannter Modus: ' + modus);
     p.seed = seed >>> 0;
     p.genVersion = GEN_VERSION;
@@ -644,20 +756,7 @@
     return neu;
   }
 
-  // ===== XP, Stufen, Seeds =====
-  // Marco 30.10.2026: hoechstens ein Drittel einer Trainingsreihe pro Tag (eine Reihe mit 20 richtigen
-  // bringt 328 XP), pro Raetsel 30 bis 100 je Stufe. Tipps und Tagesraetsel wirken wie bisher.
-  var BASIS_XP = { 1: 30, 2: 40, 3: 55, 4: 75, 5: 100 };
-  var TAGES_CAP = 110;
-  function computeKnobelXP(opt, tagesXpBisher) {
-    var basis = BASIS_XP[opt.stufe] || 0;
-    var f = Math.max(0.4, 1 - 0.2 * (opt.tipps || 0));
-    var voll = Math.round(basis * f * (opt.tagesraetsel ? 1.5 : 1));
-    var rest = Math.max(0, TAGES_CAP - (tagesXpBisher || 0));
-    var gedeckelt = voll > rest;
-    return { xp: Math.min(voll, rest), gedeckelt: gedeckelt, basis: basis };
-  }
-
+  // ===== Stufen, Seeds =====
   // serie: positiv = saubere Loesungen in Folge, negativ = unsaubere (Tipp/Abbruch)
   function nextKnobelStufe(stufe, serie, sauber) {
     if (sauber) {
@@ -676,18 +775,19 @@
     return h >>> 0;
   }
   function dailySeed(datum, modus) { return hashString('knobel|' + modus + '|' + datum); }
+  function tagesModus(datum, modi) { return modi[dailySeed(datum, 'wahl') % modi.length]; }
 
   // ===== Standalone-Speicher henry_knobel =====
   var KNOBEL_STATE_VERSION = 1;
   function defaultKnobelState() {
     return {
       v: KNOBEL_STATE_VERSION,
-      stufe: { mauer: 1, kaefige: 1, plus: 1 },
-      serie: { mauer: 0, kaefige: 0, plus: 0 },
-      geloest: { mauer: 0, kaefige: 0, plus: 0 },
-      ohneTipp: { mauer: 0, kaefige: 0, plus: 0 },
-      bestSek: { mauer: {}, kaefige: {}, plus: {} },
-      tagesXp: { datum: null, xp: 0 },
+      stufe: { mauer: 1, kaefige: 1, plus: 1, ziel: 1 },
+      serie: { mauer: 0, kaefige: 0, plus: 0, ziel: 0 },
+      geloest: { mauer: 0, kaefige: 0, plus: 0, ziel: 0 },
+      ohneTipp: { mauer: 0, kaefige: 0, plus: 0, ziel: 0 },
+      bestSek: { mauer: {}, kaefige: {}, plus: {} }, // die Zielzahl hat keine Bestzeit
+      tagesXp: { datum: null, xp: 0 }, // bis 2.19, wird nur noch mitgefuehrt
       tagesraetsel: { datum: null, modus: null, geloest: false },
       laufend: null,
       stumm: false
@@ -706,6 +806,12 @@
     return true;
   }
 
+  function istGueltigeZielzahl(lf) {
+    if (!istGueltigeStufe(lf.stufe) || !Number.isInteger(lf.seed) || !Array.isArray(lf.getippt)) return false;
+    var stand = zielStand(generatePuzzle('ziel', lf.stufe, lf.seed), lf.schritte);
+    return !!stand && !stand.geloest;
+  }
+
   function knobelMigration(state) {
     var d = defaultKnobelState();
     if (!state || typeof state !== 'object' || Array.isArray(state)) return d;
@@ -722,17 +828,17 @@
       if (!istGueltigeStufe(out.stufe[m])) out.stufe[m] = d.stufe[m];
       if (!istPlainObject(out.bestSek[m])) out.bestSek[m] = {};
     });
+    if (!istGueltigeStufe(out.stufe.ziel)) out.stufe.ziel = d.stufe.ziel;
     if (!istGueltigeXp(out.tagesXp.xp)) out.tagesXp.xp = 0;
     var lf = out.laufend;
-    if (lf && (typeof lf !== 'object' || (!istMauer(lf.modus) && lf.modus !== 'kaefige') ||
+    if (lf && lf.modus === 'ziel') {
+      if (!istGueltigeZielzahl(lf)) out.laufend = null;
+    } else if (lf && (typeof lf !== 'object' || (!istMauer(lf.modus) && lf.modus !== 'kaefige') ||
         !istGueltigeStufe(lf.stufe) || !istGueltigeEingabe(lf.modus, lf.stufe, lf.eingabe))) {
       out.laufend = null;
     }
     out.v = KNOBEL_STATE_VERSION;
     return out;
-  }
-  function tagesXpFuer(tagesXp, heute) {
-    return tagesXp && tagesXp.datum === heute ? (tagesXp.xp || 0) : 0;
   }
 
   return {
@@ -745,10 +851,10 @@
     solveCages: solveCages, logicSolveCages: logicSolveCages, generateCages: generateCages,
     generatePuzzle: generatePuzzle, checkSolution: checkSolution, findHint: findHint,
     istFest: istFest, festerWert: festerWert, kaefigFuer: kaefigFuer, wirksam: wirksam,
+    zielRechne: zielRechne, zielStand: zielStand, zielTipp: zielTipp, zielTippZaehlen: zielTippZaehlen,
     applyMove: applyMove, undoMove: undoMove,
-    BASIS_XP: BASIS_XP, TAGES_CAP: TAGES_CAP, computeKnobelXP: computeKnobelXP,
-    nextKnobelStufe: nextKnobelStufe, dailySeed: dailySeed,
+    nextKnobelStufe: nextKnobelStufe, dailySeed: dailySeed, tagesModus: tagesModus,
     KNOBEL_STATE_VERSION: KNOBEL_STATE_VERSION, defaultKnobelState: defaultKnobelState,
-    knobelMigration: knobelMigration, tagesXpFuer: tagesXpFuer
+    knobelMigration: knobelMigration
   };
 });

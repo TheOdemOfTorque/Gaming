@@ -11,10 +11,11 @@ const h = pin => crypto.createHash('sha256').update(pin).digest('hex');
 const FEHLT = 'zustimmung_fehlt';
 
 let db, env, worker, jetzt, token, id;
-async function ruf(methode, pfad, { wer, body, admin, mit = worker } = {}) {
+async function ruf(methode, pfad, { wer, body, admin, verwaltung, mit = worker } = {}) {
   const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.1' };
   if (wer) headers['X-Player-Token'] = token[wer] || wer;
   if (admin) headers['X-Admin-Pin'] = h(admin);
+  if (verwaltung) headers['X-Verwaltung'] = verwaltung;
   const res = await mit.fetch(new Request('https://api.test' + pfad, { method: methode, headers, body: body && JSON.stringify(body) }), env);
   return { status: res.status, body: await res.json(), neu: res.headers.get('X-Neue-Anmeldung') };
 }
@@ -156,7 +157,7 @@ describe('Pause ohne Zustimmung', () => {
     phase(B); jetzt = START;
     const mit = mitListe(), vorher = ohneZaehler();
     const erlaubt = mit.ADRESSEN.filter(a => a.ohneZustimmung).map(a => String(a.pfad));
-    expect(erlaubt.filter(p => !p.includes('admin'))).toEqual(['/api/groups', '/api/players/join', '/api/players/auth', '/api/players/zustimmung', '/api/players/loeschen']);
+    expect(erlaubt.filter(p => !p.includes('admin'))).toEqual(['/api/players/join', '/api/players/auth', '/api/players/zustimmung', '/api/players/loeschen', '/api/super/anmelden']);
     const gesperrt = mit.ADRESSEN.filter(a => !a.ohneZustimmung);
     expect(gesperrt.length).toBeGreaterThan(12);
     const nr = db.prepare('SELECT id FROM direct_challenges WHERE challenged_id = ?').get(id.Mia).id;
@@ -209,13 +210,14 @@ describe('Pause ohne Zustimmung', () => {
     expect(await namen()).toEqual(['Tom']);
   });
 
-  test('ZU4: Direkte Aufrufe gegen das pausierte Kind enden wie bei einem unbekannten', async () => {
+  // Ohne „kind_fehlt“: Den Code nähme die App als endgültig, Herausforderung und Ergebnis gingen verloren (G-7i).
+  test('ZU4, ZB16: Direkte Aufrufe gegen das pausierte Kind enden mit 404 ohne Code, kein Hinweis auf eine Zustimmung', async () => {
     const vonMia = (await duell('Mia', 'Tom')).body.id;
     phase(B); jetzt = START;
     const vorher = ohneZaehler(), unbekannt = await duell('Tom', 'Niemand');
-    expect(unbekannt.status).toBe(404);
+    expect(kurz(unbekannt)).toEqual([404, 'kind_fehlt']);
     for (const r of [await duell('Tom', 'Mia'), await spiele('Tom', vonMia), await ruf('POST', `/api/challenges/${vonMia}/ablehnen`, { wer: 'Tom' })]) {
-      expect([r.status, r.body]).toEqual([404, unbekannt.body]);
+      expect([r.status, r.body]).toEqual([404, { error: unbekannt.body.error }]);
     }
     expect(ohneZaehler()).toEqual(vorher);
   });
@@ -417,8 +419,10 @@ describe('Löschen nach 12 Monaten ohne Zustimmung', () => {
   });
 
   test('ZU12: Super-Admin sieht alle Gruppen, nur mit der Master-PIN', async () => {
-    const frage = (pin = 'master') => ruf('POST', '/api/admin/loeschungen', { body: { masterPinHash: h(pin) } });
-    expect((await frage('falsch')).status).toBe(403);
+    const frage = async (pfad = '/api/super/anmelden', body = { masterPinHash: h('master') }) =>
+      ruf('GET', '/api/admin/loeschungen', { verwaltung: (await ruf('POST', pfad, { body })).body.anmeldung });
+    expect((await ruf('GET', '/api/admin/loeschungen', { admin: '9001' })).status).toBe(401);
+    expect((await frage('/api/admin/anmelden', { groupCode: 'EINS-0001', pinHash: h('9001') })).status).toBe(403);
     expect((await frage()).body).toEqual({ gruppen: [] });
     await beitreten('Eva', { code: 'ZWEI-0002' });
     jetzt = START; phase(B); await lauf();

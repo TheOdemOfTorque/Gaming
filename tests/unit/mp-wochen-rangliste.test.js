@@ -247,3 +247,13 @@ describe('Admin-Löschen nimmt die Blitz-Runden mit', () => {
     expect(anzahl('Dora')).toBe(1);
   });
 });
+
+// Die App und die Verwaltung schicken den Code mit encodeURIComponent.
+test.each(['GRÜNE', 'KLASSE 3B', 'A&B', '3/4#A', '100%'])('Rangliste einer Gruppe mit dem Code „%s“', async code => {
+  db.prepare("UPDATE groups SET code = ? WHERE id = 'g1'").run(code);
+  await runde('Anna', 'plus', '2026-12-08', 9);
+  for (const c of [code, code.toLowerCase()]) {
+    const r = await anfrage('GET', `/api/leaderboard/${encodeURIComponent(c)}?zeitraum=woche&bereich=plus&date=2026-12-08`);
+    expect([r.status, r.body.entries?.map(e => e.nickname)]).toEqual([200, ['Anna']]);
+  }
+});

@@ -39,6 +39,11 @@ async function inPause(page, wartend = []) {
   await expect(eltern(page)).toBeVisible();
   await nachfrageFertig(page);
 }
+// Der Weg zu „Gruppe verlassen“ bleibt auch in der Pause.
+async function verlasse(page) {
+  await page.locator('#mp-gruppe-karte').click();
+  await page.locator('#mp-verlassen').click();
+}
 // Der Server arbeitet, aber die Antwort geht verloren.
 const verliere = pfad => async (p, methode, inhalt) => {
   if (p !== pfad) return undefined;
@@ -117,15 +122,15 @@ test.describe('Pause', () => {
     await expect(page.locator('#mp-eltern-titel')).toHaveText('Neu: Deine Eltern müssen zustimmen');
     await expect(page.locator('#mp-eltern-pause')).toHaveText(PAUSE + ' Ohne Zustimmung werden die Daten in der Gruppe am 01.02.2028 gelöscht.');
     for (const text of [SPEICHERT, SEHEN, LOESCHEN]) await expect(eltern(page).getByText(text, { exact: true })).toBeVisible();
-    await expect(page.locator('#mp-group-actions')).toBeHidden();
+    await expect(page.locator('#mp-gruppe-offen')).toBeHidden();
     await expect(weiter(page)).toBeDisabled();
     expect(await wartet(page)).toEqual([1, 2]);
 
     await elternJa(page);
     await expect(eltern(page)).toBeHidden();
-    await expect(page.locator('#mp-group-actions')).toBeVisible();
-    await expect(page.locator('#mp-status-name')).toHaveText('Mia');
-    await expect(page.locator('#mp-inbox-btn')).toContainText('(1)');
+    await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
+    await expect(page.locator('#mp-karte-name')).toHaveText('Du heißt hier Mia');
+    await expect(page.locator('#duell-einladungen .dl')).toHaveCount(1);
     await expect.poll(() => w.runden('Mia')).toEqual([['2027-01-21', 1], ['2027-01-22', 2]]);
     await expect.poll(() => wartet(page)).toEqual([]);
     expect(zugestimmt('Mia')).toBe(true);
@@ -233,8 +238,8 @@ test.describe('Pause', () => {
     w.db.prepare(`INSERT INTO direct_challenges (id, group_id, challenger_id, challenged_id, seed, seed_date, challenger_score, challenger_correct, created_at)
       VALUES ('d1', 'g1', ?, ?, 1, '2027-02-01', 1, 1, ?)`).run(w.id.Tom, w.id.Mia, START / 1000);
     await oeffne(page);
-    const hinweis = page.locator('#mp-challenge-badge');
-    await expect(hinweis).toBeVisible();
+    const hinweis = page.locator('#mp-home-zahl');
+    await expect(hinweis).toHaveText('1');
     ohneZustimmung();
     await page.evaluate(() => { mpCheckPendingChallenges(); });
     await expect(eltern(page)).toBeVisible();
@@ -243,7 +248,7 @@ test.describe('Pause', () => {
     await w.anfrage('POST', '/api/players/zustimmung', { fassung: 'eltern-1' }, { 'X-Player-Token': w.token.Mia });
     await page.reload();
     await expect(page.locator('#screen-home')).toBeVisible();
-    await expect(hinweis).toBeVisible();
+    await expect(hinweis).toHaveText('1');
   });
 
   test('G-7e: Entdeckt die App die Pause beim Senden, probiert sie nur die erste Runde', async ({ page }) => {
@@ -282,8 +287,8 @@ test.describe('Pause', () => {
     await haken(page).check();
     await weiter(page).focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('#mp-group-actions')).toBeVisible();
-    await expect(page.locator('#mp-status-panel')).toBeFocused();
+    await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
+    await expect(page.locator('#mp-gruppe-an')).toBeFocused();
   });
 
   // Zwei Kinder, ein Gerät: Die Antwort für Mia kommt erst, wenn Tom angemeldet ist, der selbst in der Pause ist.
@@ -329,7 +334,7 @@ test.describe('Pause', () => {
         expect((await mp(page)).pause).toBeUndefined();
         await zeige(page, 'mp-join');
         await expect(eltern(page)).toBeHidden();
-        await expect(page.locator('#mp-group-actions')).toBeVisible();
+        await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
         expect(w.runden('Mia')).toHaveLength(2);
       });
     }
@@ -411,7 +416,7 @@ test.describe('Pause', () => {
   test('ZB6: „Nur abmelden“ fragt in der Pause sofort, ohne eine Anfrage', async ({ page }) => {
     await inPause(page, [runde(1), runde(2)]);
     const vorher = w.anfragen.length;
-    await page.locator('#mp-status-panel').getByRole('button', { name: 'Gruppe verlassen', exact: true }).click();
+    await verlasse(page);
     await expect(page.locator('#verlassen-dialog')).not.toHaveClass(/frisch/);
     await page.locator('#verlassen-abmelden').click();
     await expect(dialog(page)).toContainText('2 Ergebnisse sind noch nicht in der Gruppe angekommen.');
@@ -424,16 +429,16 @@ test.describe('Pause', () => {
     ohneZustimmung('Tom');
     await meldeAn(page, { code: 'EINS-0001', nick: 'Tom', pin: '2222' });
     await expect(eltern(page)).toBeVisible();
-    await expect(page.locator('#mp-status-name')).toHaveText('Tom');
+    await expect(page.locator('#mp-karte-name')).toHaveText('Du heißt hier Tom');
     await elternJa(page);
-    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
     expect([zugestimmt('Tom'), zugestimmt('Mia')]).toEqual([true, false]);
     expect([w.runden('Tom'), w.runden('Mia')]).toEqual([[], []]);
   });
 
   test('Löschen geht auch in der Pause', async ({ page }) => {
     await inPause(page, [runde(1)]);
-    await page.locator('#mp-status-panel').getByRole('button', { name: 'Gruppe verlassen', exact: true }).click();
+    await verlasse(page);
     await expect(page.locator('#verlassen-dialog')).not.toHaveClass(/frisch/);
     await page.locator('#verlassen-loeschen').click();
     await page.locator('#loeschen-pin').fill('1111');
@@ -462,7 +467,7 @@ test.describe('Pause', () => {
     await expect(weiter(page)).toBeDisabled();
     await page.evaluate(() => elternWeiter());
     auf(undefined);
-    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
     expect(w.zahl('/players/zustimmung')).toBe(vorher + 1);
   });
 
@@ -494,7 +499,7 @@ test.describe('Pause', () => {
     await spaeter(page, 80);
     await zeige(page, 'home');
     await zeige(page, 'mp-join');
-    await expect(page.locator('#mp-status-name')).toBeVisible();
+    await expect(page.locator('#mp-karte-name')).toBeVisible();
     await expect(page.locator('#mp-neu-anmelden')).toBeHidden();
   });
 
@@ -535,7 +540,120 @@ test.describe('Pause', () => {
     // Der alte Server kennt die Zustimmung nicht: Die Gruppe geht trotzdem weiter.
     w.worker = ladeWorker(STAND_2_17);
     await elternJa(page);
-    await expect(page.locator('#mp-group-actions')).toBeVisible();
+    await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
+  });
+});
+
+test.describe('Pause und wartende Duelle', () => {
+  const lege = (id, von, an) => w.db.prepare(`INSERT INTO direct_challenges (id, group_id, challenger_id, challenged_id, seed, seed_date, challenger_score, challenger_correct, created_at)
+    VALUES (?, 'g1', ?, ?, 1, '2027-02-01', 10, 1, ?)`).run(id, w.id[von], w.id[an], START / 1000);
+  // Eine Herausforderung an das andere Kind und ein Ergebnis zu dessen Duell d1 warten auf dem Gerät.
+  const stelleBeideAn = (page, gegen) => page.evaluate(name => {
+    const jetzt = Date.now();
+    state.mp.pendingUploads = [
+      DuellLogic.wartendesNeu({ id: DuellLogic.neueKennung(crypto), name, richtig: 4, punkte: 40, jetzt, payload: { challengedNickname: name, seed: 7, seedDate: '2027-02-01', score: 40,
+        correctCount: 4, reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } } }),
+      DuellLogic.wartendeAntwort({ id: 'd1', name, richtig: 3, punkte: 30, jetzt })];
+    saveState();
+  }, gegen);
+  const sende = page => page.evaluate(() => mpSyncPending());
+  const offen = async page => (await mp(page)).pendingUploads.length;
+  const duelle = () => w.db.prepare('SELECT id, status, challenged_correct AS n FROM direct_challenges ORDER BY created_at, id').all().map(z => ({ ...z }));
+  const angekommen = (von, an) => {
+    const neu = w.db.prepare('SELECT challenger_correct AS n FROM direct_challenges WHERE challenger_id = ? AND challenged_id = ?').all(w.id[von], w.id[an]);
+    const d1 = w.db.prepare("SELECT status, challenged_correct AS n FROM direct_challenges WHERE id = 'd1'").get();
+    return [neu.map(z => z.n), d1.status, d1.n];
+  };
+
+  test('ZB16: Nur das andere Kind pausiert: Herausforderung und Ergebnis warten und kommen genau einmal an', async ({ page }) => {
+    lege('d1', 'Mia', 'Tom'); lege('d2', 'Mia', 'Tom');
+    await oeffne(page, 'Tom');
+    await expect(page.locator('#mp-home-zahl')).toHaveText('2');
+    await zeige(page, 'mp-join');
+    await expect.poll(() => page.evaluate(() => _standGilt === _standNr)).toBe(true); // keine Nachfrage mehr unterwegs
+    ohneZustimmung('Mia');
+    const vorher = duelle();
+    // Eine Absage: Meldung wie bei jedem Fehler, das Duell bleibt in der Liste.
+    const zweites = page.locator('#duell-einladungen .dl').nth(1);
+    await zweites.getByRole('button', { name: 'Ablehnen' }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).not.toHaveClass(/frisch/);
+    await dialog(page).getByRole('button', { name: 'Ablehnen', exact: true }).click();
+    await expect(page.getByText('Das hat nicht geklappt. Versuch es später nochmal.')).toBeVisible();
+    await expect(page.locator('#duell-einladungen .dl')).toHaveCount(2);
+    await zeige(page, 'home');
+    await stelleBeideAn(page, 'Mia');
+    for (let i = 0; i < 3; i++) {
+      await sende(page);
+      expect(await offen(page)).toBe(2);
+    }
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => mpSyncPending().then(() => state.mp.pendingUploads.length))).toBe(2);
+    expect(duelle()).toEqual(vorher);
+    await expect(page.locator('.modal-overlay.active')).toHaveCount(0);
+    await expect(page.locator('#screen-home')).not.toContainText(/Zustimmung|Eltern/);
+    await w.anfrage('POST', '/api/players/zustimmung', { fassung: 'eltern-1' }, { 'X-Player-Token': w.token.Mia });
+    await expect.poll(async () => { await sende(page); return offen(page); }).toBe(0);
+    await sende(page);
+    expect(angekommen('Tom', 'Mia')).toEqual([[4], 'completed', 3]);
+  });
+
+  test('ZB16: Das andere Kind ist gelöscht: eine Meldung zur Herausforderung, danach wartet nichts mehr', async ({ page }) => {
+    lege('d1', 'Mia', 'Tom');
+    await oeffne(page, 'Tom');
+    await stelleBeideAn(page, 'Mia');
+    await w.anfrage('POST', '/api/players/loeschen', { pinHash: h('1111') }, { 'X-Player-Token': w.token.Mia });
+    await sende(page);
+    await expect(page.getByText('Nicht abgeschickt: Mia ist nicht mehr in der Gruppe.')).toBeVisible();
+    await expect.poll(() => offen(page)).toBe(0);
+  });
+
+  test('KD36: Die eigene Gruppe pausiert, beides wartet und kommt nach der Zustimmung genau einmal an', async ({ page }) => {
+    lege('d1', 'Tom', 'Mia');
+    await inPause(page);
+    const vorher = duelle();
+    await stelleBeideAn(page, 'Tom');
+    await sende(page);
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    expect([await offen(page), duelle()]).toEqual([2, vorher]);
+    await zeige(page, 'mp-join');
+    await elternJa(page);
+    await expect.poll(() => offen(page)).toBe(0);
+    expect(angekommen('Mia', 'Tom')).toEqual([[4], 'completed', 3]);
+  });
+
+  test('In der Pause führen die Duell-Seiten zur Seite „Für Eltern“, „Gruppe“ mit dem Verlassen bleibt offen', async ({ page }) => {
+    await inPause(page);
+    for (const seite of ['mp-challenge-send', 'mp-vor']) {
+      await zeige(page, 'home');
+      await zeige(page, seite);
+      await expect(eltern(page)).toBeVisible();
+      await expect(page.locator('#mp-gruppe-offen')).toBeHidden();
+    }
+    await page.locator('#mp-gruppe-karte').click();
+    await expect(page.locator('#screen-mp-gruppe')).toBeVisible();
+    await expect(page.locator('#mp-verlassen')).toBeVisible();
+    await page.locator('#screen-mp-gruppe').getByRole('button', { name: '← Zurück' }).click();
+    await expect(eltern(page)).toBeVisible();
+  });
+
+  test('Fehlt die Zustimmung nach einem Duell, wartet das Ergebnis, und die Seite „Für Eltern“ erscheint', async ({ page }) => {
+    lege('d1', 'Tom', 'Mia');
+    await oeffne(page);
+    await zeige(page, 'mp-join');
+    await page.locator('#duell-einladungen .dl').getByRole('button', { name: 'Spielen', exact: true }).click();
+    await page.locator('#duell-los').click();
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
+    ohneZustimmung();
+    await page.evaluate(() => { game.correct = 7; endGame('timeout'); });
+    await expect(eltern(page)).toBeVisible();
+    // Das Ergebnis des Duells und dieselbe Runde für die Wochen-Rangliste
+    expect((await mp(page)).pendingUploads.map(u => u.type).sort()).toEqual(['blitz-runden', 'challenges/d1/respond']);
+    await elternJa(page);
+    await expect.poll(() => offen(page)).toBe(0);
+    expect(w.db.prepare("SELECT status FROM direct_challenges WHERE id = 'd1'").get().status).toBe('completed');
   });
 });
 
@@ -571,7 +689,8 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
   await expect(haken(page)).toBeChecked(); // Lesen setzt nichts zurück.
   await page.evaluate(() => { Object.assign(state.mp, { enabled: true, groupCode: 'EINS-0001', nickname: 'Mia', token: 'x' }); });
   await zeige(page, 'mp-join');
-  await lies(page.locator('#screen-mp-join'));
+  await page.locator('#mp-gruppe-karte').click();
+  await lies(page.locator('#screen-mp-gruppe'));
   await page.keyboard.press('Escape');
 });
 
@@ -594,42 +713,4 @@ test('Der Datenschutz lässt sich nur mit der Tastatur bis zum Ende lesen', asyn
   }
   await page.keyboard.press('Tab');
   await expect(page.locator('#datenschutz-zu')).toBeFocused();
-});
-
-test.describe('Admin-Seite', () => {
-  test('G-21h: Hinweis mit Tag und Zahl ab 30 Tagen vorher, für den Betreiber über alle Gruppen', async ({ page }) => {
-    const { verbinde } = require('./helfer/gruppen');
-    await verbinde(page);
-    ohneZustimmung();
-    await lauf();
-    const anmeldenAdmin = async () => {
-      await page.goto('/1x1-trainer/admin.html');
-      await page.fill('#l-code', 'EINS-0001'); await page.fill('#l-pin', '9001');
-      await page.getByRole('button', { name: /Einloggen|Anmelden/ }).first().click();
-      await expect(page.locator('#dashboard')).toBeVisible();
-    };
-    const alle = async (pin = 'master') => {
-      await page.goto('/1x1-trainer/admin.html');
-      await page.fill('#loesch-master', pin);
-      await page.locator('#loesch-fragen').click();
-    };
-    const hinweis = page.locator('#loesch-hinweis'), liste = page.locator('#loesch-liste');
-    await anmeldenAdmin();
-    await expect(hinweis).toBeHidden();
-    await alle();
-    await expect(liste).toHaveText('In den nächsten 30 Tagen wird kein Kind gelöscht.');
-    w.stelle(Date.UTC(2028, 0, 5, 10));
-    await anmeldenAdmin();
-    await expect(hinweis).toHaveText('Am 01.02.2028 wird 1 Kind dieser Gruppe gelöscht, weil die Zustimmung der Eltern fehlt.');
-    ohneZustimmung('Tom');
-    await anmeldenAdmin();
-    await expect(hinweis).toHaveText('Am 01.02.2028 werden 2 Kinder dieser Gruppe gelöscht, weil die Zustimmung der Eltern fehlt.');
-    ohneZustimmung('Mia2');
-    w.db.exec("UPDATE groups SET name = '<b>Fuchs</b>' WHERE id = 'g2'");
-    await alle();
-    await expect(liste).toContainText('Am 01.02.2028 werden Kinder gelöscht, weil die Zustimmung der Eltern fehlt:');
-    await expect(liste.locator('li')).toHaveText(['Gruppe g1 (EINS-0001): 2', '<b>Fuchs</b> (ZWEI-0002): 1']);
-    await alle('falsch');
-    await expect(liste).toHaveText('Master-PIN falsch.');
-  });
 });

@@ -53,3 +53,12 @@ describe.each(U.BEREICHE)('Bereich %s', (b) => {
     expect(n).toBe(2);
   });
 });
+
+// Kennt der Server einen Bereich nicht, lehnt er die Blitz-Runde ab und sie ist verloren.
+test('Server und Verwaltungsseite kennen dieselben Bereiche wie die App', () => {
+  const lies = (datei) => fs.readFileSync(path.join(__dirname, '../..', datei), 'utf8');
+  const alle = ['einmaleins', ...PM_BEREICHE];
+  const server = /const BLITZ_BEREICHE = \[([^\]]*)\]/.exec(lies('cloudflare/worker.js'))[1];
+  expect([...server.matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual(alle);
+  expect(require('../../_verwaltung/quellen/kern.js').BEREICHE.map((b) => b[0])).toEqual(alle);
+});

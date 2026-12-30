@@ -34,7 +34,9 @@ for (const thema of ['tag', 'dino', 'nacht', 'sterne']) {
     await miss('Für Eltern', '#screen-mp-join');
     await page.locator('#mp-eltern').getByRole('button', { name: 'Datenschutz lesen' }).click();
     await miss('Datenschutz', '#datenschutz-dialog');
+    await expect(page.locator('#datenschutz-dialog')).not.toHaveClass(/frisch/);
     await page.locator('#datenschutz-zu').click();
+    await expect(page.locator('#datenschutz-dialog')).toBeHidden();
     await page.locator('#mp-eltern-weiter').click();
     await falsch('join', 'Gruppe beitreten ✓');
     // Pause ohne Zustimmung, und das Zustimmen scheitert am Netz

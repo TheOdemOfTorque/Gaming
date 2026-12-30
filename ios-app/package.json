@@ -1,0 +1,19 @@
+{
+  "name": "rechenheld-ios",
+  "private": true,
+  "description": "iOS-Hülle für den Rechenheld (Capacitor)",
+  "scripts": {
+    "web": "node kopiere-web.js",
+    "sync": "node kopiere-web.js && cap sync ios"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

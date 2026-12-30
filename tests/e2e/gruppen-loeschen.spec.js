@@ -14,7 +14,7 @@ const GELOESCHT = 'Deine Daten in der Gruppe sind gelöscht.';
 const NOCH_EINMAL = 'Das hat nicht geklappt. Versuch es noch einmal.';
 const wahl = page => page.locator('#verlassen-dialog'), loeschDialog = page => page.locator('#loeschen-dialog');
 const pin = page => page.locator('#loeschen-pin'), endgueltig = page => page.locator('#loeschen-ja');
-const verlassen = page => page.locator('#mp-status-panel').getByRole('button', { name: 'Gruppe verlassen', exact: true });
+const verlassen = page => page.locator('#mp-verlassen');
 const nurAbmelden = page => wahl(page).getByRole('button', { name: 'Nur abmelden', exact: true });
 const abgemeldet = async page => {
   await expect.poll(async () => (await mp(page)).nickname).toBeNull();
@@ -25,7 +25,7 @@ const bestand = () => JSON.stringify(['players', 'blitz_runden', 'direct_challen
 const amGeraet = page => page.evaluate(() => { const { mp: _, ...rest } = JSON.parse(localStorage.getItem('henry_einmaleins')); return JSON.stringify(rest); });
 // Knöpfe eines Dialogs gelten erst eine halbe Sekunde nach dem Öffnen (Doppeltipp).
 const bereit = d => expect(d).not.toHaveClass(/frisch/);
-const zumVerlassen = async page => { await zeige(page, 'mp-join'); await verlassen(page).click(); await expect(wahl(page)).toBeVisible(); await bereit(wahl(page)); };
+const zumVerlassen = async page => { await zeige(page, 'mp-gruppe'); await verlassen(page).click(); await expect(wahl(page)).toBeVisible(); await bereit(wahl(page)); };
 async function zumLoeschen(page) {
   await zumVerlassen(page);
   await wahl(page).getByRole('button', { name: 'Abmelden und alles löschen', exact: true }).click();
@@ -63,7 +63,7 @@ test.describe('Nur abmelden', () => {
     await nurAbmelden(page).click();
     await abgemeldet(page);
     await expect(wahl(page)).toBeHidden(); await expect(dialog(page)).toBeHidden();
-    await expect(knopf(page, 'Anmelden')).toBeFocused();
+    await expect(page.locator('#mp-tab-join')).toBeFocused();
     expect(bestand()).toBe(vorher);
     await knopf(page, 'Anmelden').click();
     await feld(page, 'login-code').fill('EINS-0001'); await feld(page, 'login-nick').fill('Mia'); await feld(page, 'login-pin').fill('1111');
@@ -143,6 +143,7 @@ test.describe('Nur abmelden', () => {
     await zumVerlassen(page);
     await nurAbmelden(page).click();
     await expect(dialog(page)).toContainText(frage(2));
+    await bereit(dialog(page));
     await knopf(page, 'Noch bleiben').click();
     await expect(dialog(page)).toBeHidden();
     await expect(verlassen(page)).toBeFocused();
@@ -183,6 +184,21 @@ test.describe('Nur abmelden', () => {
     await zumVerlassen(page);
     await expect(nurAbmelden(page)).toBeEnabled();
     await expect(wahl(page)).not.toContainText('werden noch geschickt');
+  });
+
+  test('„Abbrechen“, nachdem der Server die Anmeldung abgelehnt hat: Die Anmeldeseite öffnet sich', async ({ page }) => {
+    await oeffne(page);
+    w.stoerung = (p, m, body) => (p !== '/api/blitz-runden' ? undefined
+      : JSON.parse(body).correctCount === 9 ? new Promise(() => {}) : [503, { code: 'anmeldung_abgelaufen' }]);
+    await page.evaluate(([p, r]) => { mpUploadBlitzRunde(p); state.mp.pendingUploads = [r]; saveState(); }, [runde(9).payload, runde(1)]);
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
+    await expect.poll(async () => !!(await mp(page)).abgelaufen).toBe(true);
+    await expect(wahl(page)).toBeVisible();
+    await wahl(page).getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.locator('#screen-mp-join')).toBeVisible();
+    await expect(page.locator('#mp-neu-anmelden')).toBeVisible();
+    expect((await mp(page)).nickname).toBe('Mia');
   });
 
   test('LB3: ohne Netz kommt die Nachfrage sofort', async ({ page, context }) => {
@@ -268,7 +284,7 @@ test.describe('Doppeltipp', () => {
     test(`auf „Gruppe verlassen“ öffnet nur den Dialog (${width} px, ${pause} ms)`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await oeffne(page);
-      await zeige(page, 'mp-join');
+      await zeige(page, 'mp-gruppe');
       const { x, y, width: b, height: t } = await verlassen(page).boundingBox();
       for (const anteil of [0.1, 0.5, 0.9]) {
         const ort = [x + b / 2, y + t * anteil];
@@ -277,6 +293,7 @@ test.describe('Doppeltipp', () => {
         await page.touchscreen.tap(...ort);
         await expect(wahl(page)).toBeVisible();
         expect((await mp(page)).nickname).toBe('Mia');
+        await bereit(wahl(page));
         await wahl(page).getByRole('button', { name: 'Abbrechen' }).click();
         await expect(wahl(page)).toBeHidden();
       }
@@ -305,6 +322,7 @@ test.describe('Doppeltipp', () => {
     await page.touchscreen.tap(k.x + k.width / 2, k.y + k.height / 2);
     await expect(dialog(page)).toBeVisible();
     expect((await mp(page)).nickname).toBe('Mia');
+    await bereit(dialog(page));
     await page.locator('#sicherung-ja').click();
     await abgemeldet(page);
   });
@@ -495,6 +513,7 @@ test.describe('Alles löschen', () => {
         await expect(k).toBeInViewport({ ratio: 1 });
       }
       expect(await loeschDialog(page).evaluate(d => d.scrollWidth - d.clientWidth)).toBe(0);
+      await bereit(loeschDialog(page));
       await loeschDialog(page).getByRole('button', { name: 'Abbrechen' }).click();
     }
   });
@@ -539,8 +558,8 @@ test.describe('Alles löschen', () => {
     await feld(page, 'login-code').fill('EINS-0001'); await feld(page, 'login-nick').fill('Tom'); await feld(page, 'login-pin').fill('2222');
     await knopf(page, 'Anmelden →').click();
     await expect(page.locator('#screen-home')).toBeVisible();
-    await zeige(page, 'mp-join');
-    await verlassen(page).click(); await nurAbmelden(page).click();
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
     await abgemeldet(page);
     await expect(page.getByText(HINWEIS, { exact: true })).toBeHidden();
   });
@@ -572,7 +591,99 @@ test.describe('Alles löschen', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   });
 
-  test('LB12: Der Server von 2.17 kennt das Löschen nicht: Das Kind bleibt angemeldet', async ({ page }) => {
+  const HINWEIS = 'Deine Daten in der Gruppe sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.';
+  const loesche = () => w.anfrage('DELETE', `/api/admin/players/${w.id.Mia}?group=EINS-0001`, undefined, { 'X-Admin-Pin': h('9001') });
+
+  test('G-21c: Gelöscht, als die Anmeldung schon ungültig war: Die Gruppen-Seite erklärt es trotzdem', async ({ page }) => {
+    await oeffne(page);
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).abgelaufen).toBe(true);
+    await page.evaluate(r => { state.mp.pendingUploads = [r]; saveState(); }, runde(1));
+    await zeige(page, 'mp-join');
+    await page.waitForTimeout(300);
+    expect((await mp(page)).nickname).toBe('Mia'); // nur ungültig, noch nicht gelöscht
+    expect((await loesche()).status).toBe(200);
+    await zeige(page, 'home');
+    await zeige(page, 'mp-join');
+    await abgemeldet(page);
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    expect(await wartet(page)).toEqual([]);
+  });
+
+  test('G-21c: Tritt ein gelöschtes Kind mit demselben Namen neu bei, geht nichts Altes raus', async ({ page }) => {
+    await oeffne(page);
+    await page.evaluate(r => { state.mp.abgelaufen = true; state.mp.pendingUploads = [r]; saveState(); }, runde(1));
+    await loesche();
+    w.stoerung = p => (p === '/api/challenges/stand' ? 'netz' : undefined);
+    await zeige(page, 'mp-join');
+    await page.locator('#mp-tab-join').click();
+    await page.locator('#mp-eltern-ja').check();
+    await page.locator('#mp-eltern-weiter').click();
+    await feld(page, 'join-code').fill('EINS-0001'); await feld(page, 'join-nick').fill('Mia'); await feld(page, 'join-pin').fill('1234');
+    await page.evaluate(() => mpJoin());
+    await expect(page.locator('#screen-home')).toBeVisible();
+    w.stoerung = null;
+    await page.evaluate(() => mpSyncPending());
+    expect(await wartet(page)).toEqual([]);
+    expect(gesendet()).toEqual([]);
+    expect(w.db.prepare('SELECT COUNT(*) AS n FROM blitz_runden').get().n).toBe(0);
+  });
+
+  test('G-21c: Ein zweites Fenster mit dem alten Stand bringt kein Duell des gelöschten Kindes zurück', async ({ page }) => {
+    await oeffne(page);
+    const uebernommen = token => page.evaluate(t => {
+      const alt = JSON.parse(localStorage.getItem('henry_einmaleins'));
+      Object.assign(alt.mp, { token: t, pendingUploads: [DuellLogic.wartendeAntwort({ id: 'd1', name: 'Tom', richtig: 3, punkte: 30, jetzt: Date.now() })] });
+      window.dispatchEvent(new StorageEvent('storage', { key: 'henry_einmaleins', newValue: JSON.stringify(alt) }));
+      return state.mp.pendingUploads.length;
+    }, token);
+    expect(await uebernommen('altes-kind:' + w.token.Mia.split(':').slice(1).join(':'))).toBe(0);
+    expect(await uebernommen(w.token.Mia)).toBe(1);
+  });
+
+  test('G-21c: Mitten im Duell gelöscht: Nach der Runde kommt die Erklärung statt der Duell-Seite', async ({ page }) => {
+    await w.anfrage('POST', '/api/challenges', { challengedNickname: 'Mia', seed: 5, seedDate: '2027-02-01', score: 0, correctCount: 0,
+      reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } }, { 'X-Player-Token': w.token.Tom });
+    await oeffne(page);
+    await zeige(page, 'mp-join');
+    await page.locator('#duell-einladungen .dl').getByRole('button', { name: 'Spielen', exact: true }).click();
+    await page.locator('#duell-los').click();
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
+    await loesche();
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).nickname).toBeNull();
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.evaluate(() => { game.correct = 7; endGame('timeout'); });
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await expect(page.locator('#screen-mp-duell')).toBeHidden();
+  });
+
+  test('G-21c: Gelöscht, während die Rückfrage offen ist: Sie schließt sich, die Erklärung bleibt', async ({ page }) => {
+    await mitWartenden(page, [runde(1)]);
+    w.stoerung = p => (p === '/api/blitz-runden' ? 'netz' : undefined);
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
+    await expect(dialog(page)).toContainText(frage(1));
+    await loesche();
+    await page.evaluate(() => mpCheckPendingChallenges());
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await expect(dialog(page)).toBeHidden();
+    expect((await mp(page)).geloescht).toBe(true);
+  });
+
+  test('LB16: Gelöscht, während das Lösch-Fenster offen ist: Es schließt sich, die Erklärung bleibt', async ({ page }) => {
+    await mitWartenden(page, [runde(1)]);
+    await zumLoeschen(page);
+    await pin(page).fill('1111');
+    await loesche();
+    await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await expect(page.locator('.modal-overlay.active')).toHaveCount(0);
+    expect((await mp(page)).geloescht).toBe(true);
+  });
+
+  test('LB12: Ein alter Server kennt das Löschen nicht: Das Kind bleibt angemeldet', async ({ page }) => {
     await neueWelt(STAND_2_17);
     await oeffne(page);
     await zumLoeschen(page);

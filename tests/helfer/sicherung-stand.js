@@ -10,7 +10,7 @@ function voll() {
     blitzListe: [{ score: 21, reihen: [2, 7], alleReihen: false, rechenart: 'mult', inputType: 'tap', datum: '20.12.2026' }],
     marathonListe: [{ score: 33, rechenart: 'mult', inputType: 'type', datum: '21.12.2026' }] };
   s.reiheStats[7] = { sessions: 4, lastAccuracy: 88 };
-  s.pm.plus = { ...s.pm.plus, blitzRekord: 14, stats: { 'plus:3+4': { correct: 2, wrong: 0, consecutiveCorrect: 2 } } };
+  s.pm.plus = { ...s.pm.plus, blitzRekord: 14, blitzListe: [{ score: 14, datum: '19.12.2026' }], stats: { 'plus:3+4': { correct: 2, wrong: 0, consecutiveCorrect: 2 } } };
   return s;
 }
 function marathon(bereich) {

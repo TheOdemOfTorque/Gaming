@@ -9,6 +9,7 @@ const ROOT = path.join(__dirname, '../../../cloudflare');
 
 // Server von 2.17, für Tests zum Zusammenspiel der Versionen
 const STAND_2_17 = path.join(__dirname, '../fixtures/server-2.17');
+const STAND_2_19 = path.join(__dirname, '../fixtures/server-2.19');
 
 // Uhr: eigene Date-Klasse, wenn ein Browser-Test nur die Zeit des Servers stellt
 function ladeWorker(ordner = ROOT, Uhr = undefined) {
@@ -29,7 +30,7 @@ function d1(db) {
       async all() { return { results: db.prepare(sql).all(...args) }; },
       async run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
       _sync() {
-        if (/^\s*SELECT/i.test(sql)) return { success: true, results: db.prepare(sql).all(...args), meta: { changes: 0 } };
+        if (/^\s*(SELECT|WITH)\b/i.test(sql)) return { success: true, results: db.prepare(sql).all(...args), meta: { changes: 0 } };
         const r = db.prepare(sql).run(...args); return { success: true, results: [], meta: { changes: r.changes } };
       },
     };
@@ -62,4 +63,21 @@ function neueUmgebung(ordner = ROOT, Uhr = undefined) {
   return { db, env, worker, anfrage };
 }
 
-module.exports = { neueUmgebung, ladeWorker, STAND_2_17 };
+// Zwei Anfragen verschränken: Bevor der erste passende Befehl ausgeführt wird, läuft tu() ganz durch.
+// Liefert ein Objekt, in dem danach das Ergebnis von tu() steht.
+function dazwischen(env, muster, tu) {
+  const echt = env.DB.prepare, merke = { ergebnis: undefined };
+  env.DB.prepare = sql => {
+    const st = echt(sql);
+    if (!muster.test(sql)) return st;
+    env.DB.prepare = echt;
+    for (const art of ['first', 'all', 'run']) {
+      const fn = st[art];
+      st[art] = async () => { merke.ergebnis = await tu(); return fn(); };
+    }
+    return st;
+  };
+  return merke;
+}
+
+module.exports = { neueUmgebung, ladeWorker, dazwischen, STAND_2_17, STAND_2_19 };

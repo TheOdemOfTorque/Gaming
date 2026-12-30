@@ -34,9 +34,8 @@
 //   Kachel oder Karte, die etwas mitteilt, und jeder ihrer Texte wird wie aktiver Text gemessen,
 //   mit denselben Schwellen.
 // Beleg an 1x1-trainer/index.html:
-// - #kachel-knobeln (button.hub-kachel, disabled bis zum ersten Training) enthält
-//   span.hub-symbol (nur SVG, ohne Text), span.game-card-title „Knobeln“ und
-//   span#kachel-knobeln-sub „🔒 Erst ein Training durchspielen“: zwei Texte, also Hinweistexte.
+// - Eine gesperrte Kachel (button.hub-kachel) mit Titel und Grund, wie „Knobeln“ bis 2.19:
+//   zwei Texte, also Hinweistexte. Seit 2.20 ist auf der Startseite keine Kachel mehr gesperrt.
 // - button.spielen-btn „Spielen“ (renderSpieleSeite, disabled ohne Serie oder Sterne) und
 //   button#diamond-buy-btn „💎 Diamant kaufen (… XP)“ (populateSettings, disabled ohne genug XP)
 //   haben je nur ihren eigenen Text: Knopfbeschriftungen. Die zugehörigen Hinweise stehen

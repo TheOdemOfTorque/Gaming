@@ -183,6 +183,7 @@ test.describe('Wiederherstellen', () => {
     const plaetze = { ...speicherVoll(), henry_knobel_ui: '{"dubletteWarnung":true}', sb_settings: '{"x":1}' };
     await oeffne(page, { plaetze });
     await einstellungen(page);
+    await page.evaluate(() => saveState()); // älterer Stand: erst auf die heutige Fassung gehoben speichern
     const vorher = await speicher(page);
     const { text } = await mitDownload(page, () => knopf(page, 'Spielstand sichern').click());
     // Neues Gerät; die Anzeige-Einstellungen der Spiele bleiben, wie sie auf dem Gerät sind
@@ -433,12 +434,36 @@ test.describe('Wiederherstellen', () => {
     }
   });
 
+  // SSB24 (Spec „Schlanke Startseite Design“, F19)
+  for (const [name, alt, erwartet] of [
+    ['2.20', voll(), { einmaleins: ['21 richtig20.12.2026', '33 richtig21.12.2026'], plus: ['14 richtig19.12.2026'] }],
+    ['2.18', JSON.parse(fs.readFileSync(require.resolve('../unit/fixtures/spielstaende/v19-app-2.18.json'))), null],
+    ['2.19', JSON.parse(fs.readFileSync(require.resolve('../unit/fixtures/spielstaende/v20-app-2.19.json'))), null],
+  ]) {
+    test(`SSB24: Sicherung aus ${name}: Die Rekorde stehen auf „Mein Fortschritt“`, async ({ page }) => {
+      await oeffne(page, { stand: null });
+      await waehle(page, inhalt({ ...alt, name: 'Mia', changelogSeenVersion: '9.9' }), 'Ich habe eine Sicherung');
+      await knopf(page, 'Holen').click();
+      await expect(page.locator('#screen-home')).toBeVisible();
+      await page.locator('#level-karte').click();
+      await page.click('#fs-tab-rekorde');
+      for (const k of await page.locator('.fs-mehr').all()) await k.click();
+      const zeilen = b => page.locator(`.fs-rek[data-bereich="${b}"] .fs-liste li`);
+      if (erwartet) { for (const b of Object.keys(erwartet)) await expect(zeilen(b)).toHaveText(erwartet[b]); return; }
+      const mitRekord = Object.keys(alt.pm).filter(b => alt.pm[b].blitzRekord || alt.pm[b].marathonRekord);
+      expect(mitRekord.length).toBeGreaterThan(0);
+      for (const b of mitRekord) {
+        await expect(zeilen(b)).toHaveText([alt.pm[b].blitzRekord, alt.pm[b].marathonRekord].filter(Boolean).map(n => `${n} richtigfrüher`));
+      }
+    });
+  }
+
   test('W12: Text aus der Datei wird nie zu HTML', async ({ page }) => {
     const x = '<img src=x onerror="window.__xss=1">';
     const boese = STAND({ name: x, achievements: [x], trainedReihen: [x] });
-    boese.highScores.blitzListe = [{ score: x, reihen: [x], alleReihen: false, rechenart: x, inputType: x, datum: x }];
-    boese.highScores.marathonListe = [{ score: x, rechenart: x, inputType: x, datum: x }];
-    boese.pm.plus.blitzRekord = x; boese.pm.plus.marathonRekord = x; boese.pm.plus.stats = { [x]: { correct: x } };
+    boese.highScores.blitzListe = [{ score: 9, reihen: [x], alleReihen: false, rechenart: x, inputType: x, datum: x }, { score: x, datum: x }];
+    boese.highScores.marathonListe = [{ score: 9, rechenart: x, inputType: x, datum: x }];
+    boese.pm.plus.blitzRekord = x; boese.pm.plus.marathonRekord = 9; boese.pm.plus.blitzListe = boese.pm.plus.marathonListe = [{ score: 9, datum: x }]; boese.pm.plus.stats = { [x]: { correct: x } };
     boese.reiheStats = { ...boese.reiheStats, [x]: {}, 7: { sessions: x, lastAccuracy: x } };
     boese.questionStats = { [x]: {}, 7: { 8: { correct: 9, wrong: 1, consecutiveCorrect: 2 }, [x]: {} } };
     boese.settings = { ...boese.settings, grosses1x1: true, reiheMax: { ...boese.settings.reiheMax, 3: x } };
@@ -450,9 +475,11 @@ test.describe('Wiederherstellen', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
     expect(await page.evaluate(() => state.name)).toHaveLength(20);
     await page.evaluate(() => {
-      for (const s of ['blitz-highscores', 'trophies', 'stats', 'settings', 'einmaleins', 'spiele', 'home']) showScreen(s);
+      for (const s of ['fortschritt', 'stats', 'settings', 'einmaleins', 'spiele', 'home']) showScreen(s);
       showReiheDetail(7); closeReiheDetail(); setzeMarathonFort('einmaleins'); gameDiff = 0; showHsOverlay();
     });
+    await page.evaluate(() => { showScreen('fortschritt'); document.querySelectorAll('.fs-mehr').forEach(k => k.click()); });
+    await expect(page.locator('#fs-rekorde .fs-liste li span', { hasText: x })).toHaveCount(4);
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => [window.__xss, document.querySelectorAll('img[src="x"]').length])).toEqual([undefined, 0]);
     await expect(page.locator('#hsTbody .hs-name')).toHaveText(x);

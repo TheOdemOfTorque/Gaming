@@ -130,10 +130,10 @@ describe('Ergebnisse in „stand“', () => {
     expect((await stand('Tom')).ergebnisse.map(e => e.id)).toEqual(ids.slice(5).reverse());
   });
 
-  test('HU15: Das herausgeforderte Kind hat das Ergebnis nicht in seiner Liste', async () => {
+  test('HU15: Das herausgeforderte Kind hat das Ergebnis nicht unter „ergebnisse“ (ältere Apps zeigten es falsch herum an)', async () => {
     const id = await neu('Tom', 'Mia');
     await spiele('Mia', id);
-    expect(await stand('Mia')).toEqual({ eingehend: [], ausgehend: [], ergebnisse: [] });
+    expect(await stand('Mia')).toMatchObject({ eingehend: [], ausgehend: [], ergebnisse: [] });
     expect((await stand('Tom')).ergebnisse).toHaveLength(1);
   });
 
@@ -265,7 +265,7 @@ describe('Zusammenspiel mit 2.17', () => {
     const ablauf = async () => {
       const angelegt = await fordere('Tom', 'Mia'), id = angelegt.body.id;
       const listen = [await ruf('Mia', 'GET', '/api/challenges/pending'), await ruf('Tom', 'GET', '/api/challenges/outgoing')];
-      const gespielt = await spiele('Mia', id), nochmal = await spiele('Mia', id);
+      const gespielt = await spiele('Mia', id), nochmal = await spiele('Mia', id, 10, 150);
       delete nochmal.body.code;
       return JSON.parse(JSON.stringify([angelegt, ...listen, gespielt, nochmal]).replaceAll(id, 'ID'));
     };
@@ -282,6 +282,6 @@ describe('Zusammenspiel mit 2.17', () => {
     const r = await worker.fetch(new Request('https://api.test/api/challenges/stand', { method: 'OPTIONS' }), env);
     expect(r.headers.get('Access-Control-Max-Age')).toBe('7200');
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe('*');
-    expect(r.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, X-Player-Token, X-Admin-Pin');
+    expect(r.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, X-Player-Token, X-Admin-Pin, X-Verwaltung');
   });
 });
