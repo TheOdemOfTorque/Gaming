@@ -99,8 +99,8 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 // Vorfahren und Alpha der Schrift zählen mit, bei Farbverläufen der ungünstigste Farbstopp, beim
 // Hintergrundmotiv die ungünstigste Motivfarbe unter dem Element (auch beim Rollen), bei
 // pulsierender Deckkraft der ungünstigste Keyframe.
-// Bildschirme in der Reihenfolge, in der der Test sie öffnet; Telefonformat wie im Entwurf (390 × 844).
-const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'mp-beitritt', 'space-invader'];
+// Bildschirme in der Reihenfolge, in der der Test sie öffnet.
+const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'mp-beitritt', 'schuljahr', 'defekt', 'album', 'dinos', 'space-invader'];
 
 // Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
 // 56 Emoji-Texte, davon 45 gesperrte Trophäen.
@@ -136,7 +136,7 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 62 : 61,
+  name: 4, klasse: 9, schuljahr: 9, defekt: 5, album: 81, dinos: 5, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 62 : 61,
   stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 7, 'mp-beitritt': 14, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
   'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 25,
   'home (Duelle)': 24, 'mp-join (Duelle)': 30, 'mp-gruppe': 6, 'mp-challenge-send': 11, 'mp-vor': 13,
@@ -168,11 +168,12 @@ async function apiMock(page) {
   });
 }
 
-for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
-  test.describe(`Kontrast im Thema ${wahl}`, () => {
-    test.use({ viewport: { width: 390, height: 844 } });
+// Auf kleinen Handys und in breiten Fenstern liegt das Bild anders hinter den Texten. „Sterne“ hat keins.
+for (const [width, height] of [[390, 844], [320, 568], [734, 343], [1280, 720], [1366, 650]]) for (const wahl of ['tag', 'dino', 'nacht', ...(width === 390 ? ['sterne'] : [])]) {
+  test.describe(`Kontrast im Thema ${wahl} bei ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height } });
 
-    test(`Kontrast im Thema ${wahl}: alle Bildschirme nach WCAG 1.4.3 lesbar`, async ({ page }) => {
+    test(`Kontrast im Thema ${wahl} bei ${width} × ${height}: alle Bildschirme nach WCAG 1.4.3 lesbar`, async ({ page }) => {
       test.setTimeout(90000);
       await apiMock(page);
       await stand(page, new Date(2027, 2, 15, 12, 0), { hintergrund: wahl });
@@ -192,6 +193,8 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
         const wurzel = s === 'space-invader' ? '#space-invader' : `#screen-${s === 'mp-beitritt' ? 'mp-join' : s}`; // dieselbe Seite mit dem Formular
         await page.evaluate(({ s, wurzel }) => {
           if (s === 'space-invader') { document.querySelectorAll('.screen').forEach((x) => x.classList.remove('active')); document.querySelector(wurzel).classList.add('active'); }
+          else if (s === 'schuljahr') zeigeWechselfrage({ von: 3, nach: 4 });
+          else if (s === 'dinos') zeigeDinos();
           else { showScreen(s); if (s === 'settings') populateSettings(); }
         }, { s, wurzel });
         await messe(s, wurzel);
