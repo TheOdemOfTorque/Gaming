@@ -299,7 +299,7 @@
     if (kontext.dublette !== undefined && kontext.dublette !== null) {
       return 'Die ' + kontext.dublette + ' steht in dieser Zeile schon.';
     }
-    if (r.op === '=') return 'Diese Zahl ist geschenkt.';
+    if (r.op === '=') return 'Diese Zahl ist vorgegeben.';
     var wort = OP_WORT[r.op];
     if (istMauer(kontext.modus)) {
       if (r.vollstaendig) return r.erfuellt ? 'Stein fertig.' : 'Das stimmt noch nicht.';

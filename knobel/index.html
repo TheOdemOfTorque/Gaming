@@ -35,13 +35,14 @@
   --tafel: #1d1b45;      /* Brett, Streifen */
   --feld: #26245a;       /* Felder, Steine, Tasten */
   --kreide: #f3f1ff;     /* Zahlen */
-  --leise: #a9a5d6;      /* Ein-Feld-Kaefig "=", Nebentext */
+  --leise: #a9a5d6;      /* Nebentext */
   --plus: #34d1b0;       /* + zusammenzaehlen */
   --mal: #f5a524;        /* x malnehmen */
   --minus: #ff7a9a;      /* - abziehen */
   --geteilt: #6db3ff;    /* / teilen */
   --gut: #7be08a;        /* erfuellt, immer mit Haekchen */
   --fehler: #ff5d6c;     /* Widerspruch, immer mit Text */
+  --vorgabe: #4b46a0;    /* vorgegebene Zahl in den Rechenkaefigen */
   --wahl: #ffffff;       /* gewaehltes Feld/Stein */
 
   --bg: var(--nacht);
@@ -133,7 +134,7 @@ h1 { margin: 0; font-size: 26px; }
 .streifen { border-radius: 12px; background: var(--tafel); padding: 6px 12px; border-left: 6px solid var(--c, var(--leise)); }
 .streifen[hidden] { display: none; }
 .streifen .gl { display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
-  font-size: clamp(16px, calc(var(--bs, 300px) * .07), 24px); font-weight: 700; min-height: 1.2em; line-height: 1.2; }
+  font-size: clamp(16px, calc(var(--bs, 300px) * .07), 24px); font-weight: 700; min-height: max(1.2em, 26px); line-height: 1.2; } /* 26px: so hoch wie eine Lücke, sonst ruckt das Brett */
 .streifen .o { color: var(--c, var(--leise)); }
 .streifen .ziel { color: var(--c, var(--leise)); }
 .streifen .ok2 { color: var(--gut); }
@@ -160,7 +161,6 @@ h1 { margin: 0; font-size: 26px; }
 /* dunkle Fuge zwischen zwei Kaefigen gleicher Rechenart: diese Zelle gewinnt 2px zurueck,
    das Brett (dunkel) scheint durch; nur "oben"/"links" setzen, sonst doppelte Fuge */
 .cell.ft { margin-top: 2px; } .cell.fl { margin-left: 2px; }
-.cell.fest { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c) 13%, transparent); }
 .cell.hint { box-shadow: inset 0 0 0 999px rgba(245,158,11,.22); }
 .cell.cagesel { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c) 26%, transparent); }
 .cell.sel { outline: 3px solid var(--wahl); outline-offset: -4px; }
@@ -169,6 +169,10 @@ h1 { margin: 0; font-size: 26px; }
 .cell.err { padding-right: 7px; padding-bottom: calc(var(--unten) + 2.5px); } /* Platz für das ✕ neben der Zahl und Luft zum roten Rand */
 .cell.err { box-shadow: inset 0 0 0 2px var(--err); }
 .cell.done { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--gut) 20%, transparent); }
+/* Vorgegebene Zahl: eigene Flaeche ohne bunten Rand und ohne Schildchen. Steht nach den Zustaenden oben, damit keiner sie uebermalt. */
+.cell.fest { --c: var(--vorgabe); background: var(--vorgabe); box-shadow: none; align-items: center; padding: 0; }
+.cell.fest.conf { background: var(--feld); border: 5px solid var(--vorgabe); } /* Rot braucht dunklen Grund, der Rand bleibt */
+.cell.fest.conf.sel { outline-offset: -8px; } /* Auswahlrahmen innen neben dem Rand */
 .chip { position: absolute; top: 2px; left: 2px; display: flex; align-items: center; gap: 3px; z-index: 1;
   background: var(--nacht); border-radius: 7px; padding: 1px 5px 1px 1px;
   font-size: clamp(10px, calc(var(--bs) / var(--n) * .14), 15px); font-weight: 700; line-height: 1.2; }
@@ -267,6 +271,11 @@ h1 { margin: 0; font-size: 26px; }
   #hilfe .mini-brett { width: 104px; flex: none; }
   #hilfe .streifen { padding: 6px 8px; }
   #hilfe .legende { gap: 4px 12px; }
+}
+@media (max-height: 480px) {
+  #hilfe { padding-block: 6px; }
+  #hilfe .karte, #hilfe-text, #hilfe .btns { gap: 6px; }
+  #hilfe .mini-brett .cell { min-height: 60px !important; } /* die Höhe steht am Element */
 }
 .karte .regel { font-size: 16px; line-height: 1.35; color: var(--kreide); }
 .karte .btns { display: flex; flex-direction: column; gap: 10px; }
@@ -761,7 +770,7 @@ h1 { margin: 0; font-size: 26px; }
       var k = L.kaefigFuer(p, r, c);
       var werte = k.zellen.map(function (z) { return L.wirksam(modus, p, cur.eingabe, z[0], z[1]); });
       var rechnung = L.rechnungFuer(k, werte);
-      var dub = UI.dubletteWarnung && cur.conflicts[key(r, c)] ? cur.eingabe[r][c] : null;
+      var dub = k.op !== '=' && UI.dubletteWarnung && cur.conflicts[key(r, c)] ? cur.eingabe[r][c] : null;
       var satz = L.satzFuer(rechnung, { modus: 'kaefig', dublette: dub });
       return { rechnung: rechnung, satz: satz, fehlerhaft: !!dub || (rechnung.vollstaendig && rechnung.erfuellt === false) };
     }
@@ -846,7 +855,7 @@ h1 { margin: 0; font-size: 26px; }
       if (modus === 'kaefige') {
         var k = L.kaefigFuer(p, r, c);
         var fc = labelZelle(k);
-        if (fc[0] === r && fc[1] === c) {
+        if (!fest && fc[0] === r && fc[1] === c) {
           var werte = k.zellen.map(function (z) { return L.wirksam(modus, p, cur.eingabe, z[0], z[1]); });
           var chipR = L.rechnungFuer(k, werte);
           var chip = document.createElement('span');
@@ -936,7 +945,9 @@ h1 { margin: 0; font-size: 26px; }
     }
     var ar = aktuelleRechnung(), r = ar.rechnung;
     wrap.style.setProperty('--c', FARBE_OP[r.op] || 'var(--leise)');
-    glHost.appendChild(buildRechnungGl(r));
+    var vorgegeben = r.op === '='; // nichts zu rechnen: nur der Satz
+    wrap.classList.toggle('mit-rechnung', !vorgegeben);
+    if (!vorgegeben) glHost.appendChild(buildRechnungGl(r));
     wort.textContent = ar.satz;
     wort.className = 'wort' + (ar.fehlerhaft ? ' fehler' : '');
     // Einziger Bewegungsmoment: kurz in --gut aufleuchten, wenn diese Aufgabe
@@ -944,7 +955,7 @@ h1 { margin: 0; font-size: 26px; }
     // die Animation bereits global (siehe @media-Regel oben).
     var sk = key(cur.sel[0], cur.sel[1]);
     cur.streifenZustand = cur.streifenZustand || {};
-    if (r.erfuellt && !cur.streifenZustand[sk]) {
+    if (r.erfuellt && !vorgegeben && !cur.streifenZustand[sk]) {
       wrap.classList.remove('flash');
       void wrap.offsetWidth;
       wrap.classList.add('flash');
@@ -966,10 +977,11 @@ h1 { margin: 0; font-size: 26px; }
 
   // ===== Regelkarte ("?"): Kurzregel + gezeichnetes Mini-Beispiel aus =====
   // denselben Bausteinen (Käfig/Streifen) wie das Spiel selbst.
+  var VORGABE_SATZ = 'Eine Zahl in einem Feld ohne bunten Rand ist schon vorgegeben.';
   var REGELTEXT = {
     plus: 'Jeder Stein ist die Summe der beiden Steine direkt darunter.',
     mauer: 'Jeder Stein ist das Ergebnis der beiden Steine direkt darunter.',
-    kaefige: 'In jeder Zeile und Spalte steht 1 bis N genau einmal. Die Zahlen in einem Käfig ergeben zusammen gerechnet seine Zielzahl.'
+    kaefige: 'In jeder Zeile und Spalte steht 1 bis N genau einmal. Die Zahlen in einem Käfig ergeben zusammen gerechnet seine Zielzahl. ' + VORGABE_SATZ
   };
   function buildBeispielStreifen(host, aufgabe, werte, modus) {
     var wrap = document.createElement('div');
@@ -1035,7 +1047,7 @@ h1 { margin: 0; font-size: 26px; }
       { typ: 'kaefig-statisch', text: 'Ein Käfig hat einen farbigen Rand. Das Zeichen sagt, wie gerechnet wird.' },
       { typ: 'kaefig-interaktiv', text: 'Welche zwei Zahlen ergeben malgenommen 6?', op: '×', ziel: 6, bereich: [1, 2, 3] },
       { typ: 'streifen-statisch', text: 'Bei − und ÷ steht die größere Zahl vorne.', op: '−', ziel: 2, glieder: [3, 1] },
-      { typ: 'gift', text: 'Ein Käfig mit = verrät dir die Zahl. Jetzt löst du den Rest ganz allein!' }
+      { typ: 'gift', text: VORGABE_SATZ + ' Jetzt löst du den Rest ganz allein!' }
     ],
     plus: [
       { typ: 'mauer-interaktiv', text: 'Jeder Stein ist die Summe der beiden Steine direkt darunter. Rechne aus: 3 plus 4.', op: 'add', bekannt: [3, 4, null], index: 2, bereich: [6, 7, 8, 9] },
@@ -1102,13 +1114,8 @@ h1 { margin: 0; font-size: 26px; }
     brett.style.setProperty('--bs', '120px');
     brett.style.setProperty('--n', '1');
     var cell = document.createElement('div');
-    cell.className = 'cell k op-eins bt bl br bb';
+    cell.className = 'cell k op-eins fest';
     cell.style.minHeight = '68px';
-    var chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.appendChild(textSpan('=', 'op-sym'));
-    chip.appendChild(document.createTextNode('3'));
-    cell.appendChild(chip);
     cell.appendChild(document.createTextNode('3'));
     brett.appendChild(cell);
     host.appendChild(brett);
@@ -1234,7 +1241,7 @@ h1 { margin: 0; font-size: 26px; }
   function selectCell(r, c) {
     if (!cur || cur.solved) return;
     meldungWeg();
-    if (L.istFest(cur.modus, cur.puzzle, r, c)) return;
+    if (L.istMauer(cur.modus) && L.istFest(cur.modus, cur.puzzle, r, c)) return;
     cur.sel = [r, c];
     snd.select();
     renderAll();
@@ -1256,6 +1263,7 @@ h1 { margin: 0; font-size: 26px; }
     meldungWeg();
     if (!cur.sel) { say('Tippe zuerst ein leeres Feld an.'); return; }
     var r = cur.sel[0], c = cur.sel[1], kkey = key(r, c);
+    if (L.istFest(cur.modus, cur.puzzle, r, c)) return; // mit den Pfeiltasten erreichbar, aber nicht zu ändern
     if (cur.hinweise[kkey]) { say('Dieses Feld hat dir der Tipp verraten.'); return; }
     var p = cur.puzzle, alt = cur.eingabe[r][c];
     if (L.istMauer(cur.modus)) {
