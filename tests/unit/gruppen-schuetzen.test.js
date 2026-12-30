@@ -36,7 +36,8 @@ const beitritt = (zu, o = {}) => ruf('POST', '/api/admin/beitritt/EINS-0001', { 
 const alles = () => JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all()
   .map(({ name }) => [name, db.prepare(`SELECT * FROM ${name} ORDER BY 1`).all()]));
 const kind = wer => db.prepare('SELECT * FROM players WHERE id = ?').get(kinder[wer]);
-const offen = () => db.prepare('SELECT (SELECT COUNT(*) FROM players WHERE pin_wert IS NULL) + (SELECT COUNT(*) FROM groups WHERE pin_wert IS NULL) AS n').get().n;
+// Die technische Gruppe hat keine PIN und wird nie umgestellt.
+const offen = () => db.prepare("SELECT (SELECT COUNT(*) FROM players WHERE pin_wert IS NULL) + (SELECT COUNT(*) FROM groups WHERE pin_wert IS NULL AND id != 'reservierte-gruppe') AS n").get().n;
 const alleUmstellen = async () => { let r; do { r = await umstellen(); expect(r.status).toBe(200); } while (r.body.fehlen); return r; };
 const unterschreibe = (id, zeit, geheimnis = 'nur-test') => {
   const m = `${id}:${zeit}`;
@@ -329,7 +330,7 @@ describe('PIN-Prüfwerte', () => {
     await alleKommenHinein();
     await neuePin('Mia', '5555'); await beitritt(true); await beitritt(false); await leeren();
     await liste({ admin: '9001' }); await stand({ wer: 'Tom' }); await ruf('GET', '/api/admin/players/EINS-0001', { admin: '9001' });
-    const zeilen = [...db.prepare('SELECT pin_wert FROM players').all(), ...db.prepare('SELECT pin_wert FROM groups').all()];
+    const zeilen = [...db.prepare('SELECT pin_wert FROM players').all(), ...db.prepare("SELECT pin_wert FROM groups WHERE id != 'reservierte-gruppe'").all()];
     const geheim = [...zeilen.flatMap(z => z.pin_wert.split(':')), ...['1111', '3333', '4444', '5555', '9001', '9002'].map(h),
       ...db.prepare("SELECT wert FROM einstellungen WHERE name = 'pin_kontrolle'").all().map(z => z.wert)];
     for (const g of geheim) { expect(g.length).toBeGreaterThan(15); expect(antworten.join('\n')).not.toContain(g); }
@@ -353,7 +354,7 @@ describe('PIN-Prüfwerte', () => {
     db.exec('DROP TRIGGER kaputt');
     expect(daten()).toBe(bild);
     expect((await leeren()).status).toBe(200);
-    const altwerte = () => [...db.prepare('SELECT pin_hash AS w FROM players').all(), ...db.prepare('SELECT admin_pin_hash AS w FROM groups').all()].map(z => z.w);
+    const altwerte = () => [...db.prepare('SELECT pin_hash AS w FROM players').all(), ...db.prepare("SELECT admin_pin_hash AS w FROM groups WHERE id != 'reservierte-gruppe'").all()].map(z => z.w);
     expect(altwerte()).toEqual(['', '', '', '', '', '']);
     await alleKommenHinein();
     expect((await beitreten('Lia', '6666')).status).toBe(200);
@@ -678,7 +679,7 @@ test('GU24: umgestellte und neue Datenbank sind gleich, nichts geht verloren', a
       .sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
   await richteEin(STAND_2_17);
   await runde({ wer: 'Tom' });
-  const zeilen = () => ['groups', 'players', 'blitz_runden', 'challenges', 'scores'].map(t => db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all());
+  const zeilen = () => ['groups', 'players', 'blitz_runden', 'challenges', 'scores'].map(t => db.prepare(`SELECT * FROM ${t} WHERE id != 'reservierte-gruppe' ORDER BY 1`).all());
   const vorher = zeilen();
   const ordner = path.join(__dirname, '../../cloudflare/migrations');
   for (const f of fs.readdirSync(ordner).filter(n => n >= '2026-12-27').sort()) db.exec(fs.readFileSync(path.join(ordner, f), 'utf8'));

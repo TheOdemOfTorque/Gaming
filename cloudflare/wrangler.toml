@@ -12,6 +12,8 @@ PHASE_B_AB = ""
 # Pausenschalter für den Umzug der Datenbank: Jeder Text in Anführungszeichen außer "" schaltet sie ein, auch "0" und "nein".
 # Zum Einschalten die Raute entfernen und bereitstellen, danach wieder davorsetzen und noch einmal bereitstellen.
 # PAUSE = "1"
+# Schaltet nur den Freundes-Code ab, falls dort ein Fehler auffällt. Gruppen laufen weiter, Löschen geht. Einschalten wie bei PAUSE.
+# FREUNDE_AUS = "1"
 
 # Löscht Daten nach Ablauf der Fristen (worker.js, „Aufbewahrungsfristen“): stündlich um 17 nach abgelaufene Zähler
 # falscher PINs und Codes, täglich um 2:43 Uhr UTC alles. Der erste Eintrag steht auch in worker.js.

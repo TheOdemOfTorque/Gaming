@@ -381,7 +381,7 @@ test('AS21: Die Seite aus 2.19 bekommt Antworten im gleichen Aufbau, auch bei fa
     const antworten = [], h = { 'X-Admin-Pin': PIN1 }, ruf = async (...a) => { const r = await u.anfrage(...a); antworten.push([a[0], a[1].replace(/players\/[0-9a-f-]{36}/, 'players/ID'), r.status, r.body]); return r; };
     await ruf('POST', '/api/groups', { name: 'Alt', groupCode: 'alt-0001', adminPinHash: PIN1, masterPinHash: 'm' });
     // Den Code würfelt seit „Gruppen schützen“ der Server. Hier heißt die Gruppe in beiden Läufen gleich.
-    u.db.prepare("UPDATE groups SET code = 'ALT-0001'").run();
+    u.db.prepare("UPDATE groups SET code = 'ALT-0001' WHERE name = 'Alt'").run();
     await ruf('POST', '/api/groups', { name: 'Alt', groupCode: 'ALT-0002', adminPinHash: PIN1, masterPinHash: 'falsch' });
     const { token } = (await u.anfrage('POST', '/api/players/join', { groupCode: 'ALT-0001', nickname: 'Tom', pinHash: 'p' })).body, t = { 'X-Player-Token': token };
     await u.anfrage('POST', '/api/sessions', { gameMode: 'blitz', durationS: 60 }, t);

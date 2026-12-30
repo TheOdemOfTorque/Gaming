@@ -6,7 +6,7 @@ const { neueUmgebung, ladeWorker, STAND_2_17 } = require('./helfer/worker-d1');
 
 const TAG = 86400, JETZT = 1798329600; // 27.12.2026
 const DATEIEN = ['2026-12-27-duelle-1-gesehen.sql', '2026-12-27-duelle-2-indizes.sql', '2026-12-27-duelle-3-altbestand.sql',
-  '2026-12-27-gruppen-1-schutz.sql', '2026-12-27-gruppen-2-zustimmung.sql']; // die letzten zwei braucht der heutige Server
+  '2026-12-27-gruppen-1-schutz.sql', '2026-12-27-gruppen-2-zustimmung.sql', '2026-12-30-freunde.sql']; // die letzten drei braucht der heutige Server
 const spieleEin = (db, i) => db.exec(fs.readFileSync(path.join(__dirname, '../../cloudflare/migrations', DATEIEN[i - 1]), 'utf8'));
 
 let db, env, worker, token;
@@ -230,7 +230,7 @@ describe('Zusammenspiel mit 2.17', () => {
     expect(zeile(alt).gesehen_at).not.toBeNull();
     expect(zeile(offen)).toMatchObject({ status: 'pending', gesehen_at: null });
     await spiele('Mia', spaeter); // noch mit dem Server von 2.17
-    [4, 5].forEach(i => spieleEin(db, i));
+    [4, 5, 6].forEach(i => spieleEin(db, i));
     worker = ladeWorker();
     expect(Object.fromEntries((await stand('Tom')).ergebnisse.map(e => [e.id, e.neu]))).toEqual({ [alt]: false, [spaeter]: true });
     setze(alt, { gesehen_at: 77 });
