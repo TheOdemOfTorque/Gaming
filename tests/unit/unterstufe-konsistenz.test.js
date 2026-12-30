@@ -60,6 +60,5 @@ test('Server und Verwaltungsseite kennen dieselben Bereiche wie die App', () => 
   const alle = ['einmaleins', ...PM_BEREICHE];
   const server = /const BLITZ_BEREICHE = \[([^\]]*)\]/.exec(lies('cloudflare/worker.js'))[1];
   expect([...server.matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual(alle);
-  const auswahl = /<select id="lb-bereich-select"[\s\S]*?<\/select>/.exec(lies('1x1-trainer/admin.html'))[0];
-  expect([...auswahl.matchAll(/value="(\w+)"/g)].map((m) => m[1])).toEqual(alle);
+  expect(require('../../_verwaltung/quellen/kern.js').BEREICHE.map((b) => b[0])).toEqual(alle);
 });
