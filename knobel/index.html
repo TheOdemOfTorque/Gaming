@@ -172,6 +172,7 @@ h1 { margin: 0; font-size: 26px; }
 /* Vorgegebene Zahl: eigene Flaeche ohne bunten Rand und ohne Schildchen. Steht nach den Zustaenden oben, damit keiner sie uebermalt. */
 .cell.fest { --c: var(--vorgabe); background: var(--vorgabe); box-shadow: none; align-items: center; padding: 0; }
 .cell.fest.conf { background: var(--feld); border: 5px solid var(--vorgabe); } /* Rot braucht dunklen Grund, der Rand bleibt */
+.cell.fest.conf.sel { outline-offset: -8px; } /* Auswahlrahmen innen neben dem Rand */
 .chip { position: absolute; top: 2px; left: 2px; display: flex; align-items: center; gap: 3px; z-index: 1;
   background: var(--nacht); border-radius: 7px; padding: 1px 5px 1px 1px;
   font-size: clamp(10px, calc(var(--bs) / var(--n) * .14), 15px); font-weight: 700; line-height: 1.2; }

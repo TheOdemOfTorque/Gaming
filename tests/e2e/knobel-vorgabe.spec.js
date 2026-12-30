@@ -81,17 +81,26 @@ for (const [wie, waehle] of [['Antippen', (page, z) => feld(page, z)], ['Pfeilta
   });
 }
 
-test('EK3: Auch vorgegebene Steine der Zahlenmauer nehmen mit Pfeiltasten nichts an', async ({ page }) => {
+for (const art of ['mauer', 'plus']) test(`EK9: Vorgegebene Steine nehmen mit Pfeiltasten nichts an (${art})`, async ({ page }) => {
   await start(page, 390, 844);
-  const frei = await oeffne(page, 'mauer', 1, 7), p = L.generatePuzzle('mauer', 1, 7);
+  const frei = await oeffne(page, art, 4, 7), p = L.generatePuzzle(art, 4, 7);
   await spiel(page).locator('#t-hint').focus();
-  let z; for (const [r, c] of frei) for (const d of [-1, 1]) if (p.gegeben[r][c + d]) z = z || [[r, c], d, [r, c + d]];
-  await feld(page, z[0]);
+  let z; for (const [r, c, w] of frei) for (const d of [-1, 1]) if (p.gegeben[r][c + d]) z = z || [[r, c, w], d, [r, c + d]];
+  await feld(page, z[0]); await page.keyboard.press('1');
+  const vorher = await stand(page), aussehen = await ansicht(zelle(page, z[2]));
+  expect(vorher.eingabe[z[0][0]][z[0][1]]).toBe(1);
   await page.keyboard.press(z[1] < 0 ? 'ArrowLeft' : 'ArrowRight');
   await expect(zelle(page, z[2])).toHaveClass(/\bsel\b/);
-  await page.keyboard.press('9');
+  const text = await zelle(page, z[2]).textContent(), hinweis = await streifen(page).textContent();
+  await page.keyboard.press('9'); await page.keyboard.press('Backspace');
   await page.evaluate(() => document.getElementById('game-frame').contentDocument.dispatchEvent(new Event('visibilitychange')));
-  expect((await stand(page)).eingabe[z[2][0]][z[2][1]]).toBe(null);
+  expect((await stand(page)).eingabe).toEqual(vorher.eingabe);
+  await expect(zelle(page, z[2])).toHaveText(text);
+  await expect(streifen(page)).toHaveText(hinweis);
+  expect(hinweis).not.toContain('vorgegeben.');
+  expect((await ansicht(zelle(page, z[2]))).grund).toBe(aussehen.grund);
+  await spiel(page).locator('#t-undo').click(); // nimmt die eigene 1 zurück
+  expect((await stand(page)).eingabe[z[0][0]][z[0][1]]).toBe(null);
 });
 
 test('EK7: Ein alter Stand mit unbemerktem Eintrag im vorgegebenen Feld läuft ganz normal zu Ende', async ({ page }) => {
@@ -103,6 +112,9 @@ test('EK7: Ein alter Stand mit unbemerktem Eintrag im vorgegebenen Feld läuft g
   await expect(zelle(page, z)).toHaveText(String(wert));
   await feld(page, z);
   await expect(streifen(page)).toHaveText(NUR_SATZ);
+  await spiel(page).locator('#t-check').click();
+  await expect(spiel(page).locator('#board .kreuz')).toHaveCount(0);
+  await expect(spiel(page).locator('#status')).toHaveText('Bis hier ist alles richtig.');
   for (const f of frei) { await feld(page, f); await taste(page, f[2]); }
   await expect(spiel(page).locator('#solved')).toBeVisible();
   await expect(zelle(page, z)).toHaveText(String(wert)); // EK1: auch gelöst ohne ✓
@@ -139,6 +151,8 @@ test('EK2, EK4: Eine doppelte Zahl ist auch am vorgegebenen Feld zu erkennen und
   expect(doppelt.rand).toBe(`5px ${vorher.grund}`); // bleibt als vorgegebene Zahl zu erkennen
   expect(doppelt.kontrast).toBeGreaterThanOrEqual(4.5);
   await feld(page, z);
+  // Der Auswahlrahmen liegt innen neben dem 5-px-Rand und verdeckt ihn nicht
+  expect(await zelle(page, z).evaluate(e => { const s = getComputedStyle(e); return -parseFloat(s.outlineOffset) - parseFloat(s.outlineWidth); })).toBeGreaterThanOrEqual(5);
   await expect(streifen(page)).toHaveText(NUR_SATZ);
   await expect(streifen(page).locator('.fehler')).toHaveCount(0);
   await feld(page, partner);
