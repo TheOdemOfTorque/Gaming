@@ -2184,7 +2184,7 @@ const ACHIEVEMENTS = FortschrittLogic.TROPHAEEN;
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.20'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.20.1'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -2192,6 +2192,9 @@ const APP_VERSION = '2.20'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.20.1', date: '2026-12-30', entries: [
+    '🧩 Rechenkäfige: Violette Zahlen sind schon fertig',
+  ]},
   { version: '2.20', date: '2026-12-30', entries: [
     '⚔️ Duelle: Am Ende steht groß da, wer gewonnen hat. Jeder hat einen Versuch',
     '🏆 Tippe auf dein Level: Trophäen und deine besten Runden',
@@ -7559,10 +7562,8 @@ function drawMenu(){
   ctx.save();ctx.textAlign='center';
   ctx.font='bold 52px "Courier New"';
   ctx.fillStyle='#00ccff';ctx.shadowColor='#00ccff';ctx.shadowBlur=30;ctx.fillText('SPACE',W/2,H/2-130);
-  ctx.fillStyle='#ff8800';ctx.shadowColor='#ff8800';ctx.fillText('BLASTER',W/2,H/2-78);
-  drawPlayerShip(W/2,H/2-26,28);
-  ctx.shadowBlur=12;ctx.font='bold 17px "Courier New"';
-  ctx.fillStyle='#ffff44';ctx.shadowColor='#ffff44';ctx.fillText('— für Henry! 🚀❤️ —',W/2,H/2+32);
+  ctx.fillStyle='#ff8800';ctx.shadowColor='#ff8800';ctx.fillText('INVADER',W/2,H/2-78);
+  drawPlayerShip(W/2,H/2,28);
   ctx.shadowBlur=0;ctx.fillStyle='#555577';ctx.font='12px "Courier New"';
   ctx.fillText('HI-SCORE: '+bestScore(SETTINGS.diff),W/2,H/2+70);
   ctx.fillStyle='#445566';ctx.fillText('Schwierigkeit: '+DIFF[SETTINGS.diff].label,W/2,H/2+90);
