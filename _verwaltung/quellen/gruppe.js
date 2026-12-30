@@ -13,6 +13,7 @@
   const pfad = teil => `/api/admin/${teil}/${encodeURIComponent(S.code)}`;
   const kinder = () => Q.daten('kinder')?.players || [];
   const duelle = () => Q.daten('duelle')?.herausforderungen || [];
+  const nichtGespeichert = (e, ohne) => (V.ohneAntwort(e) ? ohne : e.status === 429 ? V.fehlerText(e) : 'Das hat nicht geklappt. Versuch es noch einmal.');
   const name = () => Q.daten('gruppe')?.name || S.name || S.code;
 
   function zeige(a) {
@@ -63,9 +64,11 @@
             { kopf: x.nickname }, K.zuletztText(x.zuletzt, heute, x.dabeiSeit), balken(x.activeDays30d || 0),
             knopf('Öffnen', () => zeigeKind(x), { f: `kind-${x.id}`, 'aria-label': `${x.nickname} öffnen` }),
           ]), true)),
-        h('section', { class: 'feldblau stapel' }, h('h2', null, 'Kinder einladen'), h('p', { class: 'code' }, S.code),
-          h('div', null, knopf('Code kopieren', () => V.kopiere(S.code, 'Der Code'), { f: 'code' })),
-          h('p', { class: 'leise' }, 'Diesen Code brauchen Kinder, um beizutreten. Gib ihn nur an Kinder deiner Gruppe weiter.')),
+        h('section', { class: 'feldblau zwei' },
+          h('div', { class: 'stapel' }, h('h2', null, 'Kinder einladen'), h('p', { class: 'code' }, S.code),
+            h('div', null, knopf('Code kopieren', () => V.kopiere(S.code, 'Der Code'), { f: 'code' })),
+            h('p', { class: 'leise' }, 'Diesen Code brauchen Kinder, um beizutreten. Gib ihn nur an Kinder deiner Gruppe weiter.')),
+          Q.daten('gruppe') && beitritt(Q.daten('gruppe'))),
       ];
     },
     Üben(da, luecke) {
@@ -125,6 +128,22 @@
       ];
     },
   };
+  // Der Haken zeigt immer den Stand des Servers, er springt erst mit dessen Antwort um.
+  function beitritt(gruppe) {
+    const zu = !!gruppe.beitrittZu;
+    const schalter = h('input', { type: 'checkbox', checked: zu, 'data-f': 'beitritt', on: { click: e => { e.preventDefault(); schalteBeitritt(schalter, gruppe, !zu); } } });
+    return h('div', { class: 'stapel' }, h('h3', null, zu ? 'Die Gruppe ist geschlossen' : 'Die Gruppe ist offen'),
+      h('label', { class: 'schalter' }, schalter, h('span', null, 'Niemand soll mehr beitreten')),
+      S.beitrittFehler && h('div', { class: 'fehler', role: 'alert' }, S.beitrittFehler),
+      h('p', { class: 'leise' }, 'Schalte das ein, sobald alle da sind. Kinder der Gruppe merken davon nichts.'));
+  }
+  const schalteBeitritt = (schalter, gruppe, zu) => einmal(schalter, fehlerFeld(), async () => {
+    S.beitrittFehler = null;
+    try { gruppe.beitrittZu = (await hole('POST', pfad('beitritt'), { zu })).beitrittZu; } catch (e) {
+      S.beitrittFehler = nichtGespeichert(e, 'Es kam keine Antwort. Lade die Seite neu, dann siehst du den aktuellen Stand.');
+    }
+    zeichne();
+  });
   function balken(tage) {
     const b = h('b');
     b.style.width = `${Math.min(100, tage / 30 * 100)}%`;
@@ -140,8 +159,21 @@
     dialog(k.nickname,
       h('p', null, `Dabei seit ${K.datum(k.dabeiSeit)}. An ${k.activeDays30d || 0} der letzten 30 Tage aktiv, zuletzt ${K.zuletztText(k.zuletzt, Q.daten('kinder')?.heute, k.dabeiSeit)}.`),
       h('div', { class: 'stapel halb' }, h('h3', null, 'Einmaleins'), k.reiheStats ? [reihen(k), legende()] : h('p', { class: 'leise' }, KEIN_STAND)),
+      h('div', { class: 'stapel halb' }, h('h3', null, 'PIN vergessen?'), h('div', null, knopf('Neue PIN geben', () => neuePin(k)))),
       h('div', { class: 'gefahr stapel halb' }, h('h3', null, 'Aus der Gruppe löschen'), h('div', { class: 'knoepfe' }, knopf(`${k.nickname} löschen …`, () => loescheKind(k), { art: 'rot' }))),
       abbrechen('Schließen'));
+  }
+  function neuePin(k) {
+    const f = V.formular({}, [h('p', null, 'Die alte PIN gilt dann nicht mehr, und das Kind muss sich auf allen Geräten neu anmelden. Seine Ergebnisse bleiben.'), V.pinFeld('Neue PIN, 4 Ziffern', 'pin')],
+      h('div', { class: 'knoepfe' }, h('button', { class: 'k haupt' }, 'Speichern'), knopf('Zurück', () => zeigeKind(k))),
+      async ({ pin }, sage) => {
+        if (!/^\d{4}$/.test(pin)) return sage('Die PIN hat 4 Ziffern.');
+        await hole('POST', `/api/admin/players/${encodeURIComponent(k.id)}/pin?group=${encodeURIComponent(S.code)}`, { pinHash: await V.sha256(pin) });
+        if (f.isConnected) schliesse();
+        V.meldeSpaeter(`${k.nickname} hat jetzt eine neue PIN.`);
+      },
+      e => (f.isConnected ? '' : `Neue PIN für ${k.nickname}: `) + nichtGespeichert(e, 'Es kam keine Antwort. Vielleicht gilt die neue PIN schon. Speichere sie zur Sicherheit noch einmal.'));
+    dialog(`Neue PIN für ${k.nickname}`, f);
   }
   // Rückfrage mit roter Schaltfläche. aktion() löscht, danach() räumt auf und meldet.
   function rueckfrage(titel, texte, aktion, danach, zurueck) {

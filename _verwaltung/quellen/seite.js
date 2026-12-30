@@ -41,7 +41,7 @@ const Verwaltung = (() => {
 
   // ── Gerüst ──
   const app = h('div'), dlg = h('dialog', { 'aria-labelledby': 'd-titel' }), toast = h('p', { id: 'toast', role: 'status' });
-  let seite, lauf = 0, beschaeftigt = false, zurueckZu = null, toastUhr;
+  let seite, lauf = 0, beschaeftigt = false, zurueckZu = null, spaeter = null, toastUhr;
 
   function melde(text) {
     const imDialog = dlg.open && dlg.querySelector('[role=status]');
@@ -52,7 +52,9 @@ const Verwaltung = (() => {
     toastUhr = setTimeout(leereMeldung, 6000);
   }
   // Fehler einer Aktion. Ist ihr Dialog inzwischen zu, steht der Text als Meldung da.
-  const zeigeFehler = (feld, text) => { if (feld.isConnected) feld.textContent = text; else melde(text); };
+  const zeigeFehler = (feld, text) => { if (feld.isConnected) feld.textContent = text; else meldeSpaeter(text); };
+  // Gehört eine Meldung nicht zum offenen Dialog, wartet sie, bis er zu ist.
+  const meldeSpaeter = text => { if (dlg.open) spaeter = text; else melde(text); };
   function leereMeldung() {
     clearTimeout(toastUhr);
     toast.classList.remove('an');
@@ -98,6 +100,8 @@ const Verwaltung = (() => {
     dlg.replaceChildren(); // die PIN einer neuen Gruppe soll danach nirgends mehr stehen
     if (zurueckZu) fokusAuf(zurueckZu);
     zurueckZu = null;
+    if (spaeter) melde(spaeter);
+    spaeter = null;
   });
 
   // ── Server ──
@@ -128,6 +132,8 @@ const Verwaltung = (() => {
       return nie;
     }
   }
+  // Es kam gar keine brauchbare Antwort: Vielleicht hat der Server trotzdem gespeichert.
+  const ohneAntwort = e => e.status !== undefined && e.status < 400;
   const fehlerText = (e, was) => (e.status === 429 ? sperrHinweis(e.retryAfter, was) : NICHT);
 
   // Führt eine Aktion genau einmal aus, solange sie läuft. Fehler stehen im Feld daneben.
@@ -187,7 +193,7 @@ const Verwaltung = (() => {
   function raeume() {
     lauf++;
     beschaeftigt = false;
-    zurueckZu = null;
+    zurueckZu = spaeter = null;
     leereMeldung();
     schliesse();
     dlg.replaceChildren();
@@ -239,5 +245,5 @@ const Verwaltung = (() => {
     los();
   }
 
-  return { h, knopf, verweis, feld, pinFeld, fehlerFeld, kopf, haupt, ueberschrift, tabelle, mal, melde, kopiere, dialog, schliesse, abbrechen, hole, einmal, formular, quellen, sha256, abmelden, abmeldeKnopf, start };
+  return { h, knopf, verweis, feld, pinFeld, fehlerFeld, kopf, haupt, ueberschrift, tabelle, mal, melde, meldeSpaeter, kopiere, dialog, schliesse, abbrechen, hole, ohneAntwort, fehlerText, einmal, formular, quellen, sha256, abmelden, abmeldeKnopf, start };
 })();

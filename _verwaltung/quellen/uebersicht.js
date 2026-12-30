@@ -36,17 +36,18 @@
 
   function neueGruppe() {
     V.dialog('Neue Gruppe', V.formular({}, [
-      V.feld('Name der Gruppe', { name: 'name', placeholder: 'z.B. Klasse 4a' }), V.feld('Gruppen-Code', { name: 'code', placeholder: 'z.B. IGEL-42' }),
+      V.feld('Name der Gruppe', { name: 'name', placeholder: 'z.B. Klasse 4a' }), V.feld('Anfang des Codes, freiwillig', { name: 'anfang', placeholder: 'z.B. IGEL', maxlength: 10 }),
       V.pinFeld('Admin-PIN für die Betreuung, 4 Ziffern', 'pin'),
-      h('p', { class: 'leise' }, 'Mit dem Code treten Kinder bei. Nimm einen, den niemand leicht errät.'),
+      h('p', { class: 'leise' }, 'Den Rest des Codes würfelt der Server, damit ihn niemand errät.'),
     ], h('div', { class: 'knoepfe' }, h('button', { class: 'k haupt' }, 'Gruppe anlegen'), V.abbrechen()), async (werte, sage) => {
-      const name = werte.name.trim(), code = werte.code.trim().toUpperCase(), { pin } = werte;
-      if (!name || !code || !/^\d{4}$/.test(pin)) return sage('Bitte Name, Code und eine PIN mit 4 Ziffern eingeben.');
+      const name = werte.name.trim(), { pin } = werte;
+      if (!name || !/^\d{4}$/.test(pin)) return sage('Bitte einen Namen und eine PIN mit 4 Ziffern eingeben.');
       const adminPinHash = await V.sha256(pin);
       // Auch nach einem Fehler neu laden: Vielleicht ging nur die Antwort verloren.
-      try { await V.hole('POST', '/api/groups', { name, groupCode: code, adminPinHash }); } catch (e) {
+      let code;
+      try { ({ code } = await V.hole('POST', '/api/groups', { name, anfang: werte.anfang.trim(), adminPinHash })); } catch (e) {
         Q.lade('gruppen');
-        if (e.status === 409) return sage('Diesen Code gibt es schon. Bitte wähl einen anderen.');
+        if (V.ohneAntwort(e)) return sage('Es kam keine Antwort. Vielleicht gibt es die Gruppe schon. Sieh in der Liste nach, bevor du sie noch einmal anlegst.');
         throw e;
       }
       Q.lade('gruppen');

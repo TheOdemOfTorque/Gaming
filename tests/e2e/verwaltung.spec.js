@@ -8,6 +8,15 @@ const { GRUPPE, BETREIBER, liefere, PASSWORT, PIN, TAG, hash, jetzt, weltzeit, d
 
 const NICHT = 'Das hat nicht geklappt.', NEU = 'Bitte melde dich neu an.';
 const LANG = 'W'.repeat(20), BOESE = '<img src=x onerror=window.__xss=1>', BOESE2 = '"><script>window.__xss=1</script>';
+// Der Server bearbeitet die nächste passende Anfrage, nur die Antwort geht verloren.
+function ohneAntwort(teil) {
+  w.stoerung = async (name, r) => {
+    if (!name.includes(teil)) return undefined;
+    w.stoerung = null;
+    await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);
+    return 'netz';
+  };
+}
 const auswahl = (page, name) => page.getByRole('combobox', { name: new RegExp(`^${name}`) });
 const dialog = page => page.getByRole('dialog');
 const zeile = (page, name) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
@@ -216,6 +225,20 @@ test.describe('AB2: Fehler', () => {
         }
         w.stoerung = null;
       }
+    });
+  }
+  for (const fall of ['500', 'netz', 'Erfolg ohne JSON']) {
+    test(`Kind gelöscht, das Nachladen danach scheitert (${fall})`, async ({ page }) => {
+      await alsAdmin(page);
+      await expect(knopf(page, 'Mia öffnen')).toBeVisible();
+      stoere('GET /api/admin/players/', fall);
+      await kindWeg(page);
+      await expect(page.locator('#toast')).toHaveText('Mia ist gelöscht.');
+      await expect(page.getByRole('main').getByRole('alert')).toContainText(NICHT);
+      await ohneTechnik(page);
+      w.stoerung = null;
+      await knopf(page, 'Noch einmal versuchen').click();
+      await expect(namen(page)).toHaveText(['Ägidius', 'Tom']);
     });
   }
   test('Kind ist schon gelöscht (Antwort ging verloren): die Liste stimmt danach', async ({ page }) => {
@@ -618,8 +641,14 @@ test.describe('AB11: Löschen', () => {
       await page.evaluate(() => document.querySelector('dialog').close());
       await knopf(page, 'Tom öffnen').click();
       los();
-      await expect(dialog(page).getByRole('status')).toHaveText(gut ? 'Mia ist gelöscht.' : NICHT);
+      if (gut) await expect(dialog(page).getByRole('status')).toHaveText('Mia ist gelöscht.');
       await expect(dialog(page)).toHaveAccessibleName('Tom');
+      if (!gut) { // „Das hat nicht geklappt.“ gehört nicht zu Tom, die Meldung wartet
+        await page.evaluate(() => new Promise(r => setTimeout(r, 300)));
+        await expect(dialog(page)).not.toContainText(NICHT);
+        await knopf(dialog(page), 'Schließen').click();
+        await expect(page.locator('#toast')).toHaveText(NICHT);
+      }
       expect(w.zahl('players')).toBe(gut ? 3 : 4);
     });
   }
@@ -767,82 +796,239 @@ test.describe('AB13: Übersicht', () => {
   });
 });
 
-async function neueGruppe(page, name, code, pin) {
+async function neueGruppe(page, name, anfang, pin) {
   await knopf(page, 'Neue Gruppe').click();
   const d = dialog(page);
   await d.getByLabel('Name der Gruppe').fill(name);
-  await d.getByLabel('Gruppen-Code').fill(code);
+  await d.getByLabel('Anfang des Codes, freiwillig').fill(anfang);
   await d.getByLabel('Admin-PIN').fill(pin);
   await knopf(d, 'Gruppe anlegen').click();
 }
 test.describe('AB14: Neue Gruppe', () => {
-  const TEXT = 'Deine Rechenheld-Gruppe „Klasse 4a“ ist angelegt.\n\nFür die Kinder: Code IGEL-42. In Rechenheld auf „Gruppe“ tippen und den Code eingeben.\n\nNur für dich: Auf https://rechenheld-gruppe.marco-moebus.workers.dev/ siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN 9753 an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.';
+  const TEXT = code => `Deine Rechenheld-Gruppe „Klasse 4a“ ist angelegt.\n\nFür die Kinder: Code ${code}. In Rechenheld auf „Gruppe“ tippen und den Code eingeben.\n\nNur für dich: Auf https://rechenheld-gruppe.marco-moebus.workers.dev/ siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN 9753 an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.`;
+  const neuerCode = () => w.db.prepare("SELECT code FROM groups WHERE name = 'Klasse 4a'").get()?.code;
   test('Text zum Weitergeben, kopieren, danach ist die PIN nirgends mehr', async ({ page, context, browserName }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await alsMaster(page);
-    await neueGruppe(page, 'Klasse 4a', ' igel-42 ', '9753');
-    await expect(dialog(page).getByText('Für die Kinder')).toHaveText(TEXT, { useInnerText: true });
+    await neueGruppe(page, 'Klasse 4a', ' igel ', '9753');
+    await expect(dialog(page)).toContainText('Die Gruppe ist angelegt');
+    const code = neuerCode();
+    expect(code).toMatch(/^IGEL-[A-Z2-9]{6}$/);
+    await expect(dialog(page).getByText('Für die Kinder')).toHaveText(TEXT(code), { useInnerText: true });
     if (browserName === 'chromium') {
       await knopf(dialog(page), 'Text kopieren').click();
       await expect(dialog(page).getByRole('status')).toHaveText('Der Text ist kopiert.');
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TEXT);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TEXT(code));
     }
     await knopf(dialog(page), 'Fertig').click();
     await expect(page.getByRole('link', { name: 'Klasse 4a öffnen' })).toBeVisible();
     await expect(page.locator('dialog')).toBeEmpty(); // der Dialog leert sich erst mit dem Ereignis „close“
     const rest = await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href);
     for (const x of ['9753', hash('9753')]) expect(rest).not.toContain(x);
-    await alsAdmin(page, 'IGEL-42', '9753');
+    await alsAdmin(page, code, '9753');
     await expect(h1(page)).toHaveText('Klasse 4a');
   });
   test('Kopieren verboten: Hinweis, der Text lässt sich markieren', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
     await alsMaster(page);
-    await neueGruppe(page, 'Klasse 4a', 'IGEL-42', '9753');
+    await neueGruppe(page, 'Klasse 4a', 'IGEL', '9753');
     await knopf(dialog(page), 'Text kopieren').click();
     await expect(dialog(page).getByRole('status')).toHaveText('Kopieren geht hier nicht. Bitte von Hand markieren.');
     expect(await dialog(page).getByText('Für die Kinder').evaluate(e => getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect)).not.toBe('none');
   });
-  test('Vergebener Code, fehlende Angaben, Netzfehler: Eingaben bleiben', async ({ page }) => {
+  test('Ohne Anfang würfelt der Server den ganzen Code', async ({ page }) => {
+    await alsMaster(page);
+    await neueGruppe(page, 'Klasse 4a', '', '9753');
+    await expect(dialog(page)).toContainText('Die Gruppe ist angelegt');
+    expect(neuerCode()).toMatch(/^[A-Z2-9]{6}$/);
+    await expect(dialog(page).getByText('Für die Kinder')).toHaveText(TEXT(neuerCode()), { useInnerText: true });
+  });
+  test('Fehlende Angaben und Fehler vom Server: Eingaben bleiben', async ({ page }) => {
     await alsMaster(page);
     const d = dialog(page), werte = () => d.getByRole('textbox').evaluateAll(l => l.map(e => e.value));
-    await neueGruppe(page, 'Klasse 4a', 'EINS-0001', '9753');
-    await expect(d.getByRole('alert')).toHaveText('Diesen Code gibt es schon. Bitte wähl einen anderen.');
-    expect(await werte()).toEqual(['Klasse 4a', 'EINS-0001', '9753']);
+    w.stoerung = n => (n.startsWith('POST /api/groups') ? antwort(500, {}) : undefined);
+    await neueGruppe(page, 'Klasse 4a', 'IGEL', '9753');
+    await expect(d.getByRole('alert')).toHaveText(NICHT);
+    expect(await werte()).toEqual(['Klasse 4a', 'IGEL', '9753']);
     const vorher = w.waren('POST');
-    for (const [feld, wert] of [['Name der Gruppe', ' '], ['Gruppen-Code', ''], ['Admin-PIN', '12'], ['Admin-PIN', '12ab']]) {
+    for (const [feld, wert] of [['Name der Gruppe', ' '], ['Admin-PIN', '12'], ['Admin-PIN', '12ab']]) {
       const f = d.getByLabel(feld), alt = await f.inputValue();
       await f.fill(wert);
       await knopf(d, 'Gruppe anlegen').click();
-      await expect(d.getByRole('alert')).toHaveText('Bitte Name, Code und eine PIN mit 4 Ziffern eingeben.');
+      await expect(d.getByRole('alert')).toHaveText('Bitte einen Namen und eine PIN mit 4 Ziffern eingeben.');
       await f.fill(alt);
     }
     expect(w.waren('POST')).toBe(vorher);
-    await d.getByLabel('Gruppen-Code').fill('IGEL-42');
-    w.stoerung = () => 'netz';
-    await knopf(d, 'Gruppe anlegen').click();
-    await expect(d.getByRole('alert')).toContainText(NICHT);
-    expect(await werte()).toEqual(['Klasse 4a', 'IGEL-42', '9753']);
     w.stoerung = null;
     await knopf(d, 'Gruppe anlegen').dblclick();
     await expect(d).toContainText('Die Gruppe ist angelegt');
     expect(w.zahl('groups')).toBe(3);
   });
-  test('Antwort ging verloren: Die neue Gruppe steht danach trotzdem in der Liste', async ({ page }) => {
+  test('Antwort ging verloren: Die Seite sagt es, und die neue Gruppe steht in der Liste', async ({ page }) => {
     await alsMaster(page);
-    w.stoerung = async n => {
-      if (!n.startsWith('POST /api/groups')) return undefined;
-      w.stoerung = null;
-      w.gruppe('IGEL-42', 'Klasse 4a', '9753'); // beim Server angekommen, die Antwort nicht
-      return 'netz';
-    };
-    await neueGruppe(page, 'Klasse 4a', 'IGEL-42', '9753');
-    await expect(dialog(page).getByRole('alert')).toContainText(NICHT);
-    await knopf(dialog(page), 'Gruppe anlegen').click();
-    // Der Server kann nicht sagen, wessen Gruppe das ist. Die Liste dahinter ist aktuell, dort steht sie.
-    await expect(dialog(page).getByRole('alert')).toHaveText('Diesen Code gibt es schon. Bitte wähl einen anderen.');
+    await expect(page.getByRole('table')).toBeVisible();
+    ohneAntwort('POST /api/groups');
+    await neueGruppe(page, 'Klasse 4a', 'IGEL', '9753');
+    await expect(dialog(page).getByRole('alert')).toHaveText('Es kam keine Antwort. Vielleicht gibt es die Gruppe schon. Sieh in der Liste nach, bevor du sie noch einmal anlegst.');
     await knopf(dialog(page), 'Abbrechen').click();
     await expect(page.getByRole('link', { name: 'Klasse 4a öffnen' })).toBeVisible();
+    expect(w.zahl('groups')).toBe(3);
+  });
+});
+
+// „Gruppen schützen“, G-18, G-18a und G-19b: GB9, GB12 und GB23, mit beiden Anmeldungen (AD35)
+test.describe('Neue PIN und Beitritt', () => {
+  const FEHLER = 'Das hat nicht geklappt. Versuch es noch einmal.';
+  const OHNE = 'Es kam keine Antwort. Vielleicht gilt die neue PIN schon. Speichere sie zur Sicherheit noch einmal.';
+  const alsMasterInEins = async page => { await alsMaster(page); await page.getByRole('link', { name: 'Klasse Eins öffnen' }).click(); };
+  const oeffnePin = async (page, name) => {
+    await knopf(page, `${name} öffnen`).click();
+    await knopf(dialog(page), 'Neue PIN geben').click();
+    await expect(dialog(page).getByRole('heading')).toHaveText(`Neue PIN für ${name}`);
+  };
+  const speichere = async (page, pin) => { await dialog(page).getByLabel('Neue PIN').fill(pin); await knopf(dialog(page), 'Speichern').click(); };
+  const anmeldung = async (nickname, pin) => {
+    const r = await w.worker.fetch(new Request(`${V.API}/api/players/auth`, { method: 'POST', body: JSON.stringify({ groupCode: 'EINS-0001', nickname, pinHash: hash(pin) }) }), w.env);
+    return r.status;
+  };
+  const meldung = page => page.locator('#toast');
+
+  for (const [art, rein] of [['Admin-PIN', alsAdmin], ['Master-Passwort', alsMasterInEins]]) {
+    test(`GB9: neue PIN je Kind (${art})`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      w.db.prepare('UPDATE players SET pin_hash = ? WHERE id = ?').run(hash('2222'), kinder.Tom.id);
+      expect(await anmeldung('Tom', '2222')).toBe(200);
+      await rein(page);
+      await oeffnePin(page, 'Tom');
+      const d = dialog(page);
+      await expect(d).toContainText('Die alte PIN gilt dann nicht mehr, und das Kind muss sich auf allen Geräten neu anmelden. Seine Ergebnisse bleiben.');
+      for (const pin of ['123', 'abcd', '12 4', '']) {
+        await speichere(page, pin);
+        await expect(d.getByRole('alert')).toHaveText('Die PIN hat 4 Ziffern.');
+      }
+      expect(w.waren('/pin?')).toBe(0);
+      await speichere(page, '7777');
+      await expect(d).toHaveCount(0);
+      await expect(meldung(page)).toHaveText('Tom hat jetzt eine neue PIN.');
+      await expect(knopf(page, 'Tom öffnen')).toBeFocused();
+      expect([await anmeldung('Tom', '7777'), await anmeldung('Tom', '2222')]).toEqual([200, 401]);
+      expect(await page.evaluate(() => document.documentElement.outerHTML)).not.toContain('7777');
+    });
+
+    test(`GB12: Beitritt schließen und öffnen (${art})`, async ({ page }) => {
+      await rein(page);
+      const schalter = page.getByLabel('Niemand soll mehr beitreten');
+      await expect(schalter).not.toBeChecked();
+      for (const zu of [true, false]) {
+        await schalter.click();
+        await expect(schalter).toBeChecked({ checked: zu });
+        await expect(page.getByRole('heading', { name: zu ? 'Die Gruppe ist geschlossen' : 'Die Gruppe ist offen' })).toBeVisible();
+        await expect(schalter).toBeFocused();
+        expect(w.db.prepare("SELECT beitritt_zu z FROM groups WHERE code = 'EINS-0001'").get().z).toBe(zu ? 1 : 0);
+        await page.reload();
+        await expect(schalter).toBeChecked({ checked: zu });
+      }
+      expect(w.db.prepare("SELECT beitritt_zu z FROM groups WHERE code = 'ZWEI-0002'").get().z).toBe(0);
+    });
+  }
+
+  test('GB9: Name mit HTML erscheint als Text, „Zurück“ führt zum Kind', async ({ page }) => {
+    w.kind('EINS-0001', BOESE);
+    await alsAdmin(page);
+    await oeffnePin(page, BOESE);
+    await expect(page.locator('dialog img')).toHaveCount(0);
+    await knopf(dialog(page), 'Zurück').click();
+    await expect(dialog(page).getByRole('heading', { level: 2 })).toHaveText(BOESE);
+    expect(w.waren('/pin?')).toBe(0);
+  });
+
+  test('GB23: neue PIN, Fehler vom Server und Antwort verloren', async ({ page }) => {
+    await alsAdmin(page);
+    await oeffnePin(page, 'Tom');
+    const fehler = dialog(page).getByRole('alert');
+    w.stoerung = n => (n.includes('/pin?') ? antwort(500, {}) : undefined);
+    await speichere(page, '7777');
+    await expect(fehler).toHaveText(FEHLER);
+    expect(await anmeldung('Tom', '7777')).toBe(401);
+    w.stoerung = n => (n.includes('/pin?') ? antwort(429, { retryAfter: 600 }) : undefined);
+    await speichere(page, '7777');
+    await expect(fehler).toContainText('Versuch es in 10 Minuten noch einmal.');
+    ohneAntwort('/pin?');
+    await speichere(page, '7777');
+    await expect(fehler).toHaveText(OHNE);
+    expect(await anmeldung('Tom', '7777')).toBe(200);
+    await knopf(dialog(page), 'Speichern').click();
+    await expect(meldung(page)).toHaveText('Tom hat jetzt eine neue PIN.');
+  });
+
+  for (const [ausgang, ende, text] of [['scheitert', 'netz', `Neue PIN für Mia: ${OHNE}`], ['gelingt', undefined, 'Mia hat jetzt eine neue PIN.']]) {
+    test(`GB23: Eine späte Antwort zu Mia (${ausgang}) erscheint nicht bei Tom`, async ({ page }) => {
+      await alsAdmin(page);
+      let los; const zu = new Promise(r => { los = r; });
+      w.stoerung = n => (n.includes(`${kinder.Mia.id}/pin?`) ? zu : undefined);
+      await oeffnePin(page, 'Mia');
+      await speichere(page, '5555');
+      await expect.poll(() => w.waren('/pin?')).toBe(1);
+      await knopf(dialog(page), 'Zurück').click();
+      await knopf(dialog(page), 'Schließen').click();
+      await oeffnePin(page, 'Tom');
+      await expect(dialog(page).getByLabel('Neue PIN')).toHaveValue('');
+      const da = page.waitForEvent(ausgang === 'gelingt' ? 'requestfinished' : 'requestfailed', r => r.method() === 'POST' && r.url().includes('/pin?'));
+      los(ende);
+      await da;
+      await page.evaluate(() => new Promise(r => setTimeout(r, 100))); // Frist, in der die Antwort in der Seite ankäme
+      await expect(dialog(page)).not.toContainText('Mia');
+      await expect(dialog(page).getByRole('alert')).toBeEmpty();
+      await expect(dialog(page).getByRole('heading')).toHaveText('Neue PIN für Tom');
+      await page.keyboard.press('Escape');
+      await expect(meldung(page)).toHaveText(text);
+      await oeffnePin(page, 'Tom');
+      await speichere(page, '7777');
+      await expect(meldung(page)).toHaveText('Tom hat jetzt eine neue PIN.');
+    });
+  }
+
+  test('GB23: Beitritt schließen, Fehler vom Server und Antwort verloren', async ({ page }) => {
+    await alsAdmin(page);
+    const schalter = page.getByLabel('Niemand soll mehr beitreten'), fehler = page.getByRole('main').getByRole('alert');
+    w.stoerung = n => (n.includes('/beitritt/') ? antwort(500, {}) : undefined);
+    await schalter.click();
+    await expect(fehler).toHaveText(FEHLER);
+    await expect(schalter).not.toBeChecked();
+    ohneAntwort('/beitritt/');
+    await schalter.click();
+    await expect(fehler).toHaveText('Es kam keine Antwort. Lade die Seite neu, dann siehst du den aktuellen Stand.');
+    await page.reload();
+    await expect(schalter).toBeChecked();
+  });
+
+  test('GB23: Eine späte Absage erreicht die nächste Gruppe nicht', async ({ page }) => {
+    await alsAdmin(page);
+    let los; const zu = new Promise(r => { los = r; });
+    w.stoerung = n => (n.includes('/beitritt/') ? zu : undefined);
+    await page.getByLabel('Niemand soll mehr beitreten').click();
+    await expect.poll(() => w.waren('/beitritt/')).toBe(1);
+    await knopf(page, 'Abmelden').click();
+    await page.getByLabel('Gruppen-Code').fill('ZWEI-0002');
+    await page.getByLabel('Admin-PIN').fill('8888');
+    await knopf(page, 'Gruppe öffnen').click();
+    await expect(h1(page)).toHaveText('Klasse Zwei');
+    const da = page.waitForEvent('requestfinished', r => r.method() === 'POST' && r.url().includes('/beitritt/'));
+    los(antwort(500, {}));
+    await da;
+    await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+    await expect(page.locator('body')).not.toContainText(FEHLER);
+    w.stoerung = null;
+    await page.getByLabel('Niemand soll mehr beitreten').click(); // nichts blockiert die neue Gruppe
+    await expect(page.getByLabel('Niemand soll mehr beitreten')).toBeChecked();
+  });
+
+  test('G-14: Die Rangliste kommt auch in Phase B', async ({ page }) => {
+    w.env.PHASE_B_AB = '2020-01-01T00:00:00Z';
+    w.blitz(kinder.Tom, 12);
+    await alsAdmin(page);
+    await reiter(page, 'Rangliste');
+    await expect(namen(page)).toHaveText(['Tom']);
   });
 });
 
@@ -850,7 +1036,7 @@ test.describe('AB15: Breiten, Tastatur, ohne Farbe', () => {
   const MASSE = () => {
     const raus = document.documentElement.scrollWidth - document.documentElement.clientWidth;
     const d = document.querySelector('dialog[open]');
-    const klein = [...(d || document).querySelectorAll('button, a, input, select')].filter(e => e.getClientRects().length).map(e => [e.textContent.trim() || e.name || e.type, e.getBoundingClientRect()])
+    const klein = [...(d || document).querySelectorAll('button, a, input, select')].filter(e => e.getClientRects().length).map(e => [e.textContent.trim() || e.name || e.type, (e.type === 'checkbox' ? e.closest('label') : e).getBoundingClientRect()])
       .filter(([, r]) => r.height < 43.5 || (!e_nav(r) && (r.left < -0.5 || r.right > innerWidth + 0.5))).map(([t]) => t);
     function e_nav(r) { const n = document.querySelector('nav')?.getBoundingClientRect(); return n && r.top >= n.top - 1 && r.bottom <= n.bottom + 1; } // die Reiter lassen sich schieben
     // Kurze Knöpfe wie „Öffnen“ stehen in einer Zeile
@@ -879,6 +1065,7 @@ test.describe('AB15: Breiten, Tastatur, ohne Farbe', () => {
       await knopf(page, 'Gruppe löschen …').click(); await gut('Gruppe löschen'); await page.keyboard.press('Escape');
       await reiter(page, 'Kinder');
       await knopf(page, `${LANG} öffnen`).click(); await gut('Kind');
+      await knopf(dialog(page), 'Neue PIN geben').click(); await gut('Neue PIN'); await knopf(dialog(page), 'Zurück').click();
       await knopf(dialog(page), `${LANG} löschen …`).click(); await gut('Kind löschen');
     });
   }

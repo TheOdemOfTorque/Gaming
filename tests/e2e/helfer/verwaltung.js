@@ -67,14 +67,14 @@ async function liefere(ziel, { mitKopfzeilen = true } = {}) {
   }
 }
 
-// w.stoerung('GET /api/…') gibt eine Antwort, 'netz' (kein Netz), ein Promise darauf oder undefined (echter Server) zurück.
+// w.stoerung('GET /api/…', anfrage) gibt eine Antwort, 'netz' (kein Netz), ein Promise darauf oder undefined (echter Server) zurück.
 // ziel: Seite oder ganzer Browser-Kontext
 async function verbinde(ziel, w, wie) {
   await liefere(ziel, wie);
   await ziel.route(`${API}/**`, async route => {
     const r = route.request(), u = new URL(r.url()), name = `${r.method()} ${decodeURIComponent(u.pathname)}${u.search}`;
     if (r.method() !== 'OPTIONS') { w.anfragen.push(name); w.koepfe.push(r.headers()); w.inhalte.push(r.postData()); }
-    const s = w.stoerung && await w.stoerung(name);
+    const s = w.stoerung && await w.stoerung(name, r);
     if (s === 'netz') return route.abort().catch(() => {});
     if (s) return route.fulfill(s).catch(() => {});
     const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);

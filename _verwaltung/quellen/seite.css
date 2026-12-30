@@ -72,3 +72,4 @@ dialog .stapel{gap:16px}.fehler{color:var(--rot);font-size:15px;min-height:1.4em
 .aktion .k{white-space:nowrap;overflow-wrap:normal}
 .aktiv{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .login{max-width:460px}
+.schalter{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:44px;font-weight:800}.schalter input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--lila)}.schalter input[aria-disabled=true]{opacity:.5}
