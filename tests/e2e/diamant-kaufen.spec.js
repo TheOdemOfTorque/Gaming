@@ -62,12 +62,13 @@ for (const [art, druecke] of Object.entries({
     await ja(page).focus();
     for (let i = 0; i < 15; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(80); }
     await page.keyboard.up('Enter');
+    await page.keyboard.press('Escape'); // die Taste hat die Rückfrage danach wieder geöffnet und geschlossen
   },
 })) test(`DK5: „Kaufen“, ${art}: genau ein Diamant`, async ({ page }) => {
   await einstellungen(page, { xp: 4500, diamonds: 0 });
   await frage(page);
-  await druecke(page);
-  await expect(page.getByText('💎 Diamant gekauft! Du hast jetzt 1.')).toBeVisible();
+  // Beim Halten der Taste ist die Meldung am Ende vielleicht schon wieder weg: vorher auf sie warten
+  await Promise.all([page.getByText('💎 Diamant gekauft! Du hast jetzt 1.').waitFor(), druecke(page)]);
   expect(await stand(page)).toEqual({ xp: 2500, diamonds: 1 });
   await neu(page);
   expect(await stand(page)).toEqual({ xp: 2500, diamonds: 1 });
@@ -131,10 +132,34 @@ for (const [b, h] of GROESSEN) for (const pause of [100, 300]) test(`DK9: Doppel
   await page.clock.runFor(600 - pause);
   await nein(page).click();
   await expect(dialog(page)).not.toHaveClass(/active/);
+  await page.clock.runFor(400);
   await kaufen(page).click();
   await page.clock.runFor(600);
   await ja(page).click();
   expect(await stand(page)).toEqual({ xp: 2500, diamonds: 1 });
+});
+
+for (const [b, h] of GROESSEN) for (const [name, knopf] of [['Kaufen', ja], ['Abbrechen', nein]]) test(`Doppeltipp auf „${name}“ bei ${b}×${h} trifft nicht die Seite darunter`, async ({ page }) => {
+  await page.setViewportSize({ width: b, height: h });
+  await page.clock.install();
+  await einstellungen(page, { xp: 6500, diamonds: 0 });
+  await uhrAnhalten(page);
+  await page.evaluate(() => { window.getroffen = []; document.getElementById('screen-settings').addEventListener('click', e => { const k = e.target.closest('button, input, label, select'); if (k) getroffen.push(k.textContent.trim().slice(0, 30)); }, true); });
+  // Je nach Rollstand liegt etwas anderes unter den Knöpfen
+  const ganz = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  for (let y = 0; y <= ganz; y += 90) {
+    await page.evaluate(y => { scrollTo(0, y); state.xp = 6500; state.diamonds = 0; updateDiamondShopUI(); buyDiamondFromShop(); scrollTo(0, y); }, y);
+    await page.clock.runFor(600);
+    const r = await knopf(page).boundingBox(), x = r.x + r.width / 2, oben = r.y + r.height / 2;
+    await page.mouse.click(x, oben);
+    await page.clock.runFor(200);
+    await page.mouse.click(x, oben);
+    await page.clock.runFor(400);
+  }
+  expect(await page.evaluate(() => getroffen)).toEqual([]);
+  await page.evaluate(() => { state.xp = 6500; state.diamonds = 0; updateDiamondShopUI(); });
+  await kaufen(page).click(); // danach reagiert die Seite wieder
+  await expect(dialog(page)).toHaveClass(/active/);
 });
 
 test.describe('DK10: Fokus nach dem Schließen', () => {

@@ -3910,6 +3910,7 @@ function schliesseSicherungDialog() {
   const zu = _sicherungZu;
   _sicherungJa = _sicherungZu = null;
   document.getElementById('sicherung-dialog').classList.remove('active');
+  ruheVorTipps(document.getElementById('screen-settings')); // Doppeltipp: Darunter liegen „Alle Daten zurücksetzen“ und andere Knöpfe
   if (_sicherungKnopf) _sicherungKnopf.focus();
   if (zu) zu();
 }
