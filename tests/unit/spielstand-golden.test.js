@@ -33,6 +33,8 @@ const STAENDE = [
   { datei: 'v14-app-2.13.json', version: 14, geaendert: ['_version', 'mp.pinHash'] },
   { datei: 'v17-app-2.15.json', version: 17, geaendert: ['_version', 'mp.pinHash'] },
   { datei: 'v18-app-2.16.json', version: 18, geaendert: ['_version', 'mp.pinHash'] },
+  { datei: 'v19-app-2.18.json', version: 19, geaendert: ['_version', 'mp.pinHash'] },
+  { datei: 'v20-app-2.19.json', version: 20, geaendert: ['_version', 'mp.pinHash'] },
 ];
 
 test('jeder Spielstand im Ordner wird geprüft', () => {

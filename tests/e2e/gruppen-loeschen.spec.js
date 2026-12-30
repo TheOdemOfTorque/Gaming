@@ -14,7 +14,7 @@ const GELOESCHT = 'Deine Daten in der Gruppe sind gelöscht.';
 const NOCH_EINMAL = 'Das hat nicht geklappt. Versuch es noch einmal.';
 const wahl = page => page.locator('#verlassen-dialog'), loeschDialog = page => page.locator('#loeschen-dialog');
 const pin = page => page.locator('#loeschen-pin'), endgueltig = page => page.locator('#loeschen-ja');
-const verlassen = page => page.locator('#mp-status-panel').getByRole('button', { name: 'Gruppe verlassen', exact: true });
+const verlassen = page => page.locator('#mp-verlassen');
 const nurAbmelden = page => wahl(page).getByRole('button', { name: 'Nur abmelden', exact: true });
 const abgemeldet = async page => {
   await expect.poll(async () => (await mp(page)).nickname).toBeNull();
@@ -25,7 +25,7 @@ const bestand = () => JSON.stringify(['players', 'blitz_runden', 'direct_challen
 const amGeraet = page => page.evaluate(() => { const { mp: _, ...rest } = JSON.parse(localStorage.getItem('henry_einmaleins')); return JSON.stringify(rest); });
 // Knöpfe eines Dialogs gelten erst eine halbe Sekunde nach dem Öffnen (Doppeltipp).
 const bereit = d => expect(d).not.toHaveClass(/frisch/);
-const zumVerlassen = async page => { await zeige(page, 'mp-join'); await verlassen(page).click(); await expect(wahl(page)).toBeVisible(); await bereit(wahl(page)); };
+const zumVerlassen = async page => { await zeige(page, 'mp-gruppe'); await verlassen(page).click(); await expect(wahl(page)).toBeVisible(); await bereit(wahl(page)); };
 async function zumLoeschen(page) {
   await zumVerlassen(page);
   await wahl(page).getByRole('button', { name: 'Abmelden und alles löschen', exact: true }).click();
@@ -63,7 +63,7 @@ test.describe('Nur abmelden', () => {
     await nurAbmelden(page).click();
     await abgemeldet(page);
     await expect(wahl(page)).toBeHidden(); await expect(dialog(page)).toBeHidden();
-    await expect(knopf(page, 'Anmelden')).toBeFocused();
+    await expect(page.locator('#mp-tab-join')).toBeFocused();
     expect(bestand()).toBe(vorher);
     await knopf(page, 'Anmelden').click();
     await feld(page, 'login-code').fill('EINS-0001'); await feld(page, 'login-nick').fill('Mia'); await feld(page, 'login-pin').fill('1111');
@@ -143,6 +143,7 @@ test.describe('Nur abmelden', () => {
     await zumVerlassen(page);
     await nurAbmelden(page).click();
     await expect(dialog(page)).toContainText(frage(2));
+    await bereit(dialog(page));
     await knopf(page, 'Noch bleiben').click();
     await expect(dialog(page)).toBeHidden();
     await expect(verlassen(page)).toBeFocused();
@@ -183,6 +184,21 @@ test.describe('Nur abmelden', () => {
     await zumVerlassen(page);
     await expect(nurAbmelden(page)).toBeEnabled();
     await expect(wahl(page)).not.toContainText('werden noch geschickt');
+  });
+
+  test('„Abbrechen“, nachdem der Server die Anmeldung abgelehnt hat: Die Anmeldeseite öffnet sich', async ({ page }) => {
+    await oeffne(page);
+    w.stoerung = (p, m, body) => (p !== '/api/blitz-runden' ? undefined
+      : JSON.parse(body).correctCount === 9 ? new Promise(() => {}) : [503, { code: 'anmeldung_abgelaufen' }]);
+    await page.evaluate(([p, r]) => { mpUploadBlitzRunde(p); state.mp.pendingUploads = [r]; saveState(); }, [runde(9).payload, runde(1)]);
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
+    await expect.poll(async () => !!(await mp(page)).abgelaufen).toBe(true);
+    await expect(wahl(page)).toBeVisible();
+    await wahl(page).getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.locator('#screen-mp-join')).toBeVisible();
+    await expect(page.locator('#mp-neu-anmelden')).toBeVisible();
+    expect((await mp(page)).nickname).toBe('Mia');
   });
 
   test('LB3: ohne Netz kommt die Nachfrage sofort', async ({ page, context }) => {
@@ -268,7 +284,7 @@ test.describe('Doppeltipp', () => {
     test(`auf „Gruppe verlassen“ öffnet nur den Dialog (${width} px, ${pause} ms)`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await oeffne(page);
-      await zeige(page, 'mp-join');
+      await zeige(page, 'mp-gruppe');
       const { x, y, width: b, height: t } = await verlassen(page).boundingBox();
       for (const anteil of [0.1, 0.5, 0.9]) {
         const ort = [x + b / 2, y + t * anteil];
@@ -277,6 +293,7 @@ test.describe('Doppeltipp', () => {
         await page.touchscreen.tap(...ort);
         await expect(wahl(page)).toBeVisible();
         expect((await mp(page)).nickname).toBe('Mia');
+        await bereit(wahl(page));
         await wahl(page).getByRole('button', { name: 'Abbrechen' }).click();
         await expect(wahl(page)).toBeHidden();
       }
@@ -305,6 +322,7 @@ test.describe('Doppeltipp', () => {
     await page.touchscreen.tap(k.x + k.width / 2, k.y + k.height / 2);
     await expect(dialog(page)).toBeVisible();
     expect((await mp(page)).nickname).toBe('Mia');
+    await bereit(dialog(page));
     await page.locator('#sicherung-ja').click();
     await abgemeldet(page);
   });
@@ -539,8 +557,8 @@ test.describe('Alles löschen', () => {
     await feld(page, 'login-code').fill('EINS-0001'); await feld(page, 'login-nick').fill('Tom'); await feld(page, 'login-pin').fill('2222');
     await knopf(page, 'Anmelden →').click();
     await expect(page.locator('#screen-home')).toBeVisible();
-    await zeige(page, 'mp-join');
-    await verlassen(page).click(); await nurAbmelden(page).click();
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
     await abgemeldet(page);
     await expect(page.getByText(HINWEIS, { exact: true })).toBeHidden();
   });
@@ -572,7 +590,7 @@ test.describe('Alles löschen', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   });
 
-  test('LB12: Der Server von 2.17 kennt das Löschen nicht: Das Kind bleibt angemeldet', async ({ page }) => {
+  test('LB12: Ein alter Server kennt das Löschen nicht: Das Kind bleibt angemeldet', async ({ page }) => {
     await neueWelt(STAND_2_17);
     await oeffne(page);
     await zumLoeschen(page);

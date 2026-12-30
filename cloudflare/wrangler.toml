@@ -9,6 +9,9 @@ compatibility_date = "2024-09-23"
 # Nur hier eintragen (Commit, dann deploy), nie im Dashboard: `wrangler deploy` überschreibt den Wert dort jedes Mal.
 # Das Datum ist nicht geheim.
 PHASE_B_AB = ""
+# Pausenschalter für den Umzug der Datenbank: Jeder Text in Anführungszeichen außer "" schaltet sie ein, auch "0" und "nein".
+# Zum Einschalten die Raute entfernen und bereitstellen, danach wieder davorsetzen und noch einmal bereitstellen.
+# PAUSE = "1"
 
 # Löscht Daten nach Ablauf der Fristen (worker.js, „Aufbewahrungsfristen“): stündlich um 17 nach abgelaufene Zähler
 # falscher PINs und Codes, täglich um 2:43 Uhr UTC alles. Der erste Eintrag steht auch in worker.js.
@@ -17,5 +20,5 @@ crons = ["17 * * * *", "43 2 * * *"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "1x1-trainer-db"
-database_id = "b3ffb45b-6670-4c81-8f0b-f3b24875a576"
+database_name = "rechenheld-db-eu"
+database_id = "ac69d2ac-a2e5-45a2-b029-a0800fe7cbce"

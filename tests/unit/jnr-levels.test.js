@@ -192,7 +192,6 @@ describe('Level-Tabelle (data/levels.js): Welt 1 Daemmerwiese und Welt 2 Sternen
         expect(D.gameOptions(meta, { mathe: 'aus' }, seed, reihe).mode).toBe('aus');
       }
       expect(D.brauchtReihenwahl(meta, { mathe: 'ziel' })).toBe(true);
-      expect(D.menuUntertitel(meta, { mathe: 'ziel' })).toBe('Reihe wählst du vor dem Start');
     });
   });
 
@@ -306,29 +305,14 @@ describe('Spielbarkeits-Helfer (tests/unit/helpers/jnr-spielbarkeit.js)', () => 
   });
 });
 
-describe('menuUntertitel (Levelauswahl, QA-Befund N2)', () => {
-  test('Mathe-Stufe nennt keine feste Reihe mehr, die Reihe kommt aus der Reihenwahl', () => {
-    const t = D.menuUntertitel(D.byId('1-2'), { mathe: 'ziel' });
-    expect(t).toBe('Reihe wählst du vor dem Start');
-    expect(t).not.toMatch(/er-Reihe/);
+describe('kachelName: was die Vorlesehilfe zu einer Level-Kachel sagt (ZH45)', () => {
+  test('offene Level nennen Welt und Medaillen', () => {
+    expect(D.kachelName(D.byId('1-2'), 0, false)).toBe('Zahlenwiese, Welt 1, 0 von 3 Medaillen');
+    expect(D.kachelName(D.byId('2-1'), 2, false)).toBe('Wichtelhügel, Welt 2, 2 von 3 Medaillen');
   });
-
-  test('Stufe ohne Zahlen und Mathe-Stufe bei ausgeschaltetem Zahlen-Modus: Laufen, Springen, Sammeln', () => {
-    expect(D.menuUntertitel(OHNE_ZAHLEN, { mathe: 'ziel' })).toBe('Laufen, Springen, Sammeln');
-    expect(D.menuUntertitel(D.byId('1-2'), { mathe: 'aus' })).toBe('Laufen, Springen, Sammeln');
-  });
-
-  // Review n5 (H2, Marco 30.10.): gesperrte Level sagen, welches Level davor zu schaffen ist.
-  test('gesperrtes Level nennt den Vorgaenger aus ORDER, unabhaengig vom Zahlen-Modus', () => {
-    expect(D.menuUntertitel(D.byId('1-3'), { mathe: 'ziel' }, true)).toBe('Erst Zahlenwiese schaffen');
-    expect(D.menuUntertitel(D.byId('2-1'), { mathe: 'ziel' }, true)).toBe('Erst Glühwürmchenpfad schaffen');
-    expect(D.menuUntertitel(D.byId('2-1'), { mathe: 'aus' }, true)).toBe('Erst Glühwürmchenpfad schaffen');
-    D.ORDER.slice(1).forEach((id, i) => {
-      expect(D.menuUntertitel(D.byId(id), { mathe: 'ziel' }, true)).toBe('Erst ' + D.byId(D.ORDER[i]).name + ' schaffen');
-    });
-    // offen oder ohne Vorgaenger: der normale Untertitel
-    expect(D.menuUntertitel(D.byId('1-3'), { mathe: 'ziel' }, false)).toBe('Reihe wählst du vor dem Start');
-    expect(D.menuUntertitel(D.byId('1-2'), { mathe: 'ziel' }, true)).toBe('Reihe wählst du vor dem Start');
+  test('gesperrte nennen das Level, das vorher dran ist', () => {
+    expect(D.kachelName(D.byId('1-3'), 0, true)).toBe('Glühwürmchenpfad, Welt 1, gesperrt, erst Zahlenwiese schaffen');
+    expect(D.kachelName(D.byId('2-1'), 0, true)).toBe('Wichtelhügel, Welt 2, gesperrt, erst Glühwürmchenpfad schaffen');
   });
 });
 

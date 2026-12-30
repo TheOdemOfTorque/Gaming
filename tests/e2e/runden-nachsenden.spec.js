@@ -191,7 +191,7 @@ test('N1: spielt das Kind während des Laufs, geht keine Runde doppelt raus', as
   const t = tor(); regel = (n, i) => (i === 1 ? t.zu : undefined);
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
-  await page.evaluate(() => { Object.assign(state, resetActiveChallengeState(state)); saveState(); });
+  await page.evaluate(() => { state.mp = { ...state.mp }; saveState(); });
   t.auf(); await ruhe(page);
   await sichtbar(page); await ruhe(page);
   expect(nr()).toEqual([1, 2, 3]);

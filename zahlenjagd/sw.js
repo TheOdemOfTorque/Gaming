@@ -1,4 +1,4 @@
-const CACHE = 'zahlenjagd-v1'; // bei jedem Release mit Änderungen in zahlenjagd/ hochzählen
+const CACHE = 'zahlenjagd-v2'; // bei jedem Release mit Änderungen in zahlenjagd/ hochzählen
 // Alle SWs des Origins teilen sich den CacheStorage: nur eigene alte Versionen löschen.
 const PRAEFIX = CACHE.replace(/v\d+$/, '');
 const ASSETS = ['./', './index.html', './jagd-logic.js', './fonts/nunito.woff2'];

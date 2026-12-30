@@ -63,9 +63,10 @@ test.describe('Klassenfrage', () => {
     await frischerStart(page, { klasse: 5 });
     await page.locator('#kachel-einmaleins').click();
     await expect(page.locator('#screen-einmaleins')).toBeVisible();
-    for (const m of ['blitz', 'turnier', 'training', 'trophies']) {
+    for (const m of ['blitz', 'turnier', 'training']) {
       await expect(page.locator(`#screen-einmaleins .mode-card.${m}`)).toBeVisible();
     }
+    await expect(page.locator('#einmaleins-fortschritt')).toBeVisible();
     await page.locator('#screen-einmaleins .zurueck-btn').click();
     await expect(page.locator('#screen-home')).toBeVisible();
   });

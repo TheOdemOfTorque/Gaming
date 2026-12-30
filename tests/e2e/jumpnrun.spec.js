@@ -67,7 +67,7 @@ test('Ohne Parameter erscheint das Menü: drei Level in zwei Welten, nur die Zah
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#levellist button')).toHaveCount(3);
   expect(await page.locator('#levellist button').evaluateAll(bs => bs.map(b => b.getAttribute('data-level')))).toEqual(['1-2', '1-3', '2-1']);
-  await expect(page.locator('#levellist h2')).toHaveText(['Welt 1 · Dämmerwiese', 'Welt 2 · Sternenhügel']);
+  await expect(page.locator('#levellist small')).toHaveText(['Welt 1', 'Welt 1', 'Welt 2']);
   await expect(page.locator('button[data-level="1-1"]')).toHaveCount(0);
   const b = page.locator('button[data-level="1-2"]');
   await expect(b).toBeEnabled();
@@ -76,10 +76,9 @@ test('Ohne Parameter erscheint das Menü: drei Level in zwei Welten, nur die Zah
   await expect(page.locator('button[data-level="1-3"]')).toBeDisabled();
   await expect(page.locator('button[data-level="1-3"] .medals')).toHaveText('🔒');
   await expect(page.locator('button[data-level="2-1"]')).toBeDisabled();
-  // gesperrte Level nennen ihren Vorgaenger (Review n5, H2), das offene behaelt seinen Untertitel
-  await expect(page.locator('button[data-level="1-2"] small')).toHaveText('Reihe wählst du vor dem Start');
-  await expect(page.locator('button[data-level="1-3"] small')).toHaveText('Erst Zahlenwiese schaffen');
-  await expect(page.locator('button[data-level="2-1"] small')).toHaveText('Erst Glühwürmchenpfad schaffen');
+  // gesperrte Level nennen der Vorlesehilfe ihren Vorgänger (Review n5, H2)
+  await expect(page.locator('button[data-level="1-3"]')).toHaveAttribute('aria-label', /erst Zahlenwiese schaffen/);
+  await expect(page.locator('button[data-level="2-1"]')).toHaveAttribute('aria-label', /erst Glühwürmchenpfad schaffen/);
   await expect(page.locator('#menu')).not.toContainText('Erste Schritte');
   await expect(page.locator('#menu')).not.toContainText('Stufe');
   await b.click();
@@ -91,15 +90,14 @@ test('Ohne Parameter erscheint das Menü: drei Level in zwei Welten, nur die Zah
   expect(await state(page)).toMatchObject({ mode: 'play', level: '1-2' });
 });
 
-test('Medaille in der Zahlenwiese: Glühwürmchenpfad offen mit normalem Untertitel, Wichtelhügel nennt den Glühwürmchenpfad', async ({ page }) => {
+test('Medaille in der Zahlenwiese: Glühwürmchenpfad offen, Wichtelhügel nennt den Glühwürmchenpfad', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('henry_jnr', JSON.stringify({
     tutorialGesehen: true, levels: { '1-2': { medals: 1, bestTimeMs: 60000, bestFunken: 5 } }
   })));
   await page.goto('/jumpnrun/index.html?jnrDebug=1');
   await expect(page.locator('button[data-level="1-3"]')).toBeEnabled();
-  await expect(page.locator('button[data-level="1-3"] small')).toHaveText('Reihe wählst du vor dem Start');
   await expect(page.locator('button[data-level="2-1"]')).toBeDisabled();
-  await expect(page.locator('button[data-level="2-1"] small')).toHaveText('Erst Glühwürmchenpfad schaffen');
+  await expect(page.locator('button[data-level="2-1"]')).toHaveAttribute('aria-label', /erst Glühwürmchenpfad schaffen/);
 });
 
 test('Alter Spielstand mit der gestrichenen Stufe 1-1: kein Fehler, keine Geisterstufe, 1-2 offen', async ({ page }) => {
@@ -178,7 +176,7 @@ test('Touch-Gerät im Hochformat: bildschirmfüllende Dreh-Anzeige ohne Trotzdem
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   const hint = page.locator('#portrait-hint');
   await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Dreh dein Handy quer');
+  await expect(hint).toContainText('Dreh dein Gerät quer');
   await expect(hint).toContainText('Querformat');
   await expect(hint.locator('button')).toHaveCount(0);
   await expect(page.locator('#portrait-ok')).toHaveCount(0);
@@ -292,7 +290,7 @@ test.describe('Lumo: Energie und Leben', () => {
     await expect(page.locator('#msg-body')).toContainText('4 Funken'); // der Sturz kostet keinen Funken
     await expect(page.locator('#msg-body')).toContainText('Kristallen gesammelt');
     expect((await state(page)).mode).toBe('lost');
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Nochmal', 'Zum Menü']);
+    await expect(page.locator('#msg-buttons button')).toHaveText(['Nochmal', 'Einfacher: Lumo läuft von selbst', 'Zum Menü']);
     await page.getByRole('button', { name: 'Nochmal' }).click();
     await expect(page.locator('#msg')).toBeHidden();
     // Mathe-Level: "Nochmal" startet direkt mit derselben Reihe, ohne Reihenwahl (B5)
@@ -448,11 +446,16 @@ test('Reihenwahl per Tastatur: Pfeile wählen, Enter startet, Esc geht zurück',
   expect(s.reihe).toBe(9);
 });
 
+async function zahlenModusAus(page) {
+  await page.locator('#btn-opt').click();
+  await page.locator('#opt-mathe').uncheck();
+  await page.locator('#opt-fertig').click();
+}
+
 test('Zahlen-Modus aus kommt ohne Reihenwahl aus', async ({ page }) => {
   await tutorialGesehen(page);
   await page.goto('/jumpnrun/index.html?jnrDebug=1');
-  await page.locator('#opt-mathe').uncheck();
-  await expect(page.locator('button[data-level="1-2"] small')).toHaveText('Laufen, Springen, Sammeln');
+  await zahlenModusAus(page);
   await page.click('button[data-level="1-2"]');
   await expect(page.locator('#reihenwahl')).toBeHidden();
   expect(await state(page)).toMatchObject({ mode: 'play', level: '1-2', reihe: null });
@@ -529,7 +532,7 @@ const harness = (page) => page.route('**/jumpnrun-harness.html', route => route.
 const sendTo = (page, m) => page.evaluate(msg => document.getElementById('f').contentWindow.postMessage(msg, location.origin), m);
 const INIT12 = { type: 'jnr:init', level: '1-2', jnr: { levels: { '1-1': { medals: 2, bestTimeMs: 1, bestFunken: 1 } } }, lernstand: { 7: 0.3, 9: 0.45 } };
 
-test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort dieselbe Reihe, nicht die Empfehlung', async ({ page }) => {
+test('Pause: Weiter, Nochmal, Hilfe, Zum Menü; Nochmal startet sofort dieselbe Reihe, nicht die Empfehlung', async ({ page }) => {
   await page.clock.install(); // Lumos Schleife (requestAnimationFrame) läuft dann auch per runFor
   await harness(page);
   await page.goto('/jumpnrun-harness.html');
@@ -545,7 +548,7 @@ test('Pause: Weiter, Nochmal, ? So spielst du, Zum Menü; Nochmal startet sofort
   const tVorher = (await fs()).t;
   expect(tVorher).toBeGreaterThan(60);
   await frame.locator('#btn-pause').click();
-  await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
+  await expect(frame.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', 'Hilfe', 'Zum Menü']);
   await frame.getByRole('button', { name: 'Nochmal' }).click();
   await expect(frame.locator('#msg')).toBeHidden();
   await expect(frame.locator('#reihenwahl')).toBeHidden(); // kein Zwischenschritt (B5)
@@ -598,6 +601,7 @@ test('Nächstes Level: 1-2 -> 1-3 -> 2-1 mit vorgewählter zuletzt gespielter Re
   const rw = () => page.evaluate(() => document.getElementById('f').contentWindow.__jnr.reihenwahl());
   await expect(frame.locator('#menu')).toBeVisible();
   await sendTo(page, INIT12);
+  await expect(frame.locator('#reihenwahl')).toBeVisible(); // postMessage kommt erst nach dem Senden an
   expect(await rw()).toMatchObject({ level: '1-2', sel: 7, empfohlen: [7, 9] }); // Empfehlung aus dem Lernstand
   await frame.locator('#rw-grid .rw[data-reihe="4"]').click();
   await zumZiel(page);
@@ -626,14 +630,14 @@ test('Nächstes Level: 1-2 -> 1-3 -> 2-1 mit vorgewählter zuletzt gespielter Re
   await expect(frame.locator('#levellist button:enabled')).toHaveCount(3);
 });
 
-// Levelauswahl mit zwei Welten: beide Ueberschriften und alle drei Level-Knoepfe sichtbar und nicht
+// Levelauswahl mit zwei Welten: alle drei Level-Knoepfe sichtbar und nicht
 // abgeschnitten, quer 844x340 (iPhone im Trainer-iframe), eingebettet bei 844x340 und am Desktop 1280x800.
 test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
   // Screenshots landen im Playwright-Ausgabeordner des Tests (testInfo.outputPath), nie in einem festen Pfad.
   async function pruefeMenue(scope, hoehe) {
-    await expect(scope.locator('#levellist h2')).toHaveText(['Welt 1 · Dämmerwiese', 'Welt 2 · Sternenhügel']);
+    await expect(scope.locator('#levellist small')).toHaveText(['Welt 1', 'Welt 1', 'Welt 2']);
     await expect(scope.locator('#levellist button')).toHaveCount(3);
-    for (const sel of ['#levellist h2', '#levellist button']) {
+    for (const sel of ['#btn-start', '#levellist button']) {
       const n = await scope.locator(sel).count();
       for (let i = 0; i < n; i++) {
         const el = scope.locator(sel).nth(i);
@@ -650,7 +654,7 @@ test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
 
   test.describe('quer 844×340, standalone', () => {
     test.use({ viewport: { width: 844, height: 340 } });
-    test('Ueberschriften und Knoepfe im Bild, Tutorial-Knopf weiter ohne Scrollen erreichbar', async ({ page }, testInfo) => {
+    test('Startknopf und Level im Bild, Tutorial-Knopf weiter ohne Scrollen erreichbar', async ({ page }, testInfo) => {
       await tutorialGesehen(page);
       await page.goto('/jumpnrun/index.html?jnrDebug=1');
       await expect(page.locator('#menu')).toBeVisible();
@@ -663,7 +667,7 @@ test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
 
   test.describe('quer 844×340, eingebettet (Trainer-iframe)', () => {
     test.use({ viewport: { width: 844, height: 340 } });
-    test('Ueberschriften, Knoepfe und „Zurück zum Trainer“ erreichbar', async ({ page }, testInfo) => {
+    test('Startknopf, Level, „Hilfe“ und „Tutorial“ erreichbar', async ({ page }, testInfo) => {
       await page.route('**/jumpnrun-harness.html', route => route.fulfill({
         contentType: 'text/html',
         body: '<!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:844px;height:340px;border:0" src="/jumpnrun/index.html?jnrSeed=1"></iframe></body></html>'
@@ -674,17 +678,19 @@ test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
       await sendTo(page, { type: 'jnr:init', jnr: { tutorialGesehen: true, levels: { '1-2': { medals: 2, bestTimeMs: 1, bestFunken: 1 } } } });
       await expect(frame.locator('button[data-level="1-3"]')).toBeEnabled();
       await pruefeMenue(frame, 340);
-      await frame.locator('#btn-trainer').scrollIntoViewIfNeeded();
-      const b = await frame.locator('#btn-trainer').boundingBox();
-      expect(b.y).toBeGreaterThanOrEqual(0);
-      expect(b.y + b.height).toBeLessThanOrEqual(340);
+      for (const id of ['#btn-hilfe', '#btn-tutorial']) {
+        await frame.locator(id).scrollIntoViewIfNeeded();
+        const b = await frame.locator(id).boundingBox();
+        expect(b.y, id).toBeGreaterThanOrEqual(0);
+        expect(b.y + b.height, id).toBeLessThanOrEqual(340);
+      }
       await page.screenshot({ path: testInfo.outputPath('menu-quer-844x340-eingebettet.png') });
     });
   });
 
   test.describe('Desktop 1280×800 mit Maus', () => {
     test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
-    test('alles ohne Scrollen im Bild, Tastatur-Hinweis sichtbar', async ({ page }, testInfo) => {
+    test('alles ohne Scrollen im Bild', async ({ page }, testInfo) => {
       await page.addInitScript(() => localStorage.setItem('henry_jnr', JSON.stringify({
         tutorialGesehen: true, levels: { '1-2': { medals: 3, bestTimeMs: 1, bestFunken: 1 }, '1-3': { medals: 1, bestTimeMs: 1, bestFunken: 1 } }
       })));
@@ -697,7 +703,6 @@ test.describe('Levelauswahl mit zwei Welten (Aufgabe 9)', () => {
       await expect(page.locator('button[data-level="2-1"] .medals')).toHaveText('☆☆☆');
       const card = await page.locator('#menu .card').evaluate(c => ({ sh: c.scrollHeight, ch: c.clientHeight }));
       expect(card.sh).toBeLessThanOrEqual(card.ch);
-      await expect(page.locator('#tasten-hinweis')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath('menu-desktop-1280x800.png') });
     });
   });
@@ -724,7 +729,7 @@ const gotHarness = (page) => page.route('**/jumpnrun-harness.html', route => rou
 }));
 const beendenZaehler = page => page.evaluate(() => window.__got.filter(m => m && m.type === 'jnr:beenden').length);
 
-test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück zum Trainer“, der jnr:beenden sendet (Enter und Esc ebenso)', async ({ page }) => {
+test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück“, der jnr:beenden sendet (Enter und Esc ebenso)', async ({ page }) => {
   await gotHarness(page);
   await page.goto('/jumpnrun-harness.html');
   const frame = page.frameLocator('#f');
@@ -736,7 +741,7 @@ test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück zum Trai
   await sendTo(page, { type: 'jnr:timeup' });
   await expect(frame.locator('#msg-title')).toHaveText('Deine Stern-Zeit ist vorbei');
   await expect(frame.locator('#hud')).toBeHidden();
-  await expect(frame.locator('#msg-buttons button')).toHaveText(['Zurück zum Trainer']);
+  await expect(frame.locator('#msg-buttons button')).toHaveText(['Zurück']);
   await expect(frame.locator('#msg-buttons button')).toHaveClass(/main/);
   await expect(frame.locator('#msg-buttons button')).toBeFocused();
   expect((await fs()).mode).toBe('ended');
@@ -751,24 +756,6 @@ test('Stern-Zeit-Ende im Level: Dialog mit genau einem Knopf „Zurück zum Trai
   await page.keyboard.press('Escape');
   await expect.poll(() => beendenZaehler(page)).toBe(3);
   expect((await fs()).mode).toBe('ended');
-});
-
-test('Eingebettet: Menü hat „Zurück zum Trainer“, der Knopf sendet jnr:beenden', async ({ page }) => {
-  await gotHarness(page);
-  await page.goto('/jumpnrun-harness.html');
-  const frame = page.frameLocator('#f');
-  await expect(frame.locator('#menu')).toBeVisible();
-  await expect(frame.locator('#btn-trainer')).toBeVisible();
-  await expect(frame.locator('#btn-trainer')).toHaveText('Zurück zum Trainer');
-  await frame.locator('#btn-trainer').click();
-  await expect.poll(() => beendenZaehler(page)).toBe(1);
-});
-
-test('Standalone: kein „Zurück zum Trainer“ im Menü', async ({ page }) => {
-  await page.goto('/jumpnrun/index.html');
-  await expect(page.locator('#menu')).toBeVisible();
-  await expect(page.locator('#btn-trainer')).toBeHidden();
-  await expect(page.locator('#menu')).not.toContainText('Zurück zum Trainer', { useInnerText: true });
 });
 
 test('Reihenwahl: Knöpfe ?, Zum Menü, Los (Start rechts außen); Zum Menü geht ins Menü', async ({ page }) => {
@@ -799,7 +786,10 @@ test.describe('Menü quer 844×340 (iPhone im Trainer-iframe, B8)', () => {
   test('Tutorial-Knopf liegt ohne Scrollen im Bild, kein Tastatur-Hinweis auf Touch', async ({ page }) => {
     await page.goto('/jumpnrun/index.html?jnrDebug=1');
     await expect(page.locator('#menu')).toBeVisible();
-    await expect(page.locator('#menu')).not.toContainText('Tastatur', { useInnerText: true });
+    await page.locator('#btn-opt').click();
+    await expect(page.locator('#optionen')).toBeVisible();
+    await expect(page.locator('#optionen')).not.toContainText('Tastatur', { useInnerText: true });
+    await page.locator('#opt-fertig').click();
     const card = await page.locator('#menu .card').evaluate(c => ({ sh: c.scrollHeight, ch: c.clientHeight, st: c.scrollTop }));
     expect(card.st).toBe(0);
     expect(card.sh).toBeLessThanOrEqual(card.ch);
@@ -831,7 +821,7 @@ test.describe('Hilfe-Dialog quer 844×340 (K5)', () => {
     await page.goto('/jumpnrun/index.html?jnrDebug=1');
     await page.locator('#btn-hilfe').click();
     await expect(page.locator('#msg')).toBeVisible();
-    await expect(page.locator('#msg-title')).toHaveText('So spielst du');
+    await expect(page.locator('#msg-title')).toHaveText('Hilfe');
     const k = await karte(page);
     expect(k.st).toBe(0);
     expect(k.sh).toBeGreaterThan(k.ch); // die Hilfe ist wirklich länger als die Karte
@@ -850,15 +840,15 @@ test.describe('Hilfe-Dialog quer 844×340 (K5)', () => {
     await page.locator('#btn-pause').click();
     await expect(page.locator('#msg')).toBeVisible();
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await page.getByRole('button', { name: '? So spielst du' }).click();
-    await expect(page.locator('#msg-title')).toHaveText('So spielst du');
+    await page.getByRole('button', { name: 'Hilfe', exact: true }).click();
+    await expect(page.locator('#msg-title')).toHaveText('Hilfe');
     expect((await karte(page)).st).toBe(0);
     const b = await page.getByRole('button', { name: 'Verstanden' }).boundingBox();
     expect(imBild(b)).toBe(true);
     await textBleibtLesbar(page);
     await page.getByRole('button', { name: 'Verstanden' }).click();
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', '? So spielst du', 'Zum Menü']);
+    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal', 'Hilfe', 'Zum Menü']);
     expect(await state(page)).toMatchObject({ mode: 'pause' });
   });
 
@@ -890,16 +880,9 @@ test.describe('Lumo: Rechenwicht', () => {
     await expect(page.locator('#msg-body')).toContainText('von der Seite');
   });
 
-  test('Start-Hinweis in Stufe 1-2 nennt den Rechenwicht und das Draufspringen', async ({ page }) => {
-    await page.goto(URLW);
-    await expect(page.locator('#tipp')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('#tipp')).toContainText('Rechenwicht');
-    await expect(page.locator('#tipp')).toContainText('von oben');
-  });
-
   test('Zahlen aus: Stufe 1-2 ohne Rechenwichte', async ({ page }) => {
     await page.goto('/jumpnrun/index.html?jnrSeed=1');
-    await page.locator('#opt-mathe').uncheck();
+    await zahlenModusAus(page);
     await page.evaluate(() => window.__jnr.start('1-2'));
     const s = await state(page);
     expect(s).toMatchObject({ mode: 'play', level: '1-2', reihe: null });
@@ -983,7 +966,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await page.focus('button[data-level="1-2"]');
     await page.keyboard.press('Enter');
     await expect(page.locator('#tut-box')).toBeVisible();
-    await expect(page.locator('#tut-schritt')).toHaveText('Schritt 1 von 5');
+    await expect(page.locator('#tut-schritt')).toHaveText('1 von 5');
     await expect(page.locator('#tut-text')).toHaveAttribute('aria-live', 'polite');
     await expect(page.locator('#tut-text')).toContainText('Pfeiltaste'); // Laptop: Tasten statt Touch-Knöpfe
     expect(await tut(page)).toMatchObject({ schritt: 'laufen', fertig: false });
@@ -1023,27 +1006,23 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
       });
       await springen(page);
     }, 10);
-    await expect(page.locator('#tut-text')).toContainText('richtige Rechnung');
+    await expect(page.locator('#tut-text')).toContainText('Richtig ist');
+    expect((await state(page)).leben).toBe(3); // Fehlversuche kosten beim Üben nichts
 
     // 5) zum Leuchtturm
     await page.keyboard.down('ArrowRight');
-    await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!', { timeout: 10000 });
+    await expect(page.locator('#tut-text')).toHaveText('Geschafft! Jetzt geht es richtig los.', { timeout: 10000 });
     await page.keyboard.up('ArrowRight');
-    await expect(page.locator('#tut-box')).toBeHidden(); // Sprechblase weg, sobald der Dialog kommt
+    await expect(page.locator('#reihenwahl')).toBeVisible(); // weiter ohne Dialog: die gewählte Zahlenwiese, zuerst die Reihenwahl
+    await expect(page.locator('#msg')).toBeHidden();
+    await expect(page.locator('#tut-box')).toBeHidden();
     const s = await state(page);
-    expect(s.leben).toBe(3);
     expect(s.tutorialGesehen).toBe(true);
     const gespeichert = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_jnr')));
     expect(gespeichert.tutorialGesehen).toBe(true);
     expect(gespeichert.levels).toEqual({}); // kein Levelfortschritt, keine XP aus dem Tutorial
     expect(gespeichert.xpAwarded).toEqual({});
 
-    // Enter auf dem Hauptknopf: weiter zur gewählten Zahlenwiese, zuerst die Reihenwahl
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal']);
-    await expect(page.locator('#msg-body')).toContainText('im Menü unter „Tutorial“');
-    await expect(page.getByRole('button', { name: 'Weiter' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#tut-box')).toBeHidden();
     expect(await state(page)).toMatchObject({ mode: 'reihenwahl', tutorial: null });
     expect(await page.evaluate(() => window.__jnr.reihenwahl().level)).toBe('1-2');
     await page.keyboard.press('Enter');
@@ -1079,8 +1058,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
       }, undefined, 15000);
       await springen(page);
     }, 10);
-    await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!', { timeout: 15000 });
-    expect((await state(page)).leben).toBe(3);
+    await expect.poll(() => state(page), { timeout: 15000 }).toMatchObject({ mode: 'play', level: '1-2', tutorial: null, leben: 3 });
   });
 
   test('Überspringen per Tastatur (Tab + Enter) startet direkt das gewählte Level und merkt es sich', async ({ page, browserName }) => {
@@ -1097,7 +1075,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     expect((await page.evaluate(() => JSON.parse(localStorage.getItem('henry_jnr')))).tutorialGesehen).toBe(true);
   });
 
-  test('Tutorial-Pause (Esc): Weiter, Nochmal, Überspringen, keine Hilfe; Überspringen ohne Level geht ins Menü', async ({ page }) => {
+  test('Tutorial-Pause (Esc): Weiter, Nochmal, Überspringen, keine Hilfe; Überspringen startet das Level aus der Zeile', async ({ page }) => {
     await page.goto('/jumpnrun/index.html?jnrTutorial=1');
     await expect(page.locator('#tut-box')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -1108,8 +1086,8 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await expect(page.locator('#tut-box')).toBeVisible(); // nach Weiter wieder da
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Überspringen' }).click();
-    await expect(page.locator('#menu')).toBeVisible(); // ohne gewähltes Level zurück ins Menü
-    await expect(page.locator('#btn-tutorial')).toHaveText('Tutorial');
+    await expect(page.locator('#menu')).toBeHidden();
+    expect(await state(page)).toMatchObject({ mode: 'play', level: '1-2', tutorial: null });
   });
 
   test('Tutorial starten: Menü-Knopf „Tutorial“, Hilfe-Knopf „Tutorial“, in der Tutorial-Pause „Nochmal“', async ({ page }) => {
@@ -1126,7 +1104,7 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await page.keyboard.up('ArrowRight');
     await page.keyboard.press('Escape');
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await expect(page.getByRole('button', { name: '? So spielst du' })).toHaveCount(0); // das Tutorial erklärt selbst
+    await expect(page.locator('#msg').getByRole('button', { name: 'Hilfe' })).toHaveCount(0); // das Tutorial erklärt selbst
     await page.getByRole('button', { name: 'Nochmal' }).click();
     await expect(page.locator('#msg')).toBeHidden();
     expect(await tut(page)).toMatchObject({ schritt: 'laufen', index: 0 });
@@ -1142,8 +1120,8 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     await lumoSteht(page);
     await page.keyboard.press('Escape');
     await expect(page.locator('#msg-title')).toHaveText('Pause');
-    await page.getByRole('button', { name: '? So spielst du' }).click();
-    await expect(page.locator('#msg-title')).toHaveText('So spielst du');
+    await page.getByRole('button', { name: 'Hilfe', exact: true }).click();
+    await expect(page.locator('#msg-title')).toHaveText('Hilfe');
     await expect(page.locator('#msg-buttons button')).toHaveText(['Verstanden']);
     await expect(page.locator('#msg-body')).not.toContainText('Stufe');
     await page.keyboard.press('Escape'); // Esc = Verstanden = zurück in die Pause
@@ -1151,60 +1129,9 @@ test.describe('Lumo: Mitmach-Tutorial am Laptop (Tastatur)', () => {
     expect(await state(page)).toMatchObject({ mode: 'pause', level: '1-2', tutorial: null });
   });
 
-  // Hilfsweg zum Leuchtturm: teleport loest das Ziel-Ereignis aus (wie "Nochmal nach dem Ziel")
-  const zumLeuchtturm = page => page.evaluate(() => { const g = window.__jnr.goal(); window.__jnr.teleport(g.tx, g.ty - 1); });
-
-  test('Tutorial geschafft (aus dem Menü): „Zum Menü“ (Hauptknopf) und „Nochmal“, Esc = Zum Menü', async ({ page }) => {
-    await tutorialGesehen(page);
-    await page.goto('/jumpnrun/index.html?jnrDebug=1');
-    await page.click('#btn-tutorial');
-    await expect(page.locator('#tut-box')).toBeVisible();
-    await zumLeuchtturm(page);
-    // #msg-title behaelt den alten Text, solange der Dialog versteckt ist: erst auf den sichtbaren Dialog warten
-    await expect(page.locator('#msg')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!');
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Zum Menü', 'Nochmal']);
-    await expect(page.locator('#msg-buttons button').first()).toHaveClass(/main/);
-    await expect(page.locator('#msg-body')).toContainText('im Menü unter „Tutorial“');
-    await expect(page.locator('#msg-body')).not.toContainText('So spielst du');
-    await page.getByRole('button', { name: 'Nochmal' }).click();
-    await expect(page.locator('#msg')).toBeHidden();
-    await expect(page.locator('#tut-box')).toBeVisible();
-    expect(await tut(page)).toMatchObject({ schritt: 'laufen', index: 0, fertig: false });
-    await zumLeuchtturm(page);
-    // #msg-title behaelt den alten Text, solange der Dialog versteckt ist: erst auf den sichtbaren Dialog warten
-    await expect(page.locator('#msg')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#menu')).toBeVisible();
-    expect(await state(page)).toMatchObject({ mode: 'menu', tutorial: null });
-  });
-
-  test('Tutorial geschafft (vom Level gestartet): „Weiter“ führt in die Reihenwahl des Levels, „Nochmal“ merkt sich das Level', async ({ page }) => {
-    await page.goto('/jumpnrun/index.html?jnrDebug=1');
-    await page.click('button[data-level="1-2"]'); // erstes Mal: Tutorial zuerst
-    await expect(page.locator('#tut-box')).toBeVisible();
-    await zumLeuchtturm(page);
-    // #msg-title behaelt den alten Text, solange der Dialog versteckt ist: erst auf den sichtbaren Dialog warten
-    await expect(page.locator('#msg')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!');
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal']);
-    await page.getByRole('button', { name: 'Nochmal' }).click();
-    await expect(page.locator('#tut-box')).toBeVisible();
-    expect(await tut(page)).toMatchObject({ schritt: 'laufen', index: 0 });
-    await zumLeuchtturm(page);
-    // #msg-title behaelt den alten Text, solange der Dialog versteckt ist: erst auf den sichtbaren Dialog warten
-    await expect(page.locator('#msg')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('#msg-title')).toHaveText('Tutorial geschafft!');
-    await expect(page.locator('#msg-buttons button')).toHaveText(['Weiter', 'Nochmal']); // Level bleibt gemerkt
-    await page.getByRole('button', { name: 'Weiter' }).click();
-    await expect(page.locator('#reihenwahl')).toBeVisible();
-    expect(await state(page)).toMatchObject({ mode: 'reihenwahl', tutorial: null });
-    expect(await page.evaluate(() => window.__jnr.reihenwahl().level)).toBe('1-2');
-  });
-
-  test('Tastatur-Hinweis im Menü nur mit feinem Zeiger (Laptop)', async ({ page }) => {
+  test('Tastatur-Hinweis in den Einstellungen nur mit feinem Zeiger (Laptop)', async ({ page }) => {
     await page.goto('/jumpnrun/index.html');
+    await page.locator('#btn-opt').click();
     await expect(page.locator('#tasten-hinweis')).toBeVisible();
     await expect(page.locator('#tasten-hinweis')).toContainText('Tastatur: Pfeile oder A/D');
   });

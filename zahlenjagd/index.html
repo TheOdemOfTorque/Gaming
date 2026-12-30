@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="darkreader-lock"> <!-- Firefox auf iPhone und iPad soll die Seite nicht selbst abdunkeln -->
 <title>Zahlenjagd</title>
 <style>
 /* Farben: dieselben Werte wie 1x1-trainer/index.html. Neu sind nur die --blase-Werte und --himmel.
@@ -137,7 +138,7 @@ h1,h2{font-weight:900;line-height:1.15}
 
 <main class="bild" id="stufen">
   <div class="mitte stapel">
-    <div class="kopf"><h1 id="stufen-titel" tabindex="-1">Zahlenjagd</h1><button class="rund" aria-label="So geht's" data-tu="hilfe">?</button></div>
+    <div class="kopf"><h1 id="stufen-titel" tabindex="-1">Zahlenjagd</h1><button class="rund" aria-label="Hilfe" data-tu="hilfe">?</button></div>
     <p style="color:var(--text2)">Was möchtest du jagen?</p>
     <div class="stapel" id="stufenliste"></div>
   </div>
@@ -159,8 +160,8 @@ h1,h2{font-weight:900;line-height:1.15}
 
 <div class="dialog" id="erklaerung" role="dialog" aria-modal="true" aria-labelledby="erklaerung-titel" aria-describedby="erklaerung-satz"><div class="blatt"><h2 id="erklaerung-titel"></h2><p class="nur-vorlesen" id="erklaerung-satz"></p><div id="erklaerung-bild" aria-hidden="true"></div><button class="knopf haupt" data-tu="weiter">Weiter</button></div></div>
 <div class="dialog dunkel" id="neue-regel" role="dialog" aria-modal="true" aria-labelledby="neue-regel-oben neue-regel-kern"><div class="blatt"><p id="neue-regel-oben"></p><h2 id="neue-regel-kern"></h2><button class="knopf haupt" data-tu="los">Los</button></div></div>
-<div class="dialog dunkel" id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-titel"><div class="blatt"><h2 id="pause-titel">Pause</h2><button class="knopf haupt" data-tu="fort">Weiter jagen</button><button class="knopf" data-tu="hilfe">So geht's</button><button class="knopf" data-tu="stufen">Runde beenden</button></div></div>
-<div class="dialog dunkel" id="hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel"><div class="blatt"><h2 id="hilfe-titel">So geht's</h2><ol><li>Oben steht, welche Zahlen du fangen sollst. Tipp sie an.</li><li>Passt eine Zahl nicht, siehst du, warum. Danach geht es weiter.</li><li>6 gefangene Zahlen beenden eine Welle. Nach 5 Wellen bekommst du Medaillen.</li></ol><button class="knopf haupt" data-tu="zurueck">Alles klar</button><button class="knopf" data-tu="tutorial">Tutorial nochmal spielen</button></div></div>
+<div class="dialog dunkel" id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-titel"><div class="blatt"><h2 id="pause-titel">Pause</h2><button class="knopf haupt" data-tu="fort">Weiter jagen</button><button class="knopf" data-tu="hilfe">Hilfe</button><button class="knopf" data-tu="stufen">Runde beenden</button></div></div>
+<div class="dialog dunkel" id="hilfe" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel"><div class="blatt"><h2 id="hilfe-titel">Hilfe</h2><ol><li>Oben steht, welche Zahlen du fangen sollst. Tipp sie an.</li><li>Passt eine Zahl nicht, siehst du, warum. Danach geht es weiter.</li><li>6 gefangene Zahlen beenden eine Welle. Nach 5 Wellen bekommst du Medaillen.</li></ol><button class="knopf haupt" data-tu="zurueck">Alles klar</button><button class="knopf" data-tu="tutorial">Tutorial nochmal spielen</button></div></div>
 <div class="dialog dunkel" id="tutorial" role="dialog" aria-modal="true" aria-labelledby="tut-text"><div class="blatt"><p id="tut-text" aria-live="polite"></p><div id="tut-feld"></div><button class="knopf haupt" id="tut-los" data-tu="tutEnde">Los geht's</button><button class="knopf" data-tu="tutEnde">Überspringen</button></div></div>
 
 <p class="nur-vorlesen" id="ansage" aria-live="polite"></p>
@@ -292,12 +293,17 @@ function fange(z) {
   $('ansage').textContent = `${runde.gefangen.length} von ${J.FAENGE_JE_WELLE} gefangen`;
   if (runde.gefangen.length < J.FAENGE_JE_WELLE) return;
   runde.vorbei = true;
-  const diese = runde;
+  const diese = runde, { nr } = runde;
   setTimeout(() => { // den letzten Fang noch sehen lassen
-    if (runde !== diese) return;
-    if (++runde.nr < J.WELLEN) starteWelle();
-    else zeigeEnde();
+    if (runde !== diese || runde.nr !== nr) return;
+    if (dialog) runde.wartet = true; // inzwischen in der Pause: Es geht nach „Weiter jagen“ weiter
+    else naechsteWelle();
   }, 700);
+}
+function naechsteWelle() {
+  runde.wartet = false;
+  if (++runde.nr < J.WELLEN) starteWelle();
+  else zeigeEnde();
 }
 function nimmWeg(z) {
   const hatteFokus = document.activeElement === z.el;
@@ -326,9 +332,12 @@ function nachErklaerung() {
   if (zuFrueh()) return;
   if (tutSchritt === 2) return zeigeTutorial(3);
   oeffne(null);
+  falscheWeg();
+  $('feld').focus({ preventScroll: true });
+}
+function falscheWeg() {
   $('feld').classList.remove('halt');
   if (runde && runde.falsche) { nimmWeg(runde.falsche); runde.falsche = null; }
-  $('feld').focus({ preventScroll: true });
 }
 
 // ── Ende ──
@@ -495,11 +504,20 @@ function zurueck() {
   oeffne(runde ? 'pause' : null);
   if (!runde) $('stufen-titel').focus({ preventScroll: true });
 }
+// „← Zurück“ in der Leiste der App: ein Schritt. true: Es gibt keinen mehr, das Spiel wird geschlossen.
+function schrittZurueck() {
+  if (dialog === 'hilfe' || tutSchritt) { tutSchritt = 0; zurueck(); } // so verlassen gilt das Tutorial nicht als gesehen
+  else if (dialog === 'pause' || $('ende').classList.contains('an')) zeigeStufen();
+  else if (runde && runde.vorbei && runde.nr === J.WELLEN - 1) naechsteWelle(); // geschafft: gleich zum Ergebnis, sonst ginge der Rekord verloren
+  else if (runde) { falscheWeg(); oeffne('pause'); }
+  else return true;
+  return false;
+}
 
 // ── Knöpfe ──
 const TU = {
   hilfe: () => oeffne('hilfe'), zurueck, tutorial: () => starteTutorial(zurueck), tutEnde: beendeTutorial,
-  pause: pausiere, fort: () => { oeffne(null); $('feld').focus({ preventScroll: true }); },
+  pause: pausiere, fort: () => { oeffne(null); $('feld').focus({ preventScroll: true }); if (runde.wartet) naechsteWelle(); },
   los: () => { oeffne(null); $('feld').focus({ preventScroll: true }); }, weiter: nachErklaerung,
   stufen: zeigeStufen, nochmal: () => starteRunde(runde.stufe),
 };
@@ -516,6 +534,10 @@ $('feld').addEventListener('scroll', () => { $('feld').scrollTop = 0; });
 const eingebettet = window.parent !== window;
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== window.parent) return;
+  if (e.data && e.data.type === 'spiel:zurueck') { // Vertrag in jumpnrun/core/host.js
+    e.source.postMessage({ type: 'spiel:zurueck', nr: e.data.nr, raus: schrittZurueck() }, location.origin);
+    return;
+  }
   const neu = J.leseInit(e.data);
   if (!neu) return;
   einstellung = neu;

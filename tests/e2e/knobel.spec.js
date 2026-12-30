@@ -1,4 +1,5 @@
 const { test, expect, devices } = require('./fixtures');
+const { nachrichtenRuhe } = require('./helfer/uhr-nachrichten');
 
 // Loest das aktuelle Raetsel ueber die Oberflaeche (Debug-Seed liefert die Loesung ueber window.__knobel).
 async function loeseAktuelles(page) {
@@ -27,7 +28,6 @@ test.describe('Knobelwerkstatt', () => {
     page.on('pageerror', e => fehler.push(e.message));
     await page.goto('/knobel/index.html');
     await expect(page.locator('h1')).toHaveText('Knobelwerkstatt');
-    await expect(page.locator('#xpinfo')).toContainText('110');
     await page.locator('#start-mauer').click();
     // Erster Start dieses Modus: Mitmach-Tutorial geht dem Raetsel voraus.
     await expect(page.locator('#tutorial')).toBeVisible();
@@ -39,28 +39,27 @@ test.describe('Knobelwerkstatt', () => {
     expect(fehler).toEqual([]);
   });
 
-  test('Zahlenmauer mit Debug-Seed loesbar, XP und Speicher stimmen', async ({ page }) => {
+  test('Zahlenmauer mit Debug-Seed loesbar, Speicher stimmt', async ({ page }) => {
     await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1');
     await expect(page.locator('#board.mauer')).toBeVisible();
     await loeseAktuelles(page);
     await expect(page.locator('#solved')).toBeVisible();
-    await expect(page.locator('#s-xp')).toHaveText('+30 XP');
+    await expect(page.locator('#s-xp')).toHaveText('Ohne Tipp geschafft!');
     const s = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_knobel')));
     expect(s.geloest.mauer).toBe(1);
-    expect(s.tagesXp.xp).toBe(30);
     expect(s.laufend).toBeNull();
     // der Trainer-Speicher bleibt unberuehrt
     expect(await page.evaluate(() => localStorage.getItem('henry_einmaleins'))).toBeNull();
   });
 
-  test('Rechenkaefige mit Debug-Seed loesbar, Tipp senkt die XP', async ({ page }) => {
+  test('Rechenkaefige mit Debug-Seed loesbar, auch mit Tipp', async ({ page }) => {
     await page.goto('/knobel/index.html?debug=1&modus=kaefige&stufe=2&seed=3');
     await expect(page.locator('#board.kaefige .cell').first()).toBeVisible();
     await page.locator('#t-hint').click();
     await expect(page.locator('#t-hint')).toContainText('(1)');
     await loeseAktuelles(page);
     await expect(page.locator('#solved')).toBeVisible();
-    await expect(page.locator('#s-xp')).toHaveText('+32 XP');
+    await expect(page.locator('#s-xp')).toHaveText('Mit 1 Tipp geschafft!');
   });
 
   test('Fortschritt ueberlebt Neuladen', async ({ page }) => {
@@ -78,12 +77,23 @@ test.describe('Knobelwerkstatt', () => {
     await expect(page.locator(`#board [data-r="${frei.r}"][data-c="${frei.c}"]`)).toContainText(String(frei.wert));
   });
 
-  test('eingebettet: knobel:result geht per postMessage an das Elternfenster', async ({ page }) => {
+  test('Weiterknobeln: Die Zeit läuft dort weiter, wo sie stand', async ({ page }) => {
+    await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1');
+    await page.evaluate(() => { window.__knobel.cur.sek = 83; });
+    await page.locator('#back').click();
+    await page.goto('/knobel/index.html?debug=1');
+    await page.locator('#resume').click();
+    const sek = await page.evaluate(() => window.__knobel.cur.sek);
+    expect(sek).toBeGreaterThanOrEqual(83);
+    expect(sek).toBeLessThan(120);
+  });
+
+  test('eingebettet: nach dem Lösen geht keine Meldung an das Elternfenster', async ({ page }) => {
     // Eltern-Seite mit iframe gleicher Herkunft (hier die Knobelwerkstatt selbst als Host)
     await page.goto('/knobel/index.html');
     await page.evaluate(() => {
       window.__msgs = [];
-      window.addEventListener('message', e => { if (e.data && e.data.type === 'knobel:result') window.__msgs.push(e.data); });
+      window.addEventListener('message', e => { if (e.source === document.getElementById('k').contentWindow) window.__msgs.push(e.data); });
       const f = document.createElement('iframe');
       f.id = 'k'; f.style.cssText = 'width:390px;height:700px;position:fixed;inset:0;z-index:99';
       f.src = '/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1';
@@ -102,10 +112,8 @@ test.describe('Knobelwerkstatt', () => {
       for (const ch of String(z.wert)) await frame.locator(`#pad .key[data-k="${ch}"]`).click();
     }
     await expect(frame.locator('#solved')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.__msgs.length)).toBe(1);
-    const msgs = await page.evaluate(() => window.__msgs);
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toMatchObject({ type: 'knobel:result', mode: 'mauer', stufe: 1, tipps: 0, xp: 30, seed: 1 });
+    await nachrichtenRuhe(page);
+    expect(await page.evaluate(() => window.__msgs.filter(d => d && d.type))).toEqual([]);
   });
 
   test('Weiter nach dem Loesen bleibt auf der gespielten Stufe, nicht der Empfehlung', async ({ page }) => {
@@ -123,7 +131,7 @@ test.describe('Knobelwerkstatt', () => {
     await page.clock.install();
     await page.goto('/knobel/index.html?debug=1&modus=mauer&stufe=1&seed=1');
     await expect(page.locator('#board.mauer')).toBeVisible();
-    const text = 'Tipp: Das Feld ist jetzt verraten. Jeder Tipp senkt die XP.';
+    const text = 'Tipp: Das Feld ist jetzt verraten.';
     await page.locator('#t-hint').click();
     await expect(page.locator('#status')).toHaveText(text);
     // 5 s Seitenzeit vorspulen (Zeitgeber und Animationsbilder): der Text steht noch.

@@ -100,7 +100,7 @@ test('Hintergrundbild liegt hinter allem und fängt keine Klicks ab', async ({ p
 // Hintergrundmotiv die ungünstigste Motivfarbe unter dem Element (auch beim Rollen), bei
 // pulsierender Deckkraft der ungünstigste Keyframe.
 // Bildschirme in der Reihenfolge, in der der Test sie öffnet; Telefonformat wie im Entwurf (390 × 844).
-const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'trophies', 'blitz-highscores', 'mp-join', 'space-invader'];
+const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'settings', 'stats', 'mp-join', 'space-invader'];
 
 // Nicht gemessen, aber genau erwartet (je Bildschirm, in allen Themen gleich), zusammen
 // 56 Emoji-Texte, davon 45 gesperrte Trophäen.
@@ -108,13 +108,14 @@ const STATISCH = ['name', 'klasse', 'home', 'einmaleins', 'pm', 'spiele', 'setti
 // über ihre Lesbarkeit nichts aus. Die Symbole der gesperrten Trophäen kommen aus den
 // Trophäen-Daten der Seite (ACHIEVEMENTS), damit die Liste nicht doppelt gepflegt wird.
 const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
-  name: ['span „🌟“: nur Emoji'],
-  home: ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
-  trophies: gesperrteTrophaeen.map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`),
+  home: ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
+  'fortschritt (Trophäen)': ['span.fs-avatar „🚀“: nur Emoji', 'span.trophy-icon „🌟“: nur Emoji', ...gesperrteTrophaeen.slice(1).map((e) => `span.trophy-icon.trophy-locked „${e}“: nur Emoji`)],
+  'fortschritt (Rekorde)': ['span.fs-avatar „🚀“: nur Emoji'],
   'mp-join': ['span „💡“: nur Emoji'],
-  'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji', 'span „👥“: nur Emoji'],
+  'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
+  'home (Duelle)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
-  'mp-leaderboard': ['td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji'],
+  'mp-leaderboard': ['span.rl-zeichen „⚡“: nur Emoji', 'td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji', 'span.rl-zeichen „⚔️“: nur Emoji'],
 });
 // Inaktive Bedienelemente nimmt WCAG 1.4.3 aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe
 // nein.“ Ausgenommen bleiben nur Knopfbeschriftungen (Regel in helfer/bild-kontrast.js): die
@@ -133,9 +134,11 @@ const ERWARTET_AUSGENOMMEN = {
 // Hinweis mehr („Sterne: der dunkle Sternenhimmel“). Die Zahl sichert, dass kein Text still aus
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
-  name: 4, klasse: 9, home: 25, einmaleins: 18, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
-  stats: 28, trophies: 93, 'blitz-highscores': 7, 'mp-join': 11, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
-  'home (Spiele offen)': 25, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 21,
+  name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
+  stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 11, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
+  'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 25,
+  'home (Duelle)': 24, 'mp-join (Duelle)': 28, 'mp-gruppe': 5, 'mp-challenge-send': 11, 'mp-vor': 13,
+  'mp-duell (fertig)': 16, 'mp-duell (laedt)': 15, 'mp-duell (dran)': 16, 'mp-duell (null)': 15,
 });
 
 // Rangliste ohne Server: zwei Einträge, einer davon das Kind selbst (hervorgehobene Zeile),
@@ -150,7 +153,15 @@ async function apiMock(page) {
         { nickname: 'Henry', score: 120, correct_count: 12, umfang: 'klein', offline_played: 1 },
       ] });
     }
-    if (u.pathname.startsWith('/api/challenges/')) return json({ challenges: [] });
+    if (u.pathname === '/api/players') return json({ players: [{ nickname: 'Lina' }, { nickname: 'Ben' }, { nickname: 'Mia' }] });
+    if (u.pathname === '/api/challenges/stand') {
+      const vor = 7200, damals = Math.floor(new Date(2027, 2, 15, 12, 0) / 1000) - vor;
+      const wartet = { challenged_nickname: 'Mia', created_at: damals };
+      return json({ eingehend: [{ id: 'c1', challenger_nickname: 'Lina', seed: 1, seed_date: '2027-03-15', created_at: damals, reihen_config: { alleReihen: true, rechenart: 'mult' } }],
+        ausgehend: [wartet, wartet, wartet], // drei offene: Mia ist gesperrt
+        ergebnisse: [{ id: 'e1', challenged_nickname: 'Lina', status: 'completed', result: 'won', myCorrect: 12, theirCorrect: 9, myScore: 120, theirScore: 90, responded_at: damals, neu: true },
+          { id: 'e2', challenged_nickname: 'Ben', status: 'declined', responded_at: damals, neu: true }] });
+    }
     return json({ ok: true });
   });
 }
@@ -183,9 +194,22 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
         }, { s, wurzel });
         await messe(s, wurzel);
       }
-      // Im Spielstand ist keine Trophäe freigeschaltet: alle Symbole sind gesperrt.
-      const gesperrteTrophaeen = await page.evaluate(() => ACHIEVEMENTS.filter((a) => !state.achievements.includes(a.id)).map((a) => a.icon));
+      // Die Symbole in der Reihenfolge der Seite: erst „noch schaffen“, dann „Für später“.
+      const gesperrteTrophaeen = await page.evaluate(() => Object.values(FortschrittLogic.trophaeen(state.achievements, inhalte().einmaleins)).flat().map((a) => a.icon));
       expect(gesperrteTrophaeen).toHaveLength(await page.evaluate(() => ACHIEVEMENTS.length));
+      // „Mein Fortschritt“ mit offenen Klappen, einmal mit Trophäen, einmal mit Rekorden in allen Bereichen.
+      // Eine Trophäe ist geschafft (goldene Karte), alle anderen Symbole sind gesperrt.
+      await page.evaluate(() => {
+        state.achievements = ['first'];
+        [state.highScores, ...Object.values(state.pm)].forEach((p) => { p.blitzListe = [{ score: 9, datum: '05.12.2026' }, { score: 4, datum: null }]; });
+        zeigeFortschritt('home');
+      });
+      await page.click('.fs-spaeter');
+      await messe('fortschritt (Trophäen)', '#screen-fortschritt');
+      await page.click('#fs-tab-rekorde');
+      for (const k of await page.locator('.fs-mehr').all()) await k.click();
+      await messe('fortschritt (Rekorde)', '#screen-fortschritt');
+      await page.reload(); // der gespeicherte Stand kennt davon nichts
 
       // Spiele freigeschaltet: Karten .ready, Knobeln offen. Den Verlauf von .game-card.ready
       // überdeckt auf der Spiele-Seite „#spiele-karten .spiel-karte“ (Hintergrund --karte).
@@ -227,6 +251,25 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
       await expect(page.locator('#mp-own-rank')).toHaveText('Du bist auf Platz #2');
       await messe('mp-leaderboard', '#screen-mp-leaderboard');
 
+      // Duelle: Karte auf der Startseite mit Zahl, Seite „Gruppe“ mit allen Listen, Auswahl, davor und danach.
+      await page.evaluate(() => showScreen('home'));
+      await expect(page.locator('#mp-home-zahl')).toHaveText('3');
+      await messe('home (Duelle)', '#screen-home');
+      await page.click('#mp-home-card');
+      await expect(page.locator('#duell-einladungen .dl')).toHaveCount(1);
+      await messe('mp-join (Duelle)', '#screen-mp-join');
+      await page.click('#mp-gruppe-karte');
+      await messe('mp-gruppe', '#screen-mp-gruppe');
+      await page.evaluate(() => showScreen('mp-challenge-send'));
+      await expect(page.locator('#challenge-player-list button').nth(2)).toBeDisabled();
+      await messe('mp-challenge-send', '#screen-mp-challenge-send');
+      await page.locator('#challenge-player-list button').first().click();
+      await messe('mp-vor', '#screen-mp-vor');
+      for (const [art, e] of [['fertig', { result: 'won', myScore: 120, myCorrect: 9, theirScore: 90, theirCorrect: 9 }], ['laedt'], ['dran'], ['null']]) {
+        await page.evaluate(([art, e]) => oeffneDuellSeite({ id: 'x', richtung: art === 'laedt' ? 'antwort' : 'neu', name: 'Ben', ich: 9, art, e },
+          '<div class="du-lohn"><b>+90 XP</b><span>für deine Runde</span></div>'), [art, e]);
+        await messe(`mp-duell (${art})`, '#screen-mp-duell');
+      }
       // Anmeldung abgelaufen: Hinweis, Satz zur vergessenen PIN und „Gruppe verlassen“ gibt es nur hier.
       await page.evaluate(() => { state.mp.abgelaufen = true; showScreen('mp-join'); });
       await expect(page.locator('#mp-neu-anmelden')).toBeVisible();

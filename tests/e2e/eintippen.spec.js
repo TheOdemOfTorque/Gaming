@@ -15,7 +15,6 @@
 const { test, expect } = require('./fixtures');
 const { klasseWaehlen, zuModus, zuKarte, zuEinmaleins } = require('./helfer/start');
 const { ohneNull } = require('./helfer/ohne-null');
-const { ersteAufgabe } = require('./helfer/mp-erste-aufgabe');
 
 const FELD = 'type-answer-input';
 const HALTER = 'tastatur-halter';
@@ -157,12 +156,12 @@ function merkeBlur(page) {
 function blurProtokoll(page) { return page.evaluate(() => window.__blurMitSpiel); }
 
 // Mehrspieler-Gruppe im Zustand eintragen (ohne Netz).
-function gruppeEinrichten(page, lastSeed = null) {
-  return page.evaluate((seed) => {
+function gruppeEinrichten(page) {
+  return page.evaluate(() => {
     Object.assign(state.mp, { enabled: true, groupCode: 'MOCK-GROUP', nickname: 'TestUser',
-                              token: 'mock-token', pinHash: 'mock-hash', lastSeed: seed });
+                              token: 'mock-token', pinHash: 'mock-hash' });
     saveState();
-  }, lastSeed);
+  });
 }
 
 // ── F1 Sofortfokus beim Start ────────────────────────────────────────────────
@@ -468,90 +467,22 @@ test.describe('F6 Blitz in einer Gruppe', () => {
 
 // ── F6a Duell-Starts ─────────────────────────────────────────────────────────
 
-test.describe('F6a Duell-Starts', () => {
-  // Öffnet die Spielerliste („Herausfordern“) bzw. die Inbox („Annehmen“) mit gemockten Daten und
-  // tippt den echten Knopf an; klickUndFokus liest im selben Seitenaufruf das fokussierte Element.
-  // Die Runde beginnt erst nach einem kurzen Timer.
-  const CORS = { 'access-control-allow-origin': '*' };
-  const json = (body) => (route) => route.fulfill({ contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
-  async function rufeUndFokus(page, weg) {
-    if (weg === 'herausfordern') {
-      await page.route(/\/api\/players(\?|$)/, json({ players: [{ nickname: 'Gegner' }] }));
-      await page.evaluate(() => { showScreen('mp-challenge-send'); mpShowChallengeSend(); });
-      const knopf = page.locator('#challenge-player-list button', { hasText: 'Gegner' });
-      await expect(knopf).toBeVisible();
-      return klickUndFokus(knopf);
-    }
-    await page.route(/\/api\/challenges\/stand$/, json({ ausgehend: [], ergebnisse: [], eingehend: [{ id: 'mock-duell', challenger_nickname: 'Gegner',
-      challenger_score: 5, seed: 7654321, seed_date: '2026-01-01', reihen_config: { alleReihen: true, rechenart: 'mult' } }] }));
-    await page.evaluate(() => { showScreen('mp-challenge-inbox'); mpShowChallengeInbox(); });
-    const knopf = page.locator('#challenge-inbox-list button', { hasText: 'Annehmen' });
-    await expect(knopf).toBeVisible();
-    return klickUndFokus(knopf);
-  }
-  // Lässt die laufende Blitz-Runde ablaufen (Restzeit eine Sekunde statt 60).
-  async function blitzAblaufen(page) {
-    await page.evaluate(() => { game.timeLeft = 1; });
-    await expect.poll(() => page.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
-  }
-  const WEGE = [
-    ['herausfordern', 'Knopf „Herausfordern“ in der Spielerliste'],
-    ['annehmen', 'Knopf „Annehmen“ in der Inbox'],
-  ];
-
-  for (const [weg, name] of WEGE) {
-    test(`F6a: ${name} fokussiert bei „Eintippen“ das Hilfsfeld synchron, die Runde beginnt mit Fokus auf dem Antwortfeld`, async ({ page }) => {
-      const abfragen = await zaehleTagesaufgabe(page);
-      await einstellen(page, 'type');
-      await gruppeEinrichten(page, null);
-      expect(await rufeUndFokus(page, weg)).toBe(HALTER);
-      await expect(page.locator('#screen-game')).toHaveClass(/active/);
-      await expect(feld(page)).toBeFocused();
-      expect(await page.evaluate(() => ({ mode: game.mode, inputType: game.inputType })))
-        .toEqual({ mode: 'blitz', inputType: 'type' });
-      expect(abfragen()).toBe(0);
-    });
-
-    test(`F6a: ${name} fokussiert bei „Antippen“ das Hilfsfeld nicht`, async ({ page }) => {
-      await einstellen(page, 'tap');
-      await gruppeEinrichten(page, null);
-      expect(await rufeUndFokus(page, weg)).not.toBe(HALTER);
-      await expect(page.locator('#screen-game')).toHaveClass(/active/);
-      expect(await fokusId(page)).not.toBe(HALTER);
-    });
-  }
-
-  test('F6a: angenommenes Duell spielt mit dem Seed des Duells', async ({ page }) => {
-    await einstellen(page, 'tap');
-    await gruppeEinrichten(page, null);
-    // Vor jedem Annehmen eine eigene Blitz-Runde: Sie zieht einen neuen Zufalls-Seed. Nutzte das
-    // Duell nicht seinen eigenen Seed, begänne es mit der Aufgabe aus dieser Zufallsfolge.
-    // Das dritte Duell hat einen anderen Seed bei gleichem Datum: Säte die App aus dem Datum oder
-    // einer Konstante, begänne es wie die ersten beiden. 7654321 und 7654322 beginnen mit diesen
-    // Einstellungen verschieden (deterministisch, im Lauf geprüft).
-    const ersteAufgaben = [];
-    for (const seed of [7654321, 7654321, 7654322]) {
-      await page.evaluate(() => startBlitz());
-      await expect.poll(() => page.evaluate(() => game.active && game.mode === 'blitz')).toBe(true);
-      await blitzAblaufen(page);
-      await page.evaluate((s) => mpAcceptChallenge('mock-duell', s, '2026-01-01', 5, null), seed);
-      await expect.poll(() => page.evaluate(() => game.active && state.mp._activeChallengeId)).toBe('mock-duell');
-      ersteAufgaben.push(await ersteAufgabe(page));
-      expect(await page.evaluate(() => state.mp.lastSeed)).toBe(seed);
-      await blitzAblaufen(page);
-    }
-    expect(ersteAufgaben[1]).toEqual(ersteAufgaben[0]);
-    expect(ersteAufgaben[2]).not.toEqual(ersteAufgaben[0]);
-  });
-
-  test('F6a: „Herausfordern“ fokussiert das Hilfsfeld auch synchron, wenn der Seed schon bekannt ist (kein Netz, nur Timer)', async ({ page }) => {
+// Im Duell wird immer angetippt (Spec „Klare Duelle“): Auch bei „Eintippen“ darf keine Tastatur aufgehen.
+for (const [name, duell] of [['Herausfordern', { richtung: 'neu', name: 'Gegner' }],
+  ['Spielen', { richtung: 'antwort', id: 'd1', name: 'Gegner', seed: 7654321, seedDate: '2026-01-01', umfang: { alleReihen: true, rechenart: 'mult' } }]]) {
+  test(`F6a: Duell über „${name}“ bei „Eintippen“: weder Hilfsfeld noch Antwortfeld bekommt den Fokus`, async ({ page }) => {
     await einstellen(page, 'type');
-    await gruppeEinrichten(page, 1234567);
-    expect(await rufeUndFokus(page, 'herausfordern')).toBe(HALTER);
-    await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    await expect(feld(page)).toBeFocused();
+    await gruppeEinrichten(page);
+    await page.evaluate((d) => {
+      window.__fokusse = [];
+      document.addEventListener('focusin', (ev) => { if (ev.target.tagName === 'INPUT') window.__fokusse.push(ev.target.id); });
+      oeffneVorDuell(d);
+    }, duell);
+    await page.click('#duell-los');
+    await warteAufOffeneFrage(page, 0);
+    expect(await page.evaluate(() => [game.inputType, window.__fokusse])).toEqual(['tap', []]);
   });
-});
+}
 
 // ── F6c Eigenschaften des Hilfsfelds ─────────────────────────────────────────
 

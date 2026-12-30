@@ -1,6 +1,7 @@
 const { test, expect } = require('./fixtures');
+const { verlasse } = require('./helfer/spiele');
 const { defaultState } = require('../../1x1-trainer/logic.js');
-const { profilDerSeite, HEUTE, heuteEinsetzen, frischerStart } = require('./helfer/start');
+const { profilDerSeite, heuteEinsetzen, frischerStart } = require('./helfer/start');
 
 // Eigene Spiele-Seite für Space Invader und Lumo, Knobeln als Kachel (#37, Spec 5.2 und 5.6).
 
@@ -41,16 +42,26 @@ test('Sperrgrund bei weniger als 3 Tagen Serie', async ({ page }) => {
   await expect(page.locator('#screen-spiele .game-card[data-game="invader"] button')).toBeDisabled();
 });
 
-test('Knobeln-Kachel: gesperrt ohne Training, sonst öffnet sie die Knobelwerkstatt', async ({ page }) => {
-  await stand(page, { lastRoundDate: null });
-  await expect(page.locator('#kachel-knobeln .game-card-sub')).toHaveText('🔒 Erst ein Training durchspielen');
-  await stand(page, { lastRoundDate: HEUTE });
+test('Knobeln-Kachel öffnet die Knobelwerkstatt, auch ohne Training', async ({ page }) => {
+  await stand(page, {});
+  await expect(page.locator('#kachel-knobeln .game-card-sub')).toHaveText('Rätsel gehen immer');
   await page.locator('#kachel-knobeln').click();
   await expect(page.locator('#game-overlay')).toHaveClass(/active/);
 });
 
+test('KOB10: ohne Serie und Stern-Zeit bleiben Space Invader und Lumo zu, die Zahlenjagd ist offen', async ({ page }) => {
+  await stand(page, { streak: 0, stars: 0, gameSecondsLeft: 0 }, 3);
+  await page.locator('#kachel-spiele').click();
+  const karte = spiel => page.locator(`#spiele-karten .game-card[data-game="${spiel}"]`);
+  for (const spiel of ['invader', 'jnr']) {
+    await expect(karte(spiel)).toContainText('Spiele gibt es ab 3 Tagen hintereinander. Noch 3 Tage!');
+    await expect(karte(spiel).locator('button')).toBeDisabled();
+  }
+  await expect(karte('jagd').locator('button')).toBeEnabled();
+});
+
 test('Knobelwerkstatt bekommt die Inhalte der Klasse', async ({ page }) => {
-  await stand(page, { lastRoundDate: HEUTE }, 1);
+  await stand(page, {}, 1);
   await page.locator('#kachel-knobeln').click();
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(2);
@@ -77,8 +88,7 @@ test('Space Invader verlassen führt zurück auf die Spiele-Seite', async ({ pag
   await page.locator('#kachel-spiele').click();
   await page.locator('#spiele-karten .game-card[data-game="invader"] button').click();
   await expect(page.locator('#space-invader')).toHaveClass(/active/);
-  // Das ✕ oben links, so wie das Kind das Spiel verlässt
-  await page.locator('#invader-exit-btn').click();
+  await verlasse(page);
   await expect(page.locator('#screen-spiele')).toBeVisible();
   await expect(page.locator('#spiele-sterne')).toHaveText('1'); // der Start hat einen Stern gekostet
 });
@@ -97,7 +107,7 @@ test('Lumo schließen: die Spiele-Seite zeigt die neue Stern-Zeit', async ({ pag
   // gameSecondsLeft auf 0; „unter 600“ allein wäre dann schon vor dem Einsetzen erfüllt.
   await expect.poll(() => page.evaluate(() => ({ sterne: state.stars, offen: state.gameSecondsLeft > 0 && state.gameSecondsLeft < 600 })))
     .toEqual({ sterne: 1, offen: true });
-  // ✕ der Trainer-Leiste: im Lumo-Menü schließt es sofort
+  // Aus dem Lumo-Menü schließt der erste Tipp
   await page.locator('#game-overlay-close').click();
   await expect(page.locator('#game-overlay')).not.toHaveClass(/active/);
   await expect(page.locator('#screen-spiele')).toBeVisible();
@@ -120,3 +130,14 @@ test('Klassen-Abzeichen ist ein Knopf und öffnet per Tastatur (Enter) die Einst
   await page.keyboard.press('Enter');
   await expect(page.locator('#screen-settings')).toBeVisible();
 });
+
+for (const klasse of [1, 2, 3, 4, 5]) for (const tutorialGesehen of [true, false]) {
+  test(`ZH51: Klasse ${klasse}, Tutorial ${tutorialGesehen ? 'gesehen' : 'neu'}: jedes Spiel steht genau einmal da, kein eigener Eintrag fürs Tutorial`, async ({ page }) => {
+    await stand(page, { streak: 5, stars: 2, jnr: Object.assign(defaultState().jnr, { tutorialGesehen }) }, klasse);
+    await page.locator('#kachel-spiele').click();
+    const spiele = await page.locator('#screen-spiele .game-card').evaluateAll(l => l.map(k => k.dataset.game));
+    expect(spiele).toEqual(expect.arrayContaining(['invader', 'jnr']));
+    expect(new Set(spiele).size).toBe(spiele.length);
+    await expect(page.locator('#screen-spiele')).not.toContainText(/Tutorial|zum ersten Mal/i);
+  });
+}

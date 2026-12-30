@@ -207,7 +207,7 @@ describe('Kind löscht sich selbst', () => {
     const alt = token.Mia;
     await loeschen('Mia');
     await beitreten('Mia');
-    expect((await ruf('GET', '/api/challenges/stand', { wer: 'Mia' })).body).toEqual({ eingehend: [], ausgehend: [], ergebnisse: [] });
+    expect((await ruf('GET', '/api/challenges/stand', { wer: 'Mia' })).body).toEqual({ eingehend: [], ausgehend: [], ergebnisse: [], gespielt: [] });
     const r = await ruf('GET', '/api/challenges/stand', { wer: alt });
     expect([r.status, r.body.code]).toEqual([404, 'kind_geloescht']);
     expect((await loeschen(alt)).body.code).toBe('kind_geloescht');
