@@ -376,6 +376,28 @@ test.describe('Spielregeln', () => {
   });
 });
 
+// Das Startbild ist gemalt, darum schreibt der Test mit, welche Texte auf die Leinwand kommen.
+test.describe('Startbild', () => {
+  const zurueck = (page) => page.locator('#invader-exit-btn').click();
+  const wege = {
+    '„← Zurück“ in der Pause': async (page) => { await zurueck(page); await expect(page.locator('#pauseOv')).toBeVisible(); await zurueck(page); },
+    '„Zum Menü“ in der Pause': async (page) => { await zurueck(page); await page.locator('#pauseRestart').click(); },
+    '„← Zurück“ in der Bestenliste': async (page) => { await stirb(page, 500); await expect(page.locator('#hsOv')).toBeVisible(); await zurueck(page); },
+  };
+  for (const [weg, gehe] of Object.entries(wege)) test(`Über ${weg} heißt das Spiel Space Invader und nennt kein Kind`, async ({ page }) => {
+    await starte(page);
+    await gehe(page);
+    await expect(page.locator('#menuBtns')).toBeVisible();
+    const texte = await page.evaluate(() => {
+      const echt = ctx.fillText, texte = [];
+      ctx.fillText = (t) => { texte.push(t); };
+      try { drawMenu(); } finally { ctx.fillText = echt; }
+      return texte;
+    });
+    expect(texte).toEqual(['SPACE', 'INVADER', 'HI-SCORE: ' + (weg.includes('Bestenliste') ? 500 : 0), 'Schwierigkeit: Leicht']);
+  });
+});
+
 test('Der alte Ordner des Spiels leitet auf den Trainer um', async ({ page }) => {
   await page.goto('/space-invader-revibed/');
   await expect(page).toHaveURL(/\/1x1-trainer\/$/);
