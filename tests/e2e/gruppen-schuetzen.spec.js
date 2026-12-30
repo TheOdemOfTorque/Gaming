@@ -84,6 +84,30 @@ const knopf = (page, name) => page.getByRole('button', { name, exact: true });
 const mp = page => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp);
 const wartet = async page => (await mp(page)).pendingUploads.map(u => u.payload.correctCount);
 const dialog = page => page.locator('#sicherung-dialog');
+const start = page => page.locator('#mp-home-desc');
+const einladungen = page => page.locator('#duell-einladungen .dl');
+const ausgang = page => page.locator('#duell-ausgang');
+// Tom hat Mia herausgefordert (oder umgekehrt), der Server kennt das Duell.
+const duell = (von, an) => w.anfrage('POST', '/api/challenges', { challengedNickname: an, seed: 5, seedDate: '2027-02-01', score: 0, correctCount: 0,
+  reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } }, { 'X-Player-Token': w.token[von] });
+const duelle = () => w.db.prepare('SELECT status, challenger_correct AS von, challenged_correct AS an FROM direct_challenges ORDER BY created_at').all().map(z => ({ ...z }));
+// Ein Duell bis zur ersten richtigen Aufgabe: Tom hat herausgefordert, oder das Kind fordert Tom heraus.
+async function beginneDuell(page, richtung) {
+  if (richtung === 'antwort') {
+    await zeige(page, 'mp-join');
+    await einladungen(page).getByRole('button', { name: 'Spielen', exact: true }).click();
+  } else {
+    await zeige(page, 'mp-challenge-send');
+    await page.locator('#challenge-player-list [data-nickname="Tom"]').click();
+  }
+  await page.locator('#duell-los').click();
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
+}
+async function beendeDuell(page) {
+  await page.evaluate(() => endGame('timeout'));
+  await expect(page.locator('#screen-mp-duell')).toBeVisible();
+}
 async function neuAnmeldenStehtDa(page, name = 'Mia') {
   await expect(page.locator('#screen-mp-join')).toBeVisible();
   await expect(page.getByText(NEU_ANMELDEN, { exact: true })).toBeVisible();
@@ -172,14 +196,14 @@ test.describe('Anmeldung', () => {
     await w.anfrage('POST', '/api/blitz-runden', runde(7, '2027-02-01').payload, { 'X-Player-Token': w.token.Tom });
     await oeffne(page);
     await zeige(page, 'mp-join');
-    await knopf(page, '⚡ Rangliste anzeigen').click();
+    await page.getByRole('button', { name: /^Wochen-Rangliste|^Rangliste/ }).click();
     await page.getByRole('button', { name: 'Plus', exact: true }).last().click();
     await expect(page.locator('#mp-leaderboard-body')).toContainText('Tom');
     expect(w.anfragen.find(a => a.url.includes('/leaderboard/')).token).toBe(w.token.Mia);
     for (const status of [403, 500]) {
       w.stoerung = p => (p.includes('/leaderboard/') ? [status, { error: 'x' }] : undefined);
       await page.evaluate(() => mpShowLeaderboard(null, 'plus'));
-      await expect(page.locator('#mp-leaderboard-body')).toHaveText(NICHT);
+      await expect(page.locator('#mp-leaderboard-body')).toHaveText('Rangliste konnte nicht geladen werden.');
     }
     w.stoerung = p => (p.includes('/leaderboard/') ? [401, { error: 'x' }] : undefined);
     await page.evaluate(() => mpShowLeaderboard(null, 'plus'));
@@ -197,7 +221,7 @@ test.describe('Anmeldung', () => {
       await page.reload();
     }
     await zeige(page, 'mp-join');
-    await expect(page.locator('#mp-status-name')).toHaveText('Mia');
+    await expect(page.locator('#mp-karte-name')).toHaveText('Du heißt hier Mia');
     expect((await w.anfrage('GET', '/api/challenges/stand', null, { 'X-Player-Token': (await mp(page)).token })).status).toBe(200);
   });
 
@@ -239,7 +263,7 @@ test.describe('Anmeldung', () => {
     await expect.poll(() => wartet(page)).toEqual([]);
     expect(w.runden('Mia')).toEqual([['2027-01-22', 2], ['2027-01-23', 3], ['2027-05-03', 1]]);
     await zeige(page, 'mp-join');
-    await expect(page.locator('#mp-status-name')).toHaveText('Mia');
+    await expect(page.locator('#mp-karte-name')).toHaveText('Du heißt hier Mia');
     await expect(page.getByText(NEU_ANMELDEN)).toBeHidden();
   });
 
@@ -345,27 +369,29 @@ test.describe('Anmeldung', () => {
     const { body } = await w.anfrage('POST', '/api/challenges', { challengedNickname: 'Tom', seed: 1, seedDate: '2027-02-01', score: 90, correctCount: 9 }, { 'X-Player-Token': w.token.Mia });
     await w.anfrage('POST', `/api/challenges/${body.id}/respond`, { score: 10, correctCount: 1 }, { 'X-Player-Token': w.token.Tom });
     await oeffne(page);
-    await expect(page.locator('#mp-outgoing-badge')).toHaveText('🏁 1 Ergebnis');
+    await expect(start(page)).toHaveText('Dein Duell mit Tom ist fertig');
     if (verlaengert) w.stoerung = p => { if (p.endsWith('/gesehen')) w.stelle(START + 2 * TAG); };
-    await zeige(page, 'mp-challenge-outgoing');
+    await zeige(page, 'mp-join');
+    await page.locator('#duell-ergebnisse .dl').click();
+    await expect(ausgang(page)).toBeVisible();
     await expect.poll(() => w.zahl('/gesehen')).toBe(1);
     w.stoerung = p => (p.endsWith('/stand') ? [500, {}] : undefined);
     await zeige(page, 'home');
-    await expect(page.locator('#mp-outgoing-badge')).toBeHidden();
+    await expect(start(page)).toHaveText('Fordere jemanden heraus');
   });
 
   test('„Ablehnen“ wirkt auch, wenn sich die Anmeldung dabei verlängert', async ({ page }) => {
     await w.anfrage('POST', '/api/challenges', { challengedNickname: 'Mia', seed: 1, seedDate: '2027-02-01', score: 90, correctCount: 9 }, { 'X-Player-Token': w.token.Tom });
     await oeffne(page);
-    await zeige(page, 'mp-challenge-inbox');
-    await expect(page.locator('#challenge-inbox-list')).toContainText('Tom fordert dich heraus!');
+    await zeige(page, 'mp-join');
+    await expect(einladungen(page)).toContainText('Tom fordert dich heraus!');
     w.stoerung = p => {
       if (p.endsWith('/ablehnen')) w.stelle(START + 2 * TAG);
       if (p.endsWith('/stand')) return [500, {}]; // die Karte verschwindet durch die Antwort, nicht durch neues Laden
     };
     await knopf(page, 'Ablehnen').click();
     await dialog(page).getByRole('button', { name: 'Ablehnen', exact: true }).click();
-    await expect(page.locator('#challenge-inbox-list')).toContainText('Keine offenen Herausforderungen');
+    await expect(einladungen(page)).toHaveCount(0);
     expect((await mp(page)).token).not.toBe(w.token.Mia);
   });
 
@@ -494,6 +520,7 @@ test.describe('Gruppe verlassen ohne gültige Anmeldung', () => {
         await expect(knopf(page, 'Noch bleiben')).toBeFocused();
       };
       await bisFrage();
+      await page.clock.runFor(600); // Schutz vor dem Doppeltipp
       await knopf(page, 'Noch bleiben').click();
       expect(await wartet(page)).toEqual(nummern);
       await neuAnmeldenStehtDa(page);
@@ -610,42 +637,68 @@ for (const width of [320, 390]) {
 }
 
 test.describe('Wechsel der Anmeldung im falschen Moment', () => {
-  const duell = (von, an) => w.anfrage('POST', '/api/challenges', { challengedNickname: an, seed: 5, seedDate: '2027-02-01', score: 0, correctCount: 0,
-    reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } }, { 'X-Player-Token': w.token[von] });
-  // Spielt die laufende Blitz-Runde zu Ende, mit einer richtigen Aufgabe
-  async function beende(page) {
-    await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
-    await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
-    await page.evaluate(() => { game.timeLeft = 1; });
-    await expect(page.locator('#screen-results')).toBeVisible();
-  }
-
   test('Verlängert die Antwort auf ein Duell die Anmeldung, erscheint das Ergebnis trotzdem', async ({ page }) => {
     await duell('Tom', 'Mia');
     await oeffne(page);
-    await zeige(page, 'mp-challenge-inbox');
-    await page.getByRole('button', { name: /Annehmen/ }).click();
+    await beginneDuell(page, 'antwort');
     w.stelle(w.uhr() + 2 * TAG);
-    await beende(page);
-    await expect(page.locator('#mp-leaderboard-title')).toHaveText('⚔️ Ergebnis der Herausforderung');
+    await beendeDuell(page);
+    await expect(ausgang(page)).toContainText('Gewonnen gegen Tom!');
     expect((await mp(page)).token).not.toBe(w.token.Mia);
   });
 
   test('Verlängert das Abschicken eines Duells die Anmeldung, erfährt das Kind, dass es ankam', async ({ page }) => {
     await oeffne(page);
-    await zeige(page, 'mp-challenge-send');
-    await page.locator('#challenge-player-list [data-nickname="Tom"]').click();
+    await beginneDuell(page, 'neu');
     w.stelle(w.uhr() + 2 * TAG);
-    await beende(page);
-    await expect(page.locator('#duell-meldung')).toHaveText('✓ Tom wurde herausgefordert!');
+    await beendeDuell(page);
+    await expect(ausgang(page)).toContainText('Geschafft! Jetzt ist Tom dran.');
     expect((await mp(page)).token).not.toBe(w.token.Mia);
+  });
+
+  // Während der Runde kommt die Antwort auf eine Anfrage von vorher an und verlängert die Anmeldung.
+  const verlaengere = async page => {
+    await spaeter(page, 2);
+    await page.evaluate(() => mpUploadProgress());
+    expect((await mp(page)).token).not.toBe(w.token.Mia);
+  };
+  test('Verlängert sich die Anmeldung während eines Duells, zählt die Runde trotzdem', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await beginneDuell(page, 'antwort');
+    await page.evaluate(() => clearInterval(game.timer)); // die Tage vergehen für den Server, nicht für die Runde
+    await verlaengere(page);
+    await beendeDuell(page);
+    await expect.poll(duelle).toEqual([{ status: 'completed', von: 0, an: 1 }]);
+  });
+  test('Verlängert sich die Anmeldung während eines Duells und die App schließt, zählt der Zwischenstand', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await beginneDuell(page, 'antwort');
+    w.stelle(w.uhr() + 2 * TAG);
+    await page.evaluate(() => mpUploadProgress());
+    expect((await mp(page)).token).not.toBe(w.token.Mia);
+    await page.reload();
+    await expect.poll(duelle).toEqual([{ status: 'completed', von: 0, an: 1 }]);
+  });
+  test('Ein zweites Fenster mit verlängerter Anmeldung überschreibt kein wartendes Duell', async ({ page }) => {
+    await oeffne(page);
+    const wartend = await page.evaluate(() => {
+      const anderes = JSON.parse(JSON.stringify(state));
+      anderes.mp.token += 'x'; // dort inzwischen verlängert
+      anderes.mp.pendingUploads = [DuellLogic.wartendeAntwort({ id: 'd1', name: 'Tom', richtig: 3, punkte: 30, jetzt: 1 })];
+      const melde = nickname => window.dispatchEvent(new StorageEvent('storage', { key: 'henry_einmaleins', newValue: JSON.stringify({ ...anderes, mp: { ...anderes.mp, nickname } }) }));
+      melde('Tom'); const fremd = state.mp.pendingUploads.length;
+      melde('Mia'); return [fremd, state.mp.pendingUploads.length];
+    });
+    expect(wartend).toEqual([0, 1]);
   });
 
   test('Verlängert die Abfrage der Duelle die Anmeldung, zeigt die App sie trotzdem', async ({ page }) => {
     await duell('Tom', 'Mia');
     w.stelle(w.uhr() + 2 * TAG);
     await oeffne(page);
-    await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+    await expect(start(page)).toHaveText('Tom fordert dich heraus!');
     expect((await mp(page)).token).not.toBe(w.token.Mia);
   });
 
@@ -675,7 +728,7 @@ test.describe('Wechsel der Anmeldung im falschen Moment', () => {
   test('Nach dem Wechsel sieht Tom Mias Duelle nicht', async ({ page }) => {
     await duell('Tom', 'Mia');
     await oeffne(page);
-    await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+    await expect(start(page)).toHaveText('Tom fordert dich heraus!');
     await w.neuePin('Mia', '5555');
     await page.evaluate(() => mpCheckPendingChallenges());
     w.stoerung = p => (p.includes('/challenges/') ? [500, {}] : undefined);
@@ -683,20 +736,21 @@ test.describe('Wechsel der Anmeldung im falschen Moment', () => {
     await neuAnmeldenStehtDa(page);
     await meldeAn(page, { nick: 'Tom', pin: '2222' });
     await expect(page.locator('#screen-home')).toBeVisible();
-    await expect(page.locator('#mp-challenge-badge')).toBeHidden();
+    await expect(start(page)).toHaveText('Fordere jemanden heraus');
+    await expect(page.locator('#mp-home-zahl')).toBeHidden();
   });
 
-  test('Abgelaufen: Die Duell-Plakette führt zur Anmeldung, auch nach einem Neustart ohne Netz', async ({ page }) => {
+  test('Abgelaufen: Die Karte auf der Startseite führt zur Anmeldung, auch nach einem Neustart ohne Netz', async ({ page }) => {
     await duell('Tom', 'Mia');
     await oeffne(page);
-    await expect(page.locator('#mp-challenge-badge')).toHaveText('⚔️ 1 eingehend');
+    await expect(start(page)).toHaveText('Tom fordert dich heraus!');
     await w.neuePin('Mia', '5555');
     await page.evaluate(() => mpCheckPendingChallenges());
-    await page.locator('#mp-challenge-badge').click();
+    await page.locator('#mp-home-card').click();
     await neuAnmeldenStehtDa(page);
-    for (const seite of ['send', 'outgoing']) {
+    for (const seite of ['mp-challenge-send', 'mp-gruppe', 'mp-vor']) {
       await zeige(page, 'home');
-      await zeige(page, 'mp-challenge-' + seite);
+      await zeige(page, seite);
       await neuAnmeldenStehtDa(page);
     }
     w.stoerung = () => 'netz';
@@ -716,6 +770,121 @@ test.describe('Wechsel der Anmeldung im falschen Moment', () => {
       await expect(feld(page, 'login-error')).toHaveText(NICHT);
     }
   });
+});
+
+// Kein „Gerade gibt es kein Internet“, wenn nur die Anmeldung fehlt (G-16d).
+test.describe('Duell mit abgelaufener Anmeldung', () => {
+  const TEXT = { antwort: 'Geschafft!Melde dich noch einmal in deiner Gruppe an. Dein Ergebnis wartet hier.',
+    neu: 'Geschafft!Melde dich noch einmal in deiner Gruppe an. Deine Herausforderung wartet hier.' };
+  const FERTIG = { antwort: [{ status: 'completed', von: 0, an: 1 }], neu: [{ status: 'pending', von: 1, an: null }] };
+  const VORHER = { antwort: [{ status: 'pending', von: 0, an: null }], neu: [] };
+  const anmelden = page => page.locator('#screen-mp-duell').getByRole('button', { name: 'Anmelden', exact: true });
+  const wartetDuell = async page => (await mp(page)).pendingUploads.filter(u => u.duell).length;
+  // Endet auf der Seite „Duell“. Die Anmeldung endet auf dem Server, die App erfährt es erst beim Senden.
+  async function spieleAbgelaufen(page, richtung, ende = 'neue PIN') {
+    w.env.PHASE_B_AB = PHASE_B;
+    if (richtung === 'antwort') await duell('Tom', 'Mia');
+    await oeffne(page);
+    await beginneDuell(page, richtung);
+    const pin = ende === 'neue PIN' ? (await w.neuePin('Mia', '5555'), '5555') : (w.stelle(w.uhr() + 91 * TAG), '1111');
+    await beendeDuell(page);
+    await expect(ausgang(page)).toHaveText(TEXT[richtung]);
+    expect(duelle()).toEqual(VORHER[richtung]);
+    return pin;
+  }
+
+  for (const richtung of ['antwort', 'neu']) for (const ende of ['abgelaufen', 'neue PIN']) {
+    test(`GB25: ${richtung === 'neu' ? 'eigene Herausforderung' : 'Antwort'}, ${ende}`, async ({ page }) => {
+      const pin = await spieleAbgelaufen(page, richtung, ende);
+      await expect(page.getByText('kein Internet')).toHaveCount(0);
+      await anmelden(page).click();
+      await neuAnmeldenStehtDa(page);
+      await feld(page, 'login-pin').fill(pin);
+      await knopf(page, 'Anmelden →').click();
+      await expect.poll(duelle).toEqual(FERTIG[richtung]);
+      await expect.poll(() => wartetDuell(page)).toBe(0);
+      await page.evaluate(() => mpSyncPending());
+      expect(duelle()).toEqual(FERTIG[richtung]);
+    });
+  }
+
+  test('GB25: Die Anmeldung war schon vor dem Ende der Runde abgelaufen', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await beginneDuell(page, 'antwort');
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpUploadProgress());
+    expect((await mp(page)).abgelaufen).toBe(true);
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await beendeDuell(page);
+    await expect(ausgang(page)).toHaveText(TEXT.antwort);
+    await expect(anmelden(page)).toBeVisible();
+  });
+
+  test('GB25: Erst kein Netz, danach die Absage', async ({ page }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    await beginneDuell(page, 'antwort');
+    w.stoerung = () => 'netz';
+    await beendeDuell(page);
+    await expect(ausgang(page)).toContainText('Gerade gibt es kein Internet.');
+    await expect(anmelden(page)).toBeHidden();
+    await w.neuePin('Mia', '5555');
+    w.stoerung = null;
+    await page.evaluate(() => mpSyncPending());
+    await expect(ausgang(page)).toHaveText(TEXT.antwort);
+    await expect(anmelden(page)).toBeVisible();
+  });
+
+  test('GB26: Neu laden, „← Zurück“ und falsche PIN: Das Duell wartet weiter', async ({ page }) => {
+    await spieleAbgelaufen(page, 'antwort');
+    await page.reload();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    expect(await wartetDuell(page)).toBe(1);
+    await zeige(page, 'mp-join');
+    await neuAnmeldenStehtDa(page);
+    await page.locator('#screen-mp-join').getByRole('button', { name: '← Zurück' }).click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await zeige(page, 'mp-join');
+    await meldeAn(page, { pin: '0000' });
+    await expect(feld(page, 'login-error')).toHaveText('Name oder PIN stimmt nicht.');
+    expect(await wartetDuell(page)).toBe(1);
+    expect(duelle()).toEqual(VORHER.antwort);
+    await feld(page, 'login-pin').fill('5555');
+    await knopf(page, 'Anmelden →').click();
+    await expect.poll(duelle).toEqual(FERTIG.antwort);
+  });
+
+  test('GB26: Ein anderes Kind meldet sich an: Rückfrage zählt das Duell mit, nichts geht unter seinem Namen raus', async ({ page }) => {
+    await spieleAbgelaufen(page, 'neu');
+    await anmelden(page).click();
+    const wartend = (await mp(page)).pendingUploads.length;
+    await meldeAn(page, { nick: 'Tom', pin: '2222' });
+    await expect(dialog(page)).toContainText(wartend === 1 ? 'Hier wartet noch 1 Ergebnis von Mia.' : `Hier warten noch ${wartend} Ergebnisse von Mia.`);
+    await knopf(page, 'Trotzdem anmelden').click();
+    await expect(page.locator('#screen-home')).toBeVisible();
+    await page.evaluate(() => mpSyncPending());
+    expect(await wartetDuell(page)).toBe(0);
+    expect(duelle()).toEqual([]);
+  });
+
+  for (const [width, height] of [[320, 568], [390, 760], [734, 343], [1100, 800]]) {
+    test(`GB27: „Anmelden“ steht direkt unter der Karte (${width} × ${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await oeffne(page);
+      for (const richtung of ['antwort', 'neu']) {
+        await page.evaluate(r => oeffneDuellSeite({ id: 'x', richtung: r, name: 'Tom', ich: 9, art: 'anmelden' },
+          ['Neuer Rekord: 9 richtig im Blitz!', '+90 XP', 'Neue Trophäe: Kombo!'].map(t => `<div class="du-lohn"><span>${t}</span></div>`).join('')), richtung);
+        const [karte, k, lohn] = await Promise.all(['.du-blatt', '#duell-anmelden', '#duell-lohn'].map(o => page.locator('#screen-mp-duell ' + o).boundingBox()));
+        expect(k.y).toBeGreaterThanOrEqual(karte.y + karte.height);
+        expect(k.y - karte.y - karte.height).toBeLessThanOrEqual(24);
+        expect(lohn.y).toBeGreaterThanOrEqual(k.y + k.height);
+        expect(k.height).toBeGreaterThanOrEqual(44);
+        if (height === 568) expect(k.y + k.height).toBeLessThanOrEqual(height);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    });
+  }
 });
 
 test.describe('Prüfwert auf dem Gerät', () => {

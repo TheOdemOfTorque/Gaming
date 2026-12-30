@@ -127,13 +127,15 @@ test.describe('Namen anderer Kinder: gekürzt und ohne Code', () => {
     await expect(knopf).toContainText('Maximiliane-Sophie-…');
     await expect(page.locator('#challenge-player-list img')).toHaveCount(0);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-    // Antippen startet die Blitz-Runde; an ihrem Ende geht die Herausforderung an den Server.
+    // Nach „Los!“ läuft die Blitz-Runde; an ihrem Ende geht die Herausforderung an den Server.
     await page.locator('#challenge-player-list button').first().click();
+    await expect(page.locator('#screen-mp-vor img')).toHaveCount(0);
+    await page.locator('#duell-los').click();
     await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    // Ohne richtige Antwort schickt die App keine Herausforderung (shouldSubmitOutgoingChallenge, logic.js).
+    // Ohne richtige Antwort schickt die App keine Herausforderung.
     await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
     await page.click('#choice-' + await page.evaluate(() => game.q.choices.indexOf(game.q.ans)));
-    await page.evaluate(() => { game.timeLeft = 1; });
+    await page.evaluate(() => endGame('timeout'));
     await expect.poll(() => api.herausforderungen.length, { timeout: 10000 }).toBe(1);
     expect(api.herausforderungen[0].challengedNickname).toBe(BOESE);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
@@ -142,73 +144,10 @@ test.describe('Namen anderer Kinder: gekürzt und ohne Code', () => {
   test('offene Herausforderung: Name, Datum und Reihen als Text', async ({ page }) => {
     await appMock(page);
     await eingeloggt(page);
-    await page.evaluate(() => mpShowChallengeInbox());
-    const liste = page.locator('#challenge-inbox-list');
+    await page.evaluate(() => showScreen('mp-join'));
+    const liste = page.locator('#duell-einladungen');
     await expect(liste).toContainText('<img src=x onerror=…');
-    await expect(liste.locator('img, b, i')).toHaveCount(0);
-    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-  });
-});
-
-test.describe('Admin-Seite', () => {
-  let geloescht;
-  async function adminMock(page, eintraege) {
-    const anfragen = [];
-    geloescht = [];
-    await page.route('**/api/**', route => {
-      const req = route.request(), u = new URL(req.url());
-      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-      if (req.method() === 'DELETE') { geloescht.push(req.url()); return antwort(route, { ok: true }); }
-      if (u.pathname.startsWith('/api/admin/group/')) return antwort(route, { code: 'TEST-0001', name: 'Test',
-        players: [{ id: 'p1', nickname: BOESE, created_at: 1 }, { id: 'p2', nickname: LANG, created_at: 1 }] });
-      if (u.pathname.startsWith('/api/admin/players/')) return antwort(route, { players: [
-        { id: 'p1', nickname: BOESE, activeDays30d: 1, sessions7d: [], reiheStats: {} }] });
-      if (u.pathname.startsWith('/api/leaderboard/')) { anfragen.push(u.searchParams); return antwort(route, { entries: eintraege }); }
-      return antwort(route, { error: 'nicht gemockt' }, 501);
-    });
-    await page.goto('/1x1-trainer/admin.html');
-    await page.fill('#l-code', 'TEST-0001');
-    await page.fill('#l-pin', '1234');
-    await page.click('button:has-text("Anmelden")');
-    await expect(page.locator('#dashboard')).toBeVisible();
-    return anfragen;
-  }
-
-  test('Rangliste: Woche und Bereich wählbar, Einträge mit 1×1-Umfang', async ({ page }) => {
-    const anfragen = await adminMock(page, [{ nickname: 'Anna', correct_count: 14, score: 140, umfang: 'gross', offline_played: 0 }]);
-    await page.click('.tabs .tab:has-text("Rangliste")');
-    await expect.poll(() => anfragen.length).toBeGreaterThan(0);
-    expect(anfragen.at(-1).get('zeitraum')).toBe('woche');
-    expect(anfragen.at(-1).get('bereich')).toBe('einmaleins');
-    await expect(page.locator('#leaderboard-body tr').first()).toContainText('großes 1×1');
-    await page.selectOption('#lb-bereich-select', 'plus');
-    await expect.poll(() => anfragen.at(-1).get('bereich')).toBe('plus');
-    const letzteWoche = await page.locator('#lb-woche-select option').nth(1).getAttribute('value');
-    await page.selectOption('#lb-woche-select', letzteWoche);
-    await expect.poll(() => anfragen.at(-1).get('date')).toBe(letzteWoche);
-  });
-
-  test('Namen in Spielerliste, Rangliste und Auswertungen: als Text, gekürzt, kein Code', async ({ page }) => {
-    await adminMock(page, [{ nickname: BOESE, correct_count: 9, score: 90, umfang: 'klein', offline_played: 0 }]);
-    await expect(page.locator('#players-body')).toContainText('<img src=x onerror=…');
-    await expect(page.locator('#players-body')).toContainText('Maximiliane-Sophie-…');
-    // Auswertungen (Reihen-Power, aus /api/admin/players/) kommen asynchron nach: erst abwarten, dann
-    // nach eingesetzten Bildern suchen.
-    await expect(page.locator('#reihenpower-container')).toContainText('<img src=x onerror=…');
-    await page.click('.tabs .tab:has-text("Rangliste")');
-    await expect(page.locator('#leaderboard-body')).toContainText('<img src=x onerror=…');
-    await expect(page.locator('#dashboard img')).toHaveCount(0);
-    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-  });
-
-  test('Entfernen fragt mit dem vollen Namen und löscht den richtigen Spieler', async ({ page }) => {
-    await adminMock(page, []);
-    let frage = '';
-    page.on('dialog', d => { frage = frage || d.message(); d.accept().catch(() => {}); });
-    await page.locator('#players-body tr').nth(1).getByRole('button', { name: 'Entfernen' }).click();
-    await expect.poll(() => geloescht.length).toBe(1);
-    expect(geloescht[0]).toContain('p2');
-    expect(frage).toContain(LANG);
+    await expect(liste.locator('img, i, b b')).toHaveCount(0); // die App selbst setzt den Namen in <b>
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   });
 });

@@ -1,22 +1,28 @@
-const CACHE = '1x1-trainer-v61'; // bei jedem Release hochzählen — löst Update auf bestehenden PWAs aus (APP_VERSION in index.html mitpflegen)
+const CACHE = '1x1-trainer-v64'; // bei jedem Release hochzählen — löst Update auf bestehenden PWAs aus (APP_VERSION in index.html mitpflegen)
 // Alle SWs des Origins teilen sich den CacheStorage: nur eigene alte Versionen löschen.
 const PRAEFIX = CACHE.replace(/v\d+$/, '');
 const ASSETS = [
   './',
   './index.html',
-  './admin.html',
   './manifest.json',
+  './favicon.svg',
+  './favicon-32.png',
+  './icon-180.png',
   './icon-192.png',
   './icon-512.png',
+  './antworten-logic.js',
   './logic.js',
+  './duell-logic.js',
   './profil-logic.js',
   './thema-logic.js',
   './plusminus-logic.js',
   './unterstufe-logic.js',
+  './album-logic.js',
+  './dinos.js',
   './sicherung-logic.js',
+  './fortschritt-logic.js',
   './fonts/nunito.woff2',
-  // Von der Trainer-Seite selbst per <script> geladen (XP-Rechnung der Spiele):
-  '../knobel/knobel-logic.js',
+  // Von der Trainer-Seite selbst per <script> geladen (Fortschritt in Lumo):
   '../jumpnrun/core/rewards.js',
   // Die Spiele im iframe cachen ihre Dateien selbst (knobel/sw.js, jumpnrun/sw.js,
   // eigene Scopes); der Trainer registriert beide beim Start mit.

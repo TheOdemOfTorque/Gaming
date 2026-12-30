@@ -4,6 +4,7 @@
 const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { profilFuer, aktuellesSchuljahr, heuteDerSeite, zuSpiel } = require('./helfer/start');
+const { ohneTutorials, starteRaetsel, loeseRaetsel } = require('./helfer/knobel');
 
 test.use({ serviceWorkers: 'allow' });
 // Nur Chromium: Firefox hängt mit aktivem SW (siehe refactoring-smoke.spec.js), WebKit
@@ -29,7 +30,7 @@ async function seed(page, over, base = '') {
   const heute = await heuteDerSeite(page);
   const s = Object.assign(migrateState(defaultState()), {
     name: 'TestKind', profil: profilFuer(5, aktuellesSchuljahr(heute)), streak: 5, stars: 2, gameSecondsLeft: 0,
-    lastRoundDate: heute.toDateString(), lastPlayDate: heute.toDateString(),
+    lastPlayDate: heute.toDateString(),
     changelogSeenVersion: '9.9',
   }, over);
   expect(s.mp.enabled).toBe(false);
@@ -64,7 +65,7 @@ test('H1: Knobel öffnen löscht den Trainer-Cache nicht, Trainer startet danach
   await seed(page, {});
   await wartenBisAlleSwAktiv(page);
 
-  // Wie das Kind: Kachel „Knobeln“ auf der Startseite (heute schon gerechnet, also offen).
+  // Wie das Kind: Kachel „Knobeln“ auf der Startseite (immer offen).
   await page.locator('#kachel-knobeln').click();
   await expect.poll(() => page.evaluate(() => {
     const w = document.getElementById('game-frame').contentWindow;
@@ -82,8 +83,22 @@ test('H1: Knobel öffnen löscht den Trainer-Cache nicht, Trainer startet danach
   await page.reload();
   await expect(page.locator('#screen-home')).toHaveClass(/active/);
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  // Die Trainer-Seite lädt knobel-logic.js und rewards.js selbst, auch die müssen offline da sein
-  expect(await page.evaluate(() => [typeof KnobelLogic, typeof JNR.rewards])).toEqual(['object', 'object']);
+  // Die Trainer-Seite lädt rewards.js selbst, auch die muss offline da sein
+  expect(await page.evaluate(() => typeof JNR.rewards)).toBe('object');
+});
+
+test('KOB11: Knobeln geht ohne Netz, auch wenn die Knobelwerkstatt nie offen war', async ({ page, context }) => {
+  await ohneTutorials(page);
+  await seed(page, {});
+  await wartenBisAlleSwAktiv(page);
+  await offlineOhneHttpCache(context, page);
+  await page.reload();
+  await page.locator('#kachel-knobeln').click();
+  const spiel = page.frameLocator('#game-frame');
+  await expect(spiel.locator('#menu')).toBeVisible();
+  await starteRaetsel(spiel, page, 'mauer', 1);
+  await loeseRaetsel(spiel, page);
+  await expect(spiel.locator('#s-xp')).toHaveText('Ohne Tipp geschafft!');
 });
 
 test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abgezogen', async ({ page, context }) => {
@@ -97,8 +112,7 @@ test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abg
   await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('#menu')).toBeVisible({ timeout: 10000 });
-  // N2: der Knopf nennt keine feste Reihe mehr (die wählt das Kind vor dem Start)
-  await expect(frame.locator('button[data-level="1-2"] small')).toHaveText('Reihe wählst du vor dem Start');
+  await expect(frame.locator('button[data-level="1-2"]')).toContainText('Zahlenwiese');
   expect(await page.evaluate(() => {
     const w = document.getElementById('game-frame').contentWindow;
     return !!(w.JNR && w.JNR.host && w.JNR.levels && w.navigator.serviceWorker.controller);
@@ -217,4 +231,25 @@ test.describe('Update eines Spiels', () => {
       return [w.document.title, w.__lumoNeu === true, !!w.navigator.serviceWorker.controller];
     })).toEqual(['Lumo NEU', true, true]);
   });
+});
+
+test('Dino-Album ohne Netz: erstes Öffnen, Üben und Schlüpfen gehen (DB18)', async ({ page, context }) => {
+  await seed(page, { profil: profilFuer(3, aktuellesSchuljahr(new Date())), album: { eingefuehrt: true, faecher: { 'plus:P5': { punkte: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], tag: null, heute: 0, da: null } } } });
+  await wartenBisAlleSwAktiv(page);
+  await offlineOhneHttpCache(context, page);
+  await page.reload();
+  await page.locator('#kachel-album').click();
+  await expect(page.locator('.album-fach')).toHaveCount(30);
+  expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.family.includes('Nunito') && f.status === 'loaded'); })).toBe(true);
+  await page.locator('.album-fach[data-ei="plus:P5"]').click();
+  await page.evaluate(() => { state.settings.inputMode = 'tap'; });
+  await page.locator('#ei-ueben').click();
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && game.pakete[0] === 'P5'))).toBe(true);
+  await page.evaluate(() => document.getElementById('choice-' + game.q.choices.indexOf(game.q.ans)).click());
+  await expect.poll(() => page.evaluate(() => AlbumLogic.istVoll(state.album, 'plus:P5'))).toBe(true);
+  await page.reload();
+  await page.locator('#kachel-album').click();
+  await page.locator('#album-naechstes').click();
+  for (let i = 0; i < 3; i++) await page.locator('#schluepf-ei').click();
+  await expect(page.locator('#schluepf-titel')).toHaveText('Ankylosaurus!');
 });

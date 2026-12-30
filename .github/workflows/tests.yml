@@ -1,13 +1,19 @@
 name: Tests
 
-# Prüft jeden Pull Request und jeden Push auf einen Release-Branch.
+# Zwei Umfänge (Marco, 28.12.2026: nicht mehrfach den vollen Umfang laufen lassen):
+# - klein: Pull Request in einen Release-Branch und jeder Entwurf. Unit-Tests ganz, dazu in Chromium
+#   und auf dem iPhone die Specs, die der Pull Request ändert, und der Grundschutz (test:e2e:kern).
+# - voll: Pull Request nach main, sobald er kein Entwurf mehr ist, und von Hand über „Run workflow“.
+#   Der Release-PR bleibt Entwurf, bis alles drin ist, dann läuft der volle Umfang einmal.
+# Ändert ein Pull Request playwright.config.js oder package-lock.json, den vollen Lauf von Hand starten:
+# --only-changed erkennt daran keine Tests.
 # PW_PROD hier nie setzen: multiplayer.spec.js und mp-api.test.js schreiben sonst in die
 # echte Datenbank der Kinder.
 
 on:
   pull_request:
-  push:
-    branches: ['release/**']
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,13 +38,61 @@ jobs:
       - run: npm ci
       - run: npm run test:unit
 
-  e2e:
-    name: Browser-Tests (${{ matrix.projekt }})
+  klein:
+    name: Browser-Tests klein (${{ matrix.projekt }} ${{ matrix.teil }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && !github.event.pull_request.draft)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # WebKit braucht gut doppelt so lang: Ein großer Pull Request käme sonst über die 40 Minuten.
+          - { projekt: chromium, engine: chromium, teil: 1/1 }
+          - { projekt: iphone, engine: webkit, teil: 1/2 }
+          - { projekt: iphone, engine: webkit, teil: 2/2 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # --only-changed vergleicht mit dem Ziel-Branch
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Grundschutz
+        run: npm run test:e2e:kern -- --project=${{ matrix.projekt }} --shard=${{ matrix.teil }} --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/kern
+      # Der Entwurf eines Release-PRs enthält alle Änderungen des Releases: dort nur der Grundschutz.
+      - name: Geänderte Specs
+        if: ${{ !cancelled() && !startsWith(github.head_ref, 'release/') }}
+        run: npx playwright test --project=${{ matrix.projekt }} --shard=${{ matrix.teil }} --only-changed="origin/$ZIEL" --pass-with-no-tests --reporter=list,html
+        env:
+          ZIEL: ${{ github.base_ref }}
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/geaendert
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: bericht-klein-${{ matrix.projekt }}-${{ strategy.job-index }}
+          path: playwright-report/
+          retention-days: 14
+
+  voll:
+    name: Browser-Tests (${{ matrix.projekt }} ${{ matrix.teil }})
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        # Jeder Teil ist ein eigener Rechner, damit der volle Lauf nicht am langsamsten Browser hängt.
+        projekt: [chromium, firefox, webkit, iphone]
+        teil: [1, 2, 3]
         include:
           - { projekt: chromium, engine: chromium }
           - { projekt: firefox, engine: firefox }
@@ -54,12 +108,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: npx playwright test --project=${{ matrix.projekt }} --reporter=list,html
+      - run: npx playwright test --project=${{ matrix.projekt }} --shard=${{ matrix.teil }}/3 --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: bericht-${{ matrix.projekt }}
+          name: bericht-${{ matrix.projekt }}-${{ matrix.teil }}
           path: playwright-report/
           retention-days: 14

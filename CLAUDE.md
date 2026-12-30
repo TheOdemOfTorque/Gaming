@@ -28,6 +28,7 @@ npm run test:e2e       # Playwright, localhost only (own http.server on port 808
 
 - `npm run test:e2e` runs four projects: `chromium`, `firefox`, `webkit` and `iphone` (see Browser compatibility). At most three workers run at once over all projects (`workers: 3` in `playwright.config.js`; `webkit` 3, `iphone` 2), because WebKit workers need a lot of memory (five took about 2 GB and pushed the Air into full swap on 08.12.2026). The `iphone` project alone takes about 13 minutes with two workers on the Mini (December 2026); check memory before a full run on the Air.
 
+- **How much to run (Marco, December 28, 2026):** per pull request only the unit tests, the specs it changes and the short core list (`npm run test:e2e:kern`); the full suite runs once at the end of a release. GitHub does the same: pull requests into a release branch and drafts run the small set in `chromium` and `iphone`, a pull request into `main` runs everything once it is no longer a draft. Keep the release pull request a draft until everything is in. `--only-changed` finds changed specs and specs that import a changed file, not specs that merely open a changed page: run the specs for the area you touched locally. Start a full run by hand with "Run workflow" when `playwright.config.js` or `package-lock.json` changes.
 - Jest ignores `tests/e2e/` and `.worktrees/` via the `jest` block in `package.json`.
 - The default E2E run reaches only localhost: `playwright.config.js` sends every other host to a closed proxy port, and `tests/e2e/netz-sperre.spec.js` checks that. `multiplayer.mocked.spec.js` uses `page.route` mocks.
 - `tests/e2e/multiplayer.spec.js` writes to the real multiplayer backend and is skipped by default. Run it only on purpose and always with the file filter: `PW_PROD=1 npx playwright test multiplayer.spec` (without the filter the whole suite runs without the host lock).
@@ -68,29 +69,35 @@ Emulation does not cover browser toolbars, the home-screen app or real offline u
 | Directory | What it is |
 |---|---|
 | `1x1-trainer/` | Rechenheld (the folder keeps its old name): arithmetic trainer for multiplication, division, addition and subtraction, with content by school grade (PWA, installable on iOS). Hosts the games page with Space Invader, Lumo and Zahlenjagd, and opens Knobelwerkstatt. |
-| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls and calculation cages, 5 difficulty levels each, own PWA and service worker. |
+| `knobel/` | Knobelwerkstatt: addition pyramids (Plus-Pyramide), number walls, calculation cages and target numbers (Zielzahl), 5 difficulty levels each, own PWA and service worker. |
 | `jumpnrun/` | Lumo: platformer with number crystals and calculating enemies (Rechenwichte), logic split into `jumpnrun/core/*.js`, own service worker. |
 | `zahlenjagd/` | Zahlenjagd: catch the floating numbers that belong to a times table (grades 3 and 4 only), logic in `jagd-logic.js`, own service worker. |
+| `ios-app/` | Rechenheld as an iOS app: Capacitor shell that bundles the trainer and its games offline. `kopiere-web.js` copies the web files into `www/` before each build; build steps are in `ios-app/README.md`. |
 | `cloudflare/` | Multiplayer backend (Cloudflare Worker + D1 schema) for the trainer's challenge mode. |
 | `prime-empire/` | Pac-man style top-down city game using **Phaser 3** (loaded from CDN). |
-| `space-invader-revibed/` | Space shooter with touch controls. |
+| `space-invader-revibed/` | Only a redirect to the trainer for old links. The game itself lives in `1x1-trainer/index.html` (section SPACE INVADER). |
 | `vibe-coding-demo-4-timm/` | Space Explorer canvas game. |
-| `scripts/` | Helper scripts, e.g. icon generation. |
+| `scripts/` | Helper scripts and the sources of the app icons: `app-icon.svg` (trainer) and `knobel-icon.svg` (Knobelwerkstatt). The PNG sizes 180, 192 and 512 live in the app folders. |
 
 ## Architecture
 
-- `prime-empire/`, `space-invader-revibed/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
+- `prime-empire/` and `vibe-coding-demo-4-timm/` are single `index.html` files with all CSS and JS inlined. Keep them that way.
 - `1x1-trainer/` keeps the UI in `index.html` and the testable logic in plain-script modules that Jest also requires:
   - `logic.js`: Leitner scheduling, XP, state migrations, streak protection, marathon save slots, multiplayer payloads.
+  - `duell-logic.js` (`DuellLogic`): duels: the round's clock by real time, waiting and resending results, which server answers are final, texts and lists.
   - `profil-logic.js` (`ProfilLogic`): grade profile, school year (starts 1 August; a choice in July counts for the coming year), the question about changing grade, content per grade.
   - `plusminus-logic.js` (`PlusMinusLogic`): addition and subtraction task packs P1 to P10, distractors, weighting.
+  - `antworten-logic.js` (`AntwortenLogic`): picks the three wrong answers so that comparing the four numbers gives nothing away (no simple trick above 35 %). Integer maths only and a fixed number of draws from the shared random sequence, so duels between app versions keep the same tasks.
   - `thema-logic.js`: background themes Auto, Tag, Nacht, Dino (Auto shows day from 7 to 19 o'clock).
   - `sicherung-logic.js` (`SicherungLogic`): save file for backup and restore: build, check, replace all storage keys or none. A new storage key that belongs to a child's progress must be added here and to `resetAll`; nothing from `state.mp` may enter the file.
+  - `album-logic.js` (`AlbumLogic`): rules of the dino album: which egg belongs to which task pack or times table, points per day, cracks, hatching, converting existing progress. `dinos.js` (`DINOS`) holds the drawings and facts. A new task pack needs its own dino.
+  - `fortschritt-logic.js` (`FortschrittLogic`): trophies, their grouping by grade, and the records shown on „Mein Fortschritt“ (opened by tapping the level card).
   - Pure functions go into these modules so Jest can cover them. A new module must also be listed in `ASSETS` of `1x1-trainer/sw.js`.
+- The admin pages are separate from the app and live in `_verwaltung/` (the underscore keeps GitHub Pages from serving them, so never add `.nojekyll`). `node _verwaltung/baue.js` builds two folders from `_verwaltung/quellen/`, each deployed as its own Cloudflare project with real headers (`_headers`): the group page for caregivers and the operator's pages (overview plus a copy of the group page). The address of the operator's pages must never appear in this public repo, in commits or in PR texts, and the group page must not hint at them; `tests/unit/admin-seiten.test.js` checks both. `1x1-trainer/admin.html` is only a notice with a link to the group page and does not belong in `ASSETS` of `sw.js` or in the iOS app. `tests/e2e/verwaltung.spec.js` runs the built folders against the real `cloudflare/worker.js` with an in-memory database.
 - `knobel/` follows the same split (`index.html` + `knobel-logic.js`).
-- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js` and `index.html` in step.
+- The trainer's areas with task packages share one framework: Plus and Minus live in `plusminus-logic.js`; Klasse 5 und 6 (Quadratzahlen, Dezimalzahlen, Brüche, Bruchrechnen, Dezimalbrüche) in `unterstufe-logic.js`. `PAKET_BEREICHE` in `index.html` maps each area to its logic module; `tests/unit/unterstufe-konsistenz.test.js` keeps the area lists in `logic.js`, `profil-logic.js`, `index.html`, `_verwaltung/quellen/kern.js` and the server's `BLITZ_BEREICHE` (`cloudflare/worker.js`) in step. A new area must reach the server before the app; an older server rejects its Blitz rounds with 400 and they are lost.
 - `jumpnrun/` splits its logic into modules under `core/` (physics, collision, level generation, solver, rewards, tutorial, ...) that are loaded as plain scripts and also required by Jest.
-- The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and exchanges results via `postMessage`. Result messages are validated before XP is granted. `knobel:init` also passes the modes and levels allowed for the child's grade (`inhalte`).
+- The trainer opens Knobelwerkstatt and Lumo in an iframe overlay and talks to them via `postMessage`. `knobel:init` passes the modes and levels allowed for the child's grade (`inhalte`); Knobelwerkstatt reports nothing back. Lumo's result messages are merged into the trainer's state and grant no XP.
 - `zahlenjagd/` follows the split of `knobel/` (`index.html` + `jagd-logic.js`). The trainer sends `jagd:init` with the levels for the child's grade and the visible theme; the game reports nothing back, grants no XP and keeps its records under its own key `henry_zahlenjagd`.
 - `1x1-trainer/`, `knobel/`, `jumpnrun/` and `zahlenjagd/` each have their own `sw.js`; `1x1-trainer/` and `knobel/` also ship a `manifest.json`.
 
@@ -100,19 +107,19 @@ Each service worker precaches its files under a versioned cache name (`const CAC
 
 - Any change under `1x1-trainer/` → bump `1x1-trainer/sw.js` and keep `APP_VERSION` in `1x1-trainer/index.html` in step for user-facing releases.
 - Any change under `knobel/` → bump `knobel/sw.js`. Any change under `jumpnrun/` → bump `jumpnrun/sw.js`. Any change under `zahlenjagd/` → bump `zahlenjagd/sw.js`.
-- Changes to `jumpnrun/core/rewards.js` or `knobel/knobel-logic.js` are also precached by the trainer, so bump `1x1-trainer/sw.js` as well.
+- Changes to `jumpnrun/core/rewards.js` are also precached by the trainer, so bump `1x1-trainer/sw.js` as well.
 - Bump each cache once per release, not once per commit.
 - Release notes live in the trainer's changelog modal; keep them child-friendly and short.
 
 ## 1x1-trainer internals
 
 - **Name**: the app is called Rechenheld since 2.15 (title, home-screen name, manifest; `tests/unit/app-name.test.js` checks it). Folder, storage key and cache name keep the old `1x1`/`einmaleins` names on purpose, so existing saves and installed PWAs keep working.
-- **State** is persisted to `localStorage` under the key `henry_einmaleins`. `STATE_VERSION` and `STATE_MIGRATIONS` in `logic.js` upgrade older saves at startup. Since v16 the state holds the grade profile (`profil`) and the addition and subtraction progress (`pm.plus`, `pm.minus`).
+- **State** is persisted to `localStorage` under the key `henry_einmaleins`. `STATE_VERSION` and `STATE_MIGRATIONS` in `logic.js` upgrade older saves at startup. Since v16 the state holds the grade profile (`profil`) and the addition and subtraction progress (`pm.plus`, `pm.minus`). Since v21 every area in `pm` keeps `blitzListe` and `marathonListe` with its best 5 rounds; `ordneRekorde` tidies them on every load.
 - **Grades and areas**: on first start the app asks for the child's grade (1 to 4, 5 means "5 and older"); the grade decides which areas, task packs and Knobel modes appear. The start page is an overview of the areas Einmaleins, Plus and Minus; each area offers training, Blitz and Marathon with its own records and its own marathon save slot. Games have their own page.
 - **Leitner system** drives question scheduling: questions move between boxes based on correct/wrong answers.
 - **Audio** uses the Web Audio API (`AudioContext`) synthesized entirely in JS. There are no audio files.
 - **Background** themes Auto, Tag, Nacht and Dino (setting `hintergrund`); the night theme draws twinkling stars on a `<canvas>`, separate from the UI layer.
-- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt is free with a daily XP cap; Zahlenjagd (grades 3 and 4 only) is always free and grants no XP.
+- **Games page**: Space Invader and Lumo cost star time earned by training; Knobelwerkstatt (all grades) and Zahlenjagd (grades 3 and 4 only) are always free and grant no XP.
 
 ## prime-empire internals
 

@@ -25,10 +25,10 @@ async function init(page, inhalte) {
 }
 
 test.describe('Knobelwerkstatt nach Klasse', () => {
-  test('ohne Vorgabe: alle drei Rätselarten, Plus-Pyramide zuerst', async ({ page }) => {
+  test('ohne Vorgabe: alle vier Rätselarten, Plus-Pyramide zuerst', async ({ page }) => {
     await page.goto('/knobel/index.html');
     const karten = page.locator('.mode:not([hidden])');
-    await expect(karten).toHaveCount(3);
+    await expect(karten).toHaveCount(4);
     await expect(karten.first()).toHaveAttribute('data-modus', 'plus');
     await expect(page.locator('.mode[data-modus="plus"] h2')).toHaveText('Plus-Pyramide');
     await expect(page.locator('.mode[data-modus="plus"] .lvl')).toHaveCount(5);
@@ -43,16 +43,14 @@ test.describe('Knobelwerkstatt nach Klasse', () => {
     await expect(page.locator('#title')).toContainText('Plus-Pyramide');
   });
 
-  test('Debug-Seed: Plus-Pyramide lösen gibt XP und zählt als plus', async ({ page }) => {
+  test('Debug-Seed: Plus-Pyramide lösen zählt als plus', async ({ page }) => {
     await page.goto('/knobel/index.html?debug=1&modus=plus&stufe=2&seed=4');
     await expect(page.locator('#board.plus')).toBeVisible();
     await loese(page);
     await expect(page.locator('#solved')).toBeVisible();
-    // Plus-Pyramide Stufe 2 ohne Tipp: 40 XP (computeKnobelXP in knobel-logic.js).
-    await expect(page.locator('#s-xp')).toHaveText('+40 XP');
+    await expect(page.locator('#s-xp')).toHaveText('Ohne Tipp geschafft!');
     const s = await page.evaluate(() => JSON.parse(localStorage.getItem('henry_knobel')));
     expect(s.geloest.plus).toBe(1);
-    expect(s.tagesXp.xp).toBe(40);
   });
 
   test('Klasse 1: nur Plus-Pyramiden Stufe 1 und 2', async ({ page }) => {

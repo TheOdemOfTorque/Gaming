@@ -46,6 +46,14 @@ describe('POST /api/blitz-runden', () => {
     expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 12]]);
   });
 
+  // Der Server muss den Bereich vor der App kennen, sonst gehen deren Runden mit 400 verloren.
+  test('Bruchrechnen wird schon angenommen, unbekannte Bereiche weiter nicht', async () => {
+    expect((await runde('Anna', 'bruchrechnen', '2026-12-08', 6)).status).toBe(200);
+    expect((await runde('Anna', 'quatsch', '2026-12-08', 6)).status).toBe(400);
+    const r = await liste('&bereich=bruchrechnen&date=2026-12-08');
+    expect(r.body.entries.map(e => [e.nickname, e.correct_count])).toEqual([['Anna', 6]]);
+  });
+
   test('ohne Anmeldung: 401', async () => {
     const r = await anfrage('POST', '/api/blitz-runden', { bereich: 'plus', datum: '2026-12-08', correctCount: 5, score: 50 });
     expect(r.status).toBe(401);
@@ -238,4 +246,14 @@ describe('Admin-Löschen nimmt die Blitz-Runden mit', () => {
     expect(anzahl('Anna')).toBe(1);
     expect(anzahl('Dora')).toBe(1);
   });
+});
+
+// Die App und die Verwaltung schicken den Code mit encodeURIComponent.
+test.each(['GRÜNE', 'KLASSE 3B', 'A&B', '3/4#A', '100%'])('Rangliste einer Gruppe mit dem Code „%s“', async code => {
+  db.prepare("UPDATE groups SET code = ? WHERE id = 'g1'").run(code);
+  await runde('Anna', 'plus', '2026-12-08', 9);
+  for (const c of [code, code.toLowerCase()]) {
+    const r = await anfrage('GET', `/api/leaderboard/${encodeURIComponent(c)}?zeitraum=woche&bereich=plus&date=2026-12-08`);
+    expect([r.status, r.body.entries?.map(e => e.nickname)]).toEqual([200, ['Anna']]);
+  }
 });

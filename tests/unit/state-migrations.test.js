@@ -372,9 +372,9 @@ describe('v13 → v14: Marathon-Rekordliste (Rekorde-Seite, 01.12.2026)', () => 
   test('ohne highScores überhaupt: leere Liste, kein Absturz', () => {
     expect(migrateState({ _version: 13 }).highScores.marathonListe).toEqual([]);
   });
-  test('vorhandene Liste bleibt unangetastet', () => {
+  test('vorhandene Liste bleibt, ein höherer Bestwert kommt als „früher“ dazu', () => {
     const liste = [{ score: 3, rechenart: 'mult', inputType: 'tap', datum: '01.12.2026' }];
-    expect(migrateState({ _version: 13, highScores: { turnier: 20, marathonListe: liste } }).highScores.marathonListe).toEqual(liste);
+    expect(migrateState({ _version: 13, highScores: { turnier: 20, marathonListe: liste } }).highScores.marathonListe).toEqual([{ score: 20, datum: null }, ...liste]);
   });
   test('defaultState hat eine leere Marathon-Liste', () => {
     expect(require('../../1x1-trainer/logic.js').defaultState().highScores.marathonListe).toEqual([]);
@@ -383,12 +383,12 @@ describe('v13 → v14: Marathon-Rekordliste (Rekorde-Seite, 01.12.2026)', () => 
 
 // v17 → v18: Bereiche für Klasse 5 und 6 im Plus/Minus-Stand (Spec „Klasse 5 und 6 … Design“, 6.2).
 describe('Migration v17 → v18', () => {
-  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
-  test('ergänzt Quadratzahlen und lässt Plus und Minus unverändert', () => {
+  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] };
+  test('ergänzt Quadratzahlen, Plus behält alles und bekommt seine Bestwerte als „früher“ in die Listen', () => {
     const plus = { stats: { '3+4': { correct: 2, wrong: 1, consecutiveCorrect: 1 } }, pakete: ['P1'], klasse: 1, blitzRekord: 9, marathonRekord: 3 };
     const s = migrateState({ _version: 17, pm: { plus: JSON.parse(JSON.stringify(plus)), minus: { ...leer } } });
     expect(s._version).toBe(STATE_VERSION);
-    expect(s.pm.plus).toEqual(plus);
+    expect(s.pm.plus).toEqual({ ...plus, blitzListe: [{ score: 9, datum: null }], marathonListe: [{ score: 3, datum: null }] });
     expect(s.pm.quadrat).toEqual(leer);
   });
   test('vorhandener Eintrag bleibt, fehlendes pm wird angelegt', () => {
@@ -400,7 +400,7 @@ describe('Migration v17 → v18', () => {
 
 // Review-Befund: Ein Stand, der schon auf v18 steht, bekommt später hinzugekommene Bereiche trotzdem.
 test('migrateState füllt fehlende Bereiche unabhängig von der Version auf', () => {
-  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 };
+  const leer = { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] };
   const plus = { ...leer, blitzRekord: 5 };
   const s = migrateState({ _version: STATE_VERSION, pm: { plus, minus: { ...leer } } });
   expect(s.pm.plus).toBe(plus);
