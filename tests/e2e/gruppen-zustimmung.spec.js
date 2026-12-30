@@ -4,7 +4,7 @@
 const { test, expect } = require('./fixtures');
 const { ladeWorker, STAND_2_17 } = require('../unit/helfer/worker-d1');
 const { w, neueWelt, START, TAG, h, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
-  elternJa, tritt, meldeAn, spieleRunde } = require('./helfer/gruppen');
+  elternJa, tritt, meldeAn, spieleRunde, verbinde } = require('./helfer/gruppen');
 
 const PHASE_B = '2027-02-01T06:00:00Z';
 const SPEICHERT = 'In einer Gruppe speichert ein Server im Internet: Spitzname, Ergebnisse der Blitz-Runden und Duelle (auch, wann ein Duell-Ergebnis angesehen wurde), Lernstand im Einmaleins, Spielzeiten und einen Prüfwert der PIN. Später kommen Ergebnisse von Spielen wie Space Invader dazu.';
@@ -217,7 +217,7 @@ test.describe('Pause', () => {
     await page.evaluate(() => { mpShowLeaderboard(null, 'plus'); });
     await expect(eltern(page)).toBeVisible();
     await expect.poll(fragen).toBe(++n);
-    for (const s of ['mp-challenge-send', 'mp-challenge-inbox', 'mp-challenge-outgoing', 'mp-join']) {
+    for (const s of ['mp-challenge-send', 'mp-vor', 'mp-join']) {
       await nachfrageFertig(page);
       await zeige(page, s);
       await expect(eltern(page)).toBeVisible();
@@ -655,6 +655,75 @@ test.describe('Pause und wartende Duelle', () => {
     await expect.poll(() => offen(page)).toBe(0);
     expect(w.db.prepare("SELECT status FROM direct_challenges WHERE id = 'd1'").get().status).toBe('completed');
   });
+});
+
+test.describe('Zwei Fenster in der Pause', () => {
+  // Beide Fenster zeigen Mia in der Pause. Der Speicher ist derselbe.
+  async function zweites(page, context) {
+    await inPause(page);
+    await zeige(page, 'home');
+    const b = await context.newPage();
+    await verbinde(b);
+    await b.clock.install({ time: w.uhr() });
+    await b.goto(page.url());
+    await expect(b.locator('#screen-home')).toBeVisible();
+    await expect.poll(() => b.evaluate(() => !!state.mp.pause)).toBe(true);
+    await nachfrageFertig(b);
+    return b;
+  }
+
+  test('G-7d: Speichert ein zweites Fenster, geht keine wartende Runde verloren', async ({ page, context }) => {
+    const b = await zweites(page, context);
+    await page.evaluate(r => { state.mp.pendingUploads = r; saveState(); }, [runde(1), runde(2)]);
+    await zeige(b, 'mp-join');
+    await nachfrageFertig(b);
+    await b.evaluate(() => saveState());
+    expect(await wartet(b)).toEqual([1, 2]);
+    await b.evaluate(r => { state.mp.pendingUploads.push(r); saveState(); }, runde(3));
+    expect(await wartet(b)).toEqual([1, 2, 3]);
+    await page.evaluate(() => saveState());
+    expect(await wartet(page)).toEqual([1, 2, 3]);
+    await elternJa(b);
+    await expect.poll(() => wartet(b)).toEqual([]);
+    await page.evaluate(() => mpSyncPending()); // auch aus dem ersten Fenster: jede Runde zählt einmal
+    await expect.poll(() => w.runden('Mia').map(z => z[1])).toEqual([1, 2, 3]);
+  });
+
+  test('G-7g: Nach 4 Monaten in einem Fenster zugestimmt: Das andere übernimmt es, die PIN ist nicht nötig', async ({ page, context }) => {
+    const b = await zweites(page, context);
+    await spaeter(page, 120);
+    await b.clock.setSystemTime(w.uhr());
+    await zeige(page, 'mp-join');
+    await nachfrageFertig(page);
+    await elternJa(page);
+    await expect(page.locator('#mp-gruppe-offen')).toBeVisible();
+    await expect.poll(() => b.evaluate(() => !!state.mp.pause)).toBe(false);
+    await b.evaluate(() => saveState());
+    await b.reload();
+    await zeige(b, 'mp-join');
+    await expect(b.locator('#mp-gruppe-offen')).toBeVisible();
+    await expect(b.locator('#mp-neu-anmelden')).toBeHidden();
+  });
+
+  test('Ein Fenster, das von der Pause noch nichts weiß, beendet sie nicht', async ({ page, context }) => {
+    const b = await zweites(page, context);
+    await b.evaluate(() => { delete state.mp.pause; saveState(); });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => !!state.mp.pause)).toBe(true);
+  });
+});
+
+test('Kommt die Pause, während „Ablehnen?“ offen ist, schließt sich die Rückfrage', async ({ page }) => {
+  w.db.prepare(`INSERT INTO direct_challenges (id, group_id, challenger_id, challenged_id, seed, seed_date, challenger_score, challenger_correct, created_at)
+    VALUES ('d1', 'g1', ?, ?, 1, '2027-02-01', 1, 1, ?)`).run(w.id.Tom, w.id.Mia, START / 1000);
+  await oeffne(page);
+  await zeige(page, 'mp-join');
+  await page.locator('#duell-einladungen').getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(dialog(page)).toBeVisible();
+  ohneZustimmung();
+  await page.evaluate(() => { mpCheckPendingChallenges(); });
+  await expect(eltern(page)).toBeVisible();
+  await expect(page.locator('.modal-overlay.active')).toHaveCount(0);
 });
 
 test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', async ({ page, context }) => {

@@ -2413,7 +2413,11 @@ function zustimmungFehlt(token, tag) {
   const bekannt = !!state.mp.pause;
   state.mp.pause = { ...state.mp.pause, tag };
   // Duelle sind in der Pause nicht zu öffnen. Danach fragt die App sie neu ab.
-  if (!bekannt) { duelleVergessen(); return zeigeSperre(); }
+  if (!bekannt) {
+    duelleVergessen();
+    if (seiteAktiv('sicherung-dialog') && _sicherungKnopf?.dataset?.tu === 'ablehnen') schliesseSicherungDialog();
+    return zeigeSperre();
+  }
   saveState();
   zeigeEltern();
 }
@@ -3336,8 +3340,11 @@ function merkeDuellRunde() {
   try { localStorage.setItem(DUELL_RUNDE, JSON.stringify({ richtung, id, name, richtig: game.correct, punkte: game.score, token })); } catch {}
 }
 // Ein zweites Fenster schreibt beim Speichern seinen eigenen Stand über den gemeinsamen. Damit dabei kein
-// wartendes Duell verloren geht, übernimmt es jedes, das ein anderes Fenster ablegt. Geht eins dadurch
+// wartendes Ergebnis verloren geht, übernimmt es jedes, das ein anderes Fenster ablegt. Geht eins dadurch
 // zweimal raus, erkennt der Server die Kennung wieder.
+const wartetSchon = u => (u.duell ? wartetDuell(u.duell.id)
+  : u.type !== 'blitz-runden' || state.mp.pendingUploads.some(v => v.type === u.type && mitKennung(v).kennung === mitKennung(u).kennung));
+const anmeldungVom = token => Number(token.split(':')[1]);
 window.addEventListener('storage', ev => {
   if (ev.key !== 'henry_einmaleins' || !ev.newValue || !state.mp.token) return;
   let mp = null;
@@ -3352,9 +3359,15 @@ window.addEventListener('storage', ev => {
     wechsleAnmeldung(state.mp.token, mp.token);
     mpUpdateStatusPanel();
   }
-  const neu = (mp.pendingUploads || []).filter(u => u.duell && !wartetDuell(u.duell.id));
-  if (!neu.length) return;
+  const neu = (mp.pendingUploads || []).filter(u => !wartetSchon(u));
   state.mp.pendingUploads.push(...neu);
+  // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung. Ohne sie weiß das andere Fenster nur noch
+  // nichts von der Pause.
+  if (state.mp.pause && !mp.pause && !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token)) {
+    wechsleAnmeldung(state.mp.token, mp.token);
+    beendePause();
+  }
+  if (!neu.length) return;
   zeigeDuellStand();
 });
 function vergissDuellRunde() { try { localStorage.removeItem(DUELL_RUNDE); } catch {} }
