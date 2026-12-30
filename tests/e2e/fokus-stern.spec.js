@@ -2,6 +2,7 @@
 // Spec: Vault dev/gaming/specs/Fokus beim Seitenwechsel Design.md
 const { test, expect } = require('./fixtures');
 const { spiel, knopf, appStart, oeffneSpiel, zurueck, zuGenau } = require('./helfer/spiele');
+test.use({ viewport: { width: 844, height: 390 } }); // hochkant verdeckt „Gerät drehen“ auf Handys das Menü von Lumo
 const lumo = page => page.evaluate(() => document.getElementById('game-frame').contentWindow.__jnr.state());
 const lage = page => page.evaluate(() => { const f = document.getElementById('game-frame'), d = f.contentDocument, n = e => e ? (e.id || String(e.className) || e.tagName) : null;
   return { oben: n(document.activeElement), spiel: !!(d && d.hasFocus()), imSpiel: n(d && d.activeElement) }; });
@@ -114,11 +115,11 @@ for (const [ort, gehe] of Object.entries(ORTE)) test(`FK16: ${ort}: gehaltenes E
   await expect.poll(async () => (await lage(page)).spiel).toBe(true);
   expect(await page.evaluate(() => state.stars)).toBe(2);
 });
-test('FK16: „Aufhören“ mit gehaltenem Enter öffnet das Spiel nicht wieder', async ({ page }) => {
+for (const taste of ['Enter', 'NumpadEnter']) test(`FK16: „Aufhören“ mit gehaltenem ${taste} öffnet das Spiel nicht wieder`, async ({ page }) => {
   await bisDialog(page, 'im Menü');
   await page.locator('#star-expired-modal button', { hasText: 'Aufhören' }).focus();
-  for (let i = 0; i < 12; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(50); }
-  await page.keyboard.up('Enter');
+  for (let i = 0; i < 12; i++) { await page.keyboard.down(taste); await page.waitForTimeout(50); }
+  await page.keyboard.up(taste);
   await expect(page.locator('#screen-spiele')).toBeVisible();
   expect(await page.evaluate(() => [currentGame, state.stars])).toEqual([null, 3]);
 });

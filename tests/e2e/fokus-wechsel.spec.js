@@ -70,11 +70,15 @@ test('FK1: das Formular der Gruppe ist eine eigene Seite', async ({ page }) => {
 
 // ── FK2 und FK3: Tab nach dem Wechsel ──
 const druecke = { Enter: async k => { await k.focus(); await k.press('Enter'); }, Tippen: k => k.click() };
-async function tabHinUndHer(page, nachher, davor) {
+async function tabHinUndHer(page, nachher, davor, leiste) {
   await aufTitel(page);
   await page.keyboard.press('Tab');
+  // Firefox hält mit Tab auch auf Leisten, die sich seitlich rollen lassen.
+  const aufLeiste = !!leiste && test.info().project.name === 'firefox' && await leiste.evaluate(l => l === document.activeElement);
+  if (aufLeiste) await page.keyboard.press('Tab');
   await expect(nachher).toBeFocused();
   await page.keyboard.press('Shift+Tab');
+  if (aufLeiste) await page.keyboard.press('Shift+Tab');
   await expect(davor).toBeFocused();
 }
 for (const [wie, tu] of Object.entries(druecke)) for (const wann of ['sofort', 'wenn die Liste fertig ist']) {
@@ -99,8 +103,8 @@ for (const [wie, tu] of Object.entries(druecke)) {
     await tu(D.knopf(D.einladung(page, 'Mia'), 'Spielen'));
     await tabHinUndHer(page, page.locator('#duell-los'), page.locator('#screen-mp-vor .zurueck-oben'));
     await page.evaluate(() => showScreen('mp-join'));
-    await tu(page.locator('#mp-rangliste-karte'));
-    await tabHinUndHer(page, page.locator('#mp-rangliste-bereiche button').first(), page.locator('#screen-mp-leaderboard .zurueck-oben-menue'));
+    await tu(page.locator('#screen-mp-join .zs-karte', { hasText: 'Rangliste' }));
+    await tabHinUndHer(page, page.locator('#mp-rangliste-bereiche button').first(), page.locator('#screen-mp-leaderboard .zurueck-oben-menue'), page.locator('#mp-rangliste-bereiche'));
     await page.evaluate(() => zeigeKlassenfrage());
     await tu(page.locator('#screen-klasse .klasse-btn[data-klasse="4"]'));
     await aufTitel(page, 'Rechenheld');
@@ -174,7 +178,7 @@ test('FK5: Startseite, „Herausfordern“ und Rangliste behalten den Knopf', as
   await expect(plus).toHaveAttribute('aria-pressed', 'true');
   await expect(plus).toBeFocused();
 });
-test('FK5: gehaltenes Enter auf einem Reiter der Rangliste fragt den Server nur einmal', async ({ page }) => {
+for (const taste of ['Enter', 'NumpadEnter']) test(`FK5: gehaltenes ${taste} auf einem Reiter der Rangliste fragt den Server nur einmal`, async ({ page }) => {
   await alsTom(page);
   await page.evaluate(() => mpShowLeaderboard());
   await D.ruhig(page);
@@ -182,8 +186,8 @@ test('FK5: gehaltenes Enter auf einem Reiter der Rangliste fragt den Server nur 
   page.on('request', r => { if (r.url().includes('/leaderboard/') && r.method() === 'GET') fragen++; });
   const plus = page.locator('#mp-rangliste-bereiche [data-bereich="plus"]');
   await plus.focus();
-  for (let i = 0; i < 12; i++) await page.keyboard.down('Enter'); // ab dem zweiten Mal e.repeat
-  await page.keyboard.up('Enter');
+  for (let i = 0; i < 12; i++) await page.keyboard.down(taste); // ab dem zweiten Mal e.repeat
+  await page.keyboard.up(taste);
   await expect(plus).toHaveAttribute('aria-pressed', 'true');
   await D.ruhig(page);
   expect(fragen).toBe(1);
@@ -431,7 +435,7 @@ test('FK13: zwei Wechsel, späte Antwort der Rangliste, Doppeltipp', async ({ pa
   await aufTitel(page, 'Spiele');
   w.stoerung = null;
   await page.evaluate(() => showScreen('mp-join'));
-  await page.locator('#mp-rangliste-karte').dblclick();
+  await page.locator('#screen-mp-join .zs-karte', { hasText: 'Rangliste' }).dblclick();
   await expect(page.locator('#screen-mp-leaderboard')).toBeVisible();
   await aufTitel(page, '⚡ Rangliste dieser Woche');
 });

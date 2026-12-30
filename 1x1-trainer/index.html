@@ -4890,8 +4890,8 @@ function fokusNachSpiel(id) {
 // nur einen Schritt: Schließt er das Spiel, steht der Fokus schon auf „Spielen“, dort würde die Taste es sofort
 // wieder öffnen. Die Leertaste löst erst beim Loslassen aus.
 let zurueckGehalten = false;
-const zurueckTasteZuViel = e => (e.code === 'Enter' || e.code === 'Space')
-  && (e.repeat && (zurueckGehalten || e.code === 'Enter') || performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS);
+const zurueckTasteZuViel = e => (e.key === 'Enter' || e.code === 'Space') // key: auch Enter auf dem Ziffernblock
+  && (e.repeat && (zurueckGehalten || e.key === 'Enter') || performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS);
 let zurueckVerschluckt = false;
 document.addEventListener('keydown', e => {
   const aufZurueck = !!e.target.closest?.('.spiel-zurueck');
