@@ -293,8 +293,19 @@ describe('AS10: Kopfzeile, fehlender Geheimwert, nichts Geheimes in Antworten', 
   test.each([[undefined], ['']])('ohne TOKEN_SECRET (%p) meldet der Server einen Fehler, statt mit leerem Schlüssel zu unterschreiben', async wert => {
     const alt = mit(await anmeldungMaster()), vorher = v.bestand();
     v.env.TOKEN_SECRET = wert;
-    for (const r of [await v.alsMaster(), await v.alsAdmin(), await uebersicht(alt), await kinder(alt)]) expect([r.status, r.body.anmeldung]).toEqual([500, undefined]);
+    for (const r of [await v.alsMaster(), await v.alsAdmin(), await v.alsMaster('cc'.repeat(32)), await uebersicht(alt), await kinder(alt)]) expect([r.status, r.body.anmeldung]).toEqual([500, undefined]);
     expect(v.bestand()).toBe(vorher);
+  });
+
+  test('mit falschem PIN_SECRET scheitert auch alles mit einer Anmeldung von vorher und ändert nichts (G-17b)', async () => {
+    await umstellen();
+    const master = mit(await anmeldungMaster()), admin = mit((await v.alsAdmin()).body.anmeldung);
+    v.db.exec('DELETE FROM fehlversuche');
+    v.env.PIN_SECRET = 'ein anderes';
+    const vorher = v.bestand();
+    for (const r of [await v.alsMaster(), await v.alsMaster('cc'.repeat(32)), await uebersicht(master), await kinder(master), await kinder(admin),
+      await v.anfrage('POST', '/api/admin/beitritt/EINS-0001', { zu: true }, master), await v.anfrage('DELETE', '/api/admin/group/EINS-0001', null, admin)]) expect(r.status).toBe(500);
+    expect([v.bestand(), versuche()]).toEqual([vorher, 0]);
   });
 
   test('mit falschem PIN_SECRET zählt die Admin-Anmeldung nichts und lässt niemanden hinein', async () => {

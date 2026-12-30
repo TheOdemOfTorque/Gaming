@@ -2294,6 +2294,7 @@ function wechsleAnmeldung(alt, neu) {
     if (game.active) merkeDuellRunde();
   }
 }
+const istOffen = name => document.getElementById(`screen-${name}`).classList.contains('active');
 const kannSenden = () => navigator.onLine && state.mp.token && !state.mp.abgelaufen;
 
 // Die Anmeldung gilt nicht mehr (90 Tage ohne Nutzung oder neue PIN): Bis zum nächsten Anmelden geht nichts
@@ -2302,6 +2303,7 @@ function anmeldungAbgelaufen(token) {
   if (state.mp.token !== token || state.mp.abgelaufen) return;
   state.mp.abgelaufen = true;
   saveState();
+  if (_verlaesst) return; // „Gruppe verlassen“ fragt gleich nach, wer bleibt, kommt dann zur Anmeldung
   const seite = document.querySelector('.screen.active').id;
   if (seite === 'screen-mp-leaderboard' && _ranglisteNachRunde) zeigeAnmeldenNachRunde();
   else if (seite === 'screen-mp-duell') fuelleOffenesDuell('anmelden');
@@ -2374,8 +2376,8 @@ async function sendeWartende() {
   try {
     for (const upload of DuellLogic.sendeFolge(state.mp.pendingUploads)) {
       const res = await mpSende(upload.type, state.mp.token, upload.payload, !!upload.duell);
-      // Abgelaufene Anmeldung: Alles wartet, bis sich das Kind neu anmeldet.
-      if (!state.mp.pendingUploads.includes(upload) || state.mp.abgelaufen) return;
+      // Abgelaufene Anmeldung: Alles wartet, bis sich das Kind neu anmeldet. Nur was der Server schon hat, ist erledigt.
+      if (!state.mp.pendingUploads.includes(upload) || (state.mp.abgelaufen && !res.ok)) return;
       // 400 (ungültig) und 404 (Spieler oder Gruppe gelöscht) ändern sich bei Blitz-Runden nicht mehr: verwerfen.
       const erledigt = upload.duell ? await werteDuellAntwort(upload, res) : res.ok || [409, 400, 404].includes(res.status);
       if (!state.mp.pendingUploads.includes(upload)) return;
@@ -2383,6 +2385,7 @@ async function sendeWartende() {
       state.mp.pendingUploads = ohneEintrag(state.mp.pendingUploads, upload);
       saveState();
       if (upload.duell) { duelle = true; zeigeDuellStand(); }
+      if (state.mp.abgelaufen) return;
     }
   } catch (e) { /* kein Netz oder keine Antwort: Der Rest wartet auf den nächsten Lauf */ }
   if (duelle) mpCheckPendingChallenges();
@@ -2518,7 +2521,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     saveState();
     mpUpdateHomeButton();
     mpUpdateStatusPanel();
-    showScreen('home');
+    if (istOffen('mp-join')) showScreen('home'); // das Kind kann inzwischen spielen
     mpSyncPending();
   } catch (e) {
     if (!veraltet()) melde('Kein Internet? Versuch es nochmal.');
@@ -2578,6 +2581,7 @@ function abmeldenOderFragen(knopf) {
     titel: n === 1 ? '1 Ergebnis ist noch nicht in der Gruppe angekommen.' : `${n} Ergebnisse sind noch nicht in der Gruppe angekommen.`,
     zeilen: [`Wenn du jetzt gehst, ${n === 1 ? 'ist es' : 'sind sie'} dort weg. Dein Spielstand auf diesem Gerät bleibt.`],
     knopf: 'Trotzdem verlassen', zurueck: 'Noch bleiben', lieberZurueck: true, ja: abmelden,
+    zu: () => { if (state.mp.abgelaufen && !istOffen('mp-join')) showScreen('mp-join'); },
   });
   gegenDoppeltipp('sicherung-dialog');
 }
@@ -3013,8 +3017,14 @@ window.addEventListener('storage', ev => {
   if (ev.key !== 'henry_einmaleins' || !ev.newValue || !state.mp.token) return;
   let mp = null;
   try { mp = JSON.parse(ev.newValue).mp; } catch {}
-  // Die Anmeldung selbst kann dort schon verlängert sein.
+  // Die Anmeldung selbst kann dort schon verlängert sein. Hat sich das Kind dort neu angemeldet, gilt das auch hier.
   if (!mp || !mp.token || mp.groupCode !== state.mp.groupCode || mp.nickname !== state.mp.nickname) return;
+  if (state.mp.abgelaufen && !mp.abgelaufen) {
+    delete state.mp.abgelaufen;
+    delete state.mp.anmeldenGezeigt;
+    wechsleAnmeldung(state.mp.token, mp.token);
+    mpUpdateStatusPanel();
+  }
   const neu = (mp.pendingUploads || []).filter(u => u.duell && !wartetDuell(u.duell.id));
   if (!neu.length) return;
   state.mp.pendingUploads.push(...neu);

@@ -682,6 +682,82 @@ test.describe('Wechsel der Anmeldung im falschen Moment', () => {
     await page.reload();
     await expect.poll(duelle).toEqual([{ status: 'completed', von: 0, an: 1 }]);
   });
+  test('Verlängert ein zweites Fenster die Anmeldung und die App schließt, zählt der Zwischenstand', async ({ page, context }) => {
+    await duell('Tom', 'Mia');
+    await oeffne(page);
+    const zwei = await context.newPage();
+    await verbinde(zwei);
+    await zwei.clock.install({ time: w.uhr() });
+    await zwei.goto('/1x1-trainer/');
+    await expect(start(zwei)).toHaveText('Tom fordert dich heraus!');
+    await beginneDuell(page, 'antwort');
+    w.stelle(w.uhr() + 2 * TAG);
+    await zwei.evaluate(() => mpUploadProgress());
+    expect((await mp(zwei)).token).not.toBe(w.token.Mia);
+    await zwei.close();
+    await page.reload();
+    await expect.poll(duelle).toEqual([{ status: 'completed', von: 0, an: 1 }]);
+  });
+
+  test('Endet die Anmeldung, bevor die Antwort zu einer gespeicherten Runde da ist, kommt sie nicht doppelt', async ({ page }) => {
+    await oeffne(page);
+    let auf, da; const zu = new Promise(r => { auf = r; }), angekommen = new Promise(r => { da = r; });
+    await page.route(`${API}/api/blitz-runden`, async route => {
+      const r = route.request();
+      if (r.method() === 'OPTIONS' || !da) return route.fallback();
+      const res = await w.worker.fetch(new Request(r.url(), { method: 'POST', headers: r.headers(), body: r.postData() }), w.env);
+      da(); da = null;
+      await zu;
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
+    });
+    await page.evaluate(l => { state.mp.pendingUploads = l; saveState(); window.__lauf = mpSyncPending(); }, [runde(5), runde(6)]);
+    await angekommen;
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    auf();
+    await page.evaluate(() => window.__lauf);
+    expect(await wartet(page)).toEqual([6]);
+    await zeige(page, 'mp-join');
+    await feld(page, 'login-pin').fill('5555');
+    await knopf(page, 'Anmelden →').click();
+    await expect.poll(() => w.runden('Mia').map(z => z[1])).toEqual([5, 6]);
+  });
+
+  test('Meldet sich das Kind in einem zweiten Fenster neu an, gilt das auch im ersten', async ({ page, context }) => {
+    await oeffne(page);
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).abgelaufen).toBe(true);
+    const zwei = await context.newPage();
+    await verbinde(zwei);
+    await zwei.clock.install({ time: w.uhr() });
+    await zwei.goto('/1x1-trainer/');
+    await zeige(zwei, 'mp-join');
+    await feld(zwei, 'login-pin').fill('5555');
+    await knopf(zwei, 'Anmelden →').click();
+    await expect(zwei.locator('#screen-home')).toBeVisible();
+    const neu = (await mp(zwei)).token;
+    await expect.poll(() => page.evaluate(() => [state.mp.token, !!state.mp.abgelaufen])).toEqual([neu, false]);
+    await page.evaluate(() => saveState());
+    expect([(await mp(page)).token, (await mp(page)).abgelaufen]).toEqual([neu, undefined]);
+  });
+
+  test('Eine späte Anmeldung holt das Kind nicht aus der Runde, die es inzwischen spielt', async ({ page }) => {
+    await oeffne(page);
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    await zeige(page, 'mp-join');
+    let auf; const zu = new Promise(r => { auf = r; });
+    await page.route(`${API}/api/players/auth`, async route => { if (route.request().method() !== 'OPTIONS') await zu; return route.fallback(); });
+    await feld(page, 'login-pin').fill('5555');
+    await knopf(page, 'Anmelden →').click();
+    await zeige(page, 'home');
+    await pmBlitzStarten(page, 'plus');
+    auf();
+    await expect.poll(async () => (await mp(page)).abgelaufen).toBeUndefined();
+    await expect(page.locator('#screen-game')).toBeVisible();
+  });
+
   test('Ein zweites Fenster mit verlängerter Anmeldung überschreibt kein wartendes Duell', async ({ page }) => {
     await oeffne(page);
     const wartend = await page.evaluate(() => {

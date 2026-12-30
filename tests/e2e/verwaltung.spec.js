@@ -988,6 +988,32 @@ test.describe('Neue PIN und Beitritt', () => {
     });
   }
 
+  test('Mias Meldung wartet, während Toms PIN gespeichert wird: Beides steht danach da', async ({ page }) => {
+    await alsAdmin(page);
+    let los; const zu = new Promise(r => { los = r; });
+    w.stoerung = n => (n.includes(`${kinder.Mia.id}/pin?`) ? zu : undefined);
+    await oeffnePin(page, 'Mia');
+    await speichere(page, '5555');
+    await expect.poll(() => w.waren('/pin?')).toBe(1);
+    await knopf(dialog(page), 'Zurück').click();
+    await knopf(dialog(page), 'Schließen').click();
+    // Es läuft immer nur eine Aktion. Die Seite sagt das, statt stumm nichts zu tun.
+    const MOMENT = 'Einen Moment, die letzte Änderung wird noch gespeichert.';
+    await page.getByLabel('Niemand soll mehr beitreten').click();
+    await expect(meldung(page)).toHaveText(MOMENT);
+    await oeffnePin(page, 'Tom');
+    await speichere(page, '7777');
+    await expect(dialog(page).getByRole('alert')).toHaveText(MOMENT);
+    expect([w.waren('/pin?'), w.waren('/beitritt/')]).toEqual([1, 0]);
+    const da = page.waitForEvent('requestfailed', r => r.method() === 'POST' && r.url().includes('/pin?'));
+    los('netz');
+    await da;
+    await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+    await knopf(dialog(page), 'Speichern').click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(meldung(page)).toHaveText(`Tom hat jetzt eine neue PIN. Neue PIN für Mia: ${OHNE}`);
+  });
+
   test('GB23: Beitritt schließen, Fehler vom Server und Antwort verloren', async ({ page }) => {
     await alsAdmin(page);
     const schalter = page.getByLabel('Niemand soll mehr beitreten'), fehler = page.getByRole('main').getByRole('alert');

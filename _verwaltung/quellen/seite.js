@@ -41,7 +41,7 @@ const Verwaltung = (() => {
 
   // ── Gerüst ──
   const app = h('div'), dlg = h('dialog', { 'aria-labelledby': 'd-titel' }), toast = h('p', { id: 'toast', role: 'status' });
-  let seite, lauf = 0, beschaeftigt = false, zurueckZu = null, spaeter = null, toastUhr;
+  let seite, lauf = 0, beschaeftigt = false, zurueckZu = null, spaeter = [], toastUhr;
 
   function melde(text) {
     const imDialog = dlg.open && dlg.querySelector('[role=status]');
@@ -54,7 +54,7 @@ const Verwaltung = (() => {
   // Fehler einer Aktion. Ist ihr Dialog inzwischen zu, steht der Text als Meldung da.
   const zeigeFehler = (feld, text) => { if (feld.isConnected) feld.textContent = text; else meldeSpaeter(text); };
   // Gehört eine Meldung nicht zum offenen Dialog, wartet sie, bis er zu ist.
-  const meldeSpaeter = text => { if (dlg.open) spaeter = text; else melde(text); };
+  const meldeSpaeter = text => { if (dlg.open) spaeter.push(text); else melde(text); };
   function leereMeldung() {
     clearTimeout(toastUhr);
     toast.classList.remove('an');
@@ -100,8 +100,9 @@ const Verwaltung = (() => {
     dlg.replaceChildren(); // die PIN einer neuen Gruppe soll danach nirgends mehr stehen
     if (zurueckZu) fokusAuf(zurueckZu);
     zurueckZu = null;
-    if (spaeter) melde(spaeter);
-    spaeter = null;
+    // Die Bestätigung aus dem Dialog, der gerade zuging, steht schon da und bleibt stehen.
+    if (spaeter.length) melde([toast.textContent, ...spaeter].filter(Boolean).join(' '));
+    spaeter = [];
   });
 
   // ── Server ──
@@ -138,7 +139,10 @@ const Verwaltung = (() => {
 
   // Führt eine Aktion genau einmal aus, solange sie läuft. Fehler stehen im Feld daneben.
   async function einmal(ausloeser, fehler, aktion, text = fehlerText) {
-    if (beschaeftigt) return;
+    if (beschaeftigt) {
+      if (!ausloeser.hasAttribute('aria-disabled')) zeigeFehler(fehler, 'Einen Moment, die letzte Änderung wird noch gespeichert.');
+      return;
+    }
     const meiner = lauf;
     beschaeftigt = true;
     ausloeser.setAttribute('aria-disabled', 'true');
@@ -193,7 +197,8 @@ const Verwaltung = (() => {
   function raeume() {
     lauf++;
     beschaeftigt = false;
-    zurueckZu = spaeter = null;
+    zurueckZu = null;
+    spaeter = [];
     leereMeldung();
     schliesse();
     dlg.replaceChildren();

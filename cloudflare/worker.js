@@ -374,12 +374,11 @@ const gruppeZuCode = (env, code) =>
 // Prüfwerts, damit ein Wechsel von PIN oder Passwort die Anmeldung sofort ungültig macht.
 // Abfragen damit zählen nicht als Versuch. Anmeldungen von Kindern haben eine andere Form und passen hier nie.
 const VERWALTUNG_MS = 8 * 3600000;
-const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const base64url = bytes => alsUrl(btoa(String.fromCharCode(...bytes)));
+const alsUrl = base64 => base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function unterschrift(env, zweck, text) {
   if (!env.TOKEN_SECRET) throw einrichtungsFehler();
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(env.TOKEN_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return base64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`verwaltung|${zweck}|${text}`))));
+  return alsUrl(await hmac(env.TOKEN_SECRET, `verwaltung|${zweck}|${text}`));
 }
 const abdruck = async (env, pruefwert) => (await unterschrift(env, 'abdruck', String(pruefwert).toLowerCase())).slice(0, 22);
 // Nach der Umstellung zählt nur der neue Wert. Der alte ist irgendwann bei allen Gruppen leer.
@@ -413,6 +412,7 @@ async function requireAdmin(request, env, groupCode) {
   const text = request.headers.get('X-Verwaltung');
   if (text) {
     const daten = await liesAnmeldung(env, text);
+    await pruefePinStand(env);
     const group = await gruppeZuCode(env, code);
     if (daten.art === 'master') {
       if (!group) throw fehler(404, 'Group not found');
@@ -434,15 +434,13 @@ async function requireMaster(request, env) {
   const text = request.headers.get('X-Verwaltung');
   if (!text) throw fehler(401, 'Master sign-in required');
   if ((await liesAnmeldung(env, text)).art !== 'master') throw keinRecht();
+  return pruefePinStand(env);
 }
 
 // Für Wege, die auch ohne Anmeldeseite gehen (Skript, ältere Admin-Seite): Anmeldung oder masterPinHash im Inhalt.
 // Liefert, ob die PIN-Prüfwerte schon umgestellt sind.
 async function requireMasterOderPasswort(request, env) {
-  if (request.headers.get('X-Verwaltung')) {
-    await requireMaster(request, env);
-    return pruefePinStand(env);
-  }
+  if (request.headers.get('X-Verwaltung')) return requireMaster(request, env);
   const umgestellt = await pruefePinStand(env), { masterPinHash } = (await getBody(request.clone())) || {};
   if (!await pruefeMasterPasswort(env, masterPinHash, adresse(request))) throw fehler(403, 'Master PIN required');
   return umgestellt;
@@ -450,6 +448,7 @@ async function requireMasterOderPasswort(request, env) {
 
 async function handleSuperAnmelden(request, env) {
   const { masterPinHash } = (await getBody(request)) || {};
+  await pruefePinStand(env); // vor dem Zählen: Fehlt ein Geheimwert, ist kein Versuch falsch
   if (!await pruefeMasterPasswort(env, masterPinHash, adresse(request))) return json({ error: 'Sign-in failed' }, 403);
   return json(await verwaltungsAnmeldung(env, 'master', env.MASTER_ADMIN_PIN_HASH));
 }
@@ -1038,8 +1037,7 @@ async function handleNeuePin({ request, env, group, rest }) {
 
 // ── Direct Challenges ─────────────────────────────────────────────────────
 
-// Admin löscht die ganze Gruppe samt allen Spielern und Daten (admin.html „Gruppe löschen“).
-// Admin-PIN der Gruppe genügt. Eine Transaktion: entweder alles weg oder nichts.
+// Admin löscht die ganze Gruppe samt allen Spielern und Daten („Gruppe löschen“). Eine Transaktion: entweder alles weg oder nichts.
 async function handleDeleteGroup({ env, group }) {
   const g = group.id;
   const spielerDerGruppe = 'SELECT id FROM players WHERE group_id = ?';
