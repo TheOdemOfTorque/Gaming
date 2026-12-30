@@ -286,7 +286,7 @@ test.describe('Knobelwerkstatt', () => {
       await expect(page.locator('#tut-text')).toHaveText('Bei − und ÷ steht die größere Zahl vorne.');
       await expect(page.locator('#tut-beispiel .gl')).toContainText('3');
       await page.locator('#tut-weiter').click();
-      await expect(page.locator('#tut-text')).toContainText('Ein Käfig mit = verrät dir die Zahl.');
+      await expect(page.locator('#tut-text')).toHaveText('Eine Zahl in einem Feld ohne bunten Rand ist schon vorgegeben. Jetzt löst du den Rest ganz allein!');
       await page.locator('#tut-weiter').click();
       // Nach dem letzten Schritt startet automatisch das echte Mini-Raetsel.
       await expect(page.locator('#tutorial')).toBeHidden();
