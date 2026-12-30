@@ -23,7 +23,7 @@
 
 **Browser Storage (localStorage):**
 - `1x1-trainer/`: key `henry_einmaleins` — stores all game state (name, XP, achievements, Leitner boxes, highscores, stats); `STATE_VERSION = 4` with migration chain for schema updates
-- `1x1-trainer/`: key `sb_settings` — stores Space Blaster settings (a sub-game embedded in `1x1-trainer/index.html`)
+- `1x1-trainer/`: key `sb_settings` — stores Space Invader settings (a sub-game embedded in `1x1-trainer/index.html`)
 - `space-invader-revibed/`: key `sb_settings` — stores settings (same pattern as above)
 - High score lists stored per-difficulty via `localStorage.setItem(hsKey(d), ...)` in both `1x1-trainer/index.html` and `space-invader-revibed/index.html`
 
