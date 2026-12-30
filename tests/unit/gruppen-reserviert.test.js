@@ -92,6 +92,19 @@ describe('G-25: Gruppe mit Duellen aus anderen Gruppen löschen', () => {
     expect(nachher.direct_challenges.map(d => d.id)).toEqual(['bleibt']);
   });
 
+  test('Zähler einer Gruppe, deren Code nur genauso anfängt, bleiben', async () => {
+    db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g9', 'EINS-00010', 'Andere', ?, 0)").run(h('9001'));
+    for (const code of ['EINS-0001', 'EINS-00010']) {
+      await ruf('POST', '/api/players/auth', { body: { groupCode: code, nickname: 'Unbekannt', pinHash: h('0000') } });
+      await ruf('POST', '/api/admin/anmelden', { body: { groupCode: code, pinHash: h('0000') }, kopf: { 'CF-Connecting-IP': '203.0.113.9' } });
+    }
+    const zu = code => zaehler().filter(([k]) => k.includes(`"${code}"`)), vorher = zu('EINS-00010');
+    expect(vorher.length).toBeGreaterThanOrEqual(4);
+    expect(zu('EINS-0001').length).toBe(vorher.length);
+    expect((await loesche()).status).toBe(200);
+    expect([zu('EINS-0001'), zu('EINS-00010')]).toEqual([[], vorher]);
+  });
+
   test('VF3: Scheitert ein Löschbefehl, bleibt alles stehen, und der zweite Versuch gelingt', async () => {
     await fuelle();
     const vorher = ohneZaehler(), echt = env.DB;

@@ -1,5 +1,5 @@
 // Gruppen schützen, Teil 3, Server: Zustimmung der Eltern, Pause ohne sie, Löschen nach 12 Monaten.
-// Spec „Gruppen schützen Design“ (G-2, G-3, G-7, G-21a bis G-21h), Testfälle ZU1 bis ZU17. Der echte Server wird nicht berührt.
+// Spec „Gruppen schützen Design“ (G-2, G-3, G-7, G-7l, G-21a bis G-21h), Testfälle ZU1 bis ZU20. Der echte Server wird nicht berührt.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -247,6 +247,93 @@ describe('Pause ohne Zustimmung', () => {
     expect(kind('Mia')).toBeTruthy();
     expect((await loeschen('Mia', '1111')).status).toBe(200);
     expect(kind('Mia')).toBeUndefined();
+  });
+});
+
+// Beendete Duelle mit dem pausierten Kind (G-7l). alt: Ende vor so vielen Sekunden
+describe('Beendete Duelle in der Pause', () => {
+  const T14 = 14 * 86400, T30 = 30 * 86400;
+  let nr;
+  beforeEach(() => { nr = 0; phase(B); jetzt = START + 60 * TAG; });
+  function beendet(von, an, alt, { gesehen = false, status = 'completed', name = `d${++nr}` } = {}) {
+    const ende = jetzt / 1000 - alt, gespielt = status === 'completed';
+    db.prepare(`INSERT INTO direct_challenges (id, group_id, challenger_id, challenged_id, seed, seed_date, challenger_score, challenger_correct,
+      challenged_score, challenged_correct, status, created_at, responded_at, gesehen_at) VALUES (?, 'g1', ?, ?, 1, '2027-02-01', 100, 10, ?, ?, ?, ?, ?, ?)`)
+      .run(name, id[von], id[an], gespielt ? 50 : null, gespielt ? 5 : null, status, ende - 60, ende, gesehen ? ende : null);
+    return name;
+  }
+  const da = async (wer = 'Tom') => { const { body } = await stand(wer); return [body.ergebnisse, body.gespielt].map(l => l.map(d => d.id).sort()); };
+
+  test.each(['completed', 'declined'])('ZU18: %s: Ungesehene bleiben höchstens 30 Tage, gesehene 14, und nichts verrät die Pause', async status => {
+    const o = { status }, g = { status, gesehen: true };
+    for (const wer of ['Mia', 'Ben']) {
+      beendet('Tom', wer, T14 - 1, { ...g, name: wer + ' gesehen jung' }); beendet('Tom', wer, T14 + 1, { ...g, name: wer + ' gesehen alt' });
+      beendet('Tom', wer, T14 + 1, { ...o, name: wer + ' neu 14' });
+      beendet('Tom', wer, T30 - 1, { ...o, name: wer + ' neu jung' }); beendet('Tom', wer, T30 + 1, { ...o, name: wer + ' neu alt' });
+    }
+    const frei = wer => ['gesehen jung', 'neu 14', 'neu alt', 'neu jung'].map(x => `${wer} ${x}`);
+    expect((await da())[0]).toEqual([...frei('Ben'), 'Mia gesehen jung', 'Mia neu 14', 'Mia neu jung']);
+    const { body } = await stand('Tom');
+    const felder = wer => Object.keys(body.ergebnisse.find(d => d.id === wer + ' neu jung')).sort();
+    expect(felder('Mia')).toEqual(felder('Ben'));
+    expect(body.ergebnisse.find(d => d.id === 'Mia neu jung').challenged_nickname).toBe('Mia');
+    expect(JSON.stringify(body)).not.toMatch(/zustimmung|pause|Mia neu alt/i);
+    phase('');
+    expect((await da())[0]).toEqual([...frei('Ben'), ...frei('Mia')]);
+  });
+
+  test('ZU18: Hat Tom das Duell von Mia gespielt, bleibt es 14 Tage, wie bei Ben', async () => {
+    for (const wer of ['Mia', 'Ben']) {
+      beendet(wer, 'Tom', T14 - 1, { name: wer + ' jung' }); beendet(wer, 'Tom', T14 + 1, { name: wer + ' alt' });
+    }
+    expect((await da())[1]).toEqual(['Ben jung', 'Mia jung']);
+  });
+
+  test('ZU18: Die Adressen der alten Apps liefern keine beendeten Duelle', async () => {
+    beendet('Tom', 'Mia', T30 + 1); beendet('Tom', 'Mia', 60); beendet('Mia', 'Tom', 60);
+    for (const pfad of ['pending', 'outgoing']) expect((await ruf('GET', '/api/challenges/' + pfad, { wer: 'Tom' })).body).toEqual({ challenges: [] });
+  });
+
+  test('ZU19: Nach der Zustimmung ist ein altes ungesehenes Ergebnis wieder da, die Zeile war nie geändert', async () => {
+    const alt = beendet('Tom', 'Mia', 40 * 86400), zeilen = () => alles().direct_challenges, vorher = zeilen();
+    expect((await da())[0]).toEqual([]);
+    await lauf();
+    expect(zeilen()).toEqual(vorher);
+    await zustimmen('Mia');
+    expect((await da())[0]).toEqual([alt]);
+    expect(zeilen()).toEqual(vorher);
+  });
+
+  test('ZU19: „Gesehen“ geht in der Pause ohne Fehler', async () => {
+    const alt = beendet('Tom', 'Mia', 40 * 86400);
+    expect((await ruf('POST', '/api/challenges/gesehen', { wer: 'Tom', body: { ids: [alt] } })).status).toBe(200);
+    await zustimmen('Mia');
+    expect((await da())[0]).toEqual([]);
+  });
+
+  test('ZU19: Ausgeblendete verbrauchen die Höchstzahl nicht', async () => {
+    for (let i = 0; i < 25; i++) beendet('Tom', 'Mia', T30 + 100 + i);
+    const ben = [1, 2, 3].map(i => beendet('Tom', 'Ben', T30 + 1000 + i, { name: 'Ben ' + i }));
+    expect((await da())[0]).toEqual(ben);
+  });
+
+  test.each(['selbst', 'Admin', 'täglicher Lauf'])('ZU20: Gelöscht (%s): Duelle und Spitzname sind sofort weg', async wie => {
+    beendet('Tom', 'Mia', 60); beendet('Mia', 'Tom', 60);
+    expect((await da()).map(l => l.length)).toEqual([1, 1]);
+    if (wie === 'selbst') expect((await loeschen('Mia', '1111')).status).toBe(200);
+    if (wie === 'Admin') expect((await ruf('DELETE', `/api/admin/players/${id.Mia}?group=EINS-0001`, { admin: '9001' })).status).toBe(200);
+    if (wie === 'täglicher Lauf') {
+      await lauf();
+      jetzt = Date.parse('2028-06-01T02:43:00Z');
+      token.Tom = (await anmelden('Tom')).body.token;
+      db.prepare('UPDATE direct_challenges SET created_at = ?, responded_at = ?').run(jetzt / 1000 - 120, jetzt / 1000 - 60);
+      expect((await da()).map(l => l.length)).toEqual([1, 1]);
+      await lauf();
+      expect(kind('Mia')).toBeUndefined();
+    }
+    const { status, body } = await stand('Tom');
+    expect([status, body.ergebnisse, body.gespielt]).toEqual([200, [], []]);
+    expect(JSON.stringify(body)).not.toContain('Mia');
   });
 });
 

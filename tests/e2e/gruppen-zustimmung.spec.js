@@ -639,7 +639,7 @@ test.describe('Pause und wartende Duelle', () => {
     await expect(eltern(page)).toBeVisible();
   });
 
-  test('Fehlt die Zustimmung nach einem Duell, wartet das Ergebnis, und die Seite „Für Eltern“ erscheint', async ({ page }) => {
+  test('Fehlt die Zustimmung nach einem Duell, wartet das Ergebnis bis zur Zustimmung', async ({ page }) => {
     lege('d1', 'Tom', 'Mia');
     await oeffne(page);
     await zeige(page, 'mp-join');
@@ -648,6 +648,7 @@ test.describe('Pause und wartende Duelle', () => {
     await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
     ohneZustimmung();
     await page.evaluate(() => { game.correct = 7; endGame('timeout'); });
+    await page.locator('#screen-mp-duell').getByRole('button', { name: 'Für Eltern', exact: true }).click();
     await expect(eltern(page)).toBeVisible();
     // Das Ergebnis des Duells und dieselbe Runde für die Wochen-Rangliste
     expect((await mp(page)).pendingUploads.map(u => u.type).sort()).toEqual(['blitz-runden', 'challenges/d1/respond']);
@@ -707,9 +708,15 @@ test.describe('Zwei Fenster in der Pause', () => {
 
   test('Ein Fenster, das von der Pause noch nichts weiß, beendet sie nicht', async ({ page, context }) => {
     const b = await zweites(page, context);
+    await page.evaluate(r => { state.mp.pendingUploads = r; saveState(); }, [runde(1)]);
+    w.anfragen.length = 0;
+    const pausen = await page.evaluateHandle(() => { const l = []; addEventListener('storage', () => l.push(!!state.mp.pause)); return l; });
     await b.evaluate(() => { delete state.mp.pause; saveState(); });
+    await expect.poll(() => pausen.evaluate(l => l.length)).toBeGreaterThan(0);
     await page.waitForTimeout(300);
+    expect(await pausen.evaluate(l => l.every(Boolean))).toBe(true);
     expect(await page.evaluate(() => !!state.mp.pause)).toBe(true);
+    expect(w.anfragen.map(a => a.url)).toEqual([]);
   });
 });
 
@@ -736,7 +743,8 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
     for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare',
       'Ergebnisse von Spielen wie Space Invader (Punkte, Schwierigkeit und Datum), sobald sich die Kinder einer Gruppe auch darin messen können: 12 Monate.',
       'lassen sich gelöschte Daten noch 7 Tage zurückholen',
-      'Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank liegt zurzeit in der Region Osteuropa. Eine feste Bindung an die Europäische Union ist nicht eingestellt.',
+      'Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.',
+      'Ohne Zustimmung macht die Gruppe Pause. Andere Kinder sehen dann nur noch offene Duelle mit deinem Kind und höchstens 30 Tage lang die Ergebnisse beendeter Duelle.',
       'Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im Impressum. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.',
       'Kontakt: feedback@fluxautomation.de']) await expect(seite).toContainText(text);
     // Das Impressum darf die App nicht ersetzen, sonst fehlt in der installierten App der Weg zurück.
@@ -745,7 +753,7 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
     await expect(impressum).toHaveAttribute('target', '_blank');
     await expect(impressum).toHaveAttribute('rel', /noopener/);
     await expect(seite.getByRole('link', { name: 'feedback@fluxautomation.de', exact: true })).toHaveAttribute('href', 'mailto:feedback@fluxautomation.de');
-    await expect(seite).not.toContainText('OFFEN');
+    await expect(seite).not.toContainText(/OFFEN|Osteuropa|nicht eingestellt/);
     await expect(seite).not.toHaveClass(/frisch/);
     await seite.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(seite).toBeHidden();

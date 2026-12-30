@@ -1274,16 +1274,18 @@ async function handleGetPendingChallenges(request, env) {
   return json({ challenges: await eingehendeDuelle(env, player.id) });
 }
 
-// Beendete Duelle, die das Kind gestartet hat: 14 Tage lang, ungesehene auch danach noch.
-const ERGEBNIS_FENSTER_S = 14 * 86400, ERGEBNIS_MAX = 20;
+// Beendete Duelle, die das Kind gestartet hat: 14 Tage lang, ungesehene auch danach noch. Pausiert das andere
+// Kind, bleiben ungesehene höchstens 30 Tage (G-7l). Ältere fehlen nur in der Antwort, die Zeile bleibt.
+const ERGEBNIS_FENSTER_S = 14 * 86400, UNGESEHEN_PAUSE_S = 30 * 86400, ERGEBNIS_MAX = 20;
 async function duellErgebnisse(env, playerId) {
+  const ungesehen = phaseBSeit(env) === null ? '' : `AND (p.zustimmung_at IS NOT NULL OR dc.responded_at > ${now() - UNGESEHEN_PAUSE_S})`;
   const rows = await env.DB.prepare(
     `SELECT dc.id, dc.status, dc.responded_at, dc.gesehen_at, p.nickname AS challenged_nickname,
             dc.challenger_score, dc.challenger_correct, dc.challenged_score, dc.challenged_correct
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.challenged_id
      WHERE dc.challenger_id = ? AND dc.status IN ('completed', 'declined')
-       AND (dc.gesehen_at IS NULL OR dc.responded_at > ?)
+       AND ((dc.gesehen_at IS NULL ${ungesehen}) OR dc.responded_at > ?)
      ORDER BY dc.responded_at DESC, dc.created_at DESC
      LIMIT ?`
   ).bind(playerId, now() - ERGEBNIS_FENSTER_S, ERGEBNIS_MAX).all();
