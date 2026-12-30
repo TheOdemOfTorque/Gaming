@@ -55,7 +55,7 @@
         throw e;
       }
       Q.lade('gruppen');
-      const text = `Deine Rechenheld-Gruppe „${name}“ ist angelegt.\n\nFür die Kinder: Code ${code}. In Rechenheld auf „Gruppe“ tippen und den Code eingeben.\n\n`
+      const text = `Deine Rechenheld-Gruppe „${name}“ ist angelegt.\n\nFür die Kinder: Code ${code}. In Rechenheld auf „Freunde und Gruppe“ tippen und den Code eingeben. Die Eltern stimmen einmal in der App zu.\n\n`
         + `Nur für dich: Auf ${GRUPPENSEITE} siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN ${pin} an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.`;
       V.dialog('Die Gruppe ist angelegt', h('p', null, 'Gib diesen Text an die Person weiter, die die Gruppe betreut. Die PIN wird später nicht mehr angezeigt.'), h('div', { class: 'zitat' }, text),
         h('div', { class: 'knoepfe' }, knopf('Text kopieren', () => V.kopiere(text, 'Der Text'), { art: 'haupt' }), V.abbrechen('Fertig')));

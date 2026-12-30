@@ -53,7 +53,7 @@ tbody th{font-size:16px;font-weight:900}tbody th small{display:block;font-size:1
 dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:22px;padding:22px;color:var(--ink);box-shadow:0 20px 60px #1b1b4a55}dialog::backdrop{background:#1b1b4a88}
 dialog .stapel{gap:16px}.fehler{color:var(--rot);font-size:15px;min-height:1.4em}
 .knoepfe{display:flex;flex-wrap:wrap;gap:10px}
-.zitat{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;background:#f2f8ff;border-radius:14px;padding:14px;font-size:15px;white-space:pre-line}
+.zitat{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;background:#f2f8ff;border-radius:14px;padding:14px;font-size:15px;white-space:pre-wrap}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s}#toast.an{opacity:1}
 .login{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:20px;align-items:start}
 @media(max-width:760px){
