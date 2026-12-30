@@ -76,7 +76,12 @@ for (const id of ['jnr', 'invader']) for (const leer of [true, false]) test(`${l
     await expect.poll(() => page.evaluate(() => state.gameSecondsLeft)).toBe(0);
     await page.waitForTimeout(600);
   }
-  for (let i = 0; i < 3 && await knopf(page).isVisible(); i++) { await knopf(page).focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400); }
+  for (let i = 0; i < 3 && await knopf(page).isVisible(); i++) {
+    // Ohne Stern schließt sich Space Invader nach 1,5 s selbst, auf langsamen Rechnern vor diesem focus()
+    if (!await knopf(page).focus({ timeout: 2000 }).then(() => true, () => false)) break;
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+  }
   await zuGenau(page, id);
   const b = page.locator(`.game-card[data-game="${id}"] button`);
   const aktiv = await page.evaluate(() => { const e = document.activeElement; return e.tagName + ' ' + e.textContent.trim().slice(0, 12); });
