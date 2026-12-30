@@ -2452,7 +2452,15 @@ function kindGeloescht(token) {
   mpLogout();
   state.mp.geloescht = true;
   saveState();
-  if (document.querySelector('.screen.active').id.startsWith('screen-mp-')) showScreen('mp-join');
+  if (!document.querySelector('.screen.active').id.startsWith('screen-mp-')) return;
+  // Eine offene Rückfrage gilt nicht mehr und stünde über der Erklärung.
+  _sicherungZu = null;
+  if (document.getElementById('sicherung-dialog').classList.contains('active')) schliesseSicherungDialog();
+  showScreen('mp-join');
+}
+// Mit einer ungültigen Anmeldung fragt die App sonst nichts mehr. Ob es das Kind noch gibt, sagt der Server trotzdem.
+function pruefeObGeloescht() {
+  if (navigator.onLine && state.mp.abgelaufen && state.mp.token) mpRuf('challenges/stand', {}, state.mp.token).catch(() => {});
 }
 
 // ── Multiplayer onboarding UI ─────────────────────────────────────────────────
@@ -2548,7 +2556,8 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     const data = await res.json();
     if (veraltet()) return;
     if (!res.ok) { melde(fehlerText(res.status, data)); return; }
-    if (istAnderesKind(code, nick)) { // Ergebnisse und Duelle gehören dem vorigen
+    // Ergebnisse und Duelle gehören dem vorigen. Wer beitritt, ist für den Server immer ein neues Kind.
+    if (pfad === 'players/join' || istAnderesKind(code, nick)) {
       state.mp = defaultState().mp;
       duelleVergessen();
     }
@@ -3135,7 +3144,9 @@ window.addEventListener('storage', ev => {
   let mp = null;
   try { mp = JSON.parse(ev.newValue).mp; } catch {}
   // Die Anmeldung selbst kann dort schon verlängert sein. Hat sich das Kind dort neu angemeldet, gilt das auch hier.
-  if (!mp || !mp.token || mp.groupCode !== state.mp.groupCode || mp.nickname !== state.mp.nickname) return;
+  // Derselbe Name reicht nicht: Nach Löschen und neuem Beitritt ist es ein anderes Kind.
+  if (!mp || !mp.token || mp.groupCode !== state.mp.groupCode || mp.nickname !== state.mp.nickname ||
+      DuellLogic.kindVon(mp.token) !== DuellLogic.kindVon(state.mp.token)) return;
   if (state.mp.abgelaufen && !mp.abgelaufen) {
     delete state.mp.abgelaufen;
     delete state.mp.anmeldenGezeigt;
@@ -4049,6 +4060,7 @@ function showScreen(name) {
   if (name === 'mp-challenge-send')   mpShowChallengeSend();
   // Jeder Besuch holt den neuesten Stand der Duelle.
   if ((name === 'home' || name === 'mp-join') && state.mp && state.mp.enabled) mpCheckPendingChallenges();
+  if (name === 'mp-join') pruefeObGeloescht();
 }
 
 // ── DEFEKTER SPIELSTAND ────────────────────────────────
@@ -6643,6 +6655,7 @@ function endGame(reason) {
   else if (reason==='complete' && game.wrong===0 && game.correct>0) confetti(40);
 
   if (!game.duell) return showResults(reason, leveledUp, newAchs);
+  if (state.mp.geloescht) return showScreen('mp-join'); // Dort steht, warum es dieses Duell nicht mehr gibt.
   zeigeDuellNachRunde(duellErgebnis, leveledUp, newAchs);
   if (duellErgebnis) sendeDuell(duellErgebnis);
 }

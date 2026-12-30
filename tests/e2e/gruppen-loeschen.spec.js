@@ -591,6 +591,85 @@ test.describe('Alles löschen', () => {
     await expect(page.locator('#screen-home')).toBeVisible();
   });
 
+  const HINWEIS = 'Deine Daten in der Gruppe sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.';
+  const loesche = () => w.anfrage('DELETE', `/api/admin/players/${w.id.Mia}?group=EINS-0001`, undefined, { 'X-Admin-Pin': h('9001') });
+
+  test('G-21c: Gelöscht, als die Anmeldung schon ungültig war: Die Gruppen-Seite erklärt es trotzdem', async ({ page }) => {
+    await oeffne(page);
+    await w.neuePin('Mia', '5555');
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).abgelaufen).toBe(true);
+    await page.evaluate(r => { state.mp.pendingUploads = [r]; saveState(); }, runde(1));
+    await zeige(page, 'mp-join');
+    await page.waitForTimeout(300);
+    expect((await mp(page)).nickname).toBe('Mia'); // nur ungültig, noch nicht gelöscht
+    expect((await loesche()).status).toBe(200);
+    await zeige(page, 'home');
+    await zeige(page, 'mp-join');
+    await abgemeldet(page);
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    expect(await wartet(page)).toEqual([]);
+  });
+
+  test('G-21c: Tritt ein gelöschtes Kind mit demselben Namen neu bei, geht nichts Altes raus', async ({ page }) => {
+    await oeffne(page);
+    await page.evaluate(r => { state.mp.abgelaufen = true; state.mp.pendingUploads = [r]; saveState(); }, runde(1));
+    await loesche();
+    w.stoerung = p => (p === '/api/challenges/stand' ? 'netz' : undefined);
+    await zeige(page, 'mp-join');
+    await page.locator('#mp-tab-join').click();
+    await feld(page, 'join-code').fill('EINS-0001'); await feld(page, 'join-nick').fill('Mia'); await feld(page, 'join-pin').fill('1234');
+    await page.evaluate(() => mpJoin());
+    await expect(page.locator('#screen-home')).toBeVisible();
+    w.stoerung = null;
+    await page.evaluate(() => mpSyncPending());
+    expect(await wartet(page)).toEqual([]);
+    expect(gesendet()).toEqual([]);
+    expect(w.db.prepare('SELECT COUNT(*) AS n FROM blitz_runden').get().n).toBe(0);
+  });
+
+  test('G-21c: Ein zweites Fenster mit dem alten Stand bringt kein Duell des gelöschten Kindes zurück', async ({ page }) => {
+    await oeffne(page);
+    const uebernommen = token => page.evaluate(t => {
+      const alt = JSON.parse(localStorage.getItem('henry_einmaleins'));
+      Object.assign(alt.mp, { token: t, pendingUploads: [DuellLogic.wartendeAntwort({ id: 'd1', name: 'Tom', richtig: 3, punkte: 30, jetzt: Date.now() })] });
+      window.dispatchEvent(new StorageEvent('storage', { key: 'henry_einmaleins', newValue: JSON.stringify(alt) }));
+      return state.mp.pendingUploads.length;
+    }, token);
+    expect(await uebernommen('altes-kind:' + w.token.Mia.split(':').slice(1).join(':'))).toBe(0);
+    expect(await uebernommen(w.token.Mia)).toBe(1);
+  });
+
+  test('G-21c: Mitten im Duell gelöscht: Nach der Runde kommt die Erklärung statt der Duell-Seite', async ({ page }) => {
+    await w.anfrage('POST', '/api/challenges', { challengedNickname: 'Mia', seed: 5, seedDate: '2027-02-01', score: 0, correctCount: 0,
+      reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } }, { 'X-Player-Token': w.token.Tom });
+    await oeffne(page);
+    await zeige(page, 'mp-join');
+    await page.locator('#duell-einladungen .dl').getByRole('button', { name: 'Spielen', exact: true }).click();
+    await page.locator('#duell-los').click();
+    await expect.poll(() => page.evaluate(() => !!(game.active && game.q))).toBe(true);
+    await loesche();
+    await page.evaluate(() => mpCheckPendingChallenges());
+    expect((await mp(page)).nickname).toBeNull();
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await page.evaluate(() => { game.correct = 7; endGame('timeout'); });
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await expect(page.locator('#screen-mp-duell')).toBeHidden();
+  });
+
+  test('G-21c: Gelöscht, während die Rückfrage offen ist: Sie schließt sich, die Erklärung bleibt', async ({ page }) => {
+    await mitWartenden(page, [runde(1)]);
+    w.stoerung = p => (p === '/api/blitz-runden' ? 'netz' : undefined);
+    await zumVerlassen(page);
+    await nurAbmelden(page).click();
+    await expect(dialog(page)).toContainText(frage(1));
+    await loesche();
+    await page.evaluate(() => mpCheckPendingChallenges());
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await expect(dialog(page)).toBeHidden();
+    expect((await mp(page)).geloescht).toBe(true);
+  });
+
   test('LB12: Ein alter Server kennt das Löschen nicht: Das Kind bleibt angemeldet', async ({ page }) => {
     await neueWelt(STAND_2_17);
     await oeffne(page);
