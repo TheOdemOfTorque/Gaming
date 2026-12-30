@@ -1205,8 +1205,38 @@
     .zettel small { display: block; font-size: 0.95rem; font-weight: 800; }
     .zettel code { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 26px; margin: 14px 0; font: 700 1.75rem/1.25 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; -webkit-user-select: text; user-select: text; }
     #fx-eltern-code { font-family: ui-monospace, Menlo, Consolas, monospace; }
-    @media (max-width: 350px) { .fr { gap: 8px; padding-left: 8px; } .zettel code { font-size: 1.45rem; gap: 6px 18px; } }
-    @media (orientation: landscape) and (max-height: 500px) { .zettel code { grid-template-columns: repeat(4, auto); font-size: 1.4rem; } }
+    .duell-seite .fr .btn { flex: none; width: auto; min-height: 44px; margin: 0; padding: 8px 13px; font-size: 0.95rem; }
+    .fr-weg { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text2); font: inherit; font-size: 1.5rem; font-weight: 900; line-height: 1; cursor: pointer; }
+    /* Freundes-Code: große Kacheln. Zahlen haben einen Rand und eine andere Farbe als Buchstaben. */
+    .fcode { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 4px; }
+    .fcode span { display: grid; place-items: center; height: 78px; border-radius: 16px; background: var(--einmaleins-grund); color: var(--einmaleins-text); font-size: 2.6rem; font-weight: 900; line-height: 1; }
+    .fcode span:nth-child(4) ~ span { margin-top: 8px; }
+    .fcode .z { background: var(--gold-grund); color: var(--gold); box-shadow: inset 0 0 0 3px var(--spiele); }
+    .fcode-l { display: flex; gap: 16px; margin: 10px 0 0; font-size: 0.9rem; color: var(--text2); }
+    .fcode-l span { display: flex; align-items: center; gap: 6px; }
+    .fcode-l i { width: 18px; height: 18px; border-radius: 6px; background: var(--einmaleins-grund); box-shadow: inset 0 0 0 1px var(--linie); }
+    .fcode-l .z i { background: var(--gold-grund); box-shadow: inset 0 0 0 2px var(--spiele); }
+    .fein { position: relative; }
+    .fein input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+    .fein .fcode span { background: var(--karte2); box-shadow: inset 0 0 0 2px var(--linie-stark); color: var(--text); }
+    .fein .fcode .voll { background: var(--einmaleins-grund); color: var(--einmaleins-text); }
+    .fein .fcode .voll.z { background: var(--gold-grund); color: var(--gold); box-shadow: inset 0 0 0 3px var(--spiele); }
+    .fein input:focus + .fcode .hier { box-shadow: inset 0 0 0 4px var(--haupt); }
+    #sicherung-zeilen .fr-bild { margin: 0 auto; }
+    @media (max-width: 350px) {
+      .fr { gap: 8px; padding-left: 8px; }
+      .fr .fr-bild { width: 36px; height: 36px; }
+      .duell-seite .fr .btn { padding: 8px 9px; font-size: 0.88rem; }
+      .zettel code { font-size: 1.45rem; gap: 6px 18px; }
+      .fcode span { height: 66px; font-size: 2.2rem; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .zettel code { grid-template-columns: repeat(4, auto); font-size: 1.4rem; }
+      .fcode { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+      .fcode span { height: 60px; font-size: 2rem; }
+      .fcode span:nth-child(4) ~ span { margin-top: 0; }
+      .fcode span:nth-child(5) { margin-left: 14px; }
+    }
     .fx-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 12px; }
     .duell-seite .fx-zwei .btn { margin: 0; padding: 12px 8px; }
     .dl { padding: 14px 16px; border-radius: 20px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); margin-bottom: 12px; overflow-wrap: anywhere; }
@@ -3153,6 +3183,7 @@ function duelleVergessen() {
   _standDa = null;
   _standGilt = ++_standNr; // Antworten auf frühere Nachfragen gelten nicht mehr
   _freunde = null;
+  _neuerFreundOffen = null;
   zeigeDuellStand();
 }
 
@@ -3397,8 +3428,20 @@ const FREUNDE_SEITEN = {
     <input class="text-input" id="fx-eltern-code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="16 Zeichen">
     ${FREUNDE_FEHLER}${tuKnopf('anmelden', 'Anmelden', 'primary', true)}</div>
     <p class="fx-t">Er hat 16 Zeichen. Der Code von einem Freund hat nur 8 und passt hier nicht.</p>` },
-  freunde: { titel: 'Freunde', davor: () => '', html: () => `<div id="freunde-liste"></div>
+  freunde: { titel: 'Freunde', davor: () => '', html: () => `<div class="fx-zwei" style="margin-top:0">${geheKnopf('meincode', 'Mein Code', 'primary')}${geheKnopf('eingeben', 'Code eingeben', 'primary')}</div>
+    <div id="freunde-liste"></div>
     <button type="button" class="fx-leise" data-geh="verwalten">Für Eltern</button>` },
+  meincode: { titel: 'Mein Code', davor: () => 'freunde', html: () => {
+    const c = gemerkterCode();
+    if (!c) return `<div class="fx-k">${_freundeFehler ? '' : 'Lade…'}${FREUNDE_FEHLER}</div>`;
+    return `<div class="fx-k"><p>Lies deinem Freund diesen Code vor:</p><div class="fcode" role="img" aria-label="${[...c.code].join(' ')}">${
+      [...c.code].map(z => `<span${/\d/.test(z) ? ' class="z"' : ''}>${htmlSicher(z)}</span>`).join('')}</div>
+      <div class="fcode-l" aria-hidden="true"><span><i></i>Buchstabe</span><span class="z"><i></i>Zahl</span></div>${FREUNDE_FEHLER}</div>
+      <p class="fx-t">${FreundeLogic.giltText(c.gueltigBis, jetztSek())}</p><p class="fx-t">Gib ihn nur einem Kind, das du kennst.</p>${tuKnopf('neuer-code', 'Neuer Code')}`;
+  } },
+  eingeben: { titel: 'Code eingeben', davor: () => 'freunde', html: () => `<div class="fx-k"><p>Welchen Code hat dein Freund?</p>
+    <div class="fein"><input id="fx-code" aria-label="Code deines Freundes, 8 Zeichen" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="fcode" id="fx-kacheln" aria-hidden="true"></div></div>
+    ${FREUNDE_FEHLER}${tuKnopf('einloesen', 'Freunde werden', 'primary', true)}</div>` },
   verwalten: { titel: 'Für Eltern', davor: () => 'freunde', html: () => lage().gruppe ? '' : `<div class="fx-k"><b>Neuer Eltern-Code</b>
     <p style="margin:4px 0 0">Der alte gilt dann nicht mehr. Alle anderen Geräte sind abgemeldet.</p>${FREUNDE_FEHLER}${tuKnopf('neuer-eltern-code', 'Neuen Eltern-Code holen')}</div>` },
 };
@@ -3429,6 +3472,8 @@ function zeichneFreunde() {
   document.getElementById('freunde-inhalt').innerHTML = seite.html();
   document.getElementById('freunde-titel').focus({ preventScroll: true });
   if (_freundeSeite === 'freunde') { zeigeFreundesliste(); holeFreunde(); }
+  if (_freundeSeite === 'meincode') { if (gemerkterCode()) holeFreunde(); else if (!_freundeFehler) holeFreundesCode(); }
+  if (_freundeSeite === 'eingeben') { zeigeKacheln(); document.getElementById('fx-code').focus({ preventScroll: true }); }
 }
 function meldeFreunde(text) {
   _freundeFehler = text;
@@ -3436,7 +3481,9 @@ function meldeFreunde(text) {
   if (el) el.textContent = text;
 }
 function freundHtml(f) {
-  return `<div class="fr">${duellBild(f.nickname)}<span class="fr-name">${namensAnzeige(f.nickname)}<small>${FreundeLogic.seitText(f.seit, jetztSek())}</small></span></div>`;
+  return `<div class="fr">${duellBild(f.nickname)}<span class="fr-name">${namensAnzeige(f.nickname)}<small>${FreundeLogic.seitText(f.seit, jetztSek())}</small></span>
+    <button type="button" class="btn btn-primary" data-tu="duell" data-id="${htmlSicher(f.id)}" aria-label="${htmlSicher(f.nickname)} herausfordern">Duell</button>
+    <button type="button" class="fr-weg" data-tu="entfernen" data-id="${htmlSicher(f.id)}" aria-label="${htmlSicher(f.nickname)} entfernen">×</button></div>`;
 }
 function zeigeFreundesliste() {
   if (!freundeSeiteOffen('freunde')) return;
@@ -3447,18 +3494,25 @@ function zeigeFreundesliste() {
 }
 
 // Holt die Freunde. Für den Server ist es auch die erste Meldung eines neuen Kindes, danach ist dessen Kennung verbraucht.
+let _freundeNr = 0; // zählt jede Nachfrage und jede Änderung: Eine Antwort von davor ist überholt
 async function holeFreunde() {
   const { token } = state.mp;
   if (!token || gruppeGesperrt()) return;
+  const nr = ++_freundeNr;
   let r = null;
   try { if (navigator.onLine) r = await mpRuf('freunde', {}, token, true); } catch (e) { /* keine Antwort */ }
-  if (!nochAngemeldet(token)) return; // inzwischen ein anderes Kind oder abgemeldet
-  _freundeFehler = '';
+  if (!nochAngemeldet(token) || nr !== _freundeNr) return; // inzwischen ein anderes Kind, abgemeldet oder geändert
+  if (_freundeSeite === 'freunde') _freundeFehler = '';
   if (r && r.ok && r.daten && r.daten.freunde) {
     _freunde = r.daten.freunde;
-    state.mp.freunde = state.mp.freunde || {};
+    const { code, gesehen } = state.mp.freunde || {}, gemerkt = FreundeLogic.eigenerCode(code, r.daten.codeGiltBis, jetztSek());
+    const offen = (gesehen || []).filter(id => _freunde.some(f => f.id === id && f.neu));
+    state.mp.freunde = { ...(gemerkt && { code: gemerkt }), ...(offen.length && { gesehen: offen }) };
     delete state.mp.kennung;
     saveState();
+    meldeFreundeGesehen(offen);
+    _freunde.filter(f => f.neu && !offen.includes(f.id)).forEach(meldeNeuenFreund);
+    if (code && !gemerkt && freundeSeiteOffen('meincode') && !_freundeLaeuft) geheFreunde('freunde');
   } else if (r && r.status === 403 && r.daten && r.daten.code === 'freunde_zustimmung_fehlt') {
     // Hier noch nicht eingeschaltet, oder auf einem anderen Gerät ausgeschaltet
     _freunde = null;
@@ -3495,6 +3549,124 @@ function uebernehmeKind({ id, nickname, token }) {
   saveState();
   mpUpdateHomeButton();
 }
+// ── Freunde werden ──
+// Das Gerät merkt sich den eigenen Code, weil der Server nur einen Prüfwert kennt.
+function gemerkterCode() {
+  const f = state.mp.freunde, gilt = f && FreundeLogic.eigenerCode(f.code, undefined, jetztSek());
+  if (f && f.code && !gilt) { delete f.code; saveState(); }
+  return gilt || null;
+}
+function holeFreundesCode() {
+  frageFreunde('freunde/code', state.mp.token, undefined, r => {
+    if (r.ok && r.daten.code) {
+      _freundeNr++;
+      state.mp.freunde = { ...state.mp.freunde, code: { code: r.daten.code, gueltigBis: r.daten.gueltigBis } };
+      saveState();
+    } else _freundeFehler = freundeFehlerText(r);
+    if (!freundeSeiteOffen('meincode')) return;
+    zeichneFreunde();
+    meldeFreunde(_freundeFehler);
+  });
+}
+function frageNeuenFreundesCode(knopf) {
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({ titel: 'Neuen Code holen?', zeilen: ['Der alte Code gilt dann nicht mehr.'], knopf: 'Neuer Code', zurueck: 'Zurück', ja: holeFreundesCode });
+  gegenDoppeltipp('sicherung-dialog');
+}
+
+const ACHT_ZEICHEN = 'Der Code von deinem Freund hat 8 Zeichen.';
+const eingetippt = () => FreundeLogic.liesCode(document.getElementById('fx-code').value);
+function zeigeKacheln() {
+  const { art, code } = eingetippt();
+  document.getElementById('fx-kacheln').innerHTML = Array.from({ length: FreundeLogic.CODE_LAENGE }, (_, i) =>
+    `<span class="${code[i] ? 'voll' + (/\d/.test(code[i]) ? ' z' : '') : i === code.length ? 'hier' : ''}">${code[i] || ''}</span>`).join('');
+  document.querySelector('#freunde-inhalt [data-tu="einloesen"]').disabled = art !== 'ganz';
+}
+// Der Text im Feld ist nicht zu sehen, darum bleibt der Cursor immer an seinem Ende.
+function cursorAnsEnde(el) {
+  if (el.selectionStart === el.selectionEnd) el.setSelectionRange(el.value.length, el.value.length);
+}
+function tippeCode(el) {
+  const { art, code } = eingetippt();
+  meldeFreunde({ eltern: `Das ist ein Eltern-Code. Den behältst du für dich. ${ACHT_ZEICHEN}`, zulang: ACHT_ZEICHEN,
+    zeichen: 'Null, Eins, O und I gibt es in diesem Code nicht. Schau noch mal genau hin.' }[art] || '');
+  // Mehr als acht Zeichen bleiben im Feld: Nur so fällt ein von Hand getippter Eltern-Code auf.
+  if (art === 'eltern' || el.value.replace(/[^a-z0-9]/gi, '').length <= FreundeLogic.CODE_LAENGE) el.value = code;
+  cursorAnsEnde(el);
+  zeigeKacheln();
+}
+function loeseCodeEin() {
+  const { art, code } = eingetippt();
+  if (art !== 'ganz') return;
+  frageFreunde('freunde/einloesen', state.mp.token, { code }, r => {
+    const { freund } = r.daten;
+    if (!r.ok || !freund) return meldeFreunde(FreundeLogic.einloeseText(r.status, r.daten.code));
+    _freundeNr++;
+    _freunde = [...(_freunde || []).filter(f => f.id !== freund.id), freund];
+    zeigeDuellStand();
+    if (!freundeSeiteOffen('eingeben')) return zeigeSpaeter(`Du und ${freund.nickname} seid jetzt Freunde!`);
+    geheFreunde('freunde');
+    _sicherungKnopf = document.getElementById('freunde-titel');
+    oeffneSicherungDialog({ titel: `Du und ${freund.nickname} seid jetzt Freunde!`, zeilen: [], bild: freund.nickname,
+      knopf: 'Gleich herausfordern', zurueck: 'Fertig', ja: () => fordereFreund(freund.id) });
+    gegenDoppeltipp('sicherung-dialog');
+  });
+}
+const freundMit = id => (_freunde || []).find(f => f.id === id);
+function fordereFreund(id) {
+  const f = freundMit(id);
+  if (f) oeffneVorDuell({ richtung: 'neu', name: f.nickname });
+}
+
+// Meldung an das Kind, dessen Code benutzt wurde: genau einmal je Freund, nie über einer Runde.
+// Bis der Server „gesehen“ bestätigt, merkt sich das Gerät, was das Kind schon beantwortet hat.
+function meldeNeuenFreund(f) {
+  if (_nachRunde.some(e => e.freund === f.id) || _neuerFreundOffen === f.id) return;
+  nachDerRunde({ runde: null, freund: f.id, zeige: () => zeigeNeuenFreund(f) });
+}
+let _neuerFreundOffen = null;
+function zeigeNeuenFreund({ id, nickname: name }) {
+  const fertig = () => {
+    _neuerFreundOffen = null;
+    if (!state.mp.freunde) return;
+    state.mp.freunde.gesehen = [...(state.mp.freunde.gesehen || []), id];
+    saveState();
+  };
+  _neuerFreundOffen = id;
+  _sicherungKnopf = document.activeElement;
+  oeffneSicherungDialog({ titel: `${name} und du seid jetzt Freunde!`, bild: name,
+    zeilen: [`${name} hat deinen Code eingetippt. Ist das das Kind, dem du ihn gegeben hast? Wenn nicht, tippe auf Entfernen.`],
+    knopf: 'Entfernen', zurueck: 'Schön!', lieberZurueck: true,
+    zu: () => { fertig(); meldeFreundeGesehen([id]); }, ja: () => { fertig(); entferneFreund(id); } });
+  gegenDoppeltipp('sicherung-dialog');
+}
+function meldeFreundeGesehen(ids) {
+  if (ids.length) mpSende('freunde/gesehen', state.mp.token, { ids }).catch(() => { /* geht mit dem nächsten Abruf noch einmal raus */ });
+}
+
+function frageEntfernen(knopf) {
+  const f = freundMit(knopf.dataset.id);
+  if (!f) return;
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({ titel: `${f.nickname} entfernen?`,
+    zeilen: ['Eure offenen und alten Duelle verschwinden. Ihr könnt mit einem neuen Code wieder Freunde werden.'],
+    knopf: 'Entfernen', zurueck: 'Behalten', lieberZurueck: true, ja: () => entferneFreund(f.id) });
+  gegenDoppeltipp('sicherung-dialog');
+}
+function entferneFreund(id) {
+  frageFreunde('freunde/entfernen', state.mp.token, { id }, r => {
+    if (!r.ok) {
+      _freundeFehler = freundeFehlerText(r);
+      return freundeSeiteOffen('freunde') ? zeigeFreundesliste() : zeigeSpaeter(_freundeFehler);
+    }
+    _freundeNr++;
+    _freunde = (_freunde || []).filter(f => f.id !== id);
+    zeigeDuellStand();
+    zeigeFreundesliste();
+    mpCheckPendingChallenges(); // Die Duelle mit diesem Kind sind auch weg.
+  });
+}
+
 function schalteFreundeEin() {
   frageFreunde('freunde/zustimmung', state.mp.token, { fassung: FREUNDE_FASSUNG }, r => {
     if (!r.ok) return meldeFreunde(freundeFehlerText(r));
@@ -3566,6 +3738,10 @@ const FREUNDE_TU = {
   aufgeschrieben: () => { _elternCode = ''; geheFreunde('freunde'); },
   anmelden: meldeMitElternCodeAn,
   'neuer-eltern-code': frageNeuenElternCode,
+  'neuer-code': frageNeuenFreundesCode,
+  einloesen: loeseCodeEin,
+  duell: knopf => fordereFreund(knopf.dataset.id),
+  entfernen: frageEntfernen,
 };
 document.getElementById('freunde-inhalt').addEventListener('click', ev => {
   const b = ev.target.closest('[data-geh], [data-tu]');
@@ -3574,6 +3750,7 @@ document.getElementById('freunde-inhalt').addEventListener('click', ev => {
 });
 document.getElementById('freunde-inhalt').addEventListener('input', ev => {
   const el = ev.target, sperre = (tu, aus) => { document.querySelector(`#freunde-inhalt [data-tu="${tu}"]`).disabled = aus; };
+  if (el.id === 'fx-code') tippeCode(el);
   if (el.id === 'fx-ja') sperre('erlaubt', !el.checked);
   if (el.id === 'fx-nick') { _spitzname = el.value; sperre('anlegen', !_spitzname.trim()); }
   if (el.id === 'fx-eltern-code') {
@@ -3584,9 +3761,12 @@ document.getElementById('freunde-inhalt').addEventListener('input', ev => {
   }
 });
 document.getElementById('freunde-inhalt').addEventListener('keydown', ev => {
-  if (ev.key !== 'Enter' || !['fx-nick', 'fx-eltern-code'].includes(ev.target.id)) return;
+  if (ev.key !== 'Enter' || !['fx-nick', 'fx-eltern-code', 'fx-code'].includes(ev.target.id)) return;
   document.querySelector('#freunde-inhalt .btn-primary').click();
 });
+for (const art of ['click', 'keyup', 'focusin']) {
+  document.getElementById('freunde-inhalt').addEventListener(art, ev => { if (ev.target.id === 'fx-code') cursorAnsEnde(ev.target); });
+}
 
 // ── Vor dem Duell ──
 // { richtung: 'neu', name } oder { richtung: 'antwort', id, name, seed, seedDate, umfang }
@@ -3879,7 +4059,7 @@ function zeigeDuellNachRunde(eintrag, leveledUp, newAchs) {
 // Die Rangliste kommt erst nach dem Ende der Runde vom Server. Von selbst öffnet sie sich nur, wenn das Kind
 // noch auf dem Ergebnisbildschirm dieser Runde ist und kein Dialog offen ist. Meldungen erscheinen einmal als
 // Einblendung, sobald kein Spiel läuft und kein Dialog offen ist.
-let _nachRunde = [];        // { runde, oeffne } oder { text, gezeigt }
+let _nachRunde = [];        // { runde, oeffne }, { text, gezeigt } oder { zeige } für einen Dialog
 let _nachRundeTimer = null;
 
 const seiteAktiv = id => document.getElementById(id).classList.contains('active');
@@ -3910,6 +4090,7 @@ function erledigeNachRunde(e) {
     return true;
   }
   if (spielLaeuft() || dialogOffen() || document.hidden || document.getElementById('sicherung-meldung').textContent) return false;
+  if (e.zeige) { e.zeige(); return true; }
   zeigeSicherungMeldung(e.text);
   _meldungBleibtBis = Date.now() + 2000;
   if (e.gezeigt) e.gezeigt();
@@ -4630,7 +4811,7 @@ let _meldungBleibtBis = 0;
 document.addEventListener('pointerdown', () => { if (Date.now() >= _meldungBleibtBis) zeigeSicherungMeldung(''); }, true);
 
 // lieberZurueck: Der Zurück-Knopf ist der hervorgehobene.
-function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 'Abbrechen', lieberZurueck = false }) {
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 'Abbrechen', lieberZurueck = false, bild = '' }) {
   for (const [id, betont] of [['sicherung-abbrechen', lieberZurueck], ['sicherung-ja', !lieberZurueck]]) {
     document.getElementById(id).className = 'btn ' + (betont ? 'btn-primary' : 'btn-secondary');
   }
@@ -4641,6 +4822,7 @@ function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 
     div.textContent = z;
     return div;
   }));
+  if (bild) document.getElementById('sicherung-zeilen').insertAdjacentHTML('afterbegin', duellBild(bild));
   document.getElementById('sicherung-ja').textContent = knopf;
   document.getElementById('sicherung-abbrechen').textContent = zurueck;
   _sicherungJa = ja;
