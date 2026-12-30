@@ -1,4 +1,4 @@
-const CACHE = 'knobel-v16'; // bei jedem Release hochzählen
+const CACHE = 'knobel-v17'; // bei jedem Release hochzählen
 // Alle SWs des Origins teilen sich den CacheStorage: nur eigene alte Versionen löschen.
 const PRAEFIX = CACHE.replace(/v\d+$/, '');
 const ASSETS = ['./', './index.html', './knobel-logic.js', './manifest.json', './favicon.svg', './favicon-32.png',
