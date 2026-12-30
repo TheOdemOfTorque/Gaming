@@ -76,7 +76,7 @@ test.describe('FA12: Freunde ausschalten', () => {
     w.stoerung = p => (p === '/api/challenges' ? 'netz' : undefined);
     await druecke(page, 'Freunde ausschalten');
     await antworte(page, 'Ja, ausschalten');
-    await expect(meldung(page)).toHaveText('Freunde sind ausgeschaltet und gelöscht.');
+    await expect(meldung(page)).toHaveText('Freunde sind ausgeschaltet. Auf dem Server ist alles dazu gelöscht.');
     await expect(titel(page)).toHaveText('Freunde und Gruppe');
     await expect(page.locator('#mp-geloescht')).toBeHidden();
     await expect(karte(page, 'Freunde')).toContainText('Mit einem Code, auch ohne Gruppe');
@@ -100,7 +100,7 @@ test.describe('FA12: Freunde ausschalten', () => {
     await expect(seite(page).getByRole('alert').last()).toHaveText('Dafür brauchst du Internet.');
     await druecke(page, 'Freunde ausschalten');
     await antworte(page, 'Ja, ausschalten');
-    await expect(meldung(page)).toHaveText('Freunde sind ausgeschaltet und gelöscht.');
+    await expect(meldung(page)).toHaveText('Freunde sind ausgeschaltet. Auf dem Server ist alles dazu gelöscht.');
     await expect(page.locator('#mp-geloescht')).toBeHidden();
     expect((await mp(page)).nickname).toBeNull();
   });
@@ -126,7 +126,7 @@ test.describe('FA12: Freunde ausschalten', () => {
     await pin.fill('1111');
     await druecke(page, 'Freunde ausschalten');
     await antworte(page, 'Ja, ausschalten');
-    await expect(meldung(page)).toHaveText('Freunde sind ausgeschaltet und gelöscht.');
+    await expect(meldung(page)).toHaveText('Freunde sind ausgeschaltet. Auf dem Server ist alles dazu gelöscht.');
     await expect(titel(page)).toHaveText('Freunde und Gruppe');
     await expect(page.locator('#mp-gruppe-karte')).toContainText('EINS-0001');
     await expect(karte(page, 'Freunde')).toContainText('Mit einem Code, auch ohne Gruppe');

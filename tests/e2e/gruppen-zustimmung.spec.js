@@ -58,7 +58,7 @@ test.describe('Neu beitreten', () => {
     await zumFormular(page);
     await knopf(page, 'Neu beitreten').click();
     await expect(page.locator('#mp-eltern-titel')).toHaveText('Hol bitte einen Erwachsenen dazu');
-    await expect(eltern(page).locator('p').last()).toHaveText('Rechenheld ist ein privates Projekt ohne kommerzielles Interesse.');
+    await expect(eltern(page).locator('p:visible').last()).toHaveText('Rechenheld ist ein privates Projekt ohne kommerzielles Interesse.');
     for (const text of [SPEICHERT, SEHEN, LOESCHEN]) await expect(eltern(page).getByText(text, { exact: true })).toBeVisible();
     await expect(eltern(page).getByLabel(ERLAUBE)).not.toBeChecked();
     await expect(eltern(page)).not.toContainText('Ohne Zustimmung');
@@ -745,7 +745,7 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
     for (const text of ['Nur auf dem Gerät', 'Auf dem Server', '90 Tage', '12 Monate', 'Internet-Adresse', 'Zustimmung', 'GitHub', 'Cloudflare',
       'Ergebnisse von Spielen wie Space Invader (Punkte, Schwierigkeit und Datum), sobald sich die Kinder einer Gruppe auch darin messen können: 12 Monate.',
       'lassen sich gelöschte Daten noch 7 Tage zurückholen',
-      'Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.',
+      'Die App selbst kommt von GitHub. Server und Datenbank für Gruppen und Freunde laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.',
       'Ohne Zustimmung macht die Gruppe Pause. Andere Kinder sehen dann nur noch offene Duelle mit deinem Kind und höchstens 30 Tage lang die Ergebnisse beendeter Duelle.',
       'Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im Impressum. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.',
       'Kontakt: feedback@fluxautomation.de']) await expect(seite).toContainText(text);
@@ -772,6 +772,22 @@ test('ZB11: Datenschutz ist von drei Stellen aus zu lesen, auch ohne Netz', asyn
   await page.locator('#mp-gruppe-karte').click();
   await lies(page.locator('#screen-mp-gruppe'));
   await page.keyboard.press('Escape');
+});
+
+test('FA35: Ein Tipp neben den Datenschutz schließt ihn, ein Tipp in den Text nicht', async ({ page }) => {
+  const fehler = [];
+  page.on('pageerror', e => fehler.push(e.message));
+  await oeffne(page, null);
+  await zeige(page, 'settings');
+  await page.locator('#screen-settings').getByRole('button', { name: 'Datenschutz', exact: true }).click();
+  const seite = page.locator('#datenschutz-dialog');
+  await expect(seite).not.toHaveClass(/frisch/);
+  await seite.getByRole('heading', { name: 'Nur auf dem Gerät' }).click();
+  await expect(seite).toBeVisible();
+  expect(fehler).toEqual([]);
+  await page.mouse.click(5, 5);
+  await expect(seite).toBeHidden();
+  expect(fehler).toEqual([]);
 });
 
 test('Der Datenschutz lässt sich nur mit der Tastatur bis zum Ende lesen', async ({ page }) => {

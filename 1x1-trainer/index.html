@@ -860,6 +860,7 @@
     #mp-eltern p { margin: 0 0 12px; }
     #mp-eltern-pause { font-weight: 700; }
     #mp-eltern-pause:empty { display: none; }
+    #mp-eltern #mp-eltern-nur-freunde { margin: 16px 0 0; font-size: 0.9rem; }
     .eltern-haken { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; font-weight: 700; cursor: pointer; }
     .eltern-haken input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--wahl-rand); }
     #mp-eltern-weiter:disabled { opacity: 0.45; cursor: default; }
@@ -1866,6 +1867,7 @@
       <button class="btn btn-secondary" id="mp-eltern-zurueck" onclick="mpZurueck()"></button>
       <button class="btn btn-primary" id="mp-eltern-weiter" onclick="elternWeiter()">Weiter</button>
     </div>
+    <p id="mp-eltern-nur-freunde" hidden>Ihr möchtet nur Freunde, ohne die Gruppe? Löscht zuerst die Daten in der Gruppe: Tippt auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Danach könnt ihr unter „Freunde und Gruppe“ die Freunde einschalten.</p>
   </div>
 
   <!-- Duelle, Freunde und Gruppe. In der Pause bleibt nur der Weg zu „Gruppe verlassen“. -->
@@ -2070,7 +2072,7 @@
 </div>
 
 <!-- DATENSCHUTZ. Solange hier „[OFFEN“ steht, lässt tests/release/datenschutz.test.js kein Release zu. -->
-<div class="modal-overlay" id="datenschutz-dialog" role="dialog" aria-modal="true" aria-labelledby="datenschutz-titel" onclick="if (tippDaneben(event)) schliesseDatenschutz()">
+<div class="modal-overlay" id="datenschutz-dialog" role="dialog" aria-modal="true" aria-labelledby="datenschutz-titel" onclick="if (event.target === this) schliesseDatenschutz()">
   <div class="modal-sheet">
     <div class="modal-title" id="datenschutz-titel">Datenschutz</div>
     <div id="datenschutz-text" tabindex="0">
@@ -2104,7 +2106,7 @@
       <p>Ist der Eltern-Code verloren und kein Gerät mehr angemeldet, löscht der Server die Daten nach 12 Monaten ohne Nutzung. Früher geht es nur, wenn wir sicher feststellen können, um welches Kind es geht. Schreib uns dann.</p>
       <p>Aus der Sicherung des Anbieters lassen sich gelöschte Daten noch 7 Tage zurückholen. Das lässt sich nicht abschalten.</p>
       <h3>Beteiligte Dienste</h3>
-      <p>Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
+      <p>Die App selbst kommt von GitHub. Server und Datenbank für Gruppen und Freunde laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
       <h3>Wer verantwortlich ist</h3>
       <p>Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im <a href="https://fluxautomation.de/impressum/" target="_blank" rel="noopener">Impressum</a>. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.</p>
       <p>Kontakt: <a href="mailto:feedback@fluxautomation.de">feedback@fluxautomation.de</a></p>
@@ -2749,6 +2751,8 @@ function zeigeEltern() {
       + (pause.tag ? ` Ohne Zustimmung werden die Daten in der Gruppe am ${pause.tag.split('-').reverse().join('.')} gelöscht.` : '')
     : '';
   document.getElementById('mp-eltern-zurueck').textContent = pause ? 'Später' : 'Zurück';
+  // Das Löschen entfernt auch Freunde, deshalb nur ohne sie.
+  document.getElementById('mp-eltern-nur-freunde').hidden = !pause || lage().freunde;
   zeigeElternWeiter();
 }
 function elternWeiter() {
@@ -2847,14 +2851,20 @@ function mpAnmelden(formular, pfad, fehlerText, knopf) {
 }
 const ohneGruppe = () => lage().freunde && !lage().gruppe;
 const umzugMoeglich = () => ohneGruppe() && !lage().abgemeldet;
-// Wartet noch etwas von dem Kind, das hier angemeldet war, fragt die App vorher.
+// Ohne Gruppe führt nur der Eltern-Code zurück zu den Freunden. Ist das Gerät schon abgemeldet, geht hier nichts mehr verloren.
+const brauchtElternCode = () => umzugMoeglich() && !lage().schonDabei;
+const elternCodeSatz = () => `Ohne den Eltern-Code kommt ${state.mp.nickname} danach nicht mehr an die Freunde. Habt ihr ihn aufgeschrieben?`;
+// Verliert das Kind, das hier angemeldet war, etwas, fragt die App vorher.
+const verliertEtwas = () => !!nichtAngekommen() || brauchtElternCode();
 function frageAnderesKind(knopf, dasselbe, los) {
+  if (dasselbe || !verliertEtwas()) return los();
   const n = nichtAngekommen();
-  if (!n || dasselbe) return los();
   _sicherungKnopf = knopf;
   oeffneSicherungDialog({
-    titel: `Hier ${n === 1 ? 'wartet noch 1 Ergebnis' : `warten noch ${n} Ergebnisse`} von ${state.mp.nickname}.`,
-    zeilen: [`Wenn sich jemand anderes anmeldet, ${n === 1 ? 'ist es' : 'sind sie'} weg.`],
+    titel: n ? `Hier ${n === 1 ? 'wartet noch 1 Ergebnis' : `warten noch ${n} Ergebnisse`} von ${state.mp.nickname}.`
+      : `Hier ist noch ${state.mp.nickname} angemeldet.`,
+    zeilen: [...(n ? [`Wenn sich jemand anderes anmeldet, ${n === 1 ? 'ist es' : 'sind sie'} weg.`] : []),
+      ...(brauchtElternCode() ? [elternCodeSatz()] : [])],
     knopf: 'Trotzdem anmelden', zurueck: 'Zurück', lieberZurueck: true, ja: los,
   });
 }
@@ -2877,7 +2887,7 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText, 
     const dasselbe = ohne ? FreundeLogic.istDasselbeKind(data, state.mp) : !beitritt && !istAnderesKind(code, nick);
     const fertig = () => mpAngemeldet({ code, nick, data, dasselbe });
     // Sonst hat die App schon vor dem Senden gefragt.
-    if (!ohne || (beitritt && !umzug) || dasselbe || !nichtAngekommen()) return fertig();
+    if (!ohne || (beitritt && !umzug) || dasselbe || !verliertEtwas()) return fertig();
     // Die Rückfrage gehört zu dieser Seite: Ist das Kind schon woanders, bleibt alles, wie es war.
     if (istOffen('mp-join') && formularDran()) frageAnderesKind(knopf, false, fertig);
   } catch (e) {
@@ -3704,7 +3714,7 @@ function frageNeuenFreundesCode(knopf) {
   gegenDoppeltipp('sicherung-dialog');
 }
 
-const ACHT_ZEICHEN = 'Der Code von deinem Freund hat 8 Zeichen.';
+const ACHT_ZEICHEN = 'Ein Freundes-Code hat 8 Zeichen.';
 const eingetippt = () => FreundeLogic.liesCode(document.getElementById('fx-code').value);
 function zeigeKacheln() {
   const { art, code } = eingetippt();
@@ -3896,7 +3906,7 @@ function schalteFreundeAus(pinHash) {
       zeigeDuellStand();
     } else mpLogout();
     if (freundeSeiteOffen('verwalten')) showScreen('mp-join');
-    zeigeSpaeter('Freunde sind ausgeschaltet und gelöscht.');
+    zeigeSpaeter('Freunde sind ausgeschaltet. Auf dem Server ist alles dazu gelöscht.');
   }).finally(() => { _schaltetAus = false; });
 }
 function frageNeuenElternCode(knopf) {
@@ -3920,8 +3930,8 @@ function holeElternCode() {
 }
 function kopiereElternCode(knopf) {
   const fertig = text => { knopf.textContent = text; };
-  try { navigator.clipboard.writeText(FreundeLogic.elternEingabe(_elternCode)).then(() => fertig('Kopiert ✓'), () => fertig('Geht hier nicht, schreibt ihn ab')); }
-  catch { fertig('Geht hier nicht, schreibt ihn ab'); }
+  try { navigator.clipboard.writeText(FreundeLogic.elternEingabe(_elternCode)).then(() => fertig('Kopiert ✓'), () => fertig('Kopieren geht hier nicht, schreib den Code ab')); }
+  catch { fertig('Kopieren geht hier nicht, schreib den Code ab'); }
 }
 
 const FREUNDE_TU = {
@@ -5155,7 +5165,8 @@ async function sicherungGewaehlt(input) {
   oeffneSicherungDialog({
     titel: 'Diesen Spielstand holen?',
     zeilen: [`Aus der Sicherung vom ${wann} Uhr: ${wer(p.spielstand)}`]
-      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : []),
+      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : [])
+      .concat(brauchtElternCode() && SicherungLogic.gruppeNachHolen(p, state).mp !== state.mp ? [elternCodeSatz()] : []),
     knopf: ersetzt ? 'Ersetzen' : 'Holen', ja: () => holeSicherung(p),
   });
 }

@@ -170,7 +170,7 @@ test.describe('FA4: Code eingeben', () => {
     const code = await w.code('Ben');
     await zurEingabe(page);
     await page.keyboard.type(code + 'A');
-    await expect(fehler(page)).toHaveText('Der Code von deinem Freund hat 8 Zeichen.');
+    await expect(fehler(page)).toHaveText('Ein Freundes-Code hat 8 Zeichen.');
     await expect(los(page)).toBeDisabled();
     await page.keyboard.press('Backspace');
     await expect(fehler(page)).toBeHidden();
@@ -182,7 +182,7 @@ test.describe('FA4: Code eingeben', () => {
     await zurEingabe(page);
     for (const t of [e, roh, e.toLowerCase(), e.replaceAll('-', ' '), null]) {
       if (t) await feld(page).fill(t); else await page.keyboard.type(e);
-      await expect(fehler(page)).toHaveText('Das ist ein Eltern-Code. Den behältst du für dich. Der Code von deinem Freund hat 8 Zeichen.');
+      await expect(fehler(page)).toHaveText('Das ist ein Eltern-Code. Den behältst du für dich. Ein Freundes-Code hat 8 Zeichen.');
       await expect(feld(page)).toHaveValue('');
       await expect(los(page)).toBeDisabled();
       await feld(page).press('Enter');

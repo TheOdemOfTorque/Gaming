@@ -142,6 +142,20 @@ test.describe('FA1: Einschalten', () => {
 });
 
 test.describe('FA2: Eltern-Code', () => {
+  for (const [breite, hoehe] of [[320, 568], [390, 664], [568, 320]]) {
+    test(`FC28b: Kopieren scheitert, ${breite}×${hoehe}: Der Hinweis passt in den Knopf`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: hoehe });
+      await oeffneAls(page, null);
+      await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('gesperrt'); } }, configurable: true }); });
+      await zuFreunde(page);
+      await anlegen(page);
+      await druecke(page, 'Kopieren');
+      const knopf = seite(page).getByRole('button', { name: 'Kopieren geht hier nicht, schreib den Code ab' });
+      await expect(knopf).toBeVisible();
+      expect(await knopf.evaluate(k => [k.scrollWidth <= k.clientWidth, k.scrollHeight <= k.clientHeight + 1, document.documentElement.scrollWidth <= innerWidth])).toEqual([true, true, true]);
+    });
+  }
+
   test('einmal zu sehen, lässt sich kopieren und steht danach nirgends auf dem Gerät', async ({ page }) => {
     await oeffneAls(page, null);
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window._kopiert = t; } }, configurable: true }); });

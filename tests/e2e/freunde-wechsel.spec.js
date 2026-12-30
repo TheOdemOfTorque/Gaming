@@ -22,6 +22,7 @@ function halte(pfad, methode = 'POST') {
   w.stoerung = async (p, m) => { if (p === `/api/${pfad}` && m === methode) await halt; };
   return () => { w.stoerung = null; los(); };
 }
+// vorher ist Ben noch angemeldet: Die App fragt, bevor ein anderes Kind seinen Platz einnimmt.
 async function meldeInGruppeAn(page, name, pin) {
   await zeige(page, 'mp-join');
   await karte(page, 'Gruppe').click();
@@ -30,6 +31,7 @@ async function meldeInGruppeAn(page, name, pin) {
   await feld(page, 'login-nick').fill(name);
   await feld(page, 'login-pin').fill(pin);
   await druecke(page, 'Anmelden →');
+  await antworte(page, 'Trotzdem anmelden');
   await expect(page.locator('#screen-home')).toBeVisible();
   await expect.poll(async () => (await mp(page)).nickname).toBe(name);
 }
@@ -226,4 +228,131 @@ test('„Entfernen“ in der Meldung wirkt auch, wenn gerade etwas anderes unter
   los();
   await expect.poll(async () => (await w.freunde('Ben')).map(f => f.nickname)).toEqual(['Ida']);
   await expect(seite(page)).toContainText('1 Freund');
+});
+
+test.describe('FC35a: Ein anderes Kind nimmt den Platz ein', () => {
+  const NOCH = 'Ohne den Eltern-Code kommt Ben danach nicht mehr an die Freunde. Habt ihr ihn aufgeschrieben?';
+  const zeilen = page => page.locator('#sicherung-zeilen > div');
+  async function meldeTomAn(page) {
+    await zeige(page, 'mp-join');
+    await karte(page, 'Gruppe').click();
+    await page.locator('#mp-tab-login').click();
+    await feld(page, 'login-code').fill('EINS-0001');
+    await feld(page, 'login-nick').fill('Tom');
+    await feld(page, 'login-pin').fill('2222');
+    await druecke(page, 'Anmelden →');
+  }
+
+  test('ohne Wartendes: Die App fragt, „Zurück“ ändert nichts', async ({ page }) => {
+    await oeffneAls(page, 'Ben');
+    await meldeTomAn(page);
+    await expect(page.locator('#sicherung-titel')).toHaveText('Hier ist noch Ben angemeldet.');
+    await expect(zeilen(page)).toHaveText([NOCH]);
+    await expect(dialog(page).getByRole('button', { name: 'Zurück' })).toBeFocused();
+    const vorher = await mp(page);
+    await antworte(page, 'Zurück');
+    expect(await mp(page)).toEqual(vorher);
+    expect(vorher.nickname).toBe('Ben');
+    await druecke(page, 'Anmelden →');
+    await antworte(page, 'Trotzdem anmelden');
+    await expect.poll(async () => (await mp(page)).nickname).toBe('Tom');
+  });
+
+  test('mit Wartendem: beides in einer Rückfrage', async ({ page }) => {
+    w.stoerung = (p, m) => (p === '/api/challenges' && m === 'POST' ? 'netz' : undefined);
+    await oeffneAls(page, 'Ben', { wartend: [wartendNeu('Ida', benIda)] });
+    await meldeTomAn(page);
+    await expect(page.locator('#sicherung-titel')).toHaveText('Hier wartet noch 1 Ergebnis von Ben.');
+    await expect(zeilen(page)).toHaveText(['Wenn sich jemand anderes anmeldet, ist es weg.', NOCH]);
+    await antworte(page, 'Trotzdem anmelden');
+    await expect.poll(async () => (await mp(page)).nickname).toBe('Tom');
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test('Keine Rückfrage: dasselbe Kind, abgemeldet, schon in einer Gruppe, Kind in einer Gruppe', async ({ page }) => {
+    for (const [wer, mehr] of [['Ben', { abgelaufen: true }], ['Ben', { inGruppe: true }], ['Mia', { abgelaufen: true }]]) {
+      await oeffneAls(page, wer, { mehr });
+      await page.evaluate(() => { showScreen('mp-beitritt'); mpShowTab('login'); });
+      for (const [name, wert] of [['code', 'EINS-0001'], ['nick', 'Tom'], ['pin', '2222']]) await feld(page, `login-${name}`).fill(wert);
+      await druecke(page, 'Anmelden →');
+      await expect.poll(async () => (await mp(page)).nickname, `${wer} ${JSON.stringify(mehr)}`).toBe('Tom');
+      await expect(dialog(page)).toBeHidden();
+    }
+    // Ben tritt selbst einer Gruppe bei: Er bleibt dasselbe Kind.
+    await oeffneAls(page, 'Ben');
+    await zeige(page, 'mp-join');
+    await karte(page, 'Gruppe').click();
+    await elternJa(page);
+    for (const [name, wert] of [['code', 'EINS-0001'], ['nick', 'Benno'], ['pin', '4444']]) await feld(page, `join-${name}`).fill(wert);
+    await druecke(page, 'Gruppe beitreten ✓');
+    await expect.poll(async () => (await mp(page)).nickname).toBe('Benno');
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test('Sicherung: Die Sätze stehen nur bei der Sicherung eines anderen Kindes', async ({ page }) => {
+    const hole = async name => {
+      await page.evaluate(name => {
+        const p = { erstellt: new Date(), spielstand: { ...JSON.parse(JSON.stringify(state)), name }, inGruppe: false };
+        SicherungLogic.pruefeSicherung = () => p;
+        return sicherungGewaehlt({ files: [new File(['{}'], 'x.json')], value: '' });
+      }, name);
+      await expect(page.locator('#sicherung-titel')).toHaveText('Diesen Spielstand holen?');
+    };
+    await oeffneAls(page, 'Ben');
+    await zeige(page, 'settings');
+    await hole('Lotte');
+    await expect(zeilen(page).last()).toHaveText(NOCH);
+    await expect(zeilen(page)).toHaveCount(4);
+    await expect(dialog(page).getByRole('button', { name: 'Ersetzen' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await hole('Henry');
+    await expect(zeilen(page)).toHaveCount(3);
+    await expect(dialog(page)).not.toContainText('Eltern-Code');
+    for (const [wer, mehr] of [['Ben', { abgelaufen: true }], ['Mia', {}]]) {
+      await oeffneAls(page, wer, { mehr });
+      await zeige(page, 'settings');
+      await hole('Lotte');
+      await expect(dialog(page)).not.toContainText('Eltern-Code');
+    }
+  });
+});
+
+test.describe('FC1b: Die Eltern lehnen die Gruppe ab, möchten aber Freunde', () => {
+  const absatz = page => page.locator('#mp-eltern-nur-freunde');
+  const TEXT = 'Ihr möchtet nur Freunde, ohne die Gruppe? Löscht zuerst die Daten in der Gruppe: Tippt auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Danach könnt ihr unter „Freunde und Gruppe“ die Freunde einschalten.';
+  const pausiere = wer => w.db.prepare('UPDATE players SET zustimmung_at = NULL, zustimmung_fassung = NULL WHERE id = ?').run(w.id[wer]);
+
+  test('Der beschriebene Weg führt aus der Pause wirklich zu den Freunden', async ({ page }) => {
+    await oeffneAls(page, 'Tom', { freunde: false });
+    pausiere('Tom');
+    await zeige(page, 'mp-join');
+    await expect(absatz(page)).toHaveText(TEXT);
+    const [knopf, text] = [await page.locator('#mp-eltern-weiter').boundingBox(), await absatz(page).boundingBox()];
+    expect(text.y).toBeGreaterThanOrEqual(knopf.y + knopf.height);
+    await expect(page.locator('#mp-gruppe-karte')).toBeVisible();
+    await page.locator('#mp-gruppe-karte').click();
+    await druecke(page, 'Gruppe verlassen');
+    await expect(page.locator('#verlassen-dialog')).not.toHaveClass(/frisch/);
+    await page.locator('#verlassen-dialog').getByRole('button', { name: 'Abmelden und alles löschen' }).click();
+    await page.locator('#loeschen-pin').fill('2222');
+    await expect(page.locator('#loeschen-dialog')).not.toHaveClass(/frisch/);
+    await page.locator('#loeschen-ja').click();
+    await expect.poll(async () => (await mp(page)).nickname).toBeNull();
+    await zuFreunde(page);
+    await erlaube(page);
+    await expect(titel(page)).toHaveText('Dein Spitzname');
+  });
+
+  test('Der Absatz fehlt vor einem Beitritt und wenn schon Freunde eingeschaltet sind', async ({ page }) => {
+    await oeffneAls(page, null);
+    await zeige(page, 'mp-join');
+    await karte(page, 'Gruppe').click();
+    await expect(page.locator('#mp-eltern')).toBeVisible();
+    await expect(absatz(page)).toBeHidden();
+    await oeffneAls(page, 'Mia');
+    pausiere('Mia');
+    await zeige(page, 'mp-join');
+    await expect(page.locator('#mp-eltern-titel')).toHaveText('Neu: Deine Eltern müssen zustimmen');
+    await expect(absatz(page)).toBeHidden();
+  });
 });
