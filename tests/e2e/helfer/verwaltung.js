@@ -39,7 +39,8 @@ function neuerServer(ordner) {
     stand: (k, reihen) => setze('progress_snapshots', { id: `l${++nr}`, player_id: k.id, snapshotted_at: jetzt(), reihe_stats: typeof reihen === 'string' ? reihen : JSON.stringify(reihen) }),
     duell: (von, an, mehr = {}) => setze('direct_challenges', { id: `d${String(++nr).padStart(4, '0')}`, group_id: von.gruppe, challenger_id: von.id, challenged_id: an.id, seed: 1, seed_date: weltzeit(),
       challenger_score: 100, challenger_correct: 10, status: 'pending', created_at: jetzt(), ...mehr }),
-    zahl: tabelle => db.prepare(`SELECT COUNT(*) n FROM ${tabelle}`).get().n,
+    // ohne die technische Gruppe für Kinder ohne Gruppe
+    zahl: tabelle => db.prepare(`SELECT COUNT(*) n FROM ${tabelle} WHERE ${tabelle === 'groups' ? "id <> 'reservierte-gruppe'" : '1'}`).get().n,
     waren: teil => w.anfragen.filter(a => a.includes(teil)).length,
   };
   return w;

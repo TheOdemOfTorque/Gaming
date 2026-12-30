@@ -511,6 +511,9 @@ describe('Löschen und Fristen', () => {
     await u.einloesen('Tom', 'AAAABBBB');
     const vorher = u.alles();
     expect(kurz(await u.ausschalten('Tom', '0000'))).toEqual([403, 'pin_falsch']); expect((await u.ausschalten('Tom')).status).toBe(400);
+    for (const pfad of ['freunde/ausschalten', 'players/loeschen', 'players/zustimmung']) {
+      expect([pfad, (await u.ruf('POST', '/api/' + pfad, { wer: 'Tom', body: null })).status]).toEqual([pfad, 400]);
+    }
     expect(u.alles()).toEqual(vorher);
     const r = await u.ausschalten('Tom', '1111');
     expect(r.body).toEqual({ geloescht: true });

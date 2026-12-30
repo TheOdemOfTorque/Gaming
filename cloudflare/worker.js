@@ -88,7 +88,7 @@ async function verifyToken(token, secret) {
 }
 
 async function getBody(request) {
-  return request.json().catch(() => ({}));
+  return (await request.json().catch(() => null)) ?? {}; // „null“ ist gültiges JSON
 }
 
 function todayUTC() {
