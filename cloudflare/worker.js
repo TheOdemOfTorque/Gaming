@@ -598,6 +598,7 @@ async function handlePlayerJoin(request, env) {
   const { player: bisher, beginn } = gelesen.has(request) ? await gelesen.get(request).catch(() => ({})) : {};
   // Ein Kind ohne Gruppe zieht um: Es behält Kennung, Freunde und Duelle. Mit `umzug` sagt die App, dass sie das will:
   // Dann entsteht nie ein neues Kind. Sonst kann die Anmeldung auch einem Geschwisterkind am selben Gerät gehören.
+  // Als Beginn zählt der Beitritt: Sonst verriete „Dabei seit“ den Betreuenden, dass es vorher schon Freunde hatte.
   const umzug = !!bisher && ohneGruppe(bisher);
   if (umzug || body.umzug) await requirePlayer(request, env);
   // Diesen Text zeigen auch die Apps 2.16 und 2.17 an, die noch nicht nach der Zustimmung fragen.
@@ -623,7 +624,7 @@ async function handlePlayerJoin(request, env) {
     const token = await neueAnmeldung(env, bisher, beginn);
     const r = await env.DB.prepare(
       `UPDATE OR IGNORE players SET group_id = ?1, nickname = ?2, pin_hash = ${altwertSql('?4', '?3')}, pin_wert = ?4,
-         zustimmung_at = ?5, zustimmung_fassung = ?6, anzeigename = NULL, eltern_code_wert = NULL, anmeldung_ausser = NULL, zuletzt_at = NULL
+         zustimmung_at = ?5, zustimmung_fassung = ?6, created_at = ?5, anzeigename = NULL, eltern_code_wert = NULL, anmeldung_ausser = NULL, zuletzt_at = NULL
        WHERE id = ?7 AND group_id = '${RESERVIERTE_GRUPPE}'`
     ).bind(group.id, nickname, pinHash, neu, now(), fassung, bisher.id).run();
     if (!r.meta.changes) {

@@ -26,12 +26,14 @@
         V.verweis('Öffnen', `/gruppe?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen`, 'data-f': `gruppe-${x.code}` }),
       ]), true)), unten(da, g.filter(x => x.ohneZustimmung > 0), summe('ohneZustimmung'))]));
   }
+  const ohneGruppeOhneZustimmung = (n, loeschtag) =>
+    `Bei ${K.anzahl(n, 'Kind', 'Kindern')} ohne Gruppe fehlt die Zustimmung. ${n === 1 ? 'Seine' : 'Ihre'} Daten werden am ${K.datum(loeschtag)} gelöscht. Das sollte nicht vorkommen, bitte prüfen lassen.`;
   // Anstehendes Löschen und Freunde, nebeneinander, wenn es beides gibt
   function unten({ loeschtag, heute, freunde }, gruppen, n) {
     const frei = freunde?.ohneZustimmung || 0, satz = text => V.loeschSatz(text, loeschtag, heute);
     const loeschen = loeschtag && n + frei > 0 && h('section', { class: 'feldblau stapel' }, h('h2', null, 'Anstehendes Löschen'),
       n > 0 && [satz(K.anstehendesLoeschen(n, gruppen.length, loeschtag)), h('ul', { class: 'liste' }, gruppen.map(x => h('li', null, `${x.name}: ${x.ohneZustimmung}`)))],
-      frei > 0 && satz(K.ohneGruppeOhneZustimmung(frei, loeschtag)));
+      frei > 0 && satz(ohneGruppeOhneZustimmung(frei, loeschtag)));
     const summen = freunde && h('section', { class: 'feldblau stapel' }, h('h2', null, 'Freunde ohne Gruppe'), // Ein älterer Server kennt sie nicht.
       h('table', null, h('tbody', null, [['Kinder ohne Gruppe', freunde.kinder], ['Freundschaften', freunde.freundschaften], ['Duelle unter Freunden, letzte 7 Tage', freunde.duelle7d]]
         .map(([was, zahl]) => h('tr', null, h('th', { scope: 'row' }, was), h('td', { class: 'r ganz' }, zahl))))),

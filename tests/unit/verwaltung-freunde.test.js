@@ -1,7 +1,8 @@
 // Admin-Seite, Teil 3: Summen zu Freunden (AF1 bis AF4, AF6, AF7). Spec: Admin-Seite Design, Abschnitt 3.7, AD40 bis AD41a.
 // Echter Server-Code, Datenbank im Speicher. Kinder und Freundschaften siehe helfer/freunde.js.
+const fs = require('fs');
+const path = require('path');
 const { neueFreunde, h, TAG, TECHNIK } = require('./helfer/freunde');
-const K = require('../../_verwaltung/quellen/kern.js');
 
 let u;
 beforeEach(async () => { u = await neueFreunde(); await u.befreunde('Tom', 'Mia'); await u.befreunde('Eva', 'Tom'); });
@@ -98,13 +99,36 @@ describe('AF2: Betreuende erfahren nichts über Freunde', () => {
   test('Auch neue PIN und Löschen antworten gleich', async () => {
     const tu = async () => {
       const kopf = await admin(), ohneId = r => [r.status, r.text.replaceAll(u.id.Mia, 'MIA')];
-      return [ohneId(await u.ruf('POST', `/api/admin/players/${u.id.Mia}/pin?group=EINS-0001`, { kopf, body: { pinHash: h('5555') } })),
-        ohneId(await u.ruf('DELETE', `/api/admin/players/${u.id.Mia}?group=EINS-0001`, { kopf }))];
+      const antwort = [ohneId(await u.ruf('POST', `/api/admin/players/${u.id.Mia}/pin?group=EINS-0001`, { kopf, body: { pinHash: h('5555') } })),
+        ohneId(await u.ruf('POST', '/api/admin/beitritt/EINS-0001', { kopf, body: { zu: false } })),
+        ohneId(await u.ruf('DELETE', '/api/admin/scores/EINS-0001?date=2027-02-10', { kopf })),
+        ohneId(await u.ruf('DELETE', `/api/admin/players/${u.id.Mia}?group=EINS-0001`, { kopf })),
+        ohneId(await u.ruf('DELETE', '/api/admin/group/ZWEI-0002', { kopf: await admin('ZWEI-0002') }))];
+      return antwort;
     };
     const mit = await tu();
-    expect(mit.map(r => r[0])).toEqual([200, 200]);
+    expect(mit.map(r => r[0])).toEqual([200, 200, 200, 200, 200]);
+    // Dieselben Kinder noch einmal, jetzt ohne Freunde
     await u.beitreten('Mia', 'EINS-0001');
+    u.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g2', 'ZWEI-0002', 'Gruppe g2', ?, 0)").run(h('9001'));
+    await u.beitreten('Eva', 'ZWEI-0002');
     expect(await tu()).toEqual(mit);
+  });
+
+  test('Wer mit Freunden beitritt, sieht für die Betreuenden aus wie ein neues Kind', async () => {
+    u.ms += 20 * TAG;
+    const s = await u.ruf('POST', '/api/sessions', { wer: 'Jan', body: { gameMode: 'blitz', durationS: 60 } });
+    const p = await u.ruf('POST', '/api/progress', { wer: 'Jan', body: { reiheStats: { 1: { totalCorrect: 1 } } } });
+    expect([s.status, p.status]).toEqual([403, 403]); // Ohne Gruppe speichert der Server weder Spielzeit noch Lernstand.
+    u.ms += 3 * TAG;
+    const r = await u.ruf('POST', '/api/players/join', { wer: 'Jan', body: { groupCode: 'EINS-0001', nickname: 'Jan', pinHash: h('1111'), zustimmung: 'eltern-1', umzug: true } });
+    expect([r.status, r.body.id]).toEqual([200, u.id.Jan]);
+    await u.beitreten('Neu', 'EINS-0001');
+    const lies = async pfad => (await u.ruf('GET', '/api/admin/' + pfad, { kopf: await admin() })).body.players;
+    for (const pfad of ['players/EINS-0001', 'group/EINS-0001']) {
+      const ohneName = name => async () => { const { id, nickname, ...rest } = (await lies(pfad)).find(p => p.nickname === name); expect(nickname).toBe(name); return rest; };
+      expect([pfad, await ohneName('Jan')()]).toEqual([pfad, await ohneName('Neu')()]);
+    }
   });
 
   test('Die Summen gibt es nur für den Betreiber', async () => {
@@ -132,6 +156,12 @@ describe('AF3: Kinder ohne Gruppe, denen die Zustimmung fehlt', () => {
     }
   });
 
+  test('Der Satz dazu steht nicht in den Dateien für Betreuende', () => {
+    const lies = d => fs.readFileSync(path.join(__dirname, '../../_verwaltung/quellen', d), 'utf8');
+    expect(lies('uebersicht.js')).toContain('ohne Gruppe fehlt die Zustimmung');
+    for (const d of ['kern.js', 'seite.js', 'gruppe.js']) expect(lies(d)).not.toMatch(/ohne Gruppe/);
+  });
+
   test('Der genannte Tag ist der, an dem der tägliche Lauf löscht', async () => {
     ohne('Ben');
     const { loeschtag } = await uebersicht();
@@ -143,11 +173,6 @@ describe('AF3: Kinder ohne Gruppe, denen die Zustimmung fehlt', () => {
     u.ms = morgens; await u.lauf();
     expect(u.anzahl('players', `id = '${u.id.Ben}'`)).toBe(0);
     expect((await freunde())).toMatchObject({ kinder: 2, ohneZustimmung: 0 });
-  });
-
-  test('Sätze wörtlich', () => {
-    expect(K.ohneGruppeOhneZustimmung(2, '2027-12-27')).toBe('Bei 2 Kindern ohne Gruppe fehlt die Zustimmung. Ihre Daten werden am 27.12.2027 gelöscht. Das sollte nicht vorkommen, bitte prüfen lassen.');
-    expect(K.ohneGruppeOhneZustimmung(1, '2027-12-27')).toBe('Bei 1 Kind ohne Gruppe fehlt die Zustimmung. Seine Daten werden am 27.12.2027 gelöscht. Das sollte nicht vorkommen, bitte prüfen lassen.');
   });
 });
 
