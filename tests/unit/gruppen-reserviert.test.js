@@ -68,8 +68,13 @@ describe('G-25: Gruppe mit Duellen aus anderen Gruppen löschen', () => {
       await ruf('POST', '/api/blitz-runden', { wer, body: { bereich: 'plus', datum: '2027-02-04', score: 100, correctCount: 10 } });
       await ruf('POST', '/api/progress', { wer, body: { reiheStats: { 7: 1 } } });
       await ruf('POST', '/api/sessions', { wer, body: { gameMode: 'blitz', durationS: 60 } });
-      await ruf('POST', '/api/players/auth', { body: { groupCode: code, nickname: wer, pinHash: h('0000') } });
+      for (const nickname of [wer, 'Unbekannt']) await ruf('POST', '/api/players/auth', { body: { groupCode: code, nickname, pinHash: h('0000') } });
+      // Von einer anderen Adresse: Die richtige PIN beim Löschen leert nur den eigenen Zähler.
+      await ruf('POST', '/api/admin/anmelden', { body: { groupCode: code, pinHash: h('0000') }, kopf: { 'CF-Connecting-IP': '203.0.113.9' } });
     }
+    // Der Server nimmt für die Tages-Aufgabe einer Gruppe auch das Ergebnis eines fremden Kindes an.
+    const { id: aufgabe } = db.prepare("SELECT id FROM challenges WHERE group_id = 'g1'").get();
+    expect((await ruf('POST', '/api/scores', { wer: 'Leo', body: { challengeId: aufgabe, score: 5, correctCount: 1 } })).status).toBe(200);
   }
   const zuGruppe1 = z => ['g1', 'k-mia', 'k-tom', 'EINS-0001'].some(x => Object.values(z).some(w => String(w).includes(x)));
 
@@ -125,6 +130,43 @@ describe('G-25: Gruppe mit Duellen aus anderen Gruppen löschen', () => {
     expect(r.status).toBe(200);
     expect(db.prepare('SELECT nickname FROM players WHERE group_id != ? ORDER BY 1').all(RESERVIERT).map(z => z.nickname)).toEqual(['Eva', 'Leo', 'Tom']);
   });
+});
+
+test('Eine neue PIN während der Zustimmung beendet die alte Anmeldung, es entsteht keine frische', async () => {
+  db.exec("UPDATE players SET zustimmung_at = NULL, zustimmung_fassung = NULL WHERE id = 'k-mia'");
+  const echt = env.DB;
+  let gesetzt = 0;
+  // Zwischen dem Lesen des Kindes und der Antwort der Datenbank setzt der Admin die PIN neu.
+  env.DB = { batch: echt.batch, prepare: sql => {
+    const st = echt.prepare(sql);
+    if (gesetzt || !/SELECT id, group_id, anmeldung_ab/.test(sql)) return st;
+    const first = st.first;
+    st.first = async () => {
+      const kind = await first(); gesetzt = 1; jetzt += 50;
+      gesetzt = (await ruf('POST', '/api/admin/players/k-mia/pin?group=EINS-0001', { body: { pinHash: h('2222') }, kopf: { 'X-Admin-Pin': h('9001') } })).status;
+      jetzt += 50;
+      return kind;
+    };
+    return st;
+  } };
+  const r = await ruf('POST', '/api/players/zustimmung', { wer: 'Mia', body: { fassung: 'eltern-1' } });
+  env.DB = echt;
+  expect([gesetzt, r.status, !!r.neu]).toEqual([200, 200, true]);
+  const danach = await ruf('GET', '/api/players', { wer: r.neu });
+  expect([danach.status, danach.body.code]).toEqual([401, 'anmeldung_abgelaufen']);
+});
+
+test('Scheitert die Datenbank beim Prüfen der Anmeldung, geht die Anfrage nicht weiter', async () => {
+  const echt = env.DB, vorher = ohneZaehler();
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  env.DB = { batch: echt.batch, prepare: sql => {
+    if (/SELECT id, group_id, anmeldung_ab/.test(sql)) throw new Error('gestellter Fehler');
+    return echt.prepare(sql);
+  } };
+  const r = await ruf('POST', '/api/players/join', { wer: 'Ida', body: { groupCode: 'EINS-0001', nickname: 'Neu', pinHash: h('1'), zustimmung: 'eltern-1' } });
+  env.DB = echt;
+  expect(r.status).toBe(500);
+  expect(ohneZaehler()).toEqual(vorher);
 });
 
 describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {

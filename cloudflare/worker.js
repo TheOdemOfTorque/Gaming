@@ -642,8 +642,8 @@ async function handlePlayerAuth(request, env) {
 // Die Eltern stimmen für ein Kind zu, das schon in der Gruppe ist. Nur der Aufruf, der die Zustimmung einträgt,
 // bekommt eine neue Anmeldung. Für jeden weiteren gelten die normalen Regeln, auch das Ablaufen.
 async function handleZustimmung(request, env) {
-  const beginn = Date.now();
   const player = await requirePlayer(request, env);
+  const { beginn } = await gelesen.get(request);
   const { fassung } = await getBody(request);
   if (!TEXTFASSUNGEN.includes(fassung)) return json({ error: 'fassung: unknown' }, 400);
   const r = await env.DB.prepare(
@@ -1164,6 +1164,9 @@ async function handleDeleteGroup({ env, group }) {
     ...kinderLoeschen(env, 'group_id = ?1', g),
     ...['blitz_runden', 'direct_challenges', 'challenges'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE group_id = ?`).bind(g)),
     zaehlerLoeschen(env, ['admin', group.code.slice(0, 64)]),
+    // Auch zu Namen, die es in der Gruppe nie gab
+    ...['ziel', 'paar'].map(art => env.DB.prepare('DELETE FROM fehlversuche WHERE substr(schluessel, 1, length(?1)) = ?1')
+      .bind(JSON.stringify([art, 'spieler', group.code.slice(0, 64)]).slice(0, -1) + ',')),
     env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(g),
   ]);
   return json({ deleted: group.code });
@@ -1504,7 +1507,8 @@ async function route(request, url, method, path, env) {
   if (!adresse) return json({ error: 'Not Found' }, 404);
   if (request.headers.get('X-Player-Token')) {
     gelesen.set(request, liesKind(request, env));
-    await gelesen.get(request).catch(e => { if (e.reserviert) throw e; });
+    // Alle anderen Gründe behandelt die Adresse selbst.
+    await gelesen.get(request).catch(e => { if (e.reserviert || !e.status) throw e; });
   }
   if (adresse.ohneZustimmung) ohneZustimmungErlaubt.add(request);
   else if (phaseBSeit(env) !== null && request.headers.get('X-Player-Token')) {
