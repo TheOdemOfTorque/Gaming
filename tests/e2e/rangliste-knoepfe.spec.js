@@ -1,5 +1,5 @@
-// Spec „Rangliste Knöpfe Design“ (RK1 bis RK13, Testfälle RP1 bis RP24): „Blitz spielen“ und „Zum Duell
-// herausfordern“ in der Wochen-Rangliste. Kein echter Netzverkehr: der Server ist nachgebildet, RP2 und das
+// Spec „Rangliste Knöpfe Design“ (RK1 bis RK18, Testfälle RP1 bis RP30): „Blitz spielen“ und „Zum Duell
+// herausfordern“ in der Wochen-Rangliste, die Liste auf einer Karte. Kein echter Netzverkehr: der Server ist nachgebildet, RP2 und das
 // Duell in RP4 und RP24 nutzen den echten Server-Code mit einer Datenbank im Speicher.
 const { test, expect } = require('./fixtures');
 const { frischerStart, zuModus } = require('./helfer/start');
@@ -633,10 +633,9 @@ for (const [width, height] of [[320, 568], [390, 760], [734, 343], [1100, 800]])
           await page.evaluate(([t, satz]) => { document.querySelector('#mp-rangliste-nochmal small').textContent = t; document.getElementById('mp-leaderboard-offline').textContent = satz; }, [t, SOBALD]);
           expect(await passt(), `${thema}, ${schrift}, ${t}`).toEqual([]);
         }
-        // Titel, Hinweis darunter und Liste stehen wie vor diesen Knöpfen frei über dem Hintergrundbild
-        // (themen.spec.js misst sie). Hier zählen die Knöpfe, ihre Überschrift und der Satz.
+        // Nur der Titel steht frei über dem Hintergrundbild (RK16, eigener Punkt für alle Seitentitel).
         const k = await pruefeKontrast(page, '#screen-mp-leaderboard');
-        expect(k.fehler.filter(f => !/^(h1|th|td|span\.rangliste-umfang|div#mp-rangliste-hinweis)\b/.test(f)), thema).toEqual([]);
+        expect(k.fehler.filter(f => !/^h1\b/.test(f)), thema).toEqual([]);
       }
     }
     await page.evaluate(() => { document.getElementById('mp-leaderboard-offline').textContent = ''; });
@@ -694,4 +693,168 @@ test('RP24: Ein angenommenes Duell nach einem Blitz aus der Rangliste hat den Um
   await nimmAn(page, 'Mia');
   expect(await reihenDer(page)).toEqual([7]);
   expect(await gespeichert(page)).toEqual({ alleReihen: false, reihen: [3] });
+});
+
+// ── Karte hinter der Liste (RK14 bis RK18) ──
+const HINWEIS = 'Hier zählt deine beste Blitz-Runde der Woche.';
+const SPAETER = 'Dein Ergebnis kommt später in die Rangliste.';
+// Maße und Reihenfolge der Seite, wie sie auf dem Bildschirm ankommen
+const karte = page => page.evaluate(() => {
+  const $ = id => document.getElementById(id), k = $('mp-rangliste-karte');
+  if (!k) return null;
+  const r = el => el.getBoundingClientRect(), stil = getComputedStyle(k), kr = r(k), b = r($('mp-rangliste-nochmal'));
+  const hinweis = $('mp-rangliste-hinweis'), tabelle = k.querySelector('table'), meldung = $('mp-leaderboard-offline');
+  return {
+    drin: [hinweis, tabelle, meldung].map(el => k.contains(el)),
+    folge: r(hinweis).bottom <= r(tabelle).top && (!meldung.textContent || r(tabelle).bottom <= r(meldung).top),
+    breite: Math.abs(kr.width - b.width) <= 1 && Math.abs(kr.left - b.left) <= 1,
+    flaeche: stil.backgroundColor !== 'rgba(0, 0, 0, 0)',
+    meldungFlaeche: getComputedStyle(meldung).backgroundColor,
+    unten: Math.round(kr.bottom - r(meldung.textContent ? meldung : tabelle).bottom - parseFloat(stil.paddingBottom)),
+    hinweise: $('screen-mp-leaderboard').innerText.split('Hier zählt deine beste Blitz-Runde der Woche.').length - 1,
+  };
+});
+const GANZ = { drin: [true, true, true], folge: true, breite: true, flaeche: true, meldungFlaeche: 'rgba(0, 0, 0, 0)', unten: 0, hinweise: 1 };
+const stehtAufKarte = (page, was) => expect.poll(() => karte(page), was).toEqual(GANZ);
+
+test('RP25: Satz, Tabelle und Meldung stehen in jedem Zustand auf einer Karte', async ({ page, context }) => {
+  const s = await app(page);
+  const liste8 = liste('Ben', 'Tom');
+  await zurRangliste(page);
+  for (const [name, bereich] of [['Einmaleins', 'einmaleins'], ['Plus', 'plus'], ['Brüche', 'brueche']]) {
+    let los = null;
+    const zustand = async (antwort, text) => {
+      s.antwort = antwort;
+      await reiter(page, name).click();
+      await expect(page.locator('#mp-leaderboard-body')).toContainText(text);
+      await stehtAufKarte(page, `${name}: ${text}`);
+    };
+    await zustand(() => new Promise(r => { los = () => r(null); }), 'Lade…');
+    s.listen[bereich] = liste8;
+    los();
+    await expect(page.locator('#mp-leaderboard-body')).toContainText('Ben');
+    await stehtAufKarte(page, `${name}: Einträge`);
+    s.listen[bereich] = [];
+    await zustand(null, 'Noch keine Einträge diese Woche');
+    await zustand(() => [{ error: 'x' }, 500], 'Rangliste konnte nicht geladen werden.');
+    s.antwort = null; s.listen[bereich] = liste8;
+    await reiter(page, name).click();
+    await expect(page.locator('#mp-leaderboard-body')).toContainText('Ben');
+    await zustand(() => ['kein JSON'], 'Rangliste konnte nicht geladen werden.');
+    await context.setOffline(true);
+    await zustand(null, 'Offline: keine Rangliste');
+    await context.setOffline(false);
+  }
+});
+
+test('RP26: Die Meldung nach einer Runde steht ohne eigene Fläche unter der Tabelle', async ({ page, context }) => {
+  await app(page);
+  // 7er-Runde aus dem Startfenster: zählt nicht
+  await blitzStarten(page, { reihe: 7 });
+  await spiele(page);
+  await vonSelbst(page);
+  await geladen(page);
+  await expect(satz(page)).toHaveText(NUR_ALLE);
+  await stehtAufKarte(page, 'nur alle Reihen');
+  // offline gespielt
+  await page.clock.resume();
+  await blitzKnopf(page).click();
+  await laeuft(page);
+  await context.setOffline(true);
+  await spiele(page);
+  await vonSelbst(page);
+  await expect(satz(page)).toHaveText(SPAETER);
+  await stehtAufKarte(page, 'später');
+  // ohne Runde bleibt keine leere Stelle
+  await page.clock.resume();
+  await context.setOffline(false);
+  await zurRangliste(page);
+  await geladen(page);
+  await expect(satz(page)).toHaveText('');
+  await stehtAufKarte(page, 'ohne Meldung');
+});
+
+test('RP26: Bei Mia steht der Satz zu ihren Reihen auf der Karte', async ({ page }) => {
+  await app(page, { klasse: 2, zusatz: ['einmaleins'] });
+  await blitzVonRangliste(page);
+  await spiele(page);
+  await vonSelbst(page);
+  await geladen(page);
+  await expect(satz(page)).toHaveText(SOBALD);
+  await stehtAufKarte(page, 'Mia');
+});
+
+for (const [width, height] of [[320, 568], [390, 760], [734, 343], [1100, 800]]) {
+  test(`RP27 und RP28: ${width}×${height}: Alles auf der Karte ist lesbar, und nichts ragt heraus`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width, height });
+    const s = await app(page);
+    // Platz 1 bis 8, die eigene Zeile mitten darin, der längste Name ohne Leerzeichen, große Zahlen
+    s.listen.einmaleins = ['W'.repeat(20), 'Ben', 'Tom', 'Maximiliane-Sophie', 'Lina', 'Ida', 'Emil', 'Mia'].map((nickname, i) => ({
+      nickname, correct_count: 188 - i, score: 9876 - i, umfang: i % 2 ? 'klein' : 'gross', offline_played: i === 0 || i === 2 }));
+    await zurRangliste(page);
+    await expect(page.locator('#mp-leaderboard-body tr')).toHaveCount(8);
+    const ragt = () => page.evaluate(() => {
+      const fehler = [], k = document.getElementById('mp-rangliste-karte'), kr = k.getBoundingClientRect(), stil = getComputedStyle(k);
+      if (document.documentElement.scrollWidth > innerWidth) fehler.push(`Seite ${document.documentElement.scrollWidth} breit`);
+      if (kr.left < 0 || kr.right > innerWidth) fehler.push('Karte ragt aus dem Bild');
+      for (const el of [k, ...k.querySelectorAll('*')]) if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth && getComputedStyle(el).display !== 'inline') fehler.push(`${el.tagName} lässt sich schieben`);
+      for (const z of k.querySelectorAll('th, td, #mp-rangliste-hinweis, #mp-leaderboard-offline')) {
+        const zr = z.getBoundingClientRect(), b = document.createRange(); b.selectNodeContents(z);
+        for (const t of b.getClientRects()) if (t.width && (t.left < Math.max(zr.left, kr.left + parseFloat(stil.paddingLeft) / 2) - 0.5 || t.right > Math.min(zr.right, kr.right - parseFloat(stil.paddingRight) / 2) + 0.5)) fehler.push(`${z.textContent.trim()} ragt heraus`);
+      }
+      return fehler;
+    });
+    await bildKontrastBereit(page);
+    for (const schrift of [null, 'DejaVu Sans']) {
+      if (schrift) await page.addStyleTag({ content: `* { font-family: "${schrift}", Verdana, sans-serif !important; }` });
+      for (const thema of ['tag', 'nacht', 'dino']) {
+        await page.evaluate(t => { state.settings.hintergrund = t; themaAnwenden(); }, thema);
+        for (const t of [SPAETER, NUR_ALLE, SOBALD]) {
+          await page.evaluate(t => { document.getElementById('mp-leaderboard-offline').textContent = t; }, t);
+          expect(await ragt(), `${thema}, ${schrift}, ${t}`).toEqual([]);
+          const k = await pruefeKontrast(page, '#mp-rangliste-karte');
+          expect(k.fehler, `${thema}, ${t}`).toEqual([]);
+          expect(k.geprueft, 'Texte auf der Karte').toBeGreaterThan(30);
+        }
+      }
+    }
+  });
+}
+
+test('RP29: Reihenfolge der Seite, auf dem Bildschirm und für die Vorlesehilfe', async ({ page }) => {
+  const s = await app(page);
+  s.listen.einmaleins = s.listen.plus = liste('Ben', 'Tom');
+  await zurRangliste(page);
+  for (const [name, ids] of [['Einmaleins', ['mp-rangliste-karte', 'mp-rangliste-duell']], ['Plus', ['mp-rangliste-karte']]]) {
+    await reiter(page, name).click();
+    await expect(page.locator('#mp-leaderboard-body')).toContainText('Ben');
+    await expect(page.locator('#mp-own-rank')).toBeVisible();
+    const lage = await page.evaluate(ids => ids.map(id => document.getElementById(id)?.getBoundingClientRect()).map((r, i, a) => !!r && (i === 0 || r.top >= a[i - 1].bottom)),
+      ['mp-leaderboard-title', 'mp-rangliste-bereiche', 'mp-own-rank', 'mp-rangliste-nochmal', ...ids]);
+    expect(lage, name).toEqual(lage.map(() => true));
+    const baum = await seite(page).ariaSnapshot();
+    const stellen = ['Rangliste dieser Woche', 'button "Einmaleins"', 'Du bist auf Platz', 'button "Blitz spielen', HINWEIS, 'table', ...(ids.length > 1 ? ['button "Zum Duell'] : [])].map(t => baum.indexOf(t));
+    expect(stellen.every(i => i >= 0), baum).toBe(true);
+    expect([...stellen].sort((a, b) => a - b), baum).toEqual(stellen);
+  }
+});
+
+test('RP30: Beim schnellen Wechsel bleiben Karte und Satz stehen, eine späte Antwort ändert nichts', async ({ page }) => {
+  const s = await app(page);
+  let spaet;
+  s.antwort = bereich => bereich === 'einmaleins' ? new Promise(r => { spaet = () => r([{ entries: liste('Zoe') }]); }) : null;
+  s.listen.plus = liste('Ben', 'Tom');
+  await zurRangliste(page);
+  await expect.poll(() => typeof spaet).toBe('function');
+  await stehtAufKarte(page, 'lädt');
+  await reiter(page, 'Plus').click();
+  await expect(page.locator('#mp-leaderboard-body')).toContainText('Ben');
+  const da = page.waitForResponse(r => r.url().includes('bereich=einmaleins'));
+  spaet();
+  await (await da).finished();
+  await page.evaluate(() => new Promise(r => setTimeout(r)));
+  await expect(page.locator('#mp-leaderboard-body')).not.toContainText('Zoe');
+  await stehtAufKarte(page, 'Plus');
+  await expect(offenerReiter(page)).toHaveText('Plus');
 });
