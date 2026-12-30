@@ -53,6 +53,16 @@ describe('AZ2: Löschdatum', () => {
   });
 });
 
+test.each([['am selben Tag um 12 Uhr', '2027-02-15T12:00:00+01:00'], ['schon lange vorbei', '2020-01-01T00:00:00Z']])('AZ2: Vor dem ersten täglichen Lauf genannt, Beginn %s: Der Tag bleibt danach derselbe', async (_, ab) => {
+  phase(ab, null);
+  uhr('2027-02-15T18:00:00+01:00');
+  const genannt = [(await kinder()).loeschtag, (await uebersicht()).loeschtag];
+  expect(genannt).toEqual(['2028-02-15', '2028-02-15']);
+  uhr('2027-02-16T02:43:00Z');
+  await v.worker.scheduled({ cron: '43 2 * * *' }, v.env);
+  expect((await kinder()).loeschtag).toBe('2028-02-15');
+});
+
 describe('AZ3: Ab 30 Tagen vorher auffällig', () => {
   test.each([['2027-10-31', false], ['2027-11-01', true], ['2027-11-30', true], ['2027-12-01', true]])('am %s, um 00:30 und 23:30 Uhr deutscher Zeit: %s', async (heute, bald) => {
     phase(START);
@@ -116,7 +126,8 @@ describe('Sätze', () => {
     expect(K.elternText('Klasse 3b')).toBe(anfang + 'Möchtest du nicht zustimmen, kannst du die Daten dort gleich löschen. Der Spielstand auf dem Gerät bleibt.');
   });
   test('Übersicht: Einzahl und Mehrzahl', () => {
-    expect(K.anstehendesLoeschen(3, '2028-02-15')).toBe('Bei 3 Kindern fehlt die Zustimmung der Eltern. Ihre Daten in den Gruppen werden am 15.2.2028 gelöscht:');
-    expect(K.anstehendesLoeschen(1, '2028-02-15')).toBe('Bei 1 Kind fehlt die Zustimmung der Eltern. Seine Daten in der Gruppe werden am 15.2.2028 gelöscht:');
+    expect(K.anstehendesLoeschen(2, 1, '2028-02-15')).toBe('Bei 2 Kindern fehlt die Zustimmung der Eltern. Ihre Daten in der Gruppe werden am 15.2.2028 gelöscht:');
+    expect(K.anstehendesLoeschen(3, 2, '2028-02-15')).toBe('Bei 3 Kindern fehlt die Zustimmung der Eltern. Ihre Daten in den Gruppen werden am 15.2.2028 gelöscht:');
+    expect(K.anstehendesLoeschen(1, 1, '2028-02-15')).toBe('Bei 1 Kind fehlt die Zustimmung der Eltern. Seine Daten in der Gruppe werden am 15.2.2028 gelöscht:');
   });
 });

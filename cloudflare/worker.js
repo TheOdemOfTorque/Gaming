@@ -1423,12 +1423,17 @@ function ersterTag({ tage = 0, jahre = 0 }) {
   return d.toISOString().slice(0, 10);
 }
 
-// Kinder ohne Zustimmung verschwinden 12 Monate nach Beginn von Phase B. Den Beginn merkt sich der tägliche Lauf
+// Kinder ohne Zustimmung verschwinden 12 Monate nach Beginn von Phase B. Den Beginn merkt sich der Server
 // zusätzlich selbst, es zählt der spätere: Ein altes oder vertipptes Datum in PHASE_B_AB löscht so niemanden sofort.
-// Bis zum ersten Lauf gilt heute.
+// Er merkt ihn sich, sobald er den Tag zum ersten Mal nennt. So bleibt ein genannter Tag, wie er ist.
 async function loeschtag(env) {
-  const gesehen = await env.DB.prepare("SELECT wert FROM einstellungen WHERE name = 'phase_b_gesehen'").first();
-  const [jahr, ...rest] = deutscherTag(Math.max(phaseBSeit(env), gesehen ? Number(gesehen.wert) : Date.now()) / 1000).split('-');
+  const lies = () => env.DB.prepare("SELECT wert FROM einstellungen WHERE name = 'phase_b_gesehen'").first();
+  let gesehen = await lies();
+  if (!gesehen) {
+    await env.DB.prepare("INSERT INTO einstellungen (name, wert) VALUES ('phase_b_gesehen', ?) ON CONFLICT(name) DO NOTHING").bind(String(Date.now())).run();
+    gesehen = await lies();
+  }
+  const [jahr, ...rest] = deutscherTag(Math.max(phaseBSeit(env), Number(gesehen.wert)) / 1000).split('-');
   return [Number(jahr) + 1, ...rest].join('-').replace('-02-29', '-02-28');
 }
 // Für die Verwaltung: Steht der Tag in der Antwort, pausieren Kinder ohne Zustimmung. Vorher fehlt er.
@@ -1439,8 +1444,6 @@ async function ohneZustimmungLoeschen(env) {
     await env.DB.prepare("DELETE FROM einstellungen WHERE name = 'phase_b_gesehen'").run();
     return;
   }
-  await env.DB.prepare("INSERT INTO einstellungen (name, wert) VALUES ('phase_b_gesehen', ?) ON CONFLICT(name) DO NOTHING")
-    .bind(String(Date.now())).run();
   if (deutscherTag(now()) >= await loeschtag(env)) await env.DB.batch(kinderLoeschen(env, OHNE_ZUSTIMMUNG));
 }
 // Ab 30 Tagen vorher: Tag und Zahl je Gruppe, für die Admin-Seite. groupId leer: alle Gruppen

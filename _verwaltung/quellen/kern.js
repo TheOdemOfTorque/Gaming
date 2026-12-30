@@ -101,8 +101,8 @@ const AdminKern = (() => {
       loeschen: loeschtag ? `Ohne Zustimmung werden ${eins ? 'seine' : 'ihre'} Daten in der Gruppe am ${datum(loeschtag)} gelöscht.` : null,
     };
   }
-  const anstehendesLoeschen = (n, loeschtag) =>
-    `Bei ${anzahl(n, 'Kind', 'Kindern')} fehlt die Zustimmung der Eltern. ${n === 1 ? 'Seine Daten in der Gruppe' : 'Ihre Daten in den Gruppen'} werden am ${datum(loeschtag)} gelöscht:`;
+  const anstehendesLoeschen = (n, gruppen, loeschtag) =>
+    `Bei ${anzahl(n, 'Kind', 'Kindern')} fehlt die Zustimmung der Eltern. ${n === 1 ? 'Seine' : 'Ihre'} Daten in ${gruppen === 1 ? 'der Gruppe' : 'den Gruppen'} werden am ${datum(loeschtag)} gelöscht:`;
   const baldGeloescht = (loeschtag, heute) => abstand(heute, loeschtag) <= 30;
   const elternText = (gruppe, loeschtag) => [
     `Hallo, dein Kind ist in unserer Rechenheld-Gruppe „${gruppe}“. Dafür brauchen wir einmal deine Zustimmung, denn für Rangliste und Duelle speichert ein Server Spitzname, Ergebnisse, Lernstand und Spielzeiten.`,

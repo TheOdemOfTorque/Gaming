@@ -143,6 +143,18 @@ test.describe('AZ5: Text für die Eltern', () => {
     expect(text.split('\n\n')).toHaveLength(3);
     return text;
   };
+  test('Erst mit dem Namen der Gruppe gibt es den Text, nie mit ihrem Code', async ({ page }) => {
+    pause();
+    let weiter;
+    const warte = new Promise(r => { weiter = r; });
+    w.stoerung = n => (n.startsWith('GET /api/admin/group/') ? warte : undefined);
+    await alsMasterInEins(page);
+    await expect(hinweis(page)).toBeVisible();
+    await expect(knopf(page, 'Text für die Eltern')).toHaveCount(0);
+    weiter();
+    await knopf(page, 'Text für die Eltern').click();
+    await expect(dialog(page).locator('.zitat')).toContainText('Rechenheld-Gruppe „Klasse Eins“.');
+  });
   const ersetze = (page, art) => page.addInitScript(a => Object.defineProperty(navigator, 'clipboard', {
     value: { fehlt: undefined, verboten: { writeText: () => Promise.reject(new Error('nein')) }, geht: { writeText: async t => { window.__kopie = t; } } }[a] }), art);
 
@@ -173,7 +185,7 @@ test('AZ6: Die Übersicht nennt nur Zahlen, bei 0 nichts', async ({ page }) => {
   await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toHaveText('fehlt bei 2');
   await expect(zelle(page, 'Klasse Zwei', 'Zustimmung der Eltern')).toHaveText('');
   const loeschen = page.locator('section', { has: page.getByRole('heading', { name: 'Anstehendes Löschen' }) }).last();
-  await expect(loeschen).toContainText(`Bei 2 Kindern fehlt die Zustimmung der Eltern. Ihre Daten in den Gruppen werden am ${am} gelöscht:`);
+  await expect(loeschen).toContainText(`Bei 2 Kindern fehlt die Zustimmung der Eltern. Ihre Daten in der Gruppe werden am ${am} gelöscht:`);
   await expect(loeschen.getByRole('listitem')).toHaveText(['Klasse Eins: 2']);
   expect(await alles(page)).not.toMatch(new RegExp(`${JO}|${TOM}|Mila|Eva`));
   zugestimmt(kinder[JO]);

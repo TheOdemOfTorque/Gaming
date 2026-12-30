@@ -14,7 +14,8 @@
   const kinder = () => Q.daten('kinder')?.players || [];
   const duelle = () => Q.daten('duelle')?.herausforderungen || [];
   const nichtGespeichert = (e, ohne) => (V.ohneAntwort(e) ? ohne : e.status === 429 ? V.fehlerText(e) : 'Das hat nicht geklappt. Versuch es noch einmal.');
-  const name = () => Q.daten('gruppe')?.name || S.name || S.code;
+  const echterName = () => Q.daten('gruppe')?.name || S.name; // kann fehlen, solange die Gruppe noch lädt
+  const name = () => echterName() || S.code;
 
   function zeige(a) {
     S = { code: a.code || wunschCode(), name: a.name, oben: V.oben?.passt(a) ? V.oben : null, reiter: 'Kinder', filter: 'Alle', bereich: 'einmaleins', woche: K.wochen(Date.now())[0][0], tag: null };
@@ -137,7 +138,7 @@
   function zustimmungHinweis(namen) {
     const s = K.fehlendeZustimmung(namen, loeschtag());
     return h('section', { class: 'hinweis zeile' }, h('div', { class: 'stapel eng breite' }, h('h2', null, s.titel), h('p', null, s.text), s.loeschen && loeschSatz(s.loeschen)),
-      knopf('Text für die Eltern', zeigeElternText, { art: 'haupt', f: 'elterntext' }));
+      echterName() && knopf('Text für die Eltern', zeigeElternText, { art: 'haupt', f: 'elterntext' }));
   }
   // Der Haken zeigt immer den Stand des Servers, er springt erst mit dessen Antwort um.
   function beitritt(gruppe) {

@@ -27,7 +27,7 @@
       ]), true)), da.loeschtag && summe('ohneZustimmung') > 0 && anstehend(g.filter(x => x.ohneZustimmung > 0), summe('ohneZustimmung'), da)])));
   }
   const anstehend = (gruppen, n, { loeschtag, heute }) => h('section', { class: 'feldblau stapel' }, h('h2', null, 'Anstehendes Löschen'),
-    V.loeschSatz(K.anstehendesLoeschen(n, loeschtag), loeschtag, heute), h('ul', { class: 'liste' }, gruppen.map(x => h('li', null, `${x.name}: ${x.ohneZustimmung}`))));
+    V.loeschSatz(K.anstehendesLoeschen(n, gruppen.length, loeschtag), loeschtag, heute), h('ul', { class: 'liste' }, gruppen.map(x => h('li', null, `${x.name}: ${x.ohneZustimmung}`))));
   const zweizeilig = (oben, unten) => h('span', null, oben, unten && [h('br'), h('span', { class: 'leise' }, unten)]);
   function woche(zahlen) {
     const hoechste = Math.max(...zahlen);
