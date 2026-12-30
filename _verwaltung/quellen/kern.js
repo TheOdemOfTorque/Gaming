@@ -103,6 +103,8 @@ const AdminKern = (() => {
   }
   const anstehendesLoeschen = (n, gruppen, loeschtag) =>
     `Bei ${anzahl(n, 'Kind', 'Kindern')} fehlt die Zustimmung der Eltern. ${n === 1 ? 'Seine' : 'Ihre'} Daten in ${gruppen === 1 ? 'der Gruppe' : 'den Gruppen'} werden am ${datum(loeschtag)} gelöscht:`;
+  const ohneGruppeOhneZustimmung = (n, loeschtag) =>
+    `Bei ${anzahl(n, 'Kind', 'Kindern')} ohne Gruppe fehlt die Zustimmung. ${n === 1 ? 'Seine' : 'Ihre'} Daten werden am ${datum(loeschtag)} gelöscht. Das sollte nicht vorkommen, bitte prüfen lassen.`;
   const baldGeloescht = (loeschtag, heute) => abstand(heute, loeschtag) <= 30;
   const elternText = (gruppe, loeschtag) => [
     `Hallo, dein Kind ist in unserer Rechenheld-Gruppe „${gruppe}“. Dafür brauchen wir einmal deine Zustimmung, denn für Rangliste und Duelle speichert ein Server Spitzname, Ergebnisse, Lernstand und Spielzeiten.`,
@@ -117,6 +119,6 @@ const AdminKern = (() => {
     return `Zu oft ${was}. Versuch es ${m > 0 ? `in ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : 'später'} noch einmal.`;
   }
 
-  return { fehlendeZustimmung, anstehendesLoeschen, baldGeloescht, elternText, anzahl, aktivSatz, wartenSatz, sperrHinweis, BEREICHE, kurz, datum, tage, zuletztText, stilleText, zeitpunkt, dauer, wochen, loeschTage, lernstand, nachName, nachAktivitaet, ausgangText, aufgabenText };
+  return { fehlendeZustimmung, anstehendesLoeschen, ohneGruppeOhneZustimmung, baldGeloescht, elternText, anzahl, aktivSatz, wartenSatz, sperrHinweis, BEREICHE, kurz, datum, tage, zuletztText, stilleText, zeitpunkt, dauer, wochen, loeschTage, lernstand, nachName, nachAktivitaet, ausgangText, aufgabenText };
 })();
 if (typeof module !== 'undefined') module.exports = AdminKern;

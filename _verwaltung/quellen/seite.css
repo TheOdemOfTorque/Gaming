@@ -36,7 +36,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left}thead th{font-size:13px;font-weight:800;color:var(--leise);padding:10px 14px;border-bottom:2px solid var(--linie);vertical-align:bottom}
 td,tbody th{overflow-wrap:anywhere;padding:10px 14px;border-bottom:1px solid var(--fein)}tbody tr:last-child>*{border-bottom:0}
 tbody th{font-size:16px;font-weight:900}tbody th small{display:block;font-size:13px;color:var(--leise);font-weight:700}
-.r{text-align:right}
+.r{text-align:right}.ganz{white-space:nowrap}
 .balken{display:flex;align-items:center;gap:8px;font-weight:800}.balken i{width:90px;height:10px;border-radius:5px;background:var(--fein);overflow:hidden}.balken b{display:block;height:100%;background:#0b6b60}
 .woche{display:inline-flex;align-items:flex-end;gap:3px;height:26px}.woche i{width:8px;border-radius:3px;background:var(--lila)}.woche i.leer{background:var(--linie)}
 .reihen{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(10,minmax(0,34px));gap:4px}

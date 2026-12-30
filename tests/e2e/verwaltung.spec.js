@@ -21,6 +21,7 @@ const auswahl = (page, name) => page.getByRole('combobox', { name: new RegExp(`^
 const dialog = page => page.getByRole('dialog');
 const zeile = (page, name) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
 const namen = page => page.getByRole('main').getByRole('rowheader'); // mit toHaveText prüfen: das wartet auf die Liste
+const gruppenTabelle = page => page.locator('table.stack'); // Übersicht, ohne die Summen zu Freunden
 let w, kinder;
 
 test.beforeEach(async ({ page, context }) => {
@@ -761,7 +762,7 @@ test.describe('AB13: Übersicht', () => {
     w.db.exec('DELETE FROM players; DELETE FROM groups');
     await alsMaster(page);
     await expect(page.getByRole('main')).toContainText('Es gibt noch keine Gruppe.');
-    await expect(page.getByRole('table')).toHaveCount(0);
+    await expect(gruppenTabelle(page)).toHaveCount(0);
   });
   test('Zahlen, Balken und Stille, Reihenfolge vom Server', async ({ page }) => {
     const { Tom, Mia, Eva } = kinder;
@@ -769,7 +770,7 @@ test.describe('AB13: Übersicht', () => {
     w.blitz(Tom, 9); w.blitz(Tom, 8); w.zeit(Mia, 'training', 60, 0); w.zeit(Mia, 'training', 60, 6); w.zeit(Eva, 'training', 60, 20);
     w.duell(Tom, Mia); w.duell(Tom, Mia, gespielt(9, 1, 8, 1)); w.duell(Mia, Tom, gespielt(9, 1, 8, 1));
     await alsMaster(page);
-    await expect(namen(page)).toHaveText(['Klasse EinsEINS-0001', 'Klasse ZweiZWEI-0002', 'LeerLEER-0003']);
+    await expect(gruppenTabelle(page).getByRole('rowheader')).toHaveText(['Klasse EinsEINS-0001', 'Klasse ZweiZWEI-0002', 'LeerLEER-0003']);
     await expect(page.getByRole('banner')).toContainText(/3\s*Gruppen/);
     await expect(page.getByRole('banner')).toContainText(/4\s*Kinder in Gruppen/);
     await expect(page.getByRole('banner')).toContainText(/2\s*davon aktiv in den letzten 7 Tagen/);
@@ -791,7 +792,7 @@ test.describe('AB13: Übersicht', () => {
   test('fünfzig Gruppen', async ({ page }) => {
     for (let i = 0; i < 48; i++) w.gruppe(`VIEL-${i}`);
     await alsMaster(page);
-    await expect(page.locator('tbody tr')).toHaveCount(50);
+    await expect(gruppenTabelle(page).locator('tbody tr')).toHaveCount(50);
     expect(w.waren('GET')).toBe(1);
   });
 });
@@ -868,7 +869,7 @@ test.describe('AB14, AZ11: Neue Gruppe', () => {
   });
   test('Antwort ging verloren: Die Seite sagt es, und die neue Gruppe steht in der Liste', async ({ page }) => {
     await alsMaster(page);
-    await expect(page.getByRole('table')).toBeVisible();
+    await expect(gruppenTabelle(page)).toBeVisible();
     ohneAntwort('POST /api/groups');
     await neueGruppe(page, 'Klasse 4a', 'IGEL', '9753');
     await expect(dialog(page).getByRole('alert')).toHaveText('Es kam keine Antwort. Vielleicht gibt es die Gruppe schon. Sieh in der Liste nach, bevor du sie noch einmal anlegst.');
@@ -1082,7 +1083,7 @@ test.describe('AB15: Breiten, Tastatur, ohne Farbe', () => {
       const gut = async wo => expect({ wo, ...await page.evaluate(MASSE) }).toEqual({ wo, raus: 0, dialog: 0, klein: [], umbruch: 0 });
       await page.goto(`${BETREIBER}/`); await gut('Anmelden Betreiber');
       await alsMaster(page);
-      await expect(h1(page)).toHaveText('Alle Gruppen'); await expect(page.getByRole('table')).toBeVisible(); await gut('Übersicht');
+      await expect(h1(page)).toHaveText('Alle Gruppen'); await expect(gruppenTabelle(page)).toBeVisible(); await gut('Übersicht');
       await knopf(page, 'Neue Gruppe').click(); await gut('Neue Gruppe'); await page.keyboard.press('Escape');
       await page.getByRole('link', { name: 'Klasse Eins öffnen' }).click();
       for (const r of ['Kinder', 'Üben', 'Rangliste', /Herausforderungen/, 'Verwalten']) {

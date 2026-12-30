@@ -1350,16 +1350,20 @@ async function handleAdminHerausforderungen({ env, group }) {
   });
 }
 
-// Alle Gruppen für den Betreiber, zuletzt aktive zuerst. Nur Zahlen: keine Namen und Kennungen von Kindern.
+// Alle Gruppen für den Betreiber, zuletzt aktive zuerst, dazu Summen zu Freunden. Nur Zahlen: keine Namen und Kennungen von Kindern.
 async function handleUebersicht({ env }) {
   const { heute, woche, kinder } = await aktivitaet(env);
-  const [gruppen, duelle] = (await env.DB.batch([
+  const [gruppen, duelle, [freunde]] = (await env.DB.batch([
     env.DB.prepare(`SELECT g.id, g.code, g.name, COUNT(p.id) AS kinder, COUNT(CASE WHEN p.zustimmung_at IS NULL THEN p.id END) AS ohne
                     FROM groups g LEFT JOIN players p ON p.group_id = g.id
                     WHERE ${nichtReserviert('g.id')} GROUP BY g.id ORDER BY g.name, g.code`),
     env.DB.prepare(`SELECT group_id, SUM(CASE WHEN status = 'pending' AND created_at >= ?1 THEN 1 ELSE 0 END) AS offen,
                            SUM(CASE WHEN status = 'completed' AND responded_at >= ?2 THEN 1 ELSE 0 END) AS gespielt
                     FROM direct_challenges GROUP BY group_id`).bind(now() - OFFEN_VERWALTUNG_S, tagesbeginn(woche[0])),
+    // In der technischen Gruppe stehen die Kinder ohne Gruppe und alle Duelle unter Freunden.
+    env.DB.prepare(`SELECT COUNT(*) AS kinder, COUNT(CASE WHEN ${OHNE_ZUSTIMMUNG} THEN 1 END) AS ohneZustimmung,
+                           (SELECT COUNT(*) FROM freundschaften) AS freundschaften
+                    FROM players WHERE group_id = ?`).bind(RESERVIERTE_GRUPPE),
   ])).map(e => e.results);
   const jeGruppe = new Map(gruppen.map(g => [g.id, []]));
   for (const k of kinder.values()) jeGruppe.get(k.gruppe)?.push(k);
@@ -1377,7 +1381,8 @@ async function handleUebersicht({ env }) {
   });
   const rang = g => g.zuletzt || '';
   liste.sort((a, b) => (rang(a) < rang(b) ? 1 : rang(a) > rang(b) ? -1 : 0)); // sonst bleibt die Reihenfolge nach Namen
-  return json({ heute, ...await loeschtagInPause(env), gruppen: liste });
+  const duelle7d = duelle.find(z => z.group_id === RESERVIERTE_GRUPPE)?.gespielt || 0;
+  return json({ heute, ...await loeschtagInPause(env), gruppen: liste, freunde: { ...freunde, duelle7d } });
 }
 
 async function handleAdminKindLoeschen({ env, group, rest: playerId }) {
