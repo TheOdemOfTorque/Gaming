@@ -22,7 +22,7 @@
         h('span', { class: 'aktiv' }, `${x.aktiv7d} von ${x.kinder}`, x.aktiv7d > 0 && woche(x.aktivJeTag)),
         zweizeilig(K.zuletztText(x.zuletzt, da.heute), K.stilleText(x.zuletzt, da.heute)),
         zweizeilig(x.runden7d ? K.anzahl(x.runden7d, 'Blitz-Runde', 'Blitz-Runden') : 'keine Runden', x.duelle7d + x.offeneDuelle > 0 && `Duelle: ${x.duelle7d} gespielt, ${x.offeneDuelle} offen`),
-        ...(mitEltern ? [x.ohneZustimmung > 0 && h('span', { class: 'schild o' }, `fehlt bei ${x.ohneZustimmung}`)] : []),
+        ...(mitEltern ? [x.ohneZustimmung > 0 ? h('span', { class: 'schild o' }, `fehlt bei ${x.ohneZustimmung}`) : x.kinder > 0 && 'vollständig'] : []),
         V.verweis('Öffnen', `/gruppe?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen`, 'data-f': `gruppe-${x.code}` }),
       ]), true)), da.loeschtag && summe('ohneZustimmung') > 0 && anstehend(g.filter(x => x.ohneZustimmung > 0), summe('ohneZustimmung'), da)])));
   }

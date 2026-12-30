@@ -110,7 +110,7 @@ describe('Sätze', () => {
       loeschen: 'Ohne Zustimmung werden ihre Daten in der Gruppe am 15.2.2028 gelöscht.' });
     expect(K.fehlendeZustimmung([TOM], '2028-02-15')).toEqual({
       titel: 'Bei 1 Kind fehlt die Zustimmung der Eltern',
-      text: 'Tiger Tom: Die Gruppe macht für das Kind Pause, bis die Eltern zustimmen.',
+      text: 'Tiger Tom: Die Gruppe macht für dieses Kind Pause, bis die Eltern zustimmen.',
       loeschen: 'Ohne Zustimmung werden seine Daten in der Gruppe am 15.2.2028 gelöscht.' });
   });
   test('vor der Pause', () => {

@@ -54,7 +54,7 @@ for (const [wer, rein] of [['Betreuende', alsAdmin], ['Betreiber', alsMasterInEi
     zugestimmt(kinder[TOM], 'eine-alte-fassung');
     await page.reload();
     await expect(hinweis(page).getByRole('heading')).toHaveText('Bei 1 Kind fehlt die Zustimmung der Eltern');
-    await expect(hinweis(page)).toContainText(`${JO}: Die Gruppe macht für das Kind Pause, bis die Eltern zustimmen.`);
+    await expect(hinweis(page)).toContainText(`${JO}: Die Gruppe macht für dieses Kind Pause, bis die Eltern zustimmen.`);
     await expect(hinweis(page)).not.toContainText(TOM);
     await expect(zelle(page, TOM, 'Eltern')).toHaveText('zugestimmt');
 
@@ -123,6 +123,7 @@ for (const [art, ab] of [['leer', ''], ['in der Zukunft', '2999-01-01T00:00:00Z'
     await expect(hinweis(page)).toContainText(`${TOM} kann vorerst weiter mitmachen.`);
     await alsMaster(page);
     await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toHaveText('fehlt bei 1');
+    await expect(zelle(page, 'Klasse Zwei', 'Zustimmung der Eltern')).toHaveText('vollständig');
     await expect(page.getByRole('heading', { name: 'Anstehendes Löschen' })).toHaveCount(0);
     await ohne();
   });
@@ -179,11 +180,14 @@ test.describe('AZ5: Text für die Eltern', () => {
   }
 });
 
-test('AZ6: Die Übersicht nennt nur Zahlen, bei 0 nichts', async ({ page }) => {
+test('AZ6: Die Übersicht nennt nur Zahlen, bei 0 „vollständig“, ohne Kinder nichts', async ({ page }) => {
+  w.gruppe('DREI-0003', 'Klasse Leer', '9999');
   const [, am] = pause();
   await alsMaster(page);
   await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toHaveText('fehlt bei 2');
-  await expect(zelle(page, 'Klasse Zwei', 'Zustimmung der Eltern')).toHaveText('');
+  await expect(zelle(page, 'Klasse Zwei', 'Zustimmung der Eltern')).toHaveText('vollständig');
+  await expect(zelle(page, 'Klasse Zwei', 'Zustimmung der Eltern').locator('.schild')).toHaveCount(0); // ruhig, ohne Farbe
+  await expect(zelle(page, 'Klasse Leer', 'Zustimmung der Eltern')).toHaveText('');
   const loeschen = page.locator('section', { has: page.getByRole('heading', { name: 'Anstehendes Löschen' }) }).last();
   await expect(loeschen).toContainText(`Bei 2 Kindern fehlt die Zustimmung der Eltern. Ihre Daten in der Gruppe werden am ${am} gelöscht:`);
   await expect(loeschen.getByRole('listitem')).toHaveText(['Klasse Eins: 2']);
@@ -193,10 +197,11 @@ test('AZ6: Die Übersicht nennt nur Zahlen, bei 0 nichts', async ({ page }) => {
   await expect(loeschen).toContainText(`Bei 1 Kind fehlt die Zustimmung der Eltern. Seine Daten in der Gruppe werden am ${am} gelöscht:`);
   zugestimmt(kinder[TOM]);
   await page.reload();
-  await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toHaveText('');
+  await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toHaveText('vollständig');
   await expect(loeschen).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 800 });
-  await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toBeHidden(); // schmal stünde sonst nur die Beschriftung da
+  await expect(zelle(page, 'Klasse Eins', 'Zustimmung der Eltern')).toBeVisible();
+  await expect(zelle(page, 'Klasse Leer', 'Zustimmung der Eltern')).toBeHidden(); // schmal stünde sonst nur die Beschriftung da
 });
 
 for (const breite of [320, 768]) {

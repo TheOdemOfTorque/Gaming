@@ -97,7 +97,7 @@ const AdminKern = (() => {
     const eins = namen.length === 1, wer = aufzaehlung(namen);
     return {
       titel: `Bei ${anzahl(namen.length, 'Kind', 'Kindern')} fehlt ${loeschtag ? '' : 'noch '}die Zustimmung der Eltern`,
-      text: loeschtag ? `${wer}: Die Gruppe macht für ${eins ? 'das Kind' : 'sie'} Pause, bis die Eltern zustimmen.` : `${wer} ${eins ? 'kann' : 'können'} vorerst weiter mitmachen.`,
+      text: loeschtag ? `${wer}: Die Gruppe macht für ${eins ? 'dieses Kind' : 'sie'} Pause, bis die Eltern zustimmen.` : `${wer} ${eins ? 'kann' : 'können'} vorerst weiter mitmachen.`,
       loeschen: loeschtag ? `Ohne Zustimmung werden ${eins ? 'seine' : 'ihre'} Daten in der Gruppe am ${datum(loeschtag)} gelöscht.` : null,
     };
   }
