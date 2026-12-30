@@ -30,13 +30,15 @@
 
   // ── Wartende Einträge ──
   // Sie liegen bei den wartenden Blitz-Runden in state.mp.pendingUploads. type ist der Pfad am Server.
-  function wartendesNeu({ id, name, richtig, punkte, payload, jetzt }) {
+  // Unter Freunden steht dabei die Kennung der Freundschaft, sonst ist das Duell aus der Gruppe.
+  const mitFreundschaft = f => (f ? { freundschaft: f } : {});
+  function wartendesNeu({ id, name, richtig, punkte, payload, jetzt, freundschaft }) {
     return { type: 'challenges', payload: Object.assign({}, payload, { id }), createdAt: jetzt,
-      duell: { richtung: 'neu', id, name, richtig, punkte } };
+      duell: { richtung: 'neu', id, name, richtig, punkte, ...mitFreundschaft(freundschaft) } };
   }
-  function wartendeAntwort({ id, name, richtig, punkte, jetzt }) {
+  function wartendeAntwort({ id, name, richtig, punkte, jetzt, freundschaft }) {
     return { type: `challenges/${id}/respond`, payload: { score: punkte, correctCount: richtig }, createdAt: jetzt,
-      duell: { richtung: 'antwort', id, name, richtig, punkte } };
+      duell: { richtung: 'antwort', id, name, richtig, punkte, ...mitFreundschaft(freundschaft) } };
   }
   const sendeFolge = liste => liste.filter(u => u.duell).concat(liste.filter(u => !u.duell));
 
@@ -50,7 +52,7 @@
     const zahl = n => Number.isInteger(n) && n >= 0;
     if (!r || r.richtung !== 'antwort' || !token || kindVon(r.token) !== kindVon(token) || typeof r.id !== 'string' || !zahl(r.richtig) || !zahl(r.punkte)) return null;
     if (wartende.some(u => u.duell && u.duell.id === r.id)) return null;
-    return wartendeAntwort({ id: r.id, name: String(r.name), richtig: r.richtig, punkte: r.punkte, jetzt });
+    return wartendeAntwort({ id: r.id, name: String(r.name), richtig: r.richtig, punkte: r.punkte, jetzt, freundschaft: r.freundschaft });
   }
 
   // ── Antworten des Servers ──
@@ -58,19 +60,23 @@
   function ordneEin(richtung, status, code) {
     if (status >= 200 && status < 300) return 'ok';
     if (status === 400 || status === 409) return 'endgueltig';
-    if (status === 404 && code === (richtung === 'neu' ? 'kind_fehlt' : 'duell_beendet')) return 'endgueltig';
+    if (status === 404 && (richtung === 'neu' ? ['kind_fehlt', 'freundschaft_fehlt'] : ['duell_beendet']).includes(code)) return 'endgueltig';
     return 'warten';
   }
-  function endText(richtung, status, name) {
+  function endText(richtung, status, name, code) {
     if (richtung === 'antwort') return status === 400 ? NICHT_GEKLAPPT : 'Dieses Duell ist schon beendet.';
-    return 'Nicht abgeschickt: ' + endSatz(status, name);
+    return 'Nicht abgeschickt: ' + endSatz(status, name, code);
   }
   // Warum eine neue Herausforderung nicht ankam; auf der Seite „Duell“ steht der Satz unter „Nicht abgeschickt“.
-  function endSatz(status, name) {
+  function endSatz(status, name, code) {
     return status === 409 ? `Warte, bis ${name} gespielt hat.`
-      : status === 404 ? `${name} ist nicht mehr in der Gruppe.`
+      : status === 404 ? `${name} ist nicht mehr in ${code === 'freundschaft_fehlt' ? 'deiner Freundesliste' : 'der Gruppe'}.`
       : `Die Herausforderung an ${name} hat nicht geklappt.`;
   }
+
+  // Gegen wen: { name, freundschaft }. Zwei Freunde können gleich heißen. Wer Freund und in der Gruppe ist, zählt über
+  // beide Wege zusammen, dann bleibt nur der Name zum Vergleichen.
+  const gleichesKind = (a, b) => (a.freundschaft && b.freundschaft ? a.freundschaft === b.freundschaft : a.name === b.name);
 
   // ── Listen und Texte ──
   function startText(einladungen, neue) {
@@ -102,7 +108,7 @@
   }
 
   const api = { RUNDE_MS, NICHT_GEKLAPPT, kindVon, uhrStart, uhrSchritt, uhrSekunden, neueKennung, wartendesNeu, wartendeAntwort, sendeFolge,
-    ausAngefangen, ordneEin, endText, endSatz, startText, ergebnisse, punkteSatz, umfangText };
+    ausAngefangen, ordneEin, endText, endSatz, gleichesKind, startText, ergebnisse, punkteSatz, umfangText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DuellLogic = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1060,9 +1060,10 @@ function duellUmfangText(cfg) {
 
 // Baut das Direct-Challenge-Payload für POST /api/challenges. rundenCfg ist der Umfang der
 // gespielten Runde (blitzRundenCfg), damit das herausgeforderte Kind dieselben Aufgaben bekommt.
-function buildChallengePayload(state, score, correctCount, targetNickname, rundenCfg) {
+// An einen Freund geht nur die Kennung der Freundschaft: Namen können sich ändern und doppelt sein.
+function buildChallengePayload(state, score, correctCount, targetNickname, rundenCfg, freundschaft) {
   return {
-    challengedNickname: targetNickname,
+    ...(freundschaft ? { freundschaft } : { challengedNickname: targetNickname }),
     seed: state.mp.lastSeed,
     seedDate: state.mp.lastSeedDate,
     score,

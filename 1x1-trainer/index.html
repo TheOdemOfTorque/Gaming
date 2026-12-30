@@ -1207,6 +1207,8 @@
     #fx-eltern-code { font-family: ui-monospace, Menlo, Consolas, monospace; }
     .duell-seite .fr .btn { flex: none; width: auto; min-height: 44px; margin: 0; padding: 8px 13px; font-size: 0.95rem; }
     .fr-weg { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text2); font: inherit; font-size: 1.5rem; font-weight: 900; line-height: 1; cursor: pointer; }
+    .marke { display: inline-block; margin-bottom: 6px; padding: 3px 10px; border-radius: 12px; font-size: 0.84rem; font-weight: 900; background: var(--einmaleins-grund); color: var(--einmaleins-text); }
+    .marke.g { background: var(--karte2); color: var(--text); box-shadow: inset 0 0 0 1px var(--linie-stark); }
     /* Freundes-Code: große Kacheln. Zahlen haben einen Rand und eine andere Farbe als Buchstaben. */
     .fcode { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 4px; }
     .fcode span { display: grid; place-items: center; height: 78px; border-radius: 16px; background: var(--einmaleins-grund); color: var(--einmaleins-text); font-size: 2.6rem; font-weight: 900; line-height: 1; }
@@ -3162,16 +3164,18 @@ function alleErgebnisse() {
   return DuellLogic.ergebnisse(eigene, gespielt, new Set(state.mp.duelleNeu || []));
 }
 const neueErgebnisse = () => alleErgebnisse().filter(e => e.neu && !_absagenJetzt.has(e.id));
-// null, oder { text, gesperrt } zu einem Kind in der Auswahl. Was noch wartet, zählt für die Grenze mit.
-function duellHinweis(name) {
+// null, oder { text, gesperrt } zu einem Kind { name, freundschaft }. Was noch wartet, zählt für die Grenze mit.
+function duellHinweis(kind) {
   const eigene = offeneEigene().concat(wartendeDuelle().filter(u => u.duell.richtung === 'neu')
-    .map(u => ({ challenged_nickname: u.duell.name, created_at: Math.floor(u.createdAt / 1000) })));
-  return duellAuswahlHinweis(name, offeneEinladungen(), eigene, Math.floor(Date.now() / 1000));
+    .map(u => ({ challenged_nickname: u.duell.name, created_at: Math.floor(u.createdAt / 1000), freundschaft: u.duell.freundschaft })));
+  const nur = (liste, feld) => liste.filter(c => DuellLogic.gleichesKind(kind, { name: c[feld], freundschaft: c.freundschaft })).map(c => ({ ...c, [feld]: kind.name }));
+  return duellAuswahlHinweis(kind.name, nur(offeneEinladungen(), 'challenger_nickname'), nur(eigene, 'challenged_nickname'), jetztSek());
 }
 
 function zeigeDuellStand() {
   mpUpdateHomeButton();
   mpUpdateStatusPanel();
+  zeigeFreundesliste();
 }
 
 // Abgemeldet oder anderes Kind
@@ -3269,21 +3273,26 @@ const duellBild = name => `<span class="fr-bild" aria-hidden="true">${htmlSicher
 const vorWieLange = sek => formatChallengeAge(Math.floor(Date.now() / 1000) - sek);
 const ERGEBNISSE_MAX = 3;
 
+// Woher ein Duell kommt, steht nur bei Kindern, die Freunde und eine Gruppe haben.
+function herkunft(d) {
+  const { gruppe, freunde } = lage();
+  return !gruppe || !freunde ? '' : d.freundschaft ? '<span class="marke">Freund</span>' : '<span class="marke g">Gruppe</span>';
+}
 function einladungHtml(c) {
-  return `<div class="dl"><div class="du-kopf">${duellBild(c.challenger_nickname)}<div><b>${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</b>
+  return `<div class="dl">${herkunft(c)}<div class="du-kopf">${duellBild(c.challenger_nickname)}<div><b>${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</b>
     <small>${htmlSicher(DuellLogic.umfangText(c.reihen_config, duellUmfangText))} · ${vorWieLange(c.created_at)}</small></div></div>
     <div class="fx-zwei"><button type="button" class="btn btn-secondary" data-tu="ablehnen" data-id="${htmlSicher(c.id)}">Ablehnen</button>
     <button type="button" class="btn btn-primary" data-tu="spielen" data-id="${htmlSicher(c.id)}">Spielen</button></div></div>`;
 }
 function ergebnisHtml(e) {
   const neu = e.neu ? '<i class="du-neu">neu</i>' : '', wann = vorWieLange(e.responded_at);
-  if (e.status === 'declined') return `<div class="dl du-absage"><span><b>${namensAnzeige(e.name)} möchte gerade nicht spielen.</b><small>${wann}</small></span>${neu}</div>`;
-  return `<button type="button" class="dl" data-tu="ergebnis" data-id="${htmlSicher(e.id)}"><span><b>${htmlSicher(duellAusgangText(e.result, e.name))}</b>
+  if (e.status === 'declined') return `<div class="dl du-absage"><span>${herkunft(e)}<b>${namensAnzeige(e.name)} möchte gerade nicht spielen.</b><small>${wann}</small></span>${neu}</div>`;
+  return `<button type="button" class="dl" data-tu="ergebnis" data-id="${htmlSicher(e.id)}"><span>${herkunft(e)}<b>${htmlSicher(duellAusgangText(e.result, e.name))}</b>
     <small>Du ${zahl(e.myCorrect)} richtig · ${namensAnzeige(e.name)} ${zahl(e.theirCorrect)} richtig · ${wann}</small></span>${neu || PFEIL}</button>`;
 }
 function wartendHtml() {
-  return wartendeDuelle().map(u => `<div class="dl"><b>Dein Duell mit ${namensAnzeige(u.duell.name)}</b><small>Gespielt, wird noch gesendet</small></div>`)
-    .concat(offeneEigene().map(c => `<div class="dl"><b>${namensAnzeige(c.challenged_nickname)} hat noch nicht gespielt</b>
+  return wartendeDuelle().map(u => `<div class="dl">${herkunft(u.duell)}<b>Dein Duell mit ${namensAnzeige(u.duell.name)}</b><small>Gespielt, wird noch gesendet</small></div>`)
+    .concat(offeneEigene().map(c => `<div class="dl">${herkunft(c)}<b>${namensAnzeige(c.challenged_nickname)} hat noch nicht gespielt</b>
       <small>Du ${zahl(c.challenger_correct)} richtig · ${vorWieLange(c.created_at)}</small></div>`)).join('');
 }
 // Ändert nur, was anders aussieht: Sonst verlöre ein Knopf bei jeder Nachfrage den Fokus.
@@ -3323,7 +3332,7 @@ document.getElementById('mp-gruppe-an').addEventListener('click', ev => {
     if (e) oeffneErgebnis(e);
   } else if (b.dataset.tu === 'ablehnen' && einladung) frageAblehnen(einladung, b);
   else if (einladung) oeffneVorDuell({ richtung: 'antwort', id, name: einladung.challenger_nickname, seed: einladung.seed,
-    seedDate: einladung.seed_date, umfang: einladung.reihen_config });
+    seedDate: einladung.seed_date, umfang: einladung.reihen_config, freundschaft: einladung.freundschaft });
 });
 
 function frageAblehnen(duell, knopf) {
@@ -3357,32 +3366,42 @@ async function lehneDuellAb(id) {
 // ── Kind auswählen ──
 async function mpShowChallengeSend() {
   const list = document.getElementById('challenge-player-list');
-  const standDa = mpCheckPendingChallenges();
-  list.innerHTML = '<p class="fx-t">Lade…</p>';
+  const standDa = mpCheckPendingChallenges(), { gruppe, freunde } = lage(), laden = '<p class="fx-t">Lade…</p>';
+  list.innerHTML = (freunde ? `<h2>Freunde</h2><div id="wen-freunde">${laden}</div>` : '')
+    + (gruppe ? `${freunde ? `<h2>Gruppe ${htmlSicher(state.mp.groupCode)}</h2>` : ''}<div id="wen-gruppe">${laden}</div>` : '');
+  // Eine Liste wartet weder auf die andere noch auf den Stand: Ohne ihn stehen dort nur Hinweise, die das Gerät selbst kennt.
+  await Promise.all([[freunde, 'wen-freunde', wenFreunde], [gruppe, 'wen-gruppe', wenGruppe]].filter(([da]) => da)
+    .map(([, id, hole]) => fuelleWen(document.getElementById(id), hole, standDa)));
+}
+// hole gibt die Kinder { name, freundschaft } zurück oder einen Text, der statt der Liste dort steht.
+async function fuelleWen(box, hole, standDa) {
+  const kinder = await hole();
+  if (typeof kinder === 'string') { box.innerHTML = `<p class="fx-t">${kinder}</p>`; return; }
+  box.innerHTML = kinder.map(({ name, freundschaft }) => `<button type="button" class="zs-karte" data-nickname="${htmlSicher(name)}"${
+    freundschaft ? ` data-freundschaft="${htmlSicher(freundschaft)}"` : ''}>${duellBild(name)}
+    <span><b>${namensAnzeige(name)}</b><span class="duell-hinweis"></span></span>${PFEIL}</button>`).join('');
+  const hinweise = () => [...box.children].forEach((b, i) => {
+    const h = duellHinweis(kinder[i]);
+    b.querySelector('.duell-hinweis').textContent = h ? h.text : '';
+    b.disabled = !!h && h.gesperrt;
+  });
+  [...box.children].forEach((b, i) => b.addEventListener('click', () => oeffneVorDuell({ richtung: 'neu', ...kinder[i] })));
+  hinweise();
+  await standDa;
+  hinweise();
+}
+async function wenGruppe() {
   try {
     const res = await mpRuf('players', {}, state.mp.token);
-    if (!res.ok) { list.innerHTML = `<p class="fx-t">${NICHT_GEKLAPPT}</p>`; return; }
+    if (!res.ok) return NICHT_GEKLAPPT;
     const players = (await res.json()).players || [];
-    if (!players.length) {
-      list.innerHTML = `<p class="fx-t">Noch keine anderen Kinder in der Gruppe. Lade jemanden mit dem Code <b>${htmlSicher(state.mp.groupCode || '')}</b> ein.</p>`;
-      return;
-    }
-    list.innerHTML = players.map(p => `<button type="button" class="zs-karte" data-nickname="${htmlSicher(p.nickname)}">${duellBild(p.nickname)}
-      <span><b>${namensAnzeige(p.nickname)}</b><span class="duell-hinweis"></span></span>${PFEIL}</button>`).join('');
-    // Die Liste wartet nicht auf den Stand: Ohne ihn stehen dort nur Hinweise, die das Gerät selbst kennt.
-    const knoepfe = [...list.children];
-    knoepfe.forEach(b => b.addEventListener('click', () => oeffneVorDuell({ richtung: 'neu', name: b.dataset.nickname })));
-    const hinweise = () => knoepfe.forEach(b => {
-      const h = duellHinweis(b.dataset.nickname);
-      b.querySelector('.duell-hinweis').textContent = h ? h.text : '';
-      b.disabled = !!h && h.gesperrt;
-    });
-    hinweise();
-    await standDa;
-    hinweise();
-  } catch (e) {
-    list.innerHTML = '<p class="fx-t">Kein Internet? Versuch es nochmal.</p>';
-  }
+    return players.length ? players.map(p => ({ name: p.nickname }))
+      : `Noch keine anderen Kinder in der Gruppe. Lade jemanden mit dem Code <b>${htmlSicher(state.mp.groupCode || '')}</b> ein.`;
+  } catch (e) { return 'Kein Internet? Versuch es nochmal.'; }
+}
+async function wenFreunde() {
+  const fehler = await holeFreunde();
+  return !_freunde ? fehler || NICHT_GEKLAPPT : _freunde.length ? _freunde.map(f => ({ name: f.nickname, freundschaft: f.id })) : 'Noch keine Freunde';
 }
 
 // ── Freunde ──
@@ -3481,8 +3500,9 @@ function meldeFreunde(text) {
   if (el) el.textContent = text;
 }
 function freundHtml(f) {
-  return `<div class="fr">${duellBild(f.nickname)}<span class="fr-name">${namensAnzeige(f.nickname)}<small>${FreundeLogic.seitText(f.seit, jetztSek())}</small></span>
-    <button type="button" class="btn btn-primary" data-tu="duell" data-id="${htmlSicher(f.id)}" aria-label="${htmlSicher(f.nickname)} herausfordern">Duell</button>
+  const h = duellHinweis({ name: f.nickname, freundschaft: f.id }), zu = !!h && h.gesperrt;
+  return `<div class="fr">${duellBild(f.nickname)}<span class="fr-name">${namensAnzeige(f.nickname)}<small>${FreundeLogic.seitText(f.seit, jetztSek())}</small>${zu ? `<small>${htmlSicher(h.text)}</small>` : ''}</span>
+    <button type="button" class="btn btn-primary" data-tu="duell" data-id="${htmlSicher(f.id)}" ${zu ? 'disabled ' : ''}aria-label="${htmlSicher(f.nickname)} herausfordern">Duell</button>
     <button type="button" class="fr-weg" data-tu="entfernen" data-id="${htmlSicher(f.id)}" aria-label="${htmlSicher(f.nickname)} entfernen">×</button></div>`;
 }
 function zeigeFreundesliste() {
@@ -3493,7 +3513,7 @@ function zeigeFreundesliste() {
     : '<div class="fx-k" style="text-align:center"><b>Noch keine Freunde</b><p style="margin:6px 0 0">Zeig einem Freund deinen Code. Oder tipp den Code ein, den du bekommen hast.</p></div>'));
 }
 
-// Holt die Freunde. Für den Server ist es auch die erste Meldung eines neuen Kindes, danach ist dessen Kennung verbraucht.
+// Holt die Freunde und gibt einen Text zurück, wenn es nicht geklappt hat. Für den Server ist es auch die erste Meldung eines neuen Kindes, danach ist dessen Kennung verbraucht.
 let _freundeNr = 0; // zählt jede Nachfrage und jede Änderung: Eine Antwort von davor ist überholt
 async function holeFreunde() {
   const { token } = state.mp;
@@ -3502,7 +3522,7 @@ async function holeFreunde() {
   let r = null;
   try { if (navigator.onLine) r = await mpRuf('freunde', {}, token, true); } catch (e) { /* keine Antwort */ }
   if (!nochAngemeldet(token) || nr !== _freundeNr) return; // inzwischen ein anderes Kind, abgemeldet oder geändert
-  if (_freundeSeite === 'freunde') _freundeFehler = '';
+  let fehler = '';
   if (r && r.ok && r.daten && r.daten.freunde) {
     _freunde = r.daten.freunde;
     const { code, gesehen } = state.mp.freunde || {}, gemerkt = FreundeLogic.eigenerCode(code, r.daten.codeGiltBis, jetztSek());
@@ -3521,9 +3541,10 @@ async function holeFreunde() {
       saveState();
       if (seiteAktiv('screen-mp-freunde')) showScreen('mp-join');
     }
-  } else if (_freundeSeite === 'freunde') _freundeFehler = r ? NICHT_GEKLAPPT : KEIN_NETZ;
+  } else fehler = r ? NICHT_GEKLAPPT : KEIN_NETZ;
+  if (_freundeSeite === 'freunde') _freundeFehler = fehler;
   zeigeDuellStand();
-  zeigeFreundesliste();
+  return fehler;
 }
 
 // Führt eine Anfrage aus, die etwas ändert: höchstens eine zugleich. tu bekommt die Antwort, status 0 heißt keine Antwort.
@@ -3614,8 +3635,9 @@ function loeseCodeEin() {
 }
 const freundMit = id => (_freunde || []).find(f => f.id === id);
 function fordereFreund(id) {
-  const f = freundMit(id);
-  if (f) oeffneVorDuell({ richtung: 'neu', name: f.nickname });
+  const f = freundMit(id), h = f && duellHinweis({ name: f.nickname, freundschaft: id });
+  if (h && h.gesperrt) return showScreen('mp-challenge-send'); // Dort steht, warum es gerade nicht geht.
+  if (f) oeffneVorDuell({ richtung: 'neu', name: f.nickname, freundschaft: id, ausFreunden: true });
 }
 
 // Meldung an das Kind, dessen Code benutzt wurde: genau einmal je Freund, nie über einer Runde.
@@ -3662,7 +3684,6 @@ function entferneFreund(id) {
     _freundeNr++;
     _freunde = (_freunde || []).filter(f => f.id !== id);
     zeigeDuellStand();
-    zeigeFreundesliste();
     mpCheckPendingChallenges(); // Die Duelle mit diesem Kind sind auch weg.
   });
 }
@@ -3769,7 +3790,7 @@ for (const art of ['click', 'keyup', 'focusin']) {
 }
 
 // ── Vor dem Duell ──
-// { richtung: 'neu', name } oder { richtung: 'antwort', id, name, seed, seedDate, umfang }
+// { richtung: 'neu', name } oder { richtung: 'antwort', id, name, seed, seedDate, umfang }, unter Freunden mit freundschaft
 let _vorDuell = null;
 function oeffneVorDuell(duell) {
   _vorDuell = duell;
@@ -3780,7 +3801,7 @@ function oeffneVorDuell(duell) {
   showScreen('mp-vor');
   ruheVorTipps(document.getElementById('screen-mp-vor')); // Doppeltipp auf „Spielen“
 }
-const zurueckVorDuell = () => showScreen(_vorDuell && _vorDuell.richtung === 'neu' ? 'mp-challenge-send' : 'mp-join');
+const zurueckVorDuell = () => (_vorDuell && _vorDuell.ausFreunden ? geheFreunde('freunde') : showScreen(_vorDuell && _vorDuell.richtung === 'neu' ? 'mp-challenge-send' : 'mp-join'));
 
 function duellLos() {
   const d = _vorDuell;
@@ -3794,7 +3815,7 @@ function duellLos() {
   initSeededRNG(state.mp.lastSeed);
   saveState();
   _doStartGame('blitz', null, 'tap', 'einmaleins', null, { richtung: d.richtung, id: antwort ? d.id : DuellLogic.neueKennung(crypto),
-    name: d.name, umfang: antwort ? duellRundenCfg(d.umfang, state.settings) : null, token: state.mp.token });
+    name: d.name, umfang: antwort ? duellRundenCfg(d.umfang, state.settings) : null, token: state.mp.token, freundschaft: d.freundschaft });
   ruheVorTipps(document.getElementById('screen-game'));
 }
 
@@ -3804,8 +3825,8 @@ function duellLos() {
 const DUELL_RUNDE = 'henry_einmaleins_duell';
 function merkeDuellRunde() {
   if (!game.duell) return;
-  const { richtung, id, name, token } = game.duell;
-  try { localStorage.setItem(DUELL_RUNDE, JSON.stringify({ richtung, id, name, richtig: game.correct, punkte: game.score, token })); } catch {}
+  const { richtung, id, name, token, freundschaft } = game.duell;
+  try { localStorage.setItem(DUELL_RUNDE, JSON.stringify({ richtung, id, name, freundschaft, richtig: game.correct, punkte: game.score, token })); } catch {}
 }
 // Ein zweites Fenster schreibt beim Speichern seinen eigenen Stand über den gemeinsamen. Damit dabei kein
 // wartendes Ergebnis verloren geht, übernimmt es jedes, das ein anderes Fenster ablegt. Geht eins dadurch
@@ -3909,10 +3930,10 @@ function beendeDuellRunde() {
 // ── Senden ──
 // Nach der Runde: Das Ergebnis liegt bei den wartenden Einträgen, bevor es rausgeht. null: Es gibt nichts zu senden.
 function duellEintrag() {
-  const { richtung, id, name } = game.duell, werte = { id, name, richtig: game.correct, punkte: game.score, jetzt: Date.now() };
+  const { richtung, id, name, freundschaft } = game.duell, werte = { id, name, freundschaft, richtig: game.correct, punkte: game.score, jetzt: Date.now() };
   if (richtung === 'antwort') return DuellLogic.wartendeAntwort(werte);
   if (!game.correct) return null;
-  return DuellLogic.wartendesNeu({ ...werte, payload: buildChallengePayload(state, game.score, game.correct, name, game.blitzCfg) });
+  return DuellLogic.wartendesNeu({ ...werte, payload: buildChallengePayload(state, game.score, game.correct, name, game.blitzCfg, freundschaft) });
 }
 async function sendeDuell(eintrag) {
   await sendeAlles();
@@ -3929,8 +3950,8 @@ function sendeOffenesDuell() {
 }
 // Antwort des Servers auf ein wartendes Duell. true: Der Eintrag ist erledigt.
 async function werteDuellAntwort({ duell }, res) {
-  const { richtung, id, name } = duell;
-  let art = res.ok && !res.daten ? 'warten' : DuellLogic.ordneEin(richtung, res.status, res.daten && res.daten.code);
+  const { richtung, id, name, freundschaft } = duell, grund = res.daten && res.daten.code;
+  let art = res.ok && !res.daten ? 'warten' : DuellLogic.ordneEin(richtung, res.status, grund);
   if (art === 'endgueltig' && richtung === 'neu' && res.status === 400) {
     // Vielleicht ist sie längst da, und nur die Antwort ging verloren.
     if (!await mpCheckPendingChallenges()) return false;
@@ -3940,8 +3961,8 @@ async function werteDuellAntwort({ duell }, res) {
   if (richtung === 'antwort') _erledigteDuelle.add(id);
   if (art === 'endgueltig') {
     // Ist die Seite noch offen, steht es dort. Sonst kommt eine Einblendung.
-    const neu = richtung === 'neu' ? { art: 'abgelehnt', satz: DuellLogic.endSatz(res.status, name) } : res.status !== 400 ? { art: 'beendet' } : null;
-    const text = DuellLogic.endText(richtung, res.status, name);
+    const neu = richtung === 'neu' ? { art: 'abgelehnt', satz: DuellLogic.endSatz(res.status, name, grund) } : res.status !== 400 ? { art: 'beendet' } : null;
+    const text = DuellLogic.endText(richtung, res.status, name, grund);
     if (!neu || !fuelleDuellSeite(id, neu)) meldeDuell(text);
     else if (document.hidden) {
       // Noch hat es niemand gelesen. Beendet das Gerät die App vorher, kommt beim nächsten Start die Einblendung.
@@ -3952,14 +3973,14 @@ async function werteDuellAntwort({ duell }, res) {
   }
   if (richtung === 'neu') {
     if (!_outgoingChallenges.concat(_duellErgebnisse).some(c => c.id === id)) {
-      _outgoingChallenges = [{ id, challenged_nickname: name, challenger_correct: duell.richtig, challenger_score: duell.punkte,
+      _outgoingChallenges = [{ id, challenged_nickname: name, challenger_correct: duell.richtig, challenger_score: duell.punkte, freundschaft,
         created_at: Math.floor(Date.now() / 1000) }].concat(_outgoingChallenges);
     }
     fuelleDuellSeite(id, { art: 'dran' });
     return true;
   }
   const { result, myCorrect, myScore, theirCorrect, theirScore } = res.daten;
-  const e = { id, challenger_nickname: name, status: 'completed', result, myCorrect, myScore, theirCorrect, theirScore,
+  const e = { id, challenger_nickname: name, freundschaft, status: 'completed', result, myCorrect, myScore, theirCorrect, theirScore,
               responded_at: Math.floor(Date.now() / 1000) };
   _gespieltLokal.push({ nr: _standNr, e });
   if (!fuelleDuellSeite(id, { art: 'fertig', e: { ...e, name } })) state.mp.duelleNeu = (state.mp.duelleNeu || []).concat(id);
@@ -3985,7 +4006,7 @@ function zeigeDuellMeldung(text) {
 }
 
 // ── Seite „Duell“: nach der Runde und für ein Ergebnis aus der Liste ──
-// { id, richtung, name, ich, art, e, satz }; art: laedt, dran, null, netz, anmelden, eltern, beendet, abgelehnt, fertig
+// { id, richtung, name, freundschaft, ich, art, e, satz }; art: laedt, dran, null, netz, anmelden, eltern, beendet, abgelehnt, fertig
 let _duellSeite = null;
 function oeffneDuellSeite(sicht, lohn = '') {
   _duellSeite = sicht;
@@ -3996,7 +4017,7 @@ function oeffneDuellSeite(sicht, lohn = '') {
 }
 function oeffneErgebnis(e) {
   merkeGesehen(e);
-  oeffneDuellSeite({ id: e.id, richtung: e.richtung, name: e.name, ich: e.myCorrect, art: 'fertig', e });
+  oeffneDuellSeite({ id: e.id, richtung: e.richtung, name: e.name, freundschaft: e.freundschaft, ich: e.myCorrect, art: 'fertig', e });
 }
 // Füllt die Seite an Ort und Stelle. false: Das Kind sieht dieses Duell gerade nicht.
 function fuelleDuellSeite(id, neu) {
@@ -4010,7 +4031,7 @@ function fuelleOffenesDuell(art) {
   if (['laedt', 'netz', 'anmelden', 'eltern'].includes(_duellSeite.art)) fuelleDuellSeite(_duellSeite.id, { art });
 }
 function zeigeDuellSeite() {
-  const { richtung, name, ich, art, e, satz: grund } = _duellSeite, antwort = richtung === 'antwort';
+  const { richtung, name, freundschaft, ich, art, e, satz: grund } = _duellSeite, antwort = richtung === 'antwort';
   const hier = `${antwort ? 'Dein Ergebnis' : 'Deine Herausforderung'} wartet hier.`;
   const [titel, satz] = {
     laedt: ['Geschafft!', antwort ? 'Gleich siehst du, wie es ausging.' : ''],
@@ -4034,21 +4055,21 @@ function zeigeDuellSeite() {
   const grundKnopf = document.getElementById('duell-anmelden');
   grundKnopf.hidden = !['anmelden', 'eltern'].includes(art);
   grundKnopf.textContent = art === 'eltern' ? 'Für Eltern' : 'Anmelden';
-  const weiter = document.getElementById('duell-weiter'), h = duellHinweis(name);
+  const weiter = document.getElementById('duell-weiter'), h = duellHinweis({ name, freundschaft });
   const text = { null: 'Nochmal versuchen', fertig: `Neues Duell gegen ${name}`, dran: 'Noch jemanden herausfordern' }[art];
-  weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt);
+  weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt) || (art !== 'dran' && !!freundschaft && !!_freunde && !freundMit(freundschaft));
   weiter.textContent = text || '';
   weiter.className = 'btn ' + (art === 'dran' ? 'btn-secondary' : 'btn-primary');
 }
 function duellWeiterKnopf() {
   if (_duellSeite.art === 'dran') return showScreen('mp-challenge-send');
-  oeffneVorDuell({ richtung: 'neu', name: _duellSeite.name });
+  oeffneVorDuell({ richtung: 'neu', name: _duellSeite.name, freundschaft: _duellSeite.freundschaft });
 }
 // Statt des Ergebnisbildschirms: Rekord, XP, neue Stufe und Trophäen stehen unter dem Ausgang.
 function zeigeDuellNachRunde(eintrag, leveledUp, newAchs) {
   const zeile = (vorn, text) => `<div class="du-lohn">${vorn}<span>${text}</span></div>`, bild = b => `<span aria-hidden="true">${b}</span>`;
-  const { id, richtung, name } = game.duell;
-  oeffneDuellSeite({ id, richtung, name, ich: game.correct, art: eintrag ? 'laedt' : 'null' },
+  const { id, richtung, name, freundschaft } = game.duell;
+  oeffneDuellSeite({ id, richtung, name, freundschaft, ich: game.correct, art: eintrag ? 'laedt' : 'null' },
     (game.correct > (game.rekordVorher || 0) ? zeile(bild('🏆'), `Neuer Rekord: ${game.correct} richtig im Blitz!`) : '') +
     (game.xpEarned ? zeile(`<b>+${game.xpEarned} XP</b>`, 'für deine Runde') : '') +
     (leveledUp ? zeile(bild('🎊'), `Neue Stufe! ${htmlSicher(getLevelInfo(state.xp).title)}`) : '') +
@@ -7331,7 +7352,8 @@ function endGame(reason) {
 
   // Multiplayer: jede Blitz-Runde in jedem Bereich zählt für die Wochen-Rangliste (14.12.2026);
   // Herausforderungen, Sitzungen und Lernstand nur im Einmaleins (#37).
-  if (state.mp.enabled && state.mp.token) {
+  // Ohne Gruppe geht nur das Duell raus: Rangliste, Lernstand und Spielzeit gibt es dort nicht.
+  if (lage().gruppe && state.mp.token) {
     if (game.mode === 'blitz') {
       const payload = buildBlitzRundePayload(game, heuteUTC(), !navigator.onLine);
       // Wichtig: mpShowLeaderboard ERST nach erfolgreichem Score-Upload aufrufen,

@@ -81,6 +81,31 @@ describe('Antworten des Servers (KD33, KD34)', () => {
   ])('Meldung %s %s', (richtung, status, text) => expect(D.endText(richtung, status, 'Mia')).toBe(text));
 });
 
+describe('Duelle unter Freunden (Freundes-Code FC14, FC19, FC31)', () => {
+  test('Die Freundschaft geht mit dem wartenden Eintrag und der angefangenen Runde mit', () => {
+    const w = { id: 'n1', name: 'Mia', richtig: 5, punkte: 70, jetzt: 7, freundschaft: 'f1' };
+    expect(D.wartendesNeu({ ...w, payload: {} }).duell.freundschaft).toBe('f1');
+    expect(D.wartendeAntwort(w).duell.freundschaft).toBe('f1');
+    const roh = f => JSON.stringify({ richtung: 'antwort', id: 'a1', name: 'Tom', richtig: 3, punkte: 39, token: 't', freundschaft: f });
+    expect(D.ausAngefangen(roh('f1'), 't', [], 9).duell.freundschaft).toBe('f1');
+    expect('freundschaft' in D.ausAngefangen(roh(undefined), 't', [], 9).duell).toBe(false);
+  });
+  test('Gibt es die Freundschaft nicht mehr, ist die Herausforderung erledigt', () => {
+    expect(D.ordneEin('neu', 404, 'freundschaft_fehlt')).toBe('endgueltig');
+    expect(D.ordneEin('antwort', 404, 'freundschaft_fehlt')).toBe('warten');
+    expect(D.endSatz(404, 'Mia', 'freundschaft_fehlt')).toBe('Mia ist nicht mehr in deiner Freundesliste.');
+    expect(D.endText('neu', 404, 'Mia', 'freundschaft_fehlt')).toBe('Nicht abgeschickt: Mia ist nicht mehr in deiner Freundesliste.');
+  });
+  test('Wer gemeint ist: bei zwei Freundschaften die Kennung, über beide Wege der Name', () => {
+    const f = (name, freundschaft) => ({ name, ...(freundschaft && { freundschaft }) });
+    expect(D.gleichesKind(f('Mia', 'f1'), f('Mia', 'f2'))).toBe(false);
+    expect(D.gleichesKind(f('Mia', 'f1'), f('Anders', 'f1'))).toBe(true);
+    expect(D.gleichesKind(f('Mia', 'f1'), f('Mia'))).toBe(true);
+    expect(D.gleichesKind(f('Mia'), f('Mia', 'f1'))).toBe(true);
+    expect(D.gleichesKind(f('Mia'), f('Tom'))).toBe(false);
+  });
+});
+
 describe('Startseite (KD1)', () => {
   const e = name => ({ name }), r = name => ({ name, neu: true, status: 'completed' });
   test.each([

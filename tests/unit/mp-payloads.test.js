@@ -52,6 +52,11 @@ describe('buildScorePayload', () => {
 });
 
 describe('buildChallengePayload', () => {
+  test('an einen Freund: nur die Freundschaft, kein Name', () => {
+    const p = buildChallengePayload({ mp: { lastSeed: 1, lastSeedDate: '2027-02-01' } }, 70, 5, 'Mia', { alleReihen: true }, 'f1');
+    expect(p).toEqual({ freundschaft: 'f1', seed: 1, seedDate: '2027-02-01', score: 70, correctCount: 5, reihenConfig: { alleReihen: true } });
+  });
+
   test('vollständiges Payload mit dem Umfang der gespielten Runde, nicht der gespeicherten Auswahl', () => {
     const state = loggedInState();
     state.blitzConfig = { reihen: [], alleReihen: true, rechenart: 'mult' };
