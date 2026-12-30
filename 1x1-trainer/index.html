@@ -2853,6 +2853,7 @@ const ohneGruppe = () => lage().freunde && !lage().gruppe;
 const umzugMoeglich = () => ohneGruppe() && !lage().abgemeldet;
 // Ohne Gruppe führt nur der Eltern-Code zurück zu den Freunden. Ist das Gerät schon abgemeldet, geht hier nichts mehr verloren.
 const brauchtElternCode = () => umzugMoeglich() && !lage().schonDabei;
+const nochAngemeldetSatz = () => `Hier ist noch ${state.mp.nickname} angemeldet.`;
 const elternCodeSatz = () => `Ohne den Eltern-Code kommt ${state.mp.nickname} danach nicht mehr an die Freunde. Habt ihr ihn aufgeschrieben?`;
 // Verliert das Kind, das hier angemeldet war, etwas, fragt die App vorher.
 const verliertEtwas = () => !!nichtAngekommen() || brauchtElternCode();
@@ -2862,7 +2863,7 @@ function frageAnderesKind(knopf, dasselbe, los) {
   _sicherungKnopf = knopf;
   oeffneSicherungDialog({
     titel: n ? `Hier ${n === 1 ? 'wartet noch 1 Ergebnis' : `warten noch ${n} Ergebnisse`} von ${state.mp.nickname}.`
-      : `Hier ist noch ${state.mp.nickname} angemeldet.`,
+      : nochAngemeldetSatz(),
     zeilen: [...(n ? [`Wenn sich jemand anderes anmeldet, ${n === 1 ? 'ist es' : 'sind sie'} weg.`] : []),
       ...(brauchtElternCode() ? [elternCodeSatz()] : [])],
     knopf: 'Trotzdem anmelden', zurueck: 'Zurück', lieberZurueck: true, ja: los,
@@ -5166,7 +5167,7 @@ async function sicherungGewaehlt(input) {
     titel: 'Diesen Spielstand holen?',
     zeilen: [`Aus der Sicherung vom ${wann} Uhr: ${wer(p.spielstand)}`]
       .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : [])
-      .concat(brauchtElternCode() && SicherungLogic.gruppeNachHolen(p, state).mp !== state.mp ? [elternCodeSatz()] : []),
+      .concat(brauchtElternCode() && SicherungLogic.gruppeNachHolen(p, state).mp !== state.mp ? [nochAngemeldetSatz(), elternCodeSatz()] : []),
     knopf: ersetzt ? 'Ersetzen' : 'Holen', ja: () => holeSicherung(p),
   });
 }

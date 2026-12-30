@@ -301,18 +301,19 @@ test.describe('FC35a: Ein anderes Kind nimmt den Platz ein', () => {
     await oeffneAls(page, 'Ben');
     await zeige(page, 'settings');
     await hole('Lotte');
-    await expect(zeilen(page).last()).toHaveText(NOCH);
-    await expect(zeilen(page)).toHaveCount(4);
+    await expect(zeilen(page)).toHaveCount(5);
+    await expect(zeilen(page).nth(3)).toHaveText('Hier ist noch Ben angemeldet.');
+    await expect(zeilen(page).nth(4)).toHaveText(NOCH);
     await expect(dialog(page).getByRole('button', { name: 'Ersetzen' })).toBeVisible();
     await page.keyboard.press('Escape');
     await hole('Henry');
     await expect(zeilen(page)).toHaveCount(3);
-    await expect(dialog(page)).not.toContainText('Eltern-Code');
+    await expect(dialog(page)).not.toContainText(/Eltern-Code|Hier ist noch/);
     for (const [wer, mehr] of [['Ben', { abgelaufen: true }], ['Mia', {}]]) {
       await oeffneAls(page, wer, { mehr });
       await zeige(page, 'settings');
       await hole('Lotte');
-      await expect(dialog(page)).not.toContainText('Eltern-Code');
+      await expect(dialog(page)).not.toContainText(/Eltern-Code|Hier ist noch/);
     }
   });
 });
