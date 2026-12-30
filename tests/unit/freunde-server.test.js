@@ -6,6 +6,8 @@ const { DatabaseSync } = require('node:sqlite');
 const { ladeWorker, dazwischen, STAND_2_21_SCHRITT_1 } = require('./helfer/worker-d1');
 const { neueFreunde, kurz, h, uuid, TAG, START, TECHNIK } = require('./helfer/freunde');
 
+const { blitzRundenCfg, duellRundenCfg, defaultSettings } = require('../../1x1-trainer/logic.js');
+
 const CLOUDFLARE = path.join(__dirname, '../../cloudflare');
 const ZEICHEN = '[A-HJ-NP-Z2-9]';
 const FALSCH = [404, 'code_ungueltig'];
@@ -19,6 +21,7 @@ const duell = async (von, an, mehr) => (await u.fordere(von, { freundschaft: u.f
 const gruppenduell = async (von, an) => (await u.fordere(von, { challengedNickname: an })).body.id;
 
 describe('Einschalten und Eltern-Code', () => {
+  const erneuere = wer => u.ruf('POST', '/api/freunde/eltern-code', { wer });
   test('FS9: Zeitpunkt des Servers und Textfassung, die Zustimmung zur Gruppe bleibt', async () => {
     await u.beitreten('Lia', 'EINS-0001');
     const vorher = kind('Lia');
@@ -68,7 +71,6 @@ describe('Einschalten und Eltern-Code', () => {
     u.ms += 1000;
     expect(kurz(await anmelden(alt))).toEqual([401, 'eltern_code_ungueltig']);
     expect(kurz(await u.ruf('GET', '/api/freunde', { wer: 'GeraetB' }))).toEqual([401, 'anmeldung_abgelaufen']);
-    expect((await u.ruf('GET', '/api/freunde', { wer: r.body.token })).status).toBe(200);
     // Kam die Antwort nicht an, gilt auf dem eigenen Gerät noch die alte Anmeldung. Sonst wären die Freunde verloren.
     expect((await u.ruf('GET', '/api/freunde', { wer: 'Ben' })).status).toBe(200);
     const nochmal = await u.ruf('POST', '/api/freunde/eltern-code', { wer: 'Ben' });
@@ -83,6 +85,32 @@ describe('Einschalten und Eltern-Code', () => {
     expect((await u.ruf('GET', '/api/freunde', { wer: 'B2' })).body.freunde.map(f => f.nickname).sort()).toEqual(['Ida', 'Tom']);
     expect(kurz(await u.ruf('POST', '/api/freunde/eltern-code', { wer: 'Tom' }))).toEqual([403, 'nur_ohne_gruppe']);
     for (const elternCode of ['', undefined, 5, 'A'.repeat(16), code.slice(1), code + 'A']) expect((await anmelden(elternCode)).status).toBe(401);
+  });
+
+  test('FS11: Ist die neue Anmeldung benutzt, gilt die alte nicht mehr, auch nicht für eine verspätete Anfrage', async () => {
+    const erste = await erneuere('Ben'); u.ms += 1000;
+    expect((await u.ruf('GET', '/api/freunde', { wer: erste.body.token })).status).toBe(200); u.ms += 1000;
+    expect(kurz(await erneuere('Ben'))).toEqual([401, 'anmeldung_abgelaufen']);
+    expect((await u.ruf('GET', '/api/freunde', { wer: erste.body.token })).status).toBe(200);
+    expect((await anmelden(erste.body.elternCode)).status).toBe(200);
+  });
+  test.each(['zwei Geräte', 'dasselbe Gerät'])('FS11: Gleichzeitig erneuert (%s): Nur eine Anfrage gelingt, ihr Code und ihre Anmeldung gelten', async wie => {
+    u.token.B = wie === 'zwei Geräte' ? (await anmelden(u.eltern.Ben)).body.token : u.token.Ben; u.ms += 1000;
+    const andere = dazwischen(u.env, /SET eltern_code_wert = /, () => erneuere('Ben'));
+    expect((await erneuere('B')).status).toBe(409); u.ms += 1000;
+    expect(andere.ergebnis.status).toBe(200);
+    expect((await u.ruf('GET', '/api/freunde', { wer: andere.ergebnis.body.token })).status).toBe(200);
+    expect((await anmelden(andere.ergebnis.body.elternCode)).status).toBe(200);
+  });
+  test('Mit falschem PIN_SECRET entsteht kein Code und keiner gilt als falsch', async () => {
+    await u.ruf('POST', '/api/admin/pin-umstellung', { body: { masterPinHash: h('master') } });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const code = await u.code('Jan'), vorher = u.alles({ zaehler: true }), env = { ...u.env, PIN_SECRET: 'falsch' };
+    for (const [pfad, wer, body] of [['eltern-code', 'Ben'], ['code', 'Ben'], ['einloesen', 'Tom', { code }], ['anmelden', undefined, { elternCode: u.eltern.Ben }],
+      ['kind', undefined, { nickname: 'X', kennung: uuid(), zustimmung: 'freunde-1' }]]) {
+      expect([pfad, (await u.ruf('POST', '/api/freunde/' + pfad, { wer, body, env })).status]).toEqual([pfad, 500]);
+    }
+    expect(u.alles({ zaehler: true })).toEqual(vorher);
   });
 
   test('FS12: Kein Code und keine Kennung vom Gerät steht lesbar in Datenbank oder Protokoll', async () => {
@@ -224,6 +252,31 @@ describe('Freunde werden', () => {
       u.db.prepare('INSERT INTO freundschaften (id, a_id, b_id, created_at) VALUES (?, ?, ?, 0)').run('f-' + id, a, b);
     }
   };
+  test('Schaltet ein Kind Freunde aus, während sein Code entsteht, bleibt kein Code zurück', async () => {
+    dazwischen(u.env, /INSERT INTO freundes_codes/, () => u.ausschalten('Tom', '1111'));
+    expect(kurz(await u.ruf('POST', '/api/freunde/code', { wer: 'Tom' }))).toEqual([403, 'freunde_zustimmung_fehlt']);
+    expect(u.anzahl('freundes_codes')).toBe(0);
+  });
+  test('Schaltet ein Kind Freunde aus, während jemand seinen Code einlöst, entsteht keine Freundschaft', async () => {
+    const code = await u.code('Mia'), n = u.anzahl('freundschaften');
+    dazwischenBatch(/INSERT INTO freundschaften/, () => u.ausschalten('Mia', '1111'));
+    expect(kurz(await u.einloesen('Jan', code))).toEqual(FALSCH);
+    expect(u.anzahl('freundschaften')).toBe(n);
+  });
+  test('Pausiert ein Kind, fehlt es bei Freunden, und sein Code gilt so lange nicht. Entfernen und Ausschalten gehen', async () => {
+    const code = await u.code('Tom'), f = u.fs('Ben', 'Tom');
+    const pause = an => u.db.prepare('UPDATE players SET zustimmung_at = ? WHERE id = ?').run(an ? null : 1, u.id.Tom);
+    pause(true);
+    expect(await namen('Ben')).toEqual(['Ida']);
+    expect(kurz(await u.einloesen('Jan', code))).toEqual(FALSCH);
+    expect(kurz(await u.ruf('GET', '/api/freunde', { wer: 'Tom' }))).toEqual([503, 'zustimmung_fehlt']);
+    pause(false);
+    expect((await namen('Ben')).sort()).toEqual(['Ida', 'Tom']);
+    pause(true);
+    expect([(await u.entfernen('Tom', f)).status, u.fs('Ben', 'Tom')]).toEqual([200, undefined]);
+    expect((await u.ausschalten('Tom', '1111')).status).toBe(200);
+  });
+
   test('FS18: Eigener Code, schon befreundet, volle Listen: eigene Kennung, der Code bleibt gültig', async () => {
     const jan = await u.code('Jan'), ben = await u.code('Ben');
     expect(kurz(await u.einloesen('Jan', jan))).toEqual([409, 'eigener_code']);
@@ -364,6 +417,24 @@ describe('Duelle', () => {
     expect((await u.fordere('Ben', { freundschaft: f1 }, { id })).status).toBe(400); // dieselbe Kennung, anderer Fuchs
   });
 
+  test('An Freunde geht kein freier Text, nur Zahlen, Datum und bekannte Angaben zu den Aufgaben', async () => {
+    const f = u.fs('Ben', 'Ida');
+    for (const mehr of [{ seedDate: 'Ruf mich an' }, { seedDate: '2027-02-31' }, { seed: 'Ruf mich an' }, { seed: 1.5 }]) {
+      expect((await u.fordere('Ben', { freundschaft: f }, mehr)).status).toBe(400);
+    }
+    expect(u.anzahl('direct_challenges')).toBe(0);
+    // Die Angaben kommen aus der App selbst und müssen vollständig ankommen, sonst rechnen beide verschiedene Aufgaben.
+    const einmaleins = { reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rechenart: 'both' }, reiheMax = { ...defaultSettings().reiheMax, 3: 12, 17: 10 };
+    for (const [blitz, einstellungen] of [[{ alleReihen: true, reihen: [], rechenart: 'mult' }, { grosses1x1: false }],
+      [{ alleReihen: false, reihen: [3, 17], rechenart: 'div' }, { grosses1x1: true, reiheMax }]]) {
+      u.db.exec('DELETE FROM direct_challenges');
+      const echt = blitzRundenCfg(blitz, { ...defaultSettings(), ...einstellungen }, einmaleins);
+      expect((await u.fordere('Ben', { freundschaft: f }, { reihenConfig: { ...echt, text: 'Treffen um 5', reiheMax: echt.reiheMax && { ...echt.reiheMax, 4: 'Treffen', x: 'Treffen' } } })).status).toBe(200);
+      const an = (await u.stand('Ida')).eingehend[0].reihen_config, cfg = typeof an === 'string' ? JSON.parse(an) : an;
+      expect(JSON.stringify(cfg)).not.toMatch(/Treffen/);
+      expect(duellRundenCfg(cfg, defaultSettings())).toEqual(duellRundenCfg(echt, defaultSettings()));
+    }
+  });
   test('FS24: Drei offene Duelle zählen über Gruppe und Freundschaft zusammen', async () => {
     await u.befreunde('Tom', 'Mia');
     await gruppenduell('Tom', 'Mia'); await gruppenduell('Tom', 'Mia'); await duell('Tom', 'Mia');
@@ -389,10 +460,11 @@ describe('Duelle', () => {
     }
   });
   test('FS26: Ein fremdes Kind entfernt nichts, ein zweites Mal ist kein Fehler', async () => {
+    await duell('Ben', 'Ida'); await duell('Ida', 'Ben');
     const f = u.fs('Ben', 'Ida'), vorher = u.alles();
     const jan = await u.entfernen('Jan', f), nie = await u.entfernen('Jan', uuid());
     expect([jan.status, jan.text]).toEqual([nie.status, nie.text]);
-    expect(u.alles().freundschaften).toEqual(vorher.freundschaften);
+    expect([u.alles().freundschaften, u.alles().direct_challenges]).toEqual([vorher.freundschaften, vorher.direct_challenges]);
     expect([(await u.entfernen('Ben', f)).status, (await u.entfernen('Ben', f)).status, (await u.entfernen('Ida', f)).status]).toEqual([200, 200, 200]);
     for (const id of [undefined, 5, ['x']]) expect((await u.entfernen('Ben', id)).status).toBe(400);
   });
@@ -524,7 +596,45 @@ describe('Löschen und Fristen', () => {
 });
 
 describe('Beitritt zu einer Gruppe', () => {
-  const tritt = (wer, o = {}) => u.ruf('POST', '/api/players/join', { wer, body: { groupCode: 'EINS-0001', nickname: 'Benno', pinHash: h('2222'), zustimmung: 'eltern-1', ...o } });
+  const tritt = (wer, o = {}) => u.ruf('POST', '/api/players/join', { wer, body: { groupCode: 'EINS-0001', nickname: 'Benno', pinHash: h('2222'), zustimmung: 'eltern-1', umzug: true, ...o } });
+  const SCHON = [409, 'schon_beigetreten'];
+  test('FS32: Antwort verloren: Ein Umzug legt nie ein zweites Kind an', async () => {
+    await tritt('Ben'); u.ms += 1000;
+    const vorher = u.alles();
+    for (const o of [{ pinHash: h('0000') }, { nickname: 'Benno2' }, { nickname: 'Mia' }, { groupCode: 'ZWEI-0002' }]) expect(kurz(await tritt('Ben', o))).toEqual(SCHON);
+    expect(kurz(await tritt(undefined))[0]).toBe(401);
+    expect(u.alles()).toEqual(vorher);
+    // Auch wenn die Gruppe inzwischen niemanden mehr aufnimmt
+    u.db.exec("UPDATE groups SET beitritt_zu = 1 WHERE id = 'g1'");
+    const r = await tritt('Ben');
+    expect([r.status, r.body.id]).toEqual([200, u.id.Ben]);
+    expect((await u.ruf('GET', '/api/players', { wer: r.body.token })).status).toBe(200);
+  });
+  test('FS32: Ohne Umzug entsteht wie bisher ein neues Kind, auch mit der Anmeldung eines anderen', async () => {
+    const r = await tritt('Tom', { umzug: undefined, nickname: 'Schwester' });
+    expect(r.status).toBe(200);
+    expect(r.body.id).not.toBe(u.id.Tom);
+  });
+  test('FS32: Zweimal gleichzeitig: ein Umzug, beide Antworten passen', async () => {
+    const andere = dazwischen(u.env, /UPDATE OR IGNORE players/, () => tritt('Ben'));
+    const r = await tritt('Ben');
+    expect([r.status, r.body.id, andere.ergebnis.status]).toEqual([200, u.id.Ben, 200]);
+  });
+  test('FS32: Ausschalten während des Umzugs und umgekehrt', async () => {
+    dazwischen(u.env, /UPDATE OR IGNORE players/, () => u.ausschalten('Ben'));
+    expect(kurz(await tritt('Ben'))).toEqual([404, 'kind_geloescht']);
+    dazwischenBatch(/DELETE FROM players/, () => tritt('Jan', { nickname: 'Janus' }));
+    expect((await u.ausschalten('Jan')).status).toBe(409);
+    expect(kind('Jan')).toMatchObject({ group_id: 'g1', nickname: 'Janus' });
+  });
+  test('FS32: Nach dem Umzug gibt es keinen Eltern-Code mehr, und „Neue PIN“ beendet jede alte Anmeldung', async () => {
+    await u.ruf('POST', '/api/freunde/eltern-code', { wer: 'Ben' }); u.ms += 1000;
+    dazwischen(u.env, /SET eltern_code_wert = /, () => tritt('Ben'));
+    expect((await u.ruf('POST', '/api/freunde/eltern-code', { wer: 'Ben' })).status).toBe(409);
+    expect(kind('Ben')).toMatchObject({ group_id: 'g1', eltern_code_wert: null, anmeldung_ausser: null }); u.ms += 1000;
+    await u.ruf('POST', `/api/admin/players/${u.id.Ben}/pin?group=EINS-0001`, { body: { pinHash: h('5555') }, kopf: { 'X-Admin-Pin': h('9001') } }); u.ms += 1000;
+    expect(kurz(await u.ruf('GET', '/api/freunde', { wer: 'Ben' }))).toEqual([401, 'anmeldung_abgelaufen']);
+  });
   test('FS32: Freunde und Duelle bleiben, der Eltern-Code gilt nicht mehr', async () => {
     const ein = await duell('Tom', 'Ben'), aus = await duell('Ben', 'Ida'), freunde = u.alles().freundschaften, duelle = u.alles().direct_challenges;
     for (const zustimmung of [undefined, 'freunde-1']) for (const phase of ['', u.phasen]) {

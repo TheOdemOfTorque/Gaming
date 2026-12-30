@@ -175,6 +175,10 @@ function requirePlayer(request, env) {
 async function pruefeKind(request, env, stand = liesKind(request, env)) {
   const { beginn, anmeldung, player } = await stand;
   if (anmeldung.zeit < player.anmeldung_ab && anmeldung.zeit !== player.anmeldung_ausser) throw anmeldungAbgelaufen(request);
+  // Die Antwort mit der neuen Anmeldung ist angekommen, die Ausnahme für die alte endet.
+  if (player.anmeldung_ausser !== null && anmeldung.zeit >= player.anmeldung_ab) {
+    await env.DB.prepare('UPDATE players SET anmeldung_ausser = NULL WHERE id = ? AND anmeldung_ab = ?').bind(player.id, player.anmeldung_ab).run();
+  }
   const phaseB = phaseBSeit(env);
   if (phaseB !== null && player.zustimmung_at === null) {
     if (!ohneZustimmungErlaubt.has(request)) throw await zustimmungFehlt(env);
@@ -592,9 +596,10 @@ async function handlePlayerJoin(request, env) {
   const fassung = TEXTFASSUNGEN.includes(body.zustimmung) ? body.zustimmung : null;
   // Eine Anmeldung zählt hier nur, wenn es das Kind noch gibt.
   const { player: bisher, beginn } = gelesen.has(request) ? await gelesen.get(request).catch(() => ({})) : {};
-  // Ein Kind ohne Gruppe zieht um: Es behält Kennung, Freunde und Duelle.
+  // Ein Kind ohne Gruppe zieht um: Es behält Kennung, Freunde und Duelle. Mit `umzug` sagt die App, dass sie das will:
+  // Dann entsteht nie ein neues Kind. Sonst kann die Anmeldung auch einem Geschwisterkind am selben Gerät gehören.
   const umzug = !!bisher && ohneGruppe(bisher);
-  if (umzug) await requirePlayer(request, env);
+  if (umzug || body.umzug) await requirePlayer(request, env);
   // Diesen Text zeigen auch die Apps 2.16 und 2.17 an, die noch nicht nach der Zustimmung fragen.
   if (!fassung && (umzug || phaseBSeit(env) !== null)) {
     return json({ error: 'Bitte öffne Rechenheld neu, dann bekommst du die neue Version. Danach kannst du beitreten.' }, 403);
@@ -605,6 +610,7 @@ async function handlePlayerJoin(request, env) {
   const code = groupCode.toUpperCase();
   const group = await sucheGruppe(request, env, code);
   if (!group) return json({ error: 'Group not found' }, 404);
+  if (body.umzug && !umzug) return schonBeigetreten(request, env, { group, code, nickname, pinHash });
   // Die App zeigt den Text an, auch schon 2.16.
   if (group.beitritt_zu) {
     return json({
@@ -620,7 +626,10 @@ async function handlePlayerJoin(request, env) {
          zustimmung_at = ?5, zustimmung_fassung = ?6, anzeigename = NULL, eltern_code_wert = NULL, anmeldung_ausser = NULL, zuletzt_at = NULL
        WHERE id = ?7 AND group_id = '${RESERVIERTE_GRUPPE}'`
     ).bind(group.id, nickname, pinHash, neu, now(), fassung, bisher.id).run();
-    if (!r.meta.changes) return nameVergeben();
+    if (!r.meta.changes) {
+      const { player } = await liesKind(request, env); // inzwischen umgezogen oder gelöscht?
+      return ohneGruppe(player) ? nameVergeben() : schonBeigetreten(request, env, { group, code, nickname, pinHash });
+    }
     verlaengert.delete(request);
     return json({ id: bisher.id, nickname, groupCode: code, token });
   }
@@ -631,23 +640,21 @@ async function handlePlayerJoin(request, env) {
     `INSERT INTO players (id, group_id, nickname, pin_hash, created_at, pin_wert, zustimmung_at, zustimmung_fassung)
      VALUES (?1, ?2, ?3, ${altwertSql('?6', '?4')}, ?5, ?6, ?7, ?8) ON CONFLICT(group_id, nickname) DO NOTHING`
   ).bind(id, group.id, nickname, pinHash, now(), neu, fassung && now(), fassung).run();
-  if (!r.meta.changes) {
-    const selbst = bisher?.group_id === group.id && await schonBeigetreten(request, env, { id: bisher.id, code, nickname, pinHash });
-    return selbst ? json({ id: bisher.id, nickname, groupCode: code, token: selbst }) : nameVergeben();
-  }
+  if (!r.meta.changes) return nameVergeben();
   return json({ id, nickname, groupCode: code, token });
 }
 const nameVergeben = () => json({ error: 'Nickname already taken in this group' }, 409);
-// Kam die Antwort auf den Umzug nicht an, schickt die App denselben Beitritt noch einmal. Mit Name und PIN dieses Kindes
-// gelingt er. Falsche PINs zählen wie beim Anmelden, sonst ließen sie sich hier raten. Liefert die Anmeldung oder null.
-async function schonBeigetreten(request, env, { id, code, nickname, pinHash }) {
-  const { beginn } = await gelesen.get(request);
-  await requirePlayer(request, env);
-  const kind = await env.DB.prepare('SELECT id, nickname, pin_hash, pin_wert, anmeldung_ab FROM players WHERE id = ?').bind(id).first();
-  if (kind?.nickname !== nickname) return null;
-  if (!await pinStimmt(request, env, { ...kind, code }, pinHash)) return null;
+// Kam die Antwort auf den Umzug nicht an, schickt die App ihn noch einmal. Mit Gruppe, Name und PIN dieses Kindes gelingt
+// er, sonst soll es sich anmelden. Falsche PINs zählen wie beim Anmelden, sonst ließen sie sich hier raten.
+async function schonBeigetreten(request, env, { group, code, nickname, pinHash }) {
+  const { player, beginn } = await liesKind(request, env);
+  const kind = await env.DB.prepare('SELECT id, nickname, pin_hash, pin_wert, anmeldung_ab FROM players WHERE id = ? AND group_id = ?')
+    .bind(player.id, group.id).first();
+  if (kind?.nickname !== nickname || !await pinStimmt(request, env, { ...kind, code }, pinHash)) {
+    return json({ error: 'Already in a group, log in instead', code: 'schon_beigetreten' }, 409);
+  }
   verlaengert.delete(request);
-  return neueAnmeldung(env, kind, beginn);
+  return json({ id: kind.id, nickname, groupCode: code, token: await neueAnmeldung(env, kind, beginn) });
 }
 
 // Code und Name kommen von außen und landen in der Tabelle der Versuche.
@@ -770,6 +777,7 @@ const requireFreunde = async (request, env) => pruefeFreunde(await requirePlayer
 // Codes liegen nur als Prüfwert in der Datenbank. Beim Eintippen zählen Groß und Klein, Leerzeichen und Striche nicht.
 async function codeWert(env, zweck, code) {
   if (!env.PIN_SECRET) throw einrichtungsFehler();
+  await pruefePinStand(env); // Mit falschem Geheimnis gälte sonst jeder Code als falsch.
   const zeichen = typeof code === 'string' ? code.slice(0, 200).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
   return hmac(env.PIN_SECRET, `${zweck}|${zeichen}`);
 }
@@ -803,7 +811,6 @@ async function handleFreundeKind(request, env) {
   if (typeof kennung !== 'string' || !DUELL_ID.test(kennung)) return json({ error: 'kennung: UUID required' }, 400);
   const nickname = pruefeName(body.nickname);
   if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} letters, digits, spaces, . - _ or emoji` }, 400);
-  await pruefePinStand(env);
   const beginn = Date.now(), t = now(), { elternCode, wert } = await neuerElternCode(env);
   await zaehleNeuesKind(request, env);
   const geraet = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(kennung)))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -829,7 +836,6 @@ async function handleFreundeZustimmung(request, env) {
 
 async function handleFreundeAnmelden(request, env) {
   const { elternCode } = (await getBody(request)) || {}, beginn = Date.now();
-  await pruefePinStand(env);
   const kind = await sucheCode(env, [{ k: JSON.stringify(['eltern-codes', adresse(request)]), max: CODES_JE_ADRESSE }],
     `SELECT id, anzeigename, anmeldung_ab FROM players WHERE eltern_code_wert = ?1 AND group_id = '${RESERVIERTE_GRUPPE}'`,
     await codeWert(env, 'eltern-code', elternCode));
@@ -846,8 +852,8 @@ async function handleElternCode(request, env) {
   const { elternCode, wert } = await neuerElternCode(env), { anmeldung } = await gelesen.get(request);
   const kind = await env.DB.prepare(
     `UPDATE players SET eltern_code_wert = ?1, anmeldung_ausser = ?2, anmeldung_ab = MAX(?3, COALESCE(anmeldung_ab, 0)) + 1
-     WHERE id = ?4 AND group_id = '${RESERVIERTE_GRUPPE}' RETURNING id, anmeldung_ab`
-  ).bind(wert, anmeldung.zeit, Date.now(), player.id).first();
+     WHERE id = ?4 AND group_id = '${RESERVIERTE_GRUPPE}' AND anmeldung_ab IS ?5 RETURNING id, anmeldung_ab`
+  ).bind(wert, anmeldung.zeit, Date.now(), player.id, player.anmeldung_ab).first();
   if (!kind) return json({ error: 'Changed meanwhile, try again' }, 409);
   verlaengert.delete(request); // vor dem Erneuern ausgestellt, also schon beendet
   return json({ elternCode, token: await neueAnmeldung(env, kind, 0) });
@@ -868,10 +874,11 @@ async function handleFreunde(request, env) {
 const FREUNDES_CODE_S = 86400;
 async function handleFreundesCode(request, env) {
   const { id } = await requireFreunde(request, env), code = zufallsCode(8), gueltigBis = now() + FREUNDES_CODE_S;
-  await env.DB.prepare(
-    `INSERT INTO freundes_codes (player_id, wert, gueltig_bis) VALUES (?, ?, ?)
+  const r = await env.DB.prepare(
+    `INSERT INTO freundes_codes (player_id, wert, gueltig_bis) SELECT id, ?2, ?3 FROM players WHERE id = ?1 AND freunde_zustimmung_at IS NOT NULL
      ON CONFLICT(player_id) DO UPDATE SET wert = excluded.wert, gueltig_bis = excluded.gueltig_bis`
   ).bind(id, await codeWert(env, 'freundes-code', code), gueltigBis).run();
+  if (!r.meta.changes) pruefeFreunde(await pruefeKind(request, env)); // inzwischen ausgeschaltet oder gelöscht
   return json({ code, gueltigBis });
 }
 
@@ -1305,6 +1312,10 @@ function aufgabenAus(text) {
     ...(wort(c.bereich) && { bereich: c.bereich }),
     ...(typeof c.grosses1x1 === 'boolean' && { grosses1x1: c.grosses1x1 }),
     ...(Number.isInteger(c.reiheMax) && { reiheMax: c.reiheMax }),
+    // So schickt es die App: größte Zahl je Reihe
+    ...(c.reiheMax && typeof c.reiheMax === 'object' && {
+      reiheMax: Object.fromEntries(Object.entries(c.reiheMax).filter(([r, max]) => /^\d{1,2}$/.test(r) && Number.isInteger(max))),
+    }),
   };
 }
 
@@ -1479,6 +1490,10 @@ async function handleCreateDirectChallenge(request, env) {
   if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
   }
+  // An Freunde außerhalb der Gruppe geht kein freier Text.
+  if (freundschaft !== undefined && !(Number.isInteger(seed) && typeof seedDate === 'string' && wocheVon(seedDate))) {
+    return json({ error: 'seed, seedDate invalid' }, 400);
+  }
   const eigeneId = body.id !== undefined;
   if (eigeneId) {
     if (typeof body.id !== 'string' || !DUELL_ID.test(body.id)) return json({ error: 'Invalid id' }, 400);
@@ -1493,7 +1508,8 @@ async function handleCreateDirectChallenge(request, env) {
   if (challenged.id === player.id) return json({ error: 'Cannot challenge yourself' }, 400);
 
   const id = eigeneId ? body.id : uuid(), jetzt = now();
-  const configJson = JSON.stringify(reihenConfig || { alleReihen: true, rechenart: 'mult' });
+  const configText = JSON.stringify(reihenConfig || { alleReihen: true, rechenart: 'mult' });
+  const configJson = freundschaft === undefined ? configText : JSON.stringify(aufgabenAus(configText));
   // Zählen und Anlegen in einem Befehl: Zwei gleichzeitige Anfragen kommen so nicht über die Grenze.
   const r = await env.DB.prepare(
     `INSERT INTO direct_challenges
