@@ -489,7 +489,8 @@ test.describe('Wiederherstellen', () => {
     await oeffne(page);
     await einstellungen(page);
     const anfragen = [];
-    page.on('request', r => { if (!/^(blob|data):/.test(r.url())) anfragen.push(r.url()); });
+    // Das Tab-Icon lädt der Browser selbst, unter Last auch erst jetzt
+    page.on('request', r => { if (!/^(blob|data):|\/favicon[^/]*$/.test(r.url())) anfragen.push(r.url()); });
     // Playwrights Offline-Schalter sperrt in WebKit auch das Lesen gewählter Dateien (NotReadableError bei text() und
     // FileReader). Dort sperrt der Test deshalb jede Anfrage und meldet „offline“. Das echte iPhone im Flugmodus
     // steht in der Geräteprüfung.
