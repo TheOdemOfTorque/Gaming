@@ -156,7 +156,7 @@ describe('satzFuer: Saetze aus der Zustandstabelle', () => {
   });
   test('Ein-Feld-Kaefig', () => {
     const r = K.rechnungFuer({ op: '=', ziel: 3 }, [3]);
-    expect(K.satzFuer(r, { modus: 'kaefig' })).toBe('Diese Zahl ist geschenkt.');
+    expect(K.satzFuer(r, { modus: 'kaefig' })).toBe('Diese Zahl ist vorgegeben.');
   });
   test('Mauerstein teilweise (Ergebnis-Luecke)', () => {
     const r = K.rechnungFuer({ op: 'mul' }, [3, 4, null]);
