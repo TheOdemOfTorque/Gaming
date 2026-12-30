@@ -1,0 +1,212 @@
+// Startknopf in den Auswahlblättern: immer ganz zu sehen, nichts scheint durch, alles bleibt erreichbar.
+// Spec „Befunde der UI-Prüfung beheben Design“, UB10 bis UB13, Testfälle SK1 bis SK8 und SK10.
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('./fixtures');
+
+test.use({ serviceWorkers: 'block' });
+
+const GROESSEN = [[320, 568], [390, 664], [568, 320], [734, 343]];
+const PM = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche'];
+// Blatt → [Selektor des Blatts, Startknopf, öffnet es (läuft in der Seite)]
+const BLAETTER = {
+  Training: ['#training-modal', '#start-training-btn', () => showTrainingPicker()],
+  Blitz: ['#blitz-modal', '#blitz-start-btn', () => showBlitzPicker()],
+  Marathon: ['#turnier-modal', '#turnier-start-btn', () => showTurnierPicker()],
+};
+for (const b of PM) for (const m of ['training', 'blitz', 'turnier']) {
+  BLAETTER[`${b} ${m}`] = ['#pm-modal', '#pm-start', new Function(`oeffnePM('${b}'); zeigePMPicker('${m}');`)];
+}
+
+// voll: großes Einmaleins, alle Zusätze, alle Klappen offen, wartender Marathon
+async function app(page, { voll = false, thema = 'tag' } = {}) {
+  await page.route('**/api/**', r => r.fulfill({ status: 501, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+  await page.goto('/1x1-trainer/');
+  await page.evaluate(([voll, thema]) => {
+    const heute = new Date();
+    const s = Object.assign(defaultState(), { name: 'Mia', lastPlayDate: heute.toDateString(), changelogSeenVersion: '999.0', state_version: STATE_VERSION,
+      profil: { klasse: 5, schuljahr: heute.getMonth() >= 7 ? heute.getFullYear() : heute.getFullYear() - 1, zusatz: [] } });
+    Object.values(s.pm).forEach(b => { b.erklaert = true; }); // sonst liegt die Erklärung über dem Blatt
+    s.settings.inputMode = 'tap'; s.settings.hintergrund = thema; s.settings.grosses1x1 = voll;
+    localStorage.setItem('henry_einmaleins', JSON.stringify(s));
+  }, [voll, thema]);
+  await page.reload();
+  await expect(page.locator('#screen-home')).toHaveClass(/active/);
+  await page.addStyleTag({ content: '.modal-sheet { animation: none !important; }' });
+}
+async function oeffne(page, name, voll = false) {
+  const [blatt, , oeffnen] = BLAETTER[name];
+  await page.evaluate(oeffnen);
+  await expect(page.locator(blatt)).toHaveClass(/active/);
+  if (voll) await page.evaluate(blatt => {
+    document.querySelectorAll(blatt + ' details').forEach(d => { d.open = true; });
+    document.querySelectorAll(blatt + ' .turnier-wartet').forEach(w => { if (document.querySelector('#pm-start').textContent.includes('Marathon') || blatt === '#turnier-modal') w.style.display = ''; });
+  }, blatt);
+  await page.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)))); // die App misst die Leiste nach dem Zeichnen
+}
+// Was am Startknopf nicht stimmt: nicht ganz im Fenster oder etwas liegt darüber
+const pruefe = (page, start) => page.evaluate(start => {
+  const k = document.querySelector(start), r = k.getBoundingClientRect(), f = [];
+  if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) f.push(`liegt bei ${Math.round(r.top)} bis ${Math.round(r.bottom)} von ${innerHeight}`);
+  if (k.scrollWidth > k.clientWidth || k.scrollHeight > k.clientHeight) f.push('Text ragt heraus');
+  const x = [r.left + 8, r.right - 8], y = [r.top + 8, r.bottom - 8];
+  for (const [a, b] of [[x[0], y[0]], [x[1], y[0]], [x[0], y[1]], [x[1], y[1]], [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2]]) {
+    const oben = document.elementFromPoint(a, b);
+    if (oben !== k && !k.contains(oben)) f.push(`verdeckt bei ${Math.round(a)}, ${Math.round(b)}`);
+  }
+  return f;
+}, start);
+
+for (const [b, h] of GROESSEN) for (const voll of [false, true]) test(`SK1, SK2: alle Blätter${voll ? ', voll' : ''}, bei ${b}×${h}: Startknopf ganz zu sehen, auch beim Rollen`, async ({ page }) => {
+  await page.setViewportSize({ width: b, height: h });
+  await app(page, { voll });
+  const fehler = [];
+  for (const [name, [blatt, start]] of Object.entries(BLAETTER)) {
+    await oeffne(page, name, voll);
+    const sheet = page.locator(blatt + ' .modal-sheet');
+    const max = await sheet.evaluate(e => { e.scrollTop = 0; return e.scrollHeight - e.clientHeight; });
+    for (const y of [...Array(Math.ceil(max / 60) + 1).keys()].map(i => Math.min(i * 60, max))) {
+      await sheet.evaluate((e, y) => { e.scrollTop = y; }, y);
+      const f = await pruefe(page, start);
+      if (f.length) fehler.push(`${name}, gerollt ${Math.round(y)}: ${f}`);
+    }
+    await page.evaluate(blatt => document.querySelector(blatt).classList.remove('active'), blatt);
+  }
+  expect(fehler).toEqual([]);
+});
+
+for (const [b, h] of GROESSEN) test(`SK3: bei ${b}×${h} passt die längste Beschriftung`, async ({ page }) => {
+  await page.setViewportSize({ width: b, height: h });
+  await app(page, { voll: true });
+  await oeffne(page, 'Training');
+  await page.evaluate(() => { state.trainingConfig.alleReihen = false; state.trainingConfig.reihen = [...Array(19).keys()].map(i => i + 2); updateTrainingStartBtn(); });
+  await expect(page.locator('#start-training-btn')).toContainText('19er, 20er üben!');
+  expect(await pruefe(page, '#start-training-btn')).toEqual([]);
+  await page.evaluate(() => closeTrainingModal());
+  await oeffne(page, 'Blitz');
+  await page.evaluate(() => { Object.assign(state.blitzConfig, { alleReihen: false, reihen: [17, 18, 19, 20], rechenart: 'gemischt' }); updateBlitzStartBtn(); });
+  expect(await pruefe(page, '#blitz-start-btn')).toEqual([]);
+});
+
+for (const [b, h] of GROESSEN) for (const name of ['Training', 'Blitz', 'Marathon', 'bruchrechnen blitz', 'plus turnier']) {
+  test(`SK4: ${name} bei ${b}×${h}: alles lässt sich neben dem Startknopf zeigen und antippen`, async ({ page }) => {
+    await page.setViewportSize({ width: b, height: h });
+    await app(page, { voll: true });
+    await oeffne(page, name, true);
+    const [blatt, start] = BLAETTER[name];
+    const fehler = await page.evaluate(([blatt, start]) => {
+      const sheet = document.querySelector(blatt + ' .modal-sheet'), k = document.querySelector(start), f = [];
+      // Mitte aller vier Kanten und, innerhalb der Rundung, die vier Ecken
+      const frei = e => { const r = e.getBoundingClientRect(), mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2;
+        return [[mx, r.top + 2], [mx, r.bottom - 2], [r.left + 2, my], [r.right - 2, my], [r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]]
+          .every(([x, y]) => { const o = document.elementFromPoint(x, y); return o === e || e.contains(o); }); };
+      for (const e of sheet.querySelectorAll('button, summary')) {
+        if (e === k || !e.getClientRects().length) continue;
+        let gezeigt = false;
+        for (let y = 0; !gezeigt; y += 40) { sheet.scrollTop = y; gezeigt = frei(e); if (y > sheet.scrollHeight - sheet.clientHeight) break; }
+        if (!gezeigt) f.push(e.textContent.trim().slice(0, 30));
+      }
+      sheet.scrollTop = 1e6;
+      const ende = k.getBoundingClientRect().bottom, nachher = k.closest('.start-leiste, .modal-sheet > *').nextElementSibling;
+      if (nachher && nachher.getBoundingClientRect().top < ende) f.push('ganz unten liegt etwas unter dem Startknopf');
+      return f;
+    }, [blatt, start]);
+    expect(fehler).toEqual([]);
+    await page.locator(blatt).getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.locator(blatt)).not.toHaveClass(/active/);
+  });
+}
+
+test('SK4: ganz unten reagieren Reihe, „Aufgabe verdecken“ und Paket', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await app(page, { voll: true });
+  await oeffne(page, 'Blitz');
+  await page.locator('#blitz-reihe-grid button').last().click();
+  await page.locator('#blitz-verdecken-toggle [data-ms="2000"]').click();
+  expect(await page.evaluate(() => [state.blitzConfig.reihen, state.blitzConfig.verdecken])).toEqual([[20], 2000]);
+  await page.evaluate(() => closeBlitzModal());
+  await oeffne(page, 'Training');
+  await page.locator('#reihe-grid button').last().click();
+  await page.locator('#start-training-btn').click();
+  await expect(page.locator('#screen-game')).toHaveClass(/active/);
+});
+
+test('SK5: bei 568×320 ist über dem Startknopf Platz für eine ganze Reihe Kacheln', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await app(page, { voll: true });
+  for (const [name, kachel] of [['Training', '#reihe-grid button'], ['Blitz', '#blitz-reihe-grid button'], ['bruchrechnen blitz', '#pm-pakete button'], ['plus training', '#pm-pakete button']]) {
+    await oeffne(page, name);
+    const [blatt, start] = BLAETTER[name];
+    const m = await page.evaluate(([blatt, start, kachel]) => {
+      const sheet = document.querySelector(blatt + ' .modal-sheet'), k = document.querySelector(kachel);
+      k.scrollIntoView({ block: 'nearest' });
+      const r = k.getBoundingClientRect(), oben = sheet.getBoundingClientRect().top, leiste = document.querySelector(start).parentElement.getBoundingClientRect().top;
+      return { kachel: r.height, frei: leiste - oben, sichtbar: r.top >= oben && r.bottom <= leiste };
+    }, [blatt, start, kachel]);
+    expect(m.sichtbar, name).toBe(true);
+    expect(m.frei, name).toBeGreaterThanOrEqual(m.kachel + 8);
+    await page.evaluate(blatt => document.querySelector(blatt).classList.remove('active'), blatt);
+  }
+});
+
+for (const [b, h] of [[320, 568], [568, 320]]) for (const name of ['Training', 'Blitz', 'bruchrechnen blitz']) test(`SK6: ${name} bei ${b}×${h}: Tab führt nie unter den Startknopf`, async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Safari erreicht Knöpfe mit Option+Tab, nicht mit Tab');
+  await page.setViewportSize({ width: b, height: h });
+  await app(page, { voll: true });
+  await oeffne(page, name, true);
+  const [blatt, start] = BLAETTER[name];
+  // Viele Reihen: Der Startknopf hat dann mehrere Zeilen
+  if (name === 'Training') await page.evaluate(() => { state.trainingConfig.alleReihen = false; state.trainingConfig.reihen = [...Array(19).keys()].map(i => i + 2); updateTrainingStartBtn(); });
+  await page.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))));
+  await page.evaluate(([blatt, start]) => { document.querySelector(start).disabled = false; [...document.querySelectorAll(blatt + ' button')].find(e => e.offsetParent).focus(); }, [blatt, start]);
+  const zahl = await page.locator(`${blatt} button:visible, ${blatt} summary:visible`).count();
+  const fehler = [];
+  for (const taste of ['Tab', 'Shift+Tab']) for (let i = 1; i < zahl; i++) {
+    await page.keyboard.press(taste);
+    const f = await page.evaluate(([blatt, start]) => {
+      const e = document.activeElement, k = document.querySelector(start), l = k.closest('.start-leiste') || k;
+      if (!e.closest(blatt)) return 'Fokus hat das Blatt verlassen';
+      if (e === k) return null;
+      const r = e.getBoundingClientRect(), s = l.getBoundingClientRect();
+      return r.top < s.bottom && s.top < r.bottom || r.bottom > innerHeight || r.top < 0 ? `${e.textContent.trim().slice(0, 20)} ${Math.round(r.top)} bis ${Math.round(r.bottom)}, Knopf ab ${Math.round(s.top)}` : null;
+    }, [blatt, start]);
+    if (f) fehler.push(`${taste} ${i}: ${f}`);
+  }
+  expect(fehler).toEqual([]);
+});
+
+for (const thema of ['tag', 'nacht', 'dino', 'sterne']) test(`SK7: ${thema}: nichts scheint durch den gesperrten Startknopf und seine Leiste`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await app(page, { voll: true, thema });
+  await oeffne(page, 'Training');
+  await page.evaluate(() => { state.trainingConfig.alleReihen = false; state.trainingConfig.reihen = []; updateTrainingStartBtn(); });
+  const knopf = page.locator('#start-training-btn');
+  await expect(knopf).toBeDisabled();
+  expect(await knopf.evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(0.6);
+  const sheet = page.locator('#training-modal .modal-sheet'), bilder = [];
+  for (const y of [0, 100, 131, 170]) {
+    await sheet.evaluate((e, y) => { e.scrollTop = y; }, y);
+    const r = await knopf.boundingBox();
+    // bis zum unteren Fensterrand, über die ganze Breite des Blatts
+    bilder.push((await page.screenshot({ clip: { x: 0, y: r.y - 4, width: 320, height: 568 - r.y + 4 } })).toString('base64'));
+  }
+  expect(new Set(bilder).size).toBe(1);
+});
+
+test('SK8: der Startknopf bleibt über dem Balken am iPhone', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../../1x1-trainer/index.html'), 'utf8');
+  expect(css).toMatch(/\.start-leiste \{[^}]*bottom: max\(\d+px, env\(safe-area-inset-bottom\)\)/);
+});
+
+for (const [name, modus] of [['Training', 'training'], ['Blitz', 'blitz'], ['Marathon', 'turnier'], ['plus training', 'training'], ['quadrat turnier', 'turnier']]) test(`SK10: ${name} startet und lässt sich abbrechen`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await app(page);
+  const [blatt, start] = BLAETTER[name];
+  await oeffne(page, name);
+  await page.locator(blatt).getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(page.locator(blatt)).not.toHaveClass(/active/);
+  await oeffne(page, name);
+  if (name === 'Training') await page.locator('#reihe-grid button').nth(1).click();
+  await page.locator(start).click();
+  await expect.poll(() => page.evaluate(() => (document.querySelector('#screen-game.active') || document.querySelector('#erklaer-modal.active')) ? game && game.mode || 'erklärt' : null)).toMatch(new RegExp(modus + '|erklärt'));
+});
