@@ -458,9 +458,10 @@
     var gross = ans > 3 && ans % 1 === 0 && q.bereich !== 'quadrat';
     var schritt = Math.pow(10, -stellen(ans));
     [1, 2, 3, 5, 10, 20].forEach(function (d) { alle = alle.concat([ans + d * schritt, ans - d * schritt].map(runde3).filter(nah)); });
-    // Die Vorgaben für D2 sind ausgemessen: kein Trick über 35 %, „gleiche Ziffern, davon die kleinste“ höchstens 45 %.
-    return ANTWORTEN.ziehe(ans, alle, folge, { muss: fest, gern: komma, oft: 0.6, komma: d2,
-      vorgabe: { kleinste: gross ? 12 : 0, zweitkleinste: gross ? (d2 ? 24 : 8) : 0, nachbar: d2 ? 30 : 0, kleinsteMitZiffern: 6 } });
+    var vorgabe = { kleinste: gross ? 12 : 0, zweitkleinste: gross ? 8 : 0 };
+    // Für D2 ausgemessen: kein Trick über 35 %, unter den Zahlen mit gleichen Ziffern keine Stelle über 45 % (AV1, AV11)
+    if (d2) vorgabe = { kleinste: gross ? 12 : 0, zweitkleinste: gross ? 24 : 0, nachbar: 36, kleinsteMitZiffern: 12, mittlereMitZiffern: -18 };
+    return ANTWORTEN.ziehe(ans, alle, folge, { muss: fest, gern: komma, oft: 0.6, komma: d2, vorgabe: vorgabe });
   }
 
   // Gewicht wie beim 1×1 und bei Plus/Minus: Fehler zählen mehr, sichere Aufgaben seltener.

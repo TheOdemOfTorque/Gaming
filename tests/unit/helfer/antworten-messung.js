@@ -94,33 +94,50 @@ function moeglich(name, { a, b, ans, q }, x) {
   return name.startsWith('plus') ? x > Math.max(a, b) : x < a;
 }
 
-// Bei D2 sieht ein Kind die Ziffern der Lösung schon an der Aufgabe. Nimmt es davon einfach die kleinste Zahl, trifft es
-// höchstens so oft (in %). Grenze vom PO, Spec Abschnitt 6 „Bekannte Grenzen“.
-const KLEINSTE_MIT_ZIFFERN = { 'komma D2': 45 };
+// AN25: Bei D2 sieht ein Kind die Ziffern der Lösung schon an der Aufgabe. Nimmt es von den Antworten mit diesen Ziffern
+// immer die kleinste, die mittlere oder die größte, trifft es höchstens so oft (in %).
+const GLEICHE_ZIFFERN = { 'komma D2': 45 };
+const STELLE = {
+  kleinste: l => [l[0]],
+  mittlere: l => [...new Set([l[(l.length - 1) >> 1], l[l.length >> 1]])],
+  größte: l => [l[l.length - 1]],
+};
+// Ein Schlüssel mit Tippfehler ließe den Test still verschwinden
+for (const name of [...Object.keys(BLICK), ...Object.keys(GLEICHE_ZIFFERN)]) if (!FAELLE.some(f => f[0] === name)) throw new Error(`Paket ${name} gibt es nicht`);
 
 function messe(passt) { describe.each(FAELLE.filter(f => passt(f[0])))('%s', (name, ziehe) => {
   const treffer = Object.fromEntries(Object.keys(TRICKS).map(t => [t, 0])), fehler = {};
-  let blick = 0, kleinste = 0;
+  const stelle = { kleinste: 0, mittlere: 0, größte: 0 };
+  let blick = 0;
   beforeAll(() => {
     const rng = L.mulberry32(31 + FAELLE.findIndex(f => f[0] === name));
     L.initSeededRNG(1000 + FAELLE.findIndex(f => f[0] === name));
     for (let i = 0; i < N; i++) {
       const q = ziehe(rng);
       maengel(q).forEach(m => { fehler[m] = fehler[m] || `${q.display} ${q.choices}`; });
-      if (KLEINSTE_MIT_ZIFFERN[name] && Math.min(...q.choices.filter(x => ziffern(x) === ziffern(q.ans))) === q.ans) kleinste += 100 / N;
+      if (GLEICHE_ZIFFERN[name]) {
+        const gleiche = q.choices.filter(x => ziffern(x) === ziffern(q.ans)).sort((x, y) => x - y);
+        for (const s in STELLE) { const wahl = STELLE[s](gleiche); if (wahl.includes(q.ans)) stelle[s] += 100 / wahl.length / N; }
+      }
       if (BLICK[name]) blick += 100 / q.choices.filter(x => moeglich(name, q, x)).length / N;
       for (const t in TRICKS) { const c = TRICKS[t](q.choices); if (c.includes(q.ans)) treffer[t] += 100 / c.length / N; }
     }
     L.resetRNG();
-    if (process.env.MESSEN) process.stdout.write(`${name.padEnd(26)}${Object.values(treffer).map(v => v.toFixed(1).padStart(6)).join('')}${BLICK[name] ? blick.toFixed(1).padStart(8) : ''}\n`);
+    if (process.env.MESSEN) process.stdout.write(`${name.padEnd(26)}${Object.values(treffer).map(v => v.toFixed(1).padStart(6)).join('')}${BLICK[name] ? blick.toFixed(1).padStart(8) : ''}${GLEICHE_ZIFFERN[name] ? '  gleiche Ziffern: ' + Object.entries(stelle).map(([s, v]) => `${s} ${v.toFixed(1)}`).join(', ') : ''}\n`);
   });
   test('AN1, AN2: kein Trick trifft öfter als erlaubt', () => {
     const [grenze] = AUSNAHMEN[name] || [GRENZE];
     expect(Object.entries(treffer).filter(([, v]) => v > grenze).map(([t, v]) => `${t} ${v.toFixed(1)}`)).toEqual([]);
   });
   test('AN4 bis AN7, AN9, AN10: Antworten gültig und glaubwürdig', () => expect(fehler).toEqual({}));
-  if (BLICK[name]) test(`Ein Blick auf die Aufgabe streicht nicht zu viel (höchstens ${BLICK[name]} %)`, () => expect(blick).toBeLessThanOrEqual(BLICK[name]));
-  if (KLEINSTE_MIT_ZIFFERN[name]) test(`„Gleiche Ziffern, davon die kleinste“ trifft höchstens in ${KLEINSTE_MIT_ZIFFERN[name]} %`, () => expect(kleinste).toBeLessThanOrEqual(KLEINSTE_MIT_ZIFFERN[name]));
+  if (BLICK[name]) test(`Ein Blick auf die Aufgabe streicht nicht zu viel (höchstens ${BLICK[name]} %)`, () => {
+    expect(blick).toBeLessThanOrEqual(BLICK[name]);
+    expect(blick).toBeGreaterThanOrEqual(25); // weniger als blindes Raten geht nicht
+  });
+  if (GLEICHE_ZIFFERN[name]) test.each(Object.keys(STELLE))(`AN25: „gleiche Ziffern, davon die %s“ trifft höchstens in ${GLEICHE_ZIFFERN[name]} %%`, s => {
+    expect(stelle[s]).toBeLessThanOrEqual(GLEICHE_ZIFFERN[name]);
+    expect(stelle[s]).toBeGreaterThan(0); // sonst zählt die Messung nichts
+  });
   if (AUSNAHMEN[name]) test('AN3: die Ausnahme ist nötig und besser als 2.19', () => {
     expect(Math.max(...Object.values(treffer))).toBeGreaterThan(GRENZE);
     expect(AUSNAHMEN[name][0]).toBeLessThan(AUSNAHMEN[name][1]);
