@@ -804,8 +804,8 @@ async function neueGruppe(page, name, anfang, pin) {
   await d.getByLabel('Admin-PIN').fill(pin);
   await knopf(d, 'Gruppe anlegen').click();
 }
-test.describe('AB14: Neue Gruppe', () => {
-  const TEXT = code => `Deine Rechenheld-Gruppe „Klasse 4a“ ist angelegt.\n\nFür die Kinder: Code ${code}. In Rechenheld auf „Gruppe“ tippen und den Code eingeben.\n\nNur für dich: Auf https://rechenheld-gruppe.marco-moebus.workers.dev/ siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN 9753 an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.`;
+test.describe('AB14, AZ11: Neue Gruppe', () => {
+  const TEXT = code => `Deine Rechenheld-Gruppe „Klasse 4a“ ist angelegt.\n\nFür die Kinder: Code ${code}. In Rechenheld auf „Freunde und Gruppe“ tippen und den Code eingeben. Die Eltern stimmen einmal in der App zu.\n\nNur für dich: Auf https://rechenheld-gruppe.marco-moebus.workers.dev/ siehst du, wie die Gruppe übt. Melde dich dort mit dem Code und deiner Admin-PIN 9753 an. Heb die PIN gut auf und gib sie nicht an die Kinder weiter.`;
   const neuerCode = () => w.db.prepare("SELECT code FROM groups WHERE name = 'Klasse 4a'").get()?.code;
   test('Text zum Weitergeben, kopieren, danach ist die PIN nirgends mehr', async ({ page, context, browserName }) => {
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -834,7 +834,9 @@ test.describe('AB14: Neue Gruppe', () => {
     await neueGruppe(page, 'Klasse 4a', 'IGEL', '9753');
     await knopf(dialog(page), 'Text kopieren').click();
     await expect(dialog(page).getByRole('status')).toHaveText('Kopieren geht hier nicht. Bitte von Hand markieren.');
-    expect(await dialog(page).getByText('Für die Kinder').evaluate(e => getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect)).not.toBe('none');
+    // Von Hand markiert bleiben die Absätze, in WebKit nur mit white-space: pre-wrap.
+    const markiert = await dialog(page).getByText('Für die Kinder').evaluate(e => { getSelection().selectAllChildren(e); return String(getSelection()); });
+    expect(markiert.trim()).toBe(TEXT(neuerCode()));
   });
   test('Ohne Anfang würfelt der Server den ganzen Code', async ({ page }) => {
     await alsMaster(page);
