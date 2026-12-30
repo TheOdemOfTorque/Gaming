@@ -3359,19 +3359,21 @@ window.addEventListener('storage', ev => {
   // Derselbe Name reicht nicht: Nach Löschen und neuem Beitritt ist es ein anderes Kind.
   if (!mp || !mp.token || mp.groupCode !== state.mp.groupCode || mp.nickname !== state.mp.nickname ||
       DuellLogic.kindVon(mp.token) !== DuellLogic.kindVon(state.mp.token)) return;
-  if (state.mp.abgelaufen && !mp.abgelaufen) {
+  // Nur eine jüngere Anmeldung zählt: Sonst weiß das andere Fenster bloß noch nichts von der Sperre.
+  const juenger = !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token);
+  if (state.mp.abgelaufen && juenger) {
     delete state.mp.abgelaufen;
     delete state.mp.anmeldenGezeigt;
     wechsleAnmeldung(state.mp.token, mp.token);
     mpUpdateStatusPanel();
     mpUpdateHomeButton();
+    mpCheckPendingChallenges();
     sendeOffenesDuell();
   }
   const neu = (mp.pendingUploads || []).filter(u => !wartetSchon(u));
   state.mp.pendingUploads.push(...neu);
-  // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung. Ohne sie weiß das andere Fenster nur noch
-  // nichts von der Pause.
-  if (state.mp.pause && !mp.pause && !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token)) {
+  // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung.
+  if (state.mp.pause && !mp.pause && juenger) {
     wechsleAnmeldung(state.mp.token, mp.token);
     beendePause();
   }

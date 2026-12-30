@@ -77,7 +77,20 @@ test('ZB18: Auf der Seite „Duell“ geschlossen: „Für Eltern“ kommt beim 
   await neuStarten(page);
   await expect(page.locator('#screen-home')).toBeVisible();
   expect(await wartend(page)).toBe(1);
+  // Zugestimmt, aber das Ergebnis kommt noch nicht an: Der Server nennt das Duell weiter offen, spielbar ist es nicht.
+  w.stoerung = p => (p.endsWith('/respond') ? [500, {}] : undefined);
+  await page.locator('#mp-home-card').click();
+  await elternJa(page);
+  await expect.poll(async () => !!(await mp(page)).pause).toBe(false);
+  await neuStarten(page);
+  await expect.poll(() => page.evaluate(() => _pendingChallenges.length)).toBe(1);
+  await expect(zahl(page)).toBeHidden();
+  await zeige(page, 'mp-join');
   await expect(einladungen(page)).toHaveCount(0);
+  w.stoerung = null;
+  await page.evaluate(() => mpSyncPending());
+  await expect.poll(duelle).toEqual(FERTIG.antwort);
+  expect(await wartend(page)).toBe(0);
 });
 
 test('ZB18: „← Zurück“ zeigt „Für Eltern“ sofort, danach heute nicht mehr von selbst', async ({ page }) => {
@@ -110,10 +123,7 @@ test('ZB18: Erst „Anmeldung abgelaufen“, nach dem Anmelden im zweiten Fenste
   await w.neuePin('Mia', '5555');
   await beendeDuell(page);
   await expect(grundKnopf(page)).toHaveText('Anmelden');
-  const b = await context.newPage();
-  await verbinde(b);
-  await b.clock.install({ time: w.uhr() });
-  await b.goto(page.url());
+  const b = await zweitesFenster(page, context);
   await zeige(b, 'mp-join');
   ohneZustimmung();
   await meldeAn(b, { pin: '5555' });
@@ -128,6 +138,46 @@ test('ZB18: Erst „Anmeldung abgelaufen“, nach dem Anmelden im zweiten Fenste
   await expect.poll(duelle).toEqual(FERTIG.antwort);
   await expect(ausgang(page)).toContainText('Gewonnen gegen Tom!');
   await expect(grundKnopf(page)).toBeHidden();
+});
+
+// Ein zweites Fenster mit demselben Spielstand
+async function zweitesFenster(page, context) {
+  const b = await context.newPage();
+  await verbinde(b);
+  await b.clock.install({ time: w.uhr() });
+  await b.goto(page.url());
+  return b;
+}
+const merkeSpeichern = page => page.evaluateHandle(() => { const l = []; addEventListener('storage', () => l.push(!!state.mp.abgelaufen)); return l; });
+
+test('Zustimmung im zweiten Fenster, und das Senden scheitert: Die offene Seite nennt nicht mehr die Eltern', async ({ page, context }) => {
+  await spieleInDiePause(page, 'antwort');
+  const b = await zweitesFenster(page, context);
+  w.stoerung = p => (p.endsWith('/respond') ? 'netz' : undefined);
+  await zeige(b, 'mp-join');
+  w.stelle(w.uhr() + 60000);
+  await elternJa(b);
+  await expect(ausgang(page)).toContainText('Gerade gibt es kein Internet.');
+  await expect(grundKnopf(page)).toBeHidden();
+  expect(await wartend(page)).toBe(1);
+});
+
+test('Ein Fenster, das von der abgelaufenen Anmeldung noch nichts weiß, hebt sie nicht auf', async ({ page, context }) => {
+  await duell('Tom', 'Mia');
+  await oeffne(page);
+  const b = await zweitesFenster(page, context);
+  await beginneDuell(page, 'antwort');
+  await w.neuePin('Mia', '5555');
+  await beendeDuell(page);
+  await expect(grundKnopf(page)).toHaveText('Anmelden');
+  const gesperrt = await merkeSpeichern(page);
+  w.anfragen.length = 0;
+  await b.evaluate(() => { delete state.mp.abgelaufen; saveState(); });
+  await expect.poll(() => gesperrt.evaluate(l => l.length)).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  expect(await gesperrt.evaluate(l => l.every(Boolean))).toBe(true);
+  await expect(grundKnopf(page)).toHaveText('Anmelden');
+  expect(w.anfragen.filter(a => a.url.endsWith('/respond'))).toEqual([]);
 });
 
 for (const [width, height] of [[320, 568], [390, 760], [734, 343], [1100, 800]]) {
@@ -219,6 +269,22 @@ test.describe('ZB20: Karte „Gruppe“ auf der Startseite', () => {
     await normal(page);
   });
 
+  for (const pausiert of [false, true]) {
+    test(`Anmelden im zweiten Fenster: Die Karte im ersten stimmt danach auch${pausiert ? ', ohne Zustimmung nennt sie die Pause' : ''}`, async ({ page, context }) => {
+      await dreiNeue(page);
+      await w.neuePin('Mia', '5555');
+      await page.evaluate(() => { mpCheckPendingChallenges(); });
+      await gesperrt(page, ANMELDEN);
+      await neuStarten(page);
+      const b = await zweitesFenster(page, context);
+      if (pausiert) ohneZustimmung();
+      await zeige(b, 'mp-join');
+      await meldeAn(b, { pin: '5555' });
+      if (pausiert) await gesperrt(page, PAUSE);
+      else await normal(page);
+    });
+  }
+
   test('Kommt beides zusammen, gilt die Anmeldung', async ({ page }) => {
     await dreiNeue(page);
     ohneZustimmung();
@@ -269,6 +335,11 @@ test('ZB21: Tom sieht ungesehene Ergebnisse mit der pausierten Mia höchstens 30
   await zeige(page, 'home');
   await expect(zahl(page)).toHaveText('3');
   ohneZustimmung('Mia');
+  await zeige(page, 'mp-join');
+  await expect(liste).toHaveCount(2);
+  await liste.first().click();
+  await expect(ausgang(page)).toContainText('Gewonnen gegen Mia!');
+  await expect(seite(page)).not.toContainText(/Zustimmung|Eltern|Pause/, { useInnerText: true });
   expect((await w.anfrage('POST', '/api/players/loeschen', { pinHash: h('1111') }, { 'X-Player-Token': w.token.Mia })).status).toBe(200);
   await zeige(page, 'mp-join');
   await expect(liste).toHaveCount(0);
