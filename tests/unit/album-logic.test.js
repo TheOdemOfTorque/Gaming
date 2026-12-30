@@ -167,7 +167,7 @@ describe('Spielstand', () => {
     const alt = { ...L.defaultState(), _version: 19, xp: 321 };
     delete alt.album;
     const neu = L.migrateState(JSON.parse(JSON.stringify(alt)));
-    expect([neu._version, neu.album, neu.xp]).toEqual([20, null, 321]);
+    expect([neu._version, neu.album, neu.xp]).toEqual([L.STATE_VERSION, null, 321]);
     expect(L.defaultState().album).toBeNull();
   });
 

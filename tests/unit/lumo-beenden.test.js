@@ -37,27 +37,22 @@ describe('Lumo beenden (jnr:beenden)', () => {
   });
 });
 
-// Das X der Trainer-Leiste bleibt Notausgang, loest aber im laufenden Level zuerst die Pause aus
-// (Soll-Struktur im Review, B6): nur wenn Lumo per jnr:aktiv "aktiv" meldet (im Level). Pause, Menue,
-// Dialoge oder ein altes Lumo ohne jnr:aktiv: X schliesst sofort wie bisher. Dass die Stern-Zeit im
-// Menue laeuft (zeit true), aendert daran nichts.
-describe('Schliess-Knopf (X) des Overlays', () => {
-  const { schliessKnopfAktion } = require('../../1x1-trainer/logic.js');
-  test('Lumo im aktiven Spiel: X pausiert zuerst', () => {
-    expect(schliessKnopfAktion('jnr', { meldet: true, aktiv: true })).toBe('pausieren');
+// „← Zurück“ in der Leiste über dem Spiel: Das Spiel geht selbst einen Schritt zurück und antwortet mit
+// der Nummer des Tipps, ob es geschlossen werden soll (Vertrag jumpnrun/core/host.js).
+describe('Antwort eines Spiels auf „← Zurück“', () => {
+  const { spielZurueckAntwort } = require('../../1x1-trainer/logic.js');
+  const antwort = (nr, raus) => ({ type: 'spiel:zurueck', nr, raus });
+  test('Das Spiel ist einen Schritt gegangen oder will hinaus', () => {
+    expect(spielZurueckAntwort(3, antwort(3, false))).toBe('bleiben');
+    expect(spielZurueckAntwort(3, antwort(3, true))).toBe('schliessen');
   });
-  test('Lumo in Pause, Menue oder Dialog: X schliesst', () => {
-    expect(schliessKnopfAktion('jnr', { meldet: true, aktiv: false })).toBe('schliessen');
+  test('Eine Antwort auf einen anderen Tipp zählt nicht, ebenso wenig, wenn keiner wartet', () => {
+    expect(spielZurueckAntwort(3, antwort(2, true))).toBeNull();
+    expect(spielZurueckAntwort(null, antwort(3, true))).toBeNull();
+    expect(spielZurueckAntwort(null, antwort(null, true))).toBeNull();
+    expect(spielZurueckAntwort(null, antwort(undefined, true))).toBeNull();
   });
-  test('Lumo im Menue (Stern-Zeit laeuft, aber kein Level): X schliesst', () => {
-    expect(schliessKnopfAktion('jnr', { meldet: true, aktiv: false, zeit: true })).toBe('schliessen');
-  });
-  test('altes Lumo ohne jnr:aktiv: X schliesst sofort wie frueher', () => {
-    expect(schliessKnopfAktion('jnr', { meldet: false, aktiv: false })).toBe('schliessen');
-  });
-  test('anderes Spiel oder kein Spiel: X schliesst', () => {
-    expect(schliessKnopfAktion('knobel', { meldet: true, aktiv: true })).toBe('schliessen');
-    expect(schliessKnopfAktion(null, { meldet: true, aktiv: true })).toBe('schliessen');
-    expect(schliessKnopfAktion('jnr', null)).toBe('schliessen');
+  test.each([[null], ['x'], [{}], [{ type: 'jnr:beenden', nr: 3, raus: true }], [antwort(3)], [antwort(3, 1)], [antwort('3', true)]])('ungültig: %j', d => {
+    expect(spielZurueckAntwort(3, d)).toBeNull();
   });
 });

@@ -73,6 +73,9 @@ h1 { margin: 0; font-size: 26px; }
 /* Menue */
 #menu { overflow-y: auto; gap: 12px; }
 .topline { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+#tag-zeile { display: flex; gap: 8px; } #daily { flex: 1; }
+/* In der App stehen Titel und „← Zurück“ in der Leiste über dem Spiel. */
+.in-app :is(.topline, h1, #back, #zl-menue, #s-menu) { display: none; }
 .linkbtn { background: var(--card); border-radius: 12px; padding: 0 14px; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; color: var(--text); text-decoration: none; font-size: 15px; }
 .mode { background: var(--card); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -94,6 +97,7 @@ h1 { margin: 0; font-size: 26px; }
 .iconbtn { min-width: 44px; min-height: 44px; border-radius: 12px; background: var(--card); font-size: 15px; padding: 0 10px; }
 #rule { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
 #status { min-height: 22px; text-align: center; font-size: 15px; }
+#status:empty { position: absolute; min-height: 0; } /* bleibt für die Vorlesehilfe da, damit sie die nächste Meldung bemerkt */
 #status.bad { color: #ff9a9a; }
 #status.good { color: var(--ok); }
 #area { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; overflow-y: auto; }
@@ -111,15 +115,16 @@ h1 { margin: 0; font-size: 26px; }
 .stone-op { position: absolute; bottom: -13px; left: 50%; transform: translate(-50%, 50%); z-index: 2;
   width: clamp(18px, calc(var(--sh, 52px) * .46), 26px); height: clamp(18px, calc(var(--sh, 52px) * .46), 26px);
   border-radius: 50%; background: var(--c); color: #141233; font-size: clamp(12px, calc(var(--sh, 52px) * .32), 18px);
-  font-weight: 700; display: grid; place-items: center; line-height: 1; }
+  pointer-events: none; font-weight: 700; display: grid; place-items: center; line-height: 1; }
 .stone.sel { outline: 3px solid var(--wahl); outline-offset: -4px; }
 .stone.quelle { border-color: var(--qc, var(--c)); }
 .stone.err, .cell.err { border-color: var(--err); }
-.stone.err::after, .cell.err::after { content: "✕"; position: absolute; top: 1px; right: 5px; font-size: 12px; color: var(--err); }
+/* unten rechts: oben stehen die Rechenzeichen und Zielzahlen */
+.kreuz { position: absolute; bottom: 0; right: 4px; font-size: 12px; line-height: 1; color: var(--err); pointer-events: none; }
 .stone.top.done { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--gut) 25%, transparent); }
 .legende { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 14px; color: var(--leise); padding: 2px 0; }
 .legende[hidden] { display: none; }
-.legende span { display: flex; align-items: center; gap: 6px; }
+.legende > span { display: flex; align-items: center; gap: 6px; }
 .legende .op-sym { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
   background: var(--c); color: #141233; font-weight: 700; font-size: 13px; }
 
@@ -144,8 +149,8 @@ h1 { margin: 0; font-size: 26px; }
 #board.kaefige { display: grid; width: var(--bs); height: var(--bs); background: var(--tafel);
   border-radius: 16px; padding: 4px; }
 .cell { position: relative; background: var(--feld); display: flex; align-items: flex-end; justify-content: center;
-  padding: 0 0 clamp(3px, calc(var(--bs) / var(--n) * .06), 6px) 0; line-height: 1;
-  font-size: calc(var(--bs) / var(--n) * .36); font-weight: 700; min-width: 0; min-height: 0;
+  --unten: clamp(3px, calc(var(--bs) / var(--n) * .06), 6px); padding: 0 0 var(--unten) 0; line-height: 1;
+  font-size: max(16px, calc(var(--bs) / var(--n) * .36)); font-weight: 700; min-width: 0; min-height: 0;
   border: 1px solid rgba(18,17,43,.9); color: var(--kreide); }
 .cell.op-plus { --c: var(--plus); } .cell.op-mal { --c: var(--mal); } .cell.op-minus { --c: var(--minus); }
 .cell.op-geteilt { --c: var(--geteilt); } .cell.op-eins { --c: var(--leise); }
@@ -160,7 +165,9 @@ h1 { margin: 0; font-size: 26px; }
 .cell.cagesel { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c) 26%, transparent); }
 .cell.sel { outline: 3px solid var(--wahl); outline-offset: -4px; }
 .cell.conf { color: var(--fehler); }
-.cell.err { box-shadow: inset 0 0 0 3px var(--err); }
+.cell .kreuz { bottom: 4px; right: 5px; }
+.cell.err { padding-right: 7px; padding-bottom: calc(var(--unten) + 2.5px); } /* Platz für das ✕ neben der Zahl und Luft zum roten Rand */
+.cell.err { box-shadow: inset 0 0 0 2px var(--err); }
 .cell.done { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--gut) 20%, transparent); }
 .chip { position: absolute; top: 2px; left: 2px; display: flex; align-items: center; gap: 3px; z-index: 1;
   background: var(--nacht); border-radius: 7px; padding: 1px 5px 1px 1px;
@@ -168,7 +175,13 @@ h1 { margin: 0; font-size: 26px; }
 .chip .op-sym { width: 1.3em; height: 1.3em; border-radius: 50%; background: var(--c); color: #141233;
   display: grid; place-items: center; font-weight: 700; }
 .chip .ok { color: var(--gut); font-size: .85em; margin-left: 1px; }
-.notes { position: absolute; inset: 14% 8% 6% 8%; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr);
+.klein .cell { --unten: 0px; font-size: 16px; line-height: .85; }
+.klein .cell .kreuz { font-size: 10px; bottom: 3px; right: 3px; }
+.klein .notes { top: 12px; bottom: 0; font-size: 8px; }
+.klein .chip { top: -1px; left: 0; gap: 1px; padding: 0 1px 0 0; line-height: 1; }
+.klein .chip .op-sym { width: 11px; height: 11px; }
+.klein .chip .ok { position: absolute; top: 100%; left: calc(var(--bs) / var(--n) - 19px); margin: -2px 0 0; } /* neben dreistelligen Zielzahlen ist kein Platz, darum rechts darunter */
+.notes { position: absolute; inset: calc(clamp(10px, calc(var(--bs) / var(--n) * .14), 15px) * 1.3 + 4px) 8% 2% 8%; line-height: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr);
   font-size: calc(var(--bs) / var(--n) * .2); color: var(--muted); font-weight: 400; pointer-events: none; text-align: center; align-items: center; }
 
 /* Eingabe */
@@ -180,12 +193,50 @@ h1 { margin: 0; font-size: 26px; }
 .key:active { background: var(--accent); }
 .key.del { font-size: 20px; }
 
+/* Wenig Höhe: fit() schaltet Stufe um Stufe dazu, bis das ganze Brett frei zu sehen ist.
+   k1: Meldung im festen Hinweisfeld, ohne Zeichenerklärung. k2: ohne Regelzeile. k3: alles enger.
+   k4: ohne Kopfzeile (nur in der App, dort steht „← Zurück“ in der Leiste); „?“ sitzt bei den Tasten. */
+.k1 #legende, .k2 #rule, .k4 #hdr { display: none; }
+.k1 #streifen, .k1 #status:not(:empty) { order: 1; height: var(--hinweis); }
+.k1 :is(#tools, #pad) { order: 2; }
+.k1 { --hinweis: 64px; }
+.k1 #streifen { display: block; padding-block: 0; }
+.k1 #streifen > div { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.k1 #streifen[hidden] { visibility: hidden; } /* hält den Platz frei, damit das Brett nicht springt */
+.k1 #status:not(:empty) { display: flex; align-items: center; justify-content: center; }
+.k1 #status:not(:empty) ~ #streifen { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+#game.k3 { --hinweis: 34px; gap: 6px; padding-top: calc(env(safe-area-inset-top) + 4px); padding-bottom: calc(env(safe-area-inset-bottom) + 4px); }
+.k3 #status { font-size: 14px; line-height: 1.15; min-height: 0; }
+.k3 #streifen .gl { font-size: 16px; flex-wrap: nowrap; white-space: nowrap; }
+.k3 #streifen .gl:empty { display: none; }
+.k3 #streifen .slot { width: 18px; height: 22px; }
+.k3 #streifen > div { position: relative; }
+/* Als Klasse statt „.gl:not(:empty) + .wort“: Das rechnet Firefox nach dem Leeren und Füllen von .gl nicht neu aus. */
+.k3 #streifen.mit-rechnung .wort:not(.fehler) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.k3 #streifen:has(.wort.fehler:not(:empty)) .gl { display: none; }
+.k3 #streifen .wort.fehler { margin: 0; line-height: 1.15; }
+.k3 #board:is(.mauer, .plus) { gap: 6px 0; }
+.k3 .stone-op { bottom: -5px; width: 18px; height: 18px; font-size: 13px; }
+.k3 .stone { font-size: min(22px, calc(var(--sh) * .5)); }
+.k3 .stone.big { font-size: 16px; }
+.k3 .stone.big .kreuz { right: 2px; }
+.k1 .stone .kreuz { font-size: 10px; bottom: -1px; }
+.k3 #tools .tool, .k3 .key { min-height: 44px; }
+.hilfe-klein, .k4 #t-undo .lang, #t-undo svg { display: none; }
+.k4 .hilfe-klein { display: block; }
+.k4 #t-hilfe[hidden] { display: none; }
+.hilfe-klein { font-size: 18px; background: var(--card-hi); }
+.k4.kaefige #tools .tool { font-size: 13px; padding: 0 2px; }
+.k4.kaefige #t-undo, .k4 #tools #t-hilfe { flex: 0 0 44px; }
+.k4.kaefige #t-undo svg { display: inline-block; vertical-align: middle; }
+.k4:not(.kaefige) #t-undo .lang { display: inline; }
+
 /* Einrasten */
 #solved { position: absolute; inset: 0; background: rgba(13,13,43,.9); display: none; flex-direction: column; align-items: center;
   justify-content: center; gap: 14px; padding: 24px; text-align: center; z-index: 10; }
 #solved.on { display: flex; }
 #solved h2 { margin: 0; font-size: 34px; color: var(--gold); animation: pop .5s ease-out; }
-#solved .xp { font-size: 44px; font-weight: 700; color: var(--gold); }
+#solved .lob { font-size: 22px; line-height: 1.25; font-weight: 700; color: var(--kreide); }
 #solved .btns { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); margin-top: 8px; }
 @keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
@@ -197,10 +248,26 @@ h1 { margin: 0; font-size: 26px; }
 /* Regelkarte und Tutorial: gleiche Bausteine wie das Spiel (Kaefig, Chip,
    Streifen), als Vollbild-Dialog ueber dem Brett. */
 #hilfe, #tutorial { position: fixed; inset: 0; background: rgba(13,13,43,.95); display: none;
-  flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 40; overflow-y: auto; }
+  flex-direction: column; align-items: center; padding: 24px; z-index: 40; overflow-y: auto; }
 #hilfe.on, #tutorial.on { display: flex; }
 .hilfe-knopf { font-weight: 700; }
-.karte { width: min(360px, 100%); display: flex; flex-direction: column; gap: 16px; }
+.karte { margin: auto 0; width: min(360px, 100%); display: flex; flex-direction: column; gap: 16px; }
+/* Wird die Hilfe länger als der Bildschirm, rollt nur der Text, die Knöpfe bleiben stehen */
+#hilfe .karte { max-height: 100%; min-height: 0; }
+#hilfe-text { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; }
+#hilfe-text > * { flex: none; }
+#hilfe .btns { flex: none; }
+@media (max-height: 600px) {
+  #hilfe { padding: 12px 20px; }
+  #hilfe .karte { margin-top: 0; gap: 10px; }
+  #hilfe-text { gap: 8px; }
+  #hilfe-text .regel { margin: 0; }
+  #hilfe .beispiel { padding: 8px 10px; gap: 8px; }
+  #hilfe .beispiel:has(.mini-brett) { flex-direction: row; justify-content: center; }
+  #hilfe .mini-brett { width: 104px; flex: none; }
+  #hilfe .streifen { padding: 6px 8px; }
+  #hilfe .legende { gap: 4px 12px; }
+}
 .karte .regel { font-size: 16px; line-height: 1.35; color: var(--kreide); }
 .karte .btns { display: flex; flex-direction: column; gap: 10px; }
 .beispiel { background: var(--tafel); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
@@ -250,7 +317,7 @@ h1 { margin: 0; font-size: 26px; }
 #zl-sagen { min-height: 44px; display: grid; place-items: center; font-size: 16px; color: var(--leise); text-wrap: balance; }
 #zl-sagen.stopp { color: #ff9aa4; } #zl-sagen.tipp { color: #ffd27a; }
 #zl-sagen.gut { color: var(--gut); font-size: 20px; font-weight: 700; }
-#zl-xp { color: var(--gold); font-size: 20px; font-weight: 700; white-space: pre-line; }
+#zl-xp { color: var(--gold); font-size: 20px; font-weight: 700; }
 #zl-zahlen { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .zl-zahl { width: calc((100% - 20px) / 3); height: 66px; border-radius: 14px; background: #353176; border: 3px solid transparent;
   padding: 0; font-size: 28px; font-weight: 700; }
@@ -314,10 +381,9 @@ h1 { margin: 0; font-size: 26px; }
   </div>
   <div>
     <h1>Knobelwerkstatt</h1>
-    <div class="sub" id="xpinfo">&nbsp;</div>
   </div>
   <button class="primary gold" id="resume" hidden>Weiterknobeln</button>
-  <button class="secondary" id="daily">Tagesrätsel</button>
+  <div id="tag-zeile"><button class="secondary" id="daily">Tagesrätsel</button></div>
 
   <div class="mode" data-modus="plus">
     <h2>Plus-Pyramide</h2>
@@ -355,7 +421,7 @@ h1 { margin: 0; font-size: 26px; }
   <div class="zl-kopf">
     <button class="iconbtn" id="zl-menue" aria-label="Zurück zum Menü">Menü</button>
     <h2 id="zl-titel"></h2>
-    <button class="iconbtn hilfe-knopf" id="zl-hilfe" aria-label="So geht’s">?</button>
+    <button class="iconbtn hilfe-knopf" id="zl-hilfe" aria-label="Hilfe">?</button>
   </div>
   <div class="zl-karte" id="zl-karte"><small>Ziel</small><b id="zl-ziel"></b></div>
   <ol id="zl-weg" aria-label="Dein Rechenweg"></ol>
@@ -397,15 +463,16 @@ h1 { margin: 0; font-size: 26px; }
   <div id="legende" class="legende" hidden></div>
   <div id="tools">
     <button class="tool" id="t-notes" aria-pressed="false">Notizen</button>
-    <button class="tool" id="t-undo">Rückgängig</button>
+    <button class="tool" id="t-undo" aria-label="Rückgängig"><span class="lang">Rückgängig</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 4 8l4 4M4 8h10a5.5 5.5 0 0 1 0 11H8"/></svg></button>
     <button class="tool" id="t-check">Prüfen</button>
     <button class="tool" id="t-hint">Tipp</button>
+    <button class="iconbtn hilfe-knopf hilfe-klein" id="t-hilfe" aria-label="Hilfe">?</button>
   </div>
   <div id="pad"></div>
 
   <div id="solved" role="dialog" aria-modal="true" aria-label="Rätsel gelöst">
     <h2>Eingerastet!</h2>
-    <div class="xp" id="s-xp"></div>
+    <div class="lob" id="s-xp"></div>
     <div class="sub" id="s-info"></div>
     <div class="btns">
       <button class="primary gold" id="s-next">Weiter</button>
@@ -416,8 +483,11 @@ h1 { margin: 0; font-size: 26px; }
 
 <div id="hilfe" role="dialog" aria-modal="true" aria-label="Regelkarte">
   <div class="karte">
-    <p class="regel" id="hilfe-regel"></p>
-    <div class="beispiel" id="hilfe-beispiel"></div>
+    <div id="hilfe-text">
+      <p class="regel" id="hilfe-regel"></p>
+      <div class="beispiel" id="hilfe-beispiel"></div>
+      <div class="legende" id="hilfe-zeichen"></div>
+    </div>
     <div class="btns">
       <button class="primary" id="hilfe-tutorial">Tutorial nochmal spielen</button>
       <button class="secondary" id="hilfe-schliessen">Schließen</button>
@@ -510,8 +580,7 @@ h1 { margin: 0; font-size: 26px; }
     set: function () { tone(880, 0.04, 'sine', 0.07); },
     wrong: function () { tone(180, 0.12, 'triangle', 0.09); },
     part: function () { tone(660, 0.08, 'sine', 0.07); tone(880, 0.1, 'sine', 0.07, 0.09); },
-    solved: function () { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.22, 'sine', 0.09, i * 0.11); }); },
-    tick: function (i) { tone(1200 + i * 30, 0.02, 'sine', 0.03, i * 0.04); }
+    solved: function () { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.22, 'sine', 0.09, i * 0.11); }); }
   };
 
   // ===== Spielzustand =====
@@ -523,7 +592,6 @@ h1 { margin: 0; font-size: 26px; }
     var el = $('status');
     el.textContent = text || '';
     el.className = kind || '';
-    el.hidden = !text;
   }
 
   function emptyInput(modus, p) {
@@ -533,6 +601,7 @@ h1 { margin: 0; font-size: 26px; }
     return rows;
   }
 
+  function untersteReihe(p) { return 'Zahlen von ' + p.fmin + ' bis ' + p.fmax + ' stehen in der untersten Reihe.'; }
   function startGame(modus, stufe, seed, opt) {
     if (modus === 'ziel') return startZiel(stufe, seed, opt);
     opt = opt || {};
@@ -555,11 +624,13 @@ h1 { margin: 0; font-size: 26px; }
     $('rule').textContent = modus === 'plus'
       ? 'Jeder Stein ist die Summe der zwei Steine darunter.'
       : modus === 'mauer'
-      ? 'Zahlen von ' + p.fmin + ' bis ' + p.fmax + ' stehen in der untersten Reihe. × multipliziert, + addiert.'
+      ? untersteReihe(p) + ' × multipliziert, + addiert.'
       : 'Zahlen 1 bis ' + p.n + ', keine doppelt in Zeile oder Spalte.';
     $('t-notes').hidden = modus !== 'kaefige';
     $('t-notes').setAttribute('aria-pressed', 'false');
     $('solved').classList.remove('on');
+    $('game').classList.toggle('kaefige', modus === 'kaefige');
+    $('t-hilfe').hidden = modus !== 'kaefige';
     fit();
   }
 
@@ -579,6 +650,7 @@ h1 { margin: 0; font-size: 26px; }
     b.setAttribute('aria-label', NAMEN[cur.modus]);
     if (L.istMauer(cur.modus)) {
       b.style.gridTemplateColumns = 'repeat(' + (p.n * 2) + ', 1fr)';
+      b.style.gridTemplateRows = ''; // sonst bleiben die Zeilen der Rechenkäfige stehen
       for (r = p.n - 1; r >= 0; r--) {
         for (c = 0; c < p.n - r; c++) {
           var s = document.createElement('button');
@@ -627,7 +699,18 @@ h1 { margin: 0; font-size: 26px; }
     renderAll();
   }
 
-  var OP_NAME = { '×': 'malnehmen', '+': 'zusammenzählen' };
+  var OP_NAME = { '×': 'malnehmen', '+': 'zusammenzählen', '−': 'abziehen', '÷': 'teilen' };
+  function zeigeZeichen(el, zeichen) {
+    el.innerHTML = '';
+    zeichen.forEach(function (sym) {
+      var span = document.createElement('span'), kreis = textSpan(sym, 'op-sym');
+      kreis.style.setProperty('--c', FARBE_OP[sym]);
+      span.appendChild(kreis);
+      span.appendChild(textSpan(OP_NAME[sym]));
+      el.appendChild(span);
+    });
+    el.hidden = !zeichen.length;
+  }
   function renderLegende() {
     var el = $('legende');
     if (!L.istMauer(cur.modus)) { el.hidden = true; el.innerHTML = ''; return; }
@@ -636,18 +719,7 @@ h1 { margin: 0; font-size: 26px; }
       var sym = regel === 'mul' ? '×' : regel === 'add' ? '+' : null;
       if (sym && vorkommend.indexOf(sym) === -1) vorkommend.push(sym);
     });
-    el.innerHTML = '';
-    vorkommend.forEach(function (sym) {
-      var span = document.createElement('span');
-      var kreis = document.createElement('span');
-      kreis.className = 'op-sym';
-      kreis.style.setProperty('--c', sym === '×' ? 'var(--mal)' : 'var(--plus)');
-      kreis.textContent = sym;
-      span.appendChild(kreis);
-      span.appendChild(document.createTextNode(OP_NAME[sym]));
-      el.appendChild(span);
-    });
-    el.hidden = vorkommend.length === 0;
+    zeigeZeichen(el, vorkommend);
   }
 
   function buildPad() {
@@ -666,6 +738,15 @@ h1 { margin: 0; font-size: 26px; }
       bt.setAttribute('aria-label', kk === 'del' ? 'Löschen' : 'Zahl ' + kk);
       pad.appendChild(bt);
     });
+    if (L.istMauer(cur.modus)) { // der freie sechste Platz der zweiten Reihe
+      var hilfe = document.createElement('button');
+      hilfe.type = 'button';
+      hilfe.className = 'iconbtn hilfe-knopf hilfe-klein';
+      hilfe.textContent = '?';
+      hilfe.setAttribute('aria-label', 'Hilfe');
+      hilfe.onclick = openHelp;
+      pad.appendChild(hilfe);
+    }
   }
 
   function cellEl(r, c) { return $('board').querySelector('[data-r="' + r + '"][data-c="' + c + '"]'); }
@@ -792,6 +873,11 @@ h1 { margin: 0; font-size: 26px; }
         }
       }
       if (v) el.appendChild(document.createTextNode(v));
+      if (cur.marks[kk]) {
+        var kreuz = textSpan('✕', 'kreuz');
+        kreuz.setAttribute('aria-hidden', 'true');
+        el.appendChild(kreuz);
+      }
       var lab = L.istMauer(modus)
         ? 'Reihe ' + (r + 1) + ', Stein ' + (c + 1) + (fest ? ', vorgegeben ' + v : (v ? ', ' + v : ', leer'))
         : 'Zeile ' + (r + 1) + ', Spalte ' + (c + 1) + (fest ? ', vorgegeben ' + v : (v ? ', ' + v : ', leer')) + kaefigLabel(p, r, c);
@@ -840,6 +926,7 @@ h1 { margin: 0; font-size: 26px; }
     if (!cur || cur.solved) { wrap.hidden = true; return; }
     wrap.hidden = false;
     glHost.innerHTML = '';
+    wrap.classList.toggle('mit-rechnung', !!cur.sel);
     if (!cur.sel) {
       wrap.style.removeProperty('--c');
       wort.textContent = L.istMauer(cur.modus) ? 'Tippe einen leeren Stein an.' : 'Tippe ein leeres Feld an.';
@@ -882,7 +969,7 @@ h1 { margin: 0; font-size: 26px; }
   var REGELTEXT = {
     plus: 'Jeder Stein ist die Summe der beiden Steine direkt darunter.',
     mauer: 'Jeder Stein ist das Ergebnis der beiden Steine direkt darunter.',
-    kaefige: 'In jeder Zeile und Spalte steht 1 bis n genau einmal. Die Zahlen in einem Käfig ergeben zusammen gerechnet seine Zielzahl.'
+    kaefige: 'In jeder Zeile und Spalte steht 1 bis N genau einmal. Die Zahlen in einem Käfig ergeben zusammen gerechnet seine Zielzahl.'
   };
   function buildBeispielStreifen(host, aufgabe, werte, modus) {
     var wrap = document.createElement('div');
@@ -924,13 +1011,19 @@ h1 { margin: 0; font-size: 26px; }
   }
   function openHelp() {
     if (!cur) return;
-    $('hilfe-regel').textContent = REGELTEXT[cur.modus];
+    $('hilfe-regel').textContent = REGELTEXT[cur.modus].replace('N', cur.puzzle.n)
+      + (cur.modus === 'mauer' ? ' ' + untersteReihe(cur.puzzle) : '');
+    zeigeZeichen($('hilfe-zeichen'), cur.modus === 'plus' ? ['+'] : cur.modus === 'mauer' ? ['×', '+'] : ['+', '×', '−', '÷']);
     var host = $('hilfe-beispiel');
     host.innerHTML = '';
     if (cur.modus === 'kaefige') buildMiniKaefigBeispiel(host); else buildMiniMauerBeispiel(host, cur.modus);
     $('hilfe').classList.add('on');
   }
-  function closeHelp() { $('hilfe').classList.remove('on'); }
+  // „?“ steht je nach Höhe in der Kopfzeile oder bei den Tasten
+  function fokusAufHilfe() {
+    [].some.call(document.querySelectorAll('#game .hilfe-knopf'), function (b) { if (b.offsetHeight) b.focus(); return b.offsetHeight; });
+  }
+  function closeHelp() { $('hilfe').classList.remove('on'); fokusAufHilfe(); }
 
   // ===== Mitmach-Tutorial =====
   // Wortlaut und Reihenfolge exakt nach Spec "Knobelwerkstatt UI-Design".
@@ -1136,8 +1229,11 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   // ===== Eingabe =====
+  // Im gemeinsamen Hinweisfeld macht die Meldung bei der nächsten Eingabe der Rechnung Platz.
+  function meldungWeg() { if (!cur.solved && $('game').classList.contains('k1')) say(''); }
   function selectCell(r, c) {
     if (!cur || cur.solved) return;
+    meldungWeg();
     if (L.istFest(cur.modus, cur.puzzle, r, c)) return;
     cur.sel = [r, c];
     snd.select();
@@ -1157,6 +1253,7 @@ h1 { margin: 0; font-size: 26px; }
 
   function pressKey(kk) {
     if (!cur || cur.solved) return;
+    meldungWeg();
     if (!cur.sel) { say('Tippe zuerst ein leeres Feld an.'); return; }
     var r = cur.sel[0], c = cur.sel[1], kkey = key(r, c);
     if (cur.hinweise[kkey]) { say('Dieses Feld hat dir der Tipp verraten.'); return; }
@@ -1204,7 +1301,9 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   function undo() {
-    if (!cur || cur.solved || !cur.undo.length) return;
+    if (!cur || cur.solved) return;
+    meldungWeg();
+    if (!cur.undo.length) return;
     var m = cur.undo.pop();
     cur.eingabe = L.undoMove(cur.eingabe, m);
     clearMarks();
@@ -1241,11 +1340,12 @@ h1 { margin: 0; font-size: 26px; }
     clearMarks();
     cur.sel = [h.r, h.c];
     snd.part();
-    afterMove(h.r, h.c, 'Tipp: Das Feld ist jetzt verraten. Jeder Tipp senkt die XP.');
+    afterMove(h.r, h.c, 'Tipp: Das Feld ist jetzt verraten.');
   }
 
   function moveSel(dr, dc) {
     if (!cur || cur.solved) return;
+    meldungWeg();
     var p = cur.puzzle, r, c;
     if (!cur.sel) { cur.sel = firstFree(); renderAll(); return; }
     r = cur.sel[0]; c = cur.sel[1];
@@ -1276,15 +1376,12 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   // ===== Geloest =====
-  var XP_VOLL = 'Heute alle Knobel-XP geholt.';
-  function xpText(xp) { return xp > 0 ? '+' + xp + ' XP' : '0 XP'; }
-  // Bucht ein geloestes Raetsel jeder Art: XP, Zaehler, empfohlene Stufe, Tagesraetsel, Meldung an den Trainer.
+  function lobsatz(tipps) {
+    return tipps === 0 ? 'Ohne Tipp geschafft!' : 'Mit ' + tipps + (tipps === 1 ? ' Tipp' : ' Tipps') + ' geschafft!';
+  }
+  // Bucht ein geloestes Raetsel jeder Art: Zaehler, empfohlene Stufe, Tagesraetsel. Gibt die naechste Stufe zurueck.
   function verbuche(g) {
-    var datum = heute();
-    var bisher = L.tagesXpFuer(S.tagesXp, datum);
-    var res = L.computeKnobelXP({ modus: g.modus, stufe: g.stufe, tipps: g.tipps, tagesraetsel: g.tagesraetsel }, bisher);
     var naechsteStufe = g.stufe;
-    S.tagesXp = { datum: datum, xp: bisher + res.xp };
     S.geloest[g.modus]++;
     if (g.tipps === 0) S.ohneTipp[g.modus]++;
     if (!g.tagesraetsel && g.stufe === S.stufe[g.modus]) {
@@ -1292,36 +1389,25 @@ h1 { margin: 0; font-size: 26px; }
       S.stufe[g.modus] = nx.stufe; S.serie[g.modus] = nx.serie;
       naechsteStufe = nx.stufe;
     }
-    if (g.tagesraetsel) S.tagesraetsel = { datum: datum, modus: g.modus, geloest: true };
+    if (g.tagesraetsel) S.tagesraetsel = { datum: heute(), modus: g.modus, geloest: true };
     S.laufend = null;
     save();
-    if (embedded) {
-      try {
-        window.parent.postMessage({ type: 'knobel:result', mode: g.modus, stufe: g.stufe,
-          tipps: g.tipps, xp: res.xp, seed: g.seed }, location.origin);
-      } catch (e) { console.error('postMessage', e); }
-    }
-    return { xp: res.xp, voll: res.gedeckelt || S.tagesXp.xp >= L.TAGES_CAP, naechsteStufe: naechsteStufe };
+    return naechsteStufe;
   }
   function onSolved() {
     cur.solved = true;
     var best = S.bestSek[cur.modus][cur.stufe];
     var neuerRekord = !best || cur.sek < best;
     if (neuerRekord) S.bestSek[cur.modus][cur.stufe] = cur.sek;
-    var res = verbuche(cur);
-    cur.naechsteStufe = res.naechsteStufe;
+    cur.naechsteStufe = verbuche(cur);
 
-    $('s-xp').textContent = xpText(res.xp);
-    var info = 'Zeit ' + fmtTime(cur.sek) + (neuerRekord ? ' · neue Bestzeit' : '') + ' · Tipps: ' + cur.tipps;
-    if (res.voll) info += '\n' + XP_VOLL;
-    $('s-info').style.whiteSpace = 'pre-line';
-    $('s-info').textContent = info;
+    $('s-xp').textContent = lobsatz(cur.tipps);
+    $('s-info').textContent = 'Zeit ' + fmtTime(cur.sek) + (neuerRekord ? ' · neue Bestzeit' : '');
     renderAll();
     $('solved').classList.add('on');
     $('s-next').focus();
-    say('Gelöst! ' + $('s-xp').textContent);
+    say('Gelöst! ' + lobsatz(cur.tipps));
     snd.solved();
-    for (var i = 0; i < Math.min(8, Math.ceil(res.xp / 40)); i++) snd.tick(i);
   }
   function fmtTime(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
@@ -1401,7 +1487,7 @@ h1 { margin: 0; font-size: 26px; }
     $('zl-sagen').textContent = Z.satz;
     $('zl-sagen').className = Z.art;
     $('zl-xp').hidden = !Z.fertig || Z.tut !== null;
-    $('zl-xp').textContent = Z.xpText || '';
+    $('zl-xp').textContent = Z.lob || '';
     // Fuer Vorleseprogramme: Das Haekchen am Rechenweg sieht nur, wer hinschaut.
     $('zl-ansage').textContent = Z.fertig ? 'Gelöst: ' + weg.lastChild.textContent.replace('✓', '') + '.' : '';
     $('zl-zahlen').hidden = $('zl-zeichen').hidden = Z.fertig;
@@ -1494,19 +1580,18 @@ h1 { margin: 0; font-size: 26px; }
       zielSagt(Z.schritte.length <= k ? 'Kürzer geht es nicht!'
         : k === 1 ? 'Es geht auch mit einer Rechnung. Findest du sie?'
         : 'Es geht auch mit ' + k + ' Rechnungen. Findest du den Weg?', 'gut');
-      if (Z.nochmal) Z.xpText = 'Nochmal gelöst!';
+      if (Z.nochmal) Z.lob = 'Nochmal gelöst!';
       else {
         Z.tipps = Z.getippt.length;
-        var v = verbuche(Z);
-        Z.naechsteStufe = v.naechsteStufe;
-        Z.xpText = xpText(v.xp) + ' · Tipps: ' + Z.tipps + (v.voll ? '\n' + XP_VOLL : '');
+        Z.naechsteStufe = verbuche(Z);
+        Z.lob = lobsatz(Z.tipps);
       }
     }
     snd.solved();
     zeichneZiel();
     zielFokus('#zl-weiter');
   }
-  // Dasselbe Raetsel noch einmal, nur zum Spass: nichts wird gespeichert, gezaehlt oder gemeldet.
+  // Dasselbe Raetsel noch einmal, nur zum Spass: nichts wird gespeichert oder gezaehlt.
   function zielNochmal() {
     Z = neuesZiel(Z.p, { modus: 'ziel', stufe: Z.stufe, seed: Z.seed, tagesraetsel: Z.tagesraetsel, naechsteStufe: Z.naechsteStufe, nochmal: true });
     zeichneZiel();
@@ -1535,6 +1620,7 @@ h1 { margin: 0; font-size: 26px; }
   function zielHilfe() {
     var davor = Z;
     zielTutorial(function () { Z = davor; zeichneZiel(); zielFokus(Z.fertig ? '#zl-weiter' : '[data-platz]'); });
+    Z.ausRaetsel = true;
   }
   function zielOderTutorial(start) {
     if (UI.tutorialGesehen.ziel) start(); else zielTutorial(start);
@@ -1600,15 +1686,13 @@ h1 { margin: 0; font-size: 26px; }
         box.appendChild(b);
       });
     });
-    var rest = Math.max(0, L.TAGES_CAP - L.tagesXpFuer(S.tagesXp, heute()));
-    $('xpinfo').textContent = rest > 0 ? 'Heute noch ' + rest + ' Knobel-XP' : 'Heute alle Knobel-XP geholt';
     var lf = S.laufend;
     var fortsetzbar = !!(lf && lf.genVersion === L.GEN_VERSION && INHALTE[lf.modus] && INHALTE[lf.modus].indexOf(lf.stufe) !== -1);
     $('resume').hidden = !fortsetzbar;
     if (fortsetzbar) $('resume').textContent = 'Weiterknobeln: ' + NAMEN[lf.modus] + ', Stufe ' + lf.stufe;
     var d = S.tagesraetsel && S.tagesraetsel.datum === heute() && S.tagesraetsel.geloest;
     $('daily').disabled = !!d;
-    $('daily').textContent = d ? 'Tagesrätsel heute erledigt' : 'Tagesrätsel (mehr XP)';
+    $('daily').textContent = d ? 'Tagesrätsel heute erledigt' : 'Tagesrätsel';
     $('mute-menu').textContent = S.stumm ? 'Ton aus' : 'Ton an';
     $('mute-menu').setAttribute('aria-pressed', S.stumm ? 'true' : 'false');
     $('mute').textContent = S.stumm ? 'Ton aus' : 'Ton an';
@@ -1640,22 +1724,41 @@ h1 { margin: 0; font-size: 26px; }
   }
 
   // ===== Layout =====
+  // Schaltet k1 bis k4 so weit zu, bis Brett, Meldung und Hinweisfeld zusammen Platz haben. Gemessen wird ohne
+  // Meldung und Hinweis, damit die Stufe nur von Fenster und Rätsel abhängt und beim Spielen nicht wechselt.
+  var ENGE = [
+    { stein: 36, feld: 36, gap: 14, rand: 140 }, // Meldung (2 Zeilen) und Hinweisfeld kommen noch dazu
+    { stein: 36, feld: 36, gap: 14 },
+    { stein: 36, feld: 36, gap: 14 },
+    { stein: 36, feld: 36, gap: 6 },
+    { stein: 28, feld: 32, gap: 6 }
+  ];
   function fit() {
-    if (!cur) return;
-    var a = $('area');
-    if (cur.modus === 'kaefige') {
-      var size = Math.floor(Math.min(a.clientWidth, a.clientHeight));
-      $('board').style.setProperty('--bs', Math.max(120, size) + 'px');
-    } else {
-      // Zahlenmauer: Steinhoehe an die verfuegbare Hoehe anpassen, sonst
-      // reisst eine fixe Hoehe im Querformat die Werkzeugleiste unter sich.
-      var n = cur.puzzle.n, gap = 14;
-      var avail = a.clientHeight - gap * (n - 1);
-      var sh = Math.max(30, Math.min(52, Math.floor(avail / n)));
-      $('board').style.setProperty('--sh', sh + 'px');
+    if (!cur || cur.modus === 'ziel') return;
+    var a = $('area'), g = $('game'), n = cur.puzzle.n, kaefige = cur.modus === 'kaefige';
+    if (!g.clientHeight) return;
+    var letzte = embedded ? 4 : 3, k, e, platz, aufHilfe = document.activeElement.classList.contains('hilfe-knopf');
+    var frei = function (el) { return el.offsetHeight ? el.offsetHeight + parseFloat(getComputedStyle(g).rowGap) : 0; };
+    for (k = 0; k <= letzte; k++) {
+      for (var i = 1; i <= 4; i++) g.classList.toggle('k' + i, i <= k);
+      e = ENGE[k];
+      platz = a.clientHeight;
+      if (k === 0) platz += frei($('status')) + frei($('streifen')) - e.rand;
+      if (kaefige ? platz >= n * e.feld + 8 : platz >= n * e.stein + (n - 1) * e.gap) break;
     }
+    e = ENGE[Math.min(k, letzte)];
+    if (aufHilfe) fokusAufHilfe();
+    // offsetWidth: Das alte, zu hohe Brett kann gerade eine Rollleiste zeigen, das neue braucht keine.
+    if (kaefige) {
+      var bs = Math.max(120, Math.floor(Math.min(a.offsetWidth, a.clientHeight)));
+      $('board').style.setProperty('--bs', bs + 'px');
+      $('board').classList.toggle('klein', bs / n < 52);
+    } else $('board').style.setProperty('--sh', Math.max(28, Math.min(52, Math.floor((a.clientHeight - e.gap * (n - 1)) / n))) + 'px');
   }
   window.addEventListener('resize', fit);
+  // Auch eine Meldung unter dem Brett nimmt ihm Platz. border-box: Eine Rollleiste, die durch fit() kommt oder
+  // geht, löst den Beobachter nicht erneut aus.
+  new ResizeObserver(fit).observe($('area'), { box: 'border-box' });
 
   // ===== Verdrahtung =====
   document.addEventListener('pointerdown', function () { audio(); }, { once: true });
@@ -1706,7 +1809,7 @@ h1 { margin: 0; font-size: 26px; }
     startGame(m, stufe, newSeed());
   };
   $('s-menu').onclick = function () { $('solved').classList.remove('on'); show('menu'); };
-  $('hilfe-knopf').onclick = openHelp;
+  $('hilfe-knopf').onclick = $('t-hilfe').onclick = openHelp;
   $('hilfe-schliessen').onclick = closeHelp;
   $('hilfe-tutorial').onclick = function () { closeHelp(); startTutorial(cur.modus, true); };
   $('tut-weiter').onclick = tutorialWeiter;
@@ -1743,15 +1846,24 @@ h1 { margin: 0; font-size: 26px; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) persistRun(); });
 
   // ===== Trainer-Anbindung (Integrations-Vertrag siehe knobel-logic.js) =====
-  // .hidden-Attribut allein reicht nicht: .linkbtn setzt display:inline-flex mit
-  // derselben Spezifität wie das UA-Default für [hidden] und gewinnt per Reihenfolge
-  // -> der Link blieb sichtbar/klickbar und hätte den Trainer im iframe verschachtelt.
-  if (embedded) { $('backlink').hidden = true; $('backlink').style.display = 'none'; }
+  if (embedded) { document.body.classList.add('in-app'); $('tag-zeile').appendChild($('mute-menu')); }
+  // „← Zurück“ in der Leiste der App: ein Schritt. true: Es gibt keinen mehr, die Knobelwerkstatt wird geschlossen.
+  function schrittZurueck() {
+    if ($('tutorial').classList.contains('on')) { $('tutorial').classList.remove('on'); tut = null; } // gilt nicht als gesehen
+    else if ($('hilfe').classList.contains('on')) closeHelp();
+    else if ($('menu').classList.contains('on')) return true;
+    else if ($('ziel').classList.contains('on') && Z.ausRaetsel) Z.danach();
+    else { $('solved').classList.remove('on'); persistRun(); show('menu'); }
+    return false;
+  }
   window.addEventListener('message', function (ev) {
     if (ev.origin !== location.origin) return;
     var d = ev.data;
+    if (d && d.type === 'spiel:zurueck' && embedded && ev.source === window.parent) { // Vertrag in jumpnrun/core/host.js
+      window.parent.postMessage({ type: 'spiel:zurueck', nr: d.nr, raus: schrittZurueck() }, location.origin);
+      return;
+    }
     if (!d || d.type !== 'knobel:init') return;
-    if (d.tagesXp && typeof d.tagesXp.xp === 'number' && d.tagesXp.datum) S.tagesXp = { datum: d.tagesXp.datum, xp: d.tagesXp.xp };
     if (d.stufe) MODI.forEach(function (m) {
       var v = d.stufe[m];
       if (Number.isInteger(v) && v >= 1 && v <= 5) { S.stufe[m] = v; gewaehlt[m] = v; }

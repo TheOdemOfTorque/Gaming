@@ -53,7 +53,7 @@ async function spiele(page, { falschJede = 0 } = {}) {
   const folge = [];
   for (let i = 1; i <= ANZAHL; i++) {
     const f = await page.evaluate(() => {
-      game.timeLeft = 60;
+      if (game.duell) game.uhr = DuellLogic.uhrStart(Date.now(), performance.now()); else game.timeLeft = 60;
       return { text: game.q.display, a: game.q.a, b: game.q.b, rechenart: game.q.rechenart, ans: game.q.ans,
         knoepfe: [...document.querySelectorAll('#choices-grid [id^="choice-"]')].map((k) => k.textContent) };
     });
@@ -72,9 +72,16 @@ async function spiele(page, { falschJede = 0 } = {}) {
 }
 
 async function rundeZuEnde(page) {
-  await page.evaluate(() => { game.timeLeft = 1; });
+  await page.clock.fastForward(61000); // die Uhr eines Duells folgt der echten Zeit
   await page.clock.runFor(2000);
   await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
+}
+
+// Von der Seite vor dem Duell in die Runde. Neu geöffnete Seiten nehmen kurz keine Tipps an.
+async function los(page) {
+  await page.clock.runFor(400);
+  await page.locator('#duell-los').click();
+  await page.clock.runFor(400);
 }
 
 const sicht = (folge) => folge.map((f) => `${f.text} [${f.knoepfe.join(' ')}]`);
@@ -83,15 +90,15 @@ const sicht = (folge) => folge.map((f) => `${f.text} [${f.knoepfe.join(' ')}]`);
 async function duell(browser, baseURL, a, b, { benSpielt = {} } = {}) {
   const anna = await kind(browser, baseURL, 'Anna', a);
   const ben = await kind(browser, baseURL, 'Ben', b);
-  await anna.page.evaluate(() => { showScreen('mp-challenge-send'); return mpShowChallengeSend(); });
+  await anna.page.evaluate(() => showScreen('mp-challenge-send'));
   await anna.page.locator('#challenge-player-list button[data-nickname="Ben"]').click();
-  await anna.page.clock.runFor(200);
+  await los(anna.page);
   const folgeAnna = await spiele(anna.page);
   await rundeZuEnde(anna.page);
   await expect.poll(() => anna.anfragen.filter((x) => x.weg === 'POST /api/challenges').map((x) => x.status)).toEqual([200]);
-  await ben.page.evaluate(() => { showScreen('mp-challenge-inbox'); return mpShowChallengeInbox(); });
-  await ben.page.getByRole('button', { name: /Annehmen/ }).click();
-  await ben.page.clock.runFor(200);
+  await ben.page.evaluate(() => showScreen('mp-join'));
+  await ben.page.locator('#duell-einladungen').getByRole('button', { name: 'Spielen' }).click();
+  await los(ben.page);
   const folgeBen = await spiele(ben.page, benSpielt);
   return { anna, ben, folgeAnna, folgeBen, gesendet: anna.anfragen.find((x) => x.weg === 'POST /api/challenges').gesendet };
 }
@@ -103,11 +110,8 @@ test('Duell mit zwei Reihen, Mal und Geteilt: beide rechnen dieselben 40 Aufgabe
   expect(new Set(d.folgeAnna.map((f) => f.rechenart))).toEqual(new Set(['mult', 'div']));
   expect(sicht(d.folgeBen)).toEqual(sicht(d.folgeAnna));
   await rundeZuEnde(d.ben.page);
-  await expect(d.ben.page.locator('#mp-own-rank')).toHaveText('💪 Anna war diesmal besser.');
-  const zeilen = d.ben.page.locator('#mp-leaderboard-body tr');
-  await expect(zeilen.nth(0)).toContainText('Ben');
-  await expect(zeilen.nth(0).locator('td').filter({ visible: true }).nth(1)).toHaveText('27');
-  await expect(zeilen.nth(1).locator('td').filter({ visible: true }).nth(1)).toHaveText('40');
+  await expect(d.ben.page.locator('#duell-ausgang')).toHaveText('💪 Anna war diesmal besser.');
+  await expect(d.ben.page.locator('#duell-zahlen .du-z')).toHaveText(['27', '40']); // Ben, Anna
   expect(server.db.prepare('SELECT status FROM direct_challenges').all().map((z) => z.status)).toEqual(['completed']);
   await d.anna.context.close(); await d.ben.context.close();
 });

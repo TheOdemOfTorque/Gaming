@@ -80,10 +80,10 @@ test('Reihen-Power erklärt die Regel, die Legende passt zu den Farben der Kache
 
 test('Trophäe „Ner-Reihe gemeistert“ beschreibt dieselbe Regel', async ({ page }) => {
   // Der Text auf der Trophäen-Seite, so wie das Kind ihn liest.
-  await page.click('#home-trophaeen');
-  await expect(page.locator('#screen-trophies')).toHaveClass(/active/);
+  await page.click('#level-karte');
+  await expect(page.locator('#screen-fortschritt')).toHaveClass(/active/);
   // Genau die 3er-Reihe; ein hasText '3er-Reihe' träfe auch die 13er-Reihe.
-  const karte = page.locator('#trophies-grid .trophy-card')
+  const karte = page.locator('#fs-trophaeen .trophy-card')
     .filter({ has: page.locator('.trophy-name', { hasText: /^3er-Reihe gemeistert$/ }) });
   await expect(karte).toHaveCount(1);
   await expect(karte.locator('.trophy-desc')).toHaveText('Jede Aufgabe der 3er-Reihe 6× in Folge richtig');

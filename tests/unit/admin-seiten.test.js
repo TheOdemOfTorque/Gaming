@@ -114,5 +114,8 @@ test('Die alte Adresse admin.html zeigt nur den Hinweis mit einem Link zur Grupp
   const html = lies(REPO, '1x1-trainer/admin.html');
   expect([...html.matchAll(/href="([^"]+)"/g)].map(m => m[1])).toEqual([GRUPPENSEITE]);
   expect(html).not.toMatch(/<script|<input|<form|1x1-api/i);
+  const satz = t => html.match(new RegExp(`<${t}[^>]*>([^<]+)</${t}>`))[1];
+  expect([satz('h1'), satz('p'), satz('a')]).toEqual(['Diese Seite ist umgezogen',
+    'Betreust du eine Rechenheld-Gruppe? Dann melde dich ab jetzt auf der neuen Seite an. Dein Gruppen-Code und deine Admin-PIN bleiben gleich.', 'Zur Gruppenseite']);
   expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
 });

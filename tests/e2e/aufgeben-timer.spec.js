@@ -30,8 +30,6 @@ let api; // pro Test: steuerbare Antworten
 function neuesApi() {
   return {
     scoresGate: null,   // Promise: hält /api/blitz-runden zurück, bis sie aufgelöst ist
-    respondGate: null,  // Promise: hält /api/challenges/:id/respond zurück
-    respondBody: null,
     respondGates: {},   // je Duell-Id: Promise, die nur /api/challenges/<id>/respond zurückhält
     calls: [],
   };
@@ -61,10 +59,8 @@ test.beforeEach(async ({ page }) => {
     if (p === '/api/sessions' || p === '/api/progress') return json({ ok: true });
     const respond = p.match(/^\/api\/challenges\/([^/]+)\/respond$/);
     if (respond) {
-      if (api.respondGate) await api.respondGate;
       if (api.respondGates[respond[1]]) await api.respondGates[respond[1]];
-      return json(api.respondBody || { result: 'won', myScore: 10, myCorrect: 1,
-        theirScore: 5, theirCorrect: 1, theirNickname: 'Anna' });
+      return json({ result: 'won', myScore: 10, myCorrect: 1, theirScore: 5, theirCorrect: 1, theirNickname: 'Anna' });
     }
     unmocked.push(req.method() + ' ' + p);
     return json({ error: 'nicht gemockt' }, 501);
@@ -450,7 +446,7 @@ async function uhrVorLaden(page) {
   await page.clock.install();
 }
 // Zählt, wie oft die App ab dem ersten Ergebnis-Bildschirm einen Zeitgeber über 1500 ms plant
-// (verspätete Rangliste und Duell-Ergebnis). Vorher zählt nichts: während der Blitz-Minute plant auch
+// (verspätete Rangliste). Vorher zählt nichts: während der Blitz-Minute plant auch
 // die Rückmeldung nach übersprungenen Aufgaben 1500 ms. Der MutationObserver meldet den
 // Ergebnis-Bildschirm noch in endGame (Mikroaufgabe), also vor jeder Antwort des Servers.
 // So ist belegt, dass die verspätete Anzeige wirklich geplant ist, bevor die Uhr vorläuft.
@@ -525,48 +521,6 @@ test.describe('T5 Rangliste der alten Mehrspieler-Runde', () => {
     const danach = await beobachteMitUhr(page, 2500);
     erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
   });
-
-  // Angenommene Herausforderung, gestartet über mpAcceptChallenge (wie der Knopf „Annehmen & spielen“).
-  async function spieleDuellZuEnde(page) {
-    await page.evaluate(() => mpAcceptChallenge('c1', 4242,
-      heuteUTC(), 5, { alleReihen: true, reihen: [], rechenart: 'mult' }));
-    await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
-    await warteAufOffeneFrage(page, 0);
-    await page.evaluate(() => { window.__t.antworte(true); });
-    await warteAufOffeneFrage(page, 1);
-    await blitzMinuteAblaufen(page); // Uhr steht danach still
-    await expect(page.locator('#screen-results')).toHaveClass(/active/);
-  }
-
-  test('Duell: bleibt das Kind auf dem Ergebnis-Bildschirm, erscheint das Duell-Ergebnis (Regression)', async ({ page }) => {
-    await uhrVorLaden(page);
-    await ladeMehrspieler(page);
-    await spieleDuellZuEnde(page);
-    await page.clock.resume();
-    await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/, { timeout: 5000 });
-    await expect(page.locator('#mp-leaderboard-title')).toHaveText(/Ergebnis der Herausforderung/);
-  });
-
-  test('Duell: Server-Antwort kommt erst nach dem Start der neuen Runde: kein Duell-Ergebnis', async ({ page }) => {
-    let freigeben;
-    api.respondGate = new Promise(r => { freigeben = r; });
-    await uhrVorLaden(page);
-    await ladeMehrspieler(page);
-    await zaehleSpaeteAnzeigen(page);
-    await spieleDuellZuEnde(page);
-    await nochmal(page);
-    expect(api.calls.some(c => /\/api\/challenges\/c1\/respond$/.test(c)), 'Antwort wurde gesendet').toBe(true);
-    const vorher = await spaeteAnzeigen(page);
-    expect(vorher).toBe(0); // Duell-Antwort steht noch aus, nichts geplant
-    freigeben();
-    // Die Duell-Antwort ist da und das Duell-Ergebnis geplant; erst dann läuft die Uhr.
-    await expect.poll(() => spaeteAnzeigen(page)).toBe(vorher + 1);
-    const waehrend = await beobachteMitUhr(page, 3000);
-    erwarteKeineRangliste(waehrend, 'screen-game', 'während der neuen Runde');
-    await page.evaluate(() => window.__t.gibAuf());
-    const danach = await beobachteMitUhr(page, 2500);
-    erwarteKeineRangliste(danach, 'screen-einmaleins', 'nach der neuen Runde');
-  });
 });
 
 // ── T5b ──────────────────────────────────────────────────────────────────────
@@ -603,23 +557,18 @@ function respondAufrufe(id) {
   return api.calls.filter(c => c === `POST /api/challenges/${id}/respond`).length;
 }
 
-// Nimmt ein eingehendes Duell an (wie der Knopf „Annehmen & spielen“) und wartet auf die erste Frage.
-async function nimmDuellAn(page, id) {
-  await page.evaluate((cid) => mpAcceptChallenge(cid, 4242,
-    heuteUTC(), 5, { alleReihen: true, reihen: [], rechenart: 'mult' }), id);
-  await expect(page.locator('#screen-game')).toHaveClass(/active/, { timeout: 4000 });
+// Spielt ein eingehendes Duell mit einer richtigen Antwort zu Ende. Seine Uhr folgt der echten Zeit.
+async function starteDuell(page, id) {
+  await page.evaluate((cid) => oeffneVorDuell({ richtung: 'antwort', id: cid, name: 'Anna', seed: 4242, seedDate: heuteUTC(),
+    umfang: { alleReihen: true, reihen: [], rechenart: 'mult' } }), id);
+  await page.click('#duell-los');
   await warteAufOffeneFrage(page, 0);
 }
-
-// Spielt die laufende Blitzrunde zu Ende: eine richtige Antwort, dann läuft die Minute über die Uhr der
-// Seite ab (uhrVorLaden nötig). Danach läuft die Uhr wieder in Echtzeit weiter.
-async function spieleRundeZuEnde(page) {
-  await warteAufOffeneFrage(page, 0);
+async function beendeDuell(page) {
   await page.evaluate(() => { window.__t.antworte(true); });
   await warteAufOffeneFrage(page, 1);
-  await blitzMinuteAblaufen(page);
-  await expect(page.locator('#screen-results')).toHaveClass(/active/);
-  await page.clock.resume();
+  await page.clock.fastForward(61000);
+  await expect(page.locator('#screen-mp-duell')).toHaveClass(/active/);
 }
 
 // Meldet, wann die App eine /respond-Antwort fertig verarbeitet hat: der eigene Eintrag kommt per
@@ -642,15 +591,9 @@ async function respondFertigMelden(page) {
 }
 const respondFertig = (page, id) => page.evaluate((cid) => window.__respondFertig.filter((x) => x === cid).length, id);
 
-// Ruft am Rundenende die Rangliste ab (1,5 s nach dem Upload). Ist sie abgefragt, sind alle Anfragen
-// dieses Rundenendes gestellt, auch ein etwaiges zweites /respond.
-async function warteAufRanglisteAb(page, ab) {
-  await expect.poll(() => api.calls.slice(ab).some((c) => c.startsWith('GET /api/leaderboard/')), { timeout: 5000 }).toBe(true);
-}
-
-// Nach 20 s ohne Antwort gibt die App auf. In den Fällen „nach …“ ist c1 deshalb schon in der zweiten Runde
-// als fehlgeschlagen verarbeitet, und die Antwort des Servers kommt danach ins Leere.
-test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
+// Nach 20 s ohne Antwort gibt die App auf und versucht es später noch einmal. Ein hängendes erstes Duell darf
+// weder das zweite verschlucken noch sein Ergebnis auf dessen Seite zeigen.
+test.describe('T6 Zwei Duelle bei langsamer Server-Antwort', () => {
   for (const freigabe of ['während Runde 2', 'nach Runde 2']) {
     test(`T6a zweites Duell: Antwort für c2 wird gesendet (Freigabe c1 ${freigabe})`, async ({ page }) => {
       const [gate, freigeben] = sperre();
@@ -658,53 +601,22 @@ test.describe('T6 Duell-Kennung bei langsamer Server-Antwort', () => {
       await uhrVorLaden(page);
       await ladeMehrspieler(page);
       await respondFertigMelden(page);
-      await nimmDuellAn(page, 'c1');
-      await spieleRundeZuEnde(page);
+      await starteDuell(page, 'c1');
+      await beendeDuell(page);
       await expect.poll(() => respondAufrufe('c1'), { timeout: 3000 }).toBe(1);
 
-      await nimmDuellAn(page, 'c2');
+      await starteDuell(page, 'c2');
       if (freigabe === 'während Runde 2') {
         freigeben();
-        // Die alte Antwort kommt jetzt an und ist verarbeitet, die Runde läuft weiter.
         await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
-        await expect(page.locator('#screen-game')).toHaveClass(/active/);
+        await expect(page.locator('#screen-game')).toHaveClass(/active/); // die Runde läuft weiter
       }
-      await spieleRundeZuEnde(page);
-      await expect.poll(() => respondAufrufe('c2'), {
-        timeout: 4000, message: 'Antwort für das zweite Duell an /api/challenges/c2/respond',
-      }).toBe(1);
+      await beendeDuell(page);
       if (freigabe === 'nach Runde 2') freigeben();
-      await expect.poll(() => respondFertig(page, 'c2')).toBe(1);
-      expect(respondAufrufe('c1'), 'genau eine Antwort für c1').toBe(1);
+      await expect.poll(() => respondFertig(page, 'c2'), { timeout: 15000 }).toBe(1);
       expect(respondAufrufe('c2'), 'genau eine Antwort für c2').toBe(1);
-    });
-  }
-
-  for (const freigabe of ['während der neuen Runde', 'nach dem Ende der neuen Runde']) {
-    test(`T6b „Nochmal“ nach dem Duell ist ein normaler Blitz (Freigabe c1 ${freigabe})`, async ({ page }) => {
-      const [gate, freigeben] = sperre();
-      api.respondGates.c1 = gate;
-      await uhrVorLaden(page);
-      await ladeMehrspieler(page);
-      await respondFertigMelden(page);
-      await nimmDuellAn(page, 'c1');
-      await spieleRundeZuEnde(page);
-      await expect.poll(() => respondAufrufe('c1'), { timeout: 3000 }).toBe(1);
-
-      await nochmal(page);
-      if (freigabe === 'während der neuen Runde') {
-        freigeben();
-        await expect.poll(() => respondFertig(page, 'c1')).toBe(1);
-        await expect(page.locator('#screen-game')).toHaveClass(/active/);
-      }
-      const ab = api.calls.length;
-      await spieleRundeZuEnde(page);
-      // Ein etwaiges zweites /respond käme mit dem Rundenende, also vor dem Abruf der Rangliste.
-      await warteAufRanglisteAb(page, ab);
-      if (freigabe === 'nach dem Ende der neuen Runde') freigeben();
-      const alleRespond = api.calls.filter(c => /\/respond$/.test(c));
-      expect(alleRespond, 'über den ganzen Test genau ein /respond, und zwar für c1')
-        .toEqual(['POST /api/challenges/c1/respond']);
+      await expect(page.locator('#duell-ausgang')).toContainText('🏆 Gewonnen gegen Anna!');
+      await expect.poll(() => page.evaluate(() => state.mp.pendingUploads.length), { timeout: 15000 }).toBe(0);
     });
   }
 });
