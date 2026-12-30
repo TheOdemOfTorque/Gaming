@@ -3117,7 +3117,7 @@ function mpUpdateStatusPanel() {
   document.getElementById('mp-rangliste-karte').hidden = pause || !gruppe;
   document.getElementById('mp-karte-freunde').textContent = !freunde ? 'Mit einem Code, auch ohne Gruppe'
     : !_freunde ? 'Mein Code, Code eingeben' : _freunde.length ? freundeZahl() : 'Noch keine Freunde';
-  document.getElementById('mp-karte-gruppe').textContent = gruppe ? state.mp.groupCode : 'Gruppe';
+  document.getElementById('mp-karte-gruppe').textContent = gruppe ? `Gruppe ${state.mp.groupCode}` : 'Gruppe';
   document.getElementById('mp-karte-name').textContent = gruppe ? `Du heißt hier ${state.mp.nickname}` : 'Für Klasse, Familie oder Verein. Den Code hat ein Erwachsener.';
   if (gruppe) {
     document.getElementById('mp-status-group').textContent = state.mp.groupCode;

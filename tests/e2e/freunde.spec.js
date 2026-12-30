@@ -56,12 +56,37 @@ test.describe('FA8: Startseite und gemeinsame Seite', () => {
       await expect(s).not.toContainText('Dafür gibt es zwei Wege', { useInnerText: true });
       await expect(karte(page, 'Freunde')).toContainText(wer === 'Ben' ? '1 Freund' : freunde ? 'Noch keine Freunde' : 'Mit einem Code, auch ohne Gruppe');
       if (wer === 'Mia') {
-        await expect(page.locator('#mp-gruppe-karte')).toContainText('EINS-0001');
+        await expect(page.locator('#mp-gruppe-karte')).toHaveText('Gruppe EINS-0001Du heißt hier Mia');
         await expect(karte(page, 'Rangliste')).toBeVisible();
       } else {
         await expect(karte(page, 'Gruppe')).toContainText('Für Klasse, Familie oder Verein.');
         await expect(karte(page, 'Rangliste')).toBeHidden();
       }
+    });
+  }
+});
+
+test.describe('FC1c: Karte „Gruppe“ mit dem Code', () => {
+  for (const code of ['EINS-0001', 'WWWWWWWWWWWWWWWWWWWW-WWWWWW']) {
+    test(`${code} ist bei 320 Pixel Breite ganz zu lesen, in einer Schrift`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await oeffneAls(page, 'Mia', {});
+      await page.evaluate(c => { state.mp.groupCode = c; saveState(); }, code);
+      await page.locator('#mp-home-card').click();
+      const titel = page.locator('#mp-karte-gruppe');
+      await expect(titel).toHaveText(`Gruppe ${code}`);
+      const m = await titel.evaluate(b => {
+        const r = document.createRange(); r.selectNodeContents(b);
+        const k = b.closest('button').getBoundingClientRect(), pfeil = b.closest('button').querySelector('.zs-pfeil').getBoundingClientRect();
+        const s = getComputedStyle(b);
+        return { rechts: Math.max(...[...r.getClientRects()].map(x => x.right)), unten: r.getBoundingClientRect().bottom, karteUnten: k.bottom, pfeil: pfeil.left,
+          kinder: b.children.length, gekuerzt: s.textOverflow, zeilen: s.whiteSpace, breit: document.documentElement.scrollWidth };
+      });
+      expect(m).toMatchObject({ kinder: 0, gekuerzt: 'clip', zeilen: 'normal', breit: 320 });
+      expect(m.rechts).toBeLessThanOrEqual(m.pfeil);
+      expect(m.unten).toBeLessThanOrEqual(m.karteUnten);
+      await titel.scrollIntoViewIfNeeded();
+      if (process.env.BILD) await page.screenshot({ path: `/tmp/fc1c-${code.length}.png` });
     });
   }
 });

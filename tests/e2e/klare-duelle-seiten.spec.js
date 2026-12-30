@@ -41,7 +41,7 @@ test('KG2: alles leer', async ({ page }) => {
   await expect(page.locator('#duell-einladungen')).toHaveText('Gerade keine. Fordere doch selbst jemanden heraus!');
   await expect(page.locator('#mp-gruppe-an h2:visible')).toHaveText(['Herausforderungen an dich', 'Deine Leute']);
   await expect(page.locator('#mp-herausfordern')).toHaveClass(/btn-primary/);
-  await expect(page.locator('#mp-karte-gruppe')).toHaveText('TEST-0001');
+  await expect(page.locator('#mp-karte-gruppe')).toHaveText('Gruppe TEST-0001');
   await expect(page.locator('#mp-karte-name')).toHaveText('Du heißt hier Tom');
   await expect(knopf(page.locator('.screen.active'), 'Gruppe verlassen')).toHaveCount(0);
   await page.locator('#mp-gruppe-karte').click();
@@ -394,7 +394,7 @@ for (const boese of ['<img src=x>Mia', 'W'.repeat(20)]) {
     };
     await expect(start(page)).toHaveText(`${boese} fordert dich heraus!`); await heil();
     await zeige(page, 'mp-join'); await expect(page.locator('#duell-einladungen .dl')).toContainText(boese);
-    await expect(page.locator('#mp-karte-gruppe')).toHaveText(boese); await heil();
+    await expect(page.locator('#mp-karte-gruppe')).toHaveText(`Gruppe ${boese}`); await heil();
     await knopf(page.locator('#duell-einladungen'), 'Ablehnen').click(); await expect(dialog(page)).toContainText(boese); await heil();
     await knopf(dialog(page), 'Zurück').click();
     await ergebnisse(page).click(); await expect(ausgang(page)).toContainText(boese); await heil();
