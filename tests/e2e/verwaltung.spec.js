@@ -120,7 +120,11 @@ test.describe('AB1: Anmelden', () => {
 });
 
 test.describe('AB2: Fehler', () => {
-  const FAELLE = { 401: () => antwort(401, {}), 403: () => antwort(403, {}), 429: () => antwort(429, { retryAfter: 600 }), 500: () => antwort(500, {}), 503: () => antwort(503, { error: 'x' }), netz: () => 'netz' };
+  const FAELLE = { 401: () => antwort(401, {}), 403: () => antwort(403, {}), 429: () => antwort(429, { retryAfter: 600 }), 500: () => antwort(500, { error: TECHNIK }), 503: () => antwort(503, { error: 'x' }), netz: () => 'netz',
+    'Fehlerseite ohne JSON': () => ({ ...antwort(502, {}), contentType: 'text/html', body: '<h1>Bad gateway</h1>' }),
+    'Erfolg ohne JSON': () => ({ ...antwort(200, {}), contentType: 'text/html', body: '<h1>Portal</h1>' }) };
+  const TECHNIK = 'D1_ERROR: no such table: groups: SQLITE_ERROR'; // darf nirgends erscheinen
+  const ohneTechnik = page => expect(page.locator('body')).not.toContainText(/D1_ERROR|Bad gateway|Portal/);
   const stoere = (teil, fall) => { w.stoerung = name => (name.includes(teil) ? FAELLE[fall]() : undefined); };
   const textZu = fall => (fall === '429' ? 'Versuch es in 10 Minuten noch einmal.' : NICHT);
 
@@ -146,6 +150,7 @@ test.describe('AB2: Fehler', () => {
         }
         await reiter(page, wo);
         await expect(page.getByRole('main').getByRole('alert')).toContainText(textZu(fall));
+      await ohneTechnik(page);
         w.stoerung = null;
         const vorher = w.anfragen.length;
         await knopf(page, 'Noch einmal versuchen').click();
@@ -167,6 +172,7 @@ test.describe('AB2: Fehler', () => {
         continue;
       }
       await expect(page.getByRole('main').getByRole('alert')).toContainText(textZu(fall));
+      await ohneTechnik(page);
       await expect(page.locator('body')).not.toContainText('Es gibt noch keine Gruppe');
       w.stoerung = null;
       await knopf(page, 'Noch einmal versuchen').click();
@@ -175,12 +181,14 @@ test.describe('AB2: Fehler', () => {
     }
   });
   test('Anmelden: 429, 500, 503 und kein Netz', async ({ page }) => {
-    for (const fall of ['429', '500', '503', 'netz']) {
+    for (const fall of Object.keys(FAELLE).filter(f => !['401', '403'].includes(f))) {
       stoere('POST', fall);
       await alsAdmin(page);
       await expect(page.getByRole('alert')).toContainText(textZu(fall));
+      await ohneTechnik(page);
       await alsMaster(page);
       await expect(page.getByRole('alert')).toContainText(textZu(fall));
+      await ohneTechnik(page);
     }
   });
 
@@ -201,6 +209,7 @@ test.describe('AB2: Fehler', () => {
           await expect(dialog(page)).toHaveCount(0);
         } else {
           await expect(dialog(page).getByRole('alert')).toContainText(textZu(fall));
+          await ohneTechnik(page);
           await expect(page.locator('body')).not.toContainText(/(ist|sind) gelöscht\./);
           expect([w.zahl('groups'), w.zahl('players'), w.zahl('blitz_runden')]).toEqual([2, 4, 1]);
           await page.evaluate(() => sessionStorage.clear());
