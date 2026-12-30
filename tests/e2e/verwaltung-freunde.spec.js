@@ -21,7 +21,7 @@ function pause(tage = 200) {
 const dialog = page => page.getByRole('dialog');
 const bereich = (page, name) => page.locator('main section', { has: page.getByRole('heading', { level: 2, name, exact: true }) });
 const summen = async (page, ...zahlen) => {
-  const zeilen = bereich(page, 'Freunde ohne Gruppe').getByRole('row');
+  const zeilen = bereich(page, 'Freunde').getByRole('row');
   await expect(zeilen).toHaveText(['Kinder ohne Gruppe', 'Freundschaften', 'Duelle unter Freunden, letzte 7 Tage'].map((t, i) => `${t}${zahlen[i]}`));
 };
 const alles = page => page.evaluate(() => document.documentElement.innerText);
@@ -49,7 +49,7 @@ test('AF1: Die Übersicht zeigt die drei Summen, ohne Namen', async ({ page }) =
   w.duell(ben, ida, gespielt(1, 1, 2, 2)); w.duell(ida, ben);
   await page.reload();
   await summen(page, 2, 3, 1);
-  await expect(bereich(page, 'Freunde ohne Gruppe')).toContainText('Nur Summen. Namen und einzelne Kinder zeigt diese Seite nicht.');
+  await expect(bereich(page, 'Freunde')).toContainText('Nur Summen. Namen und einzelne Kinder zeigt diese Seite nicht.');
   expect(await alles(page)).not.toMatch(/Ben|Ida|Tom|Mia|reserviert/);
 });
 
@@ -175,7 +175,7 @@ for (const breite of [320, 1200]) {
     for (const name of ['Kinder ohne Gruppe', 'Freundschaften', 'Duelle unter Freunden, letzte 7 Tage']) await expect(page.getByRole('rowheader', { name, exact: true })).toBeVisible();
     expect(await page.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('main *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth).map(e => e.tagName)])).toEqual([breite]);
     // Jede Zahl steht in einer Zeile
-    expect(await bereich(page, 'Freunde ohne Gruppe').locator('td').evaluateAll(l => l.map(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length; }))).toEqual([1, 1, 1]);
+    expect(await bereich(page, 'Freunde').locator('td').evaluateAll(l => l.map(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length; }))).toEqual([1, 1, 1]);
     if (process.env.BILD) await page.screenshot({ path: `/tmp/af7-${breite}.png`, fullPage: true });
   });
 }

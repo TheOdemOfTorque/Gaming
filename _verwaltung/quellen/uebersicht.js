@@ -34,7 +34,7 @@
     const loeschen = loeschtag && n + frei > 0 && h('section', { class: 'feldblau stapel' }, h('h2', null, 'Anstehendes Löschen'),
       n > 0 && [satz(K.anstehendesLoeschen(n, gruppen.length, loeschtag)), h('ul', { class: 'liste' }, gruppen.map(x => h('li', null, `${x.name}: ${x.ohneZustimmung}`)))],
       frei > 0 && satz(ohneGruppeOhneZustimmung(frei, loeschtag)));
-    const summen = freunde && h('section', { class: 'feldblau stapel' }, h('h2', null, 'Freunde ohne Gruppe'), // Ein älterer Server kennt sie nicht.
+    const summen = freunde && h('section', { class: 'feldblau stapel' }, h('h2', null, 'Freunde'), // Ein älterer Server kennt sie nicht.
       h('table', null, h('tbody', null, [['Kinder ohne Gruppe', freunde.kinder], ['Freundschaften', freunde.freundschaften], ['Duelle unter Freunden, letzte 7 Tage', freunde.duelle7d]]
         .map(([was, zahl]) => h('tr', null, h('th', { scope: 'row' }, was), h('td', { class: 'r ganz' }, zahl))))),
       h('p', { class: 'leise' }, 'Nur Summen. Namen und einzelne Kinder zeigt diese Seite nicht.'));
