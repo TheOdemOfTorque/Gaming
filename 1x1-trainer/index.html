@@ -1185,6 +1185,8 @@
     .duell-seite .fx-t { padding: 11px 14px; border-radius: 16px; background: var(--karte); color: var(--text2); overflow-wrap: anywhere; }
     .fx-k { padding: 16px; border-radius: 22px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); overflow-wrap: anywhere; }
     .fx-k b { display: block; font-size: 1.3rem; font-weight: 900; }
+    .feld-hinweis { padding: 8px 12px; border-radius: 10px; background: var(--karte); color: var(--text2); font-size: 0.85rem; }
+    .schon-dabei { margin-top: 12px; }
     .schon-dabei p { margin: 0 0 6px; }
     .schon-dabei small { display: block; margin-bottom: 10px; }
     .mp-hinweis { background: var(--wahl); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; line-height: 1.5; }
@@ -1197,7 +1199,7 @@
     #freunde-inhalt .btn:disabled { opacity: 0.5; cursor: default; }
     #freunde-inhalt label.feld { display: block; font-weight: 900; margin-bottom: 6px; }
     .fx-leise { font: inherit; font-weight: 800; width: 100%; min-height: 48px; margin-top: 6px; padding: 4px 14px; border: 0; border-radius: 16px; background: var(--karte); color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-    .fx-fehler { margin: 12px 0 0; color: var(--schlecht-text); font-weight: 800; }
+    .fx-fehler { margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--schlecht-grund); color: var(--schlecht-text); font-weight: 800; }
     .fx-fehler:empty { display: none; }
     .fr { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-radius: 20px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); margin-bottom: 12px; }
     .fr-name { flex: 1; min-width: 0; font-weight: 900; font-size: 1.08rem; line-height: 1.15; overflow-wrap: anywhere; }
@@ -1803,8 +1805,8 @@
       <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.
     </div>
     <div style="display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--linie);margin-bottom:20px">
-      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:var(--wahl);border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
-      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Anmelden</button>
+      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;min-height:44px;padding:10px;background:var(--wahl);border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
+      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;min-height:44px;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Anmelden</button>
     </div>
 
     <!-- Neu beitreten -->
@@ -1817,7 +1819,7 @@
       <div class="settings-section">
         <div class="settings-section-title">Dein Spitzname</div>
         <input type="text" id="mp-join-nick" class="text-input" placeholder="z.B. Blitzfuchs" autocomplete="off" aria-describedby="mp-nick-hinweis">
-        <div id="mp-nick-hinweis" style="font-size:0.85rem;color:var(--text2);margin-top:6px">Denk dir einen Namen aus. Nimm nicht deinen echten.</div>
+        <div id="mp-nick-hinweis" class="feld-hinweis" style="margin-top:6px">Denk dir einen Namen aus. Nimm nicht deinen echten.</div>
       </div>
       <div class="settings-section">
         <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
@@ -1841,7 +1843,7 @@
         <div class="settings-section-title">PIN</div>
         <input type="password" id="mp-login-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
-      <div style="font-size:0.85rem;color:var(--text2);margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
+      <div class="feld-hinweis" style="margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
       <div id="mp-login-error" class="mp-fehler" style="display:none"></div>
       <button class="btn btn-primary mt-8" onclick="mpLogin(this)">Anmelden →</button>
     </div>
