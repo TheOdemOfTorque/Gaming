@@ -1903,7 +1903,7 @@
     <h2>Deine Leute</h2>
     </div>
     <button type="button" class="zs-karte" id="mp-freunde-karte" onclick="oeffneFreunde()"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.5"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c0-3.6 2.5-6 6-6s6 2.4 6 6M16.5 14.8c2.9 0 5 1.9 5 4.7"/></svg><span><b>Freunde</b><span id="mp-karte-freunde"></span></span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
-    <button type="button" class="zs-karte" id="mp-rangliste-karte" onclick="mpShowLeaderboard(null)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8h4v8M10 20V5h4v15M15 20v-5h4v5"/></svg><span><b>Rangliste</b>Deine beste Blitz-Runde der Woche</span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
+    <button type="button" class="zs-karte" id="mp-zur-rangliste" onclick="mpShowLeaderboard(null)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8h4v8M10 20V5h4v15M15 20v-5h4v5"/></svg><span><b>Rangliste</b>Deine beste Blitz-Runde der Woche</span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
     <div id="mp-schon-karte"></div>
     <button type="button" class="zs-karte" id="mp-gruppe-karte" onclick="showScreen(lage().gruppe ? 'mp-gruppe' : 'mp-beitritt')"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg><span><b id="mp-karte-gruppe"></b><span id="mp-karte-name"></span></span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
   </div>
@@ -3131,7 +3131,7 @@ function mpUpdateStatusPanel() {
   document.getElementById('mp-abgemeldet').hidden = !abgemeldet || schonDabei;
   document.getElementById('mp-freunde-karte').hidden = pause || abgemeldet;
   document.getElementById('mp-gruppe-karte').hidden = schonDabei;
-  document.getElementById('mp-rangliste-karte').hidden = pause || !gruppe;
+  document.getElementById('mp-zur-rangliste').hidden = pause || !gruppe;
   document.getElementById('mp-karte-freunde').textContent = !freunde ? 'Mit einem Code, auch ohne Gruppe'
     : !_freunde ? 'Mein Code, Code eingeben' : _freunde.length ? freundeZahl() : 'Noch keine Freunde';
   document.getElementById('mp-karte-gruppe').textContent = gruppe ? `Gruppe ${state.mp.groupCode}` : 'Gruppe';
