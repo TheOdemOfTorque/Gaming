@@ -21,7 +21,7 @@ describe('Trainer-Service-Worker', () => {
   // Reserve-Kopien der Spiele im Trainer-Cache wurden nie im iframe ausgeliefert, konnten
   // aber über ein gemeinsames caches.match veraltete Dateien liefern (Review zu H1).
   // Erlaubt sind nur Dateien ausserhalb von 1x1-trainer/, die die Trainer-Seite SELBST lädt
-  // (knobel-logic.js, rewards.js): die holt der Trainer-SW, nicht der Spiel-SW.
+  // (rewards.js): die holt der Trainer-SW, nicht der Spiel-SW.
   test('cacht von ausserhalb genau die Skripte, die die Trainer-Seite selbst lädt', () => {
     const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
     const fremd = [...block.matchAll(/['"](\.\.\/[^'"]+)['"]/g)].map((m) => m[1]).sort();
@@ -35,6 +35,21 @@ describe('Trainer-Service-Worker', () => {
     const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
     expect(block).not.toMatch(/\.\.\/(knobel|jumpnrun)\/index\.html/);
     expect(block).not.toMatch(/\.\.\/(knobel|jumpnrun)\/(fonts|data)\//);
+  });
+
+  test('jedes eigene Skript der Trainer-Seite ist gelistet', () => {
+    const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
+    const liste = [...block.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1].replace(/^\.\//, ''));
+    const html = fs.readFileSync(path.join(TRAINER, 'index.html'), 'utf8');
+    const skripte = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].replace(/^\.\//, '')).filter((p) => !/^https?:/.test(p));
+    expect(skripte).toContain('antworten-logic.js');
+    expect(skripte.filter((p) => !liste.includes(p))).toEqual([]);
+  });
+
+  // Sonst zeigt eine installierte App die alte Verwaltung noch nach deren Umbau (Spec Admin-Seite, AD23).
+  test('die Verwaltung liegt nicht im Cache der App', () => {
+    const block = swSrc.match(/const ASSETS\s*=\s*\[([\s\S]*?)\]/)[1];
+    expect(block).not.toMatch(/admin/);
   });
 
   test('jede gelistete Datei existiert', () => {

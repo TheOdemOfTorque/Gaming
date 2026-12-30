@@ -109,9 +109,16 @@
     return !!(prev && prev.medals >= 1);
   }
 
+  // „Losspielen“: das erste offene Level ohne Medaille. Haben alle eine, das zuletzt gespielte, sonst das erste.
+  function naechstesLevel(jnr, order) {
+    var offen = order.filter(function (id) { return isUnlocked(jnr, id, order); });
+    var neu = offen.filter(function (id) { return !(jnr.levels[id] && jnr.levels[id].medals >= 1); });
+    return neu[0] || (offen.indexOf(jnr.lastLevel) >= 0 ? jnr.lastLevel : offen[0]);
+  }
+
   return {
     parseLevelId: parseLevelId, calcMedals: calcMedals, xpFor: xpFor,
     defaultJnr: defaultJnr, sanitizeJnr: sanitizeJnr,
-    buildResult: buildResult, mergeResult: mergeResult, isUnlocked: isUnlocked, shouldReport: shouldReport
+    buildResult: buildResult, mergeResult: mergeResult, isUnlocked: isUnlocked, naechstesLevel: naechstesLevel, shouldReport: shouldReport
   };
 });

@@ -61,7 +61,6 @@ async function buildMpState(profil, nickname, token, extraMp = {}) {
       lastSeed: null,
       lastSeedDate: null,
       lastChallengeId: null,
-      _activeChallengeId: null,
       ...extraMp,
     },
   };
@@ -159,8 +158,8 @@ test.describe('Blitz mit Multiplayer', () => {
 
     await page.locator('#mp-home-card').click({ timeout: 3000 });
     await expect(page.locator('#screen-mp-join')).toBeVisible();
-    await expect(page.locator('#mp-group-actions')).toBeVisible();
-    await expect(page.locator('button:has-text("Rangliste")').first()).toBeVisible();
+    await expect(page.locator('#mp-gruppe-an').getByRole('button', { name: /Rangliste/ })).toBeVisible();
+    await expect(page.locator('#mp-gruppe-karte')).toContainText('E2E-Anna');
   });
 
   test('Rangliste-Screen öffnet sich und lädt Daten', async ({ page }) => {
@@ -168,7 +167,7 @@ test.describe('Blitz mit Multiplayer', () => {
     await loginAs(page, 'E2E-Anna', p1Token);
 
     await page.locator('#mp-home-card').click({ timeout: 3000 });
-    await page.locator('button:has-text("Rangliste")').click();
+    await page.locator('#mp-gruppe-an').getByRole('button', { name: /Rangliste/ }).click();
 
     await expect(page.locator('#screen-mp-leaderboard')).toBeVisible();
     // Vor dem Abruf steht der Platzhalter „Lade…“ in der Tabelle (mpShowLeaderboard); erst danach zählt sie.
@@ -200,7 +199,7 @@ test.describe('Blitz mit Multiplayer', () => {
 });
 
 test.describe('Direkte Challenges', () => {
-  test('Challenge-Inbox zeigt offene Herausforderungen', async ({ page }) => {
+  test('Die Seite „Gruppe“ zeigt offene Herausforderungen', async ({ page }) => {
     const { p1Token, p2Token } = await getTokens();
 
     // Anna fordert Ben heraus (direkt via API). Datum in UTC wie die App (heuteUTC in index.html).
@@ -221,17 +220,12 @@ test.describe('Direkte Challenges', () => {
     expect(res.status).toBe(200);
     const { id: challengeId } = await res.json();
 
-    // Ben öffnet seine Inbox
+    // Ben öffnet die Seite „Gruppe“
     await loginAs(page, 'E2E-Ben', p2Token);
     await page.locator('#mp-home-card').click({ timeout: 3000 });
-    await page.locator('button:has-text("Herausforderungen")').click();
-
-    await expect(page.locator('#screen-mp-challenge-inbox')).toBeVisible();
-    // Mindestens eine offene Challenge sollte sichtbar sein
-    await expect(page.locator('#challenge-inbox-list')).toBeVisible({ timeout: 6000 });
-    await expect(page.locator('#challenge-inbox-list').locator('text=E2E-Anna').first()).toBeVisible({ timeout: 3000 });
-    // Genau die eben angelegte Herausforderung ist in der Inbox.
-    expect(await page.evaluate((id) => _pendingChallenges.some(c => c.id === id), challengeId)).toBe(true);
+    // Genau die eben angelegte Herausforderung ist dabei (es können ältere danebenstehen).
+    await expect(page.locator(`#duell-einladungen button[data-tu="spielen"][data-id="${challengeId}"]`)).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('#duell-einladungen')).toContainText('E2E-Anna fordert dich heraus!');
   });
 
   test('Challenge annehmen startet Blitz mit korrektem Seed', async ({ page, browser, baseURL }) => {
@@ -255,20 +249,16 @@ test.describe('Direkte Challenges', () => {
     expect(res.status).toBe(200);
     const { id: challengeId } = await res.json();
 
-    // Ben loggt ein und nimmt genau diese Challenge an (die Inbox kann ältere enthalten).
+    // Ben loggt ein und nimmt genau diese Challenge an (es können ältere danebenstehen).
     await loginAs(page, 'E2E-Ben', p2Token);
     await page.locator('#mp-home-card').click({ timeout: 3000 });
-    await page.locator('button:has-text("Herausforderungen")').click();
-    await page.locator('#screen-mp-challenge-inbox').waitFor();
-    await expect(page.locator('#challenge-inbox-list button:has-text("Annehmen")').first()).toBeVisible({ timeout: 5000 });
-    const index = await page.evaluate((id) => _pendingChallenges.findIndex(c => c.id === id), challengeId);
-    expect(index, 'neue Challenge in der Inbox').toBeGreaterThanOrEqual(0);
-    const reihenConfig = await page.evaluate((i) => _pendingChallenges[i].reihen_config, index);
-    await page.locator('#challenge-inbox-list button:has-text("Annehmen")').nth(index).click();
+    await page.locator(`#duell-einladungen button[data-tu="spielen"][data-id="${challengeId}"]`).click();
+    const reihenConfig = await page.evaluate(() => _vorDuell.umfang);
+    await page.locator('#duell-los').click();
 
     // Das Spiel sollte starten
     await page.locator('#screen-game.active').waitFor({ timeout: 8000 });
-    expect(await page.evaluate(() => state.mp._activeChallengeId)).toBe(challengeId);
+    expect(await page.evaluate(() => game.duell.id)).toBe(challengeId);
     const echt = await ersteAufgabe(page);
 
     // Gegenstück: eine zweite App ohne Netz nimmt ein Duell mit demselben Seed und derselben
@@ -282,14 +272,17 @@ test.describe('Direkte Challenges', () => {
       await sp.route('**/api/**', route => route.fulfill({ status: 501, contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' }, body: '{"error":"kein Netz im Gegenstück"}' }));
       await loginAs(sp, 'E2E-Ben', 'kein-token');
-      await sp.evaluate(([s, d, cfg]) => mpAcceptChallenge('gegenstueck', s, d, 300, cfg), [seed, today, reihenConfig]);
+      const spiele = (id, s) => sp.evaluate(([id, seed, seedDate, umfang]) => {
+        oeffneVorDuell({ richtung: 'antwort', id, name: 'E2E-Anna', seed, seedDate, umfang }); duellLos();
+      }, [id, s, today, reihenConfig]);
+      await spiele('gegenstueck', seed);
       await sp.locator('#screen-game.active').waitFor({ timeout: 8000 });
       expect(await ersteAufgabe(sp)).toEqual(echt);
-      // Runde ablaufen lassen (Restzeit eine Sekunde), dann das Duell mit anderem Seed.
-      await sp.evaluate(() => { game.timeLeft = 1; });
+      // Runde beenden, dann das Duell mit anderem Seed.
+      await sp.evaluate(() => endGame('timeout'));
       await expect.poll(() => sp.evaluate(() => game.active), { timeout: 5000 }).toBe(false);
-      await sp.evaluate(([s, d, cfg]) => mpAcceptChallenge('gegenstueck-2', s, d, 300, cfg), [seed + 1, today, reihenConfig]);
-      await expect.poll(() => sp.evaluate(() => game.active && state.mp._activeChallengeId)).toBe('gegenstueck-2');
+      await spiele('gegenstueck-2', seed + 1);
+      await expect.poll(() => sp.evaluate(() => game.active && game.duell.id)).toBe('gegenstueck-2');
       expect(await ersteAufgabe(sp)).not.toEqual(echt);
     } finally {
       await spiegel.close();

@@ -157,3 +157,22 @@ describe('Tutorial-Flag (tutorialGesehen)', () => {
     expect(j.tutorialGesehen).toBe(true);
   });
 });
+
+describe('naechstesLevel: was „Losspielen“ startet (SB11, ZH38, ZH39)', () => {
+  const ORDER = ['1-2', '1-3', '2-1'];
+  const stand = (medaillen, lastLevel) => R.sanitizeJnr({ lastLevel, levels: Object.fromEntries(medaillen.map((m, i) => [ORDER[i], { medals: m }])) });
+  test.each([
+    ['leerer Stand', [], null, '1-2'],
+    ['Medaille nur im ersten', [1], '1-2', '1-3'],
+    ['Medaillen in den ersten zwei', [3, 1], '1-2', '2-1'],
+    ['alle, zuletzt das erste', [1, 1, 1], '1-2', '1-2'],
+    ['alle, zuletzt das zweite', [1, 1, 1], '1-3', '1-3'],
+    ['alle, zuletzt das dritte', [3, 3, 3], '2-1', '2-1'],
+    ['alle, zuletzt unbekannt', [1, 1, 1], null, '1-2'],
+    ['alle, zuletzt die gestrichene 1-1', [1, 1, 1], '1-1', '1-2'],
+    ['alle, zuletzt ein fremdes Level', [1, 1, 1], '9-9', '1-2'],
+    ['Eintrag ohne Medaille zählt als offen', [0], '1-2', '1-2']
+  ])('%s', (_, medaillen, letztes, soll) => {
+    expect(R.naechstesLevel(stand(medaillen, letztes), ORDER)).toBe(soll);
+  });
+});

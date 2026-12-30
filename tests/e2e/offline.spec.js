@@ -4,6 +4,7 @@
 const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
 const { profilFuer, aktuellesSchuljahr, heuteDerSeite, zuSpiel } = require('./helfer/start');
+const { ohneTutorials, starteRaetsel, loeseRaetsel } = require('./helfer/knobel');
 
 test.use({ serviceWorkers: 'allow' });
 // Nur Chromium: Firefox hängt mit aktivem SW (siehe refactoring-smoke.spec.js), WebKit
@@ -29,7 +30,7 @@ async function seed(page, over, base = '') {
   const heute = await heuteDerSeite(page);
   const s = Object.assign(migrateState(defaultState()), {
     name: 'TestKind', profil: profilFuer(5, aktuellesSchuljahr(heute)), streak: 5, stars: 2, gameSecondsLeft: 0,
-    lastRoundDate: heute.toDateString(), lastPlayDate: heute.toDateString(),
+    lastPlayDate: heute.toDateString(),
     changelogSeenVersion: '9.9',
   }, over);
   expect(s.mp.enabled).toBe(false);
@@ -64,7 +65,7 @@ test('H1: Knobel öffnen löscht den Trainer-Cache nicht, Trainer startet danach
   await seed(page, {});
   await wartenBisAlleSwAktiv(page);
 
-  // Wie das Kind: Kachel „Knobeln“ auf der Startseite (heute schon gerechnet, also offen).
+  // Wie das Kind: Kachel „Knobeln“ auf der Startseite (immer offen).
   await page.locator('#kachel-knobeln').click();
   await expect.poll(() => page.evaluate(() => {
     const w = document.getElementById('game-frame').contentWindow;
@@ -82,8 +83,22 @@ test('H1: Knobel öffnen löscht den Trainer-Cache nicht, Trainer startet danach
   await page.reload();
   await expect(page.locator('#screen-home')).toHaveClass(/active/);
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  // Die Trainer-Seite lädt knobel-logic.js und rewards.js selbst, auch die müssen offline da sein
-  expect(await page.evaluate(() => [typeof KnobelLogic, typeof JNR.rewards])).toEqual(['object', 'object']);
+  // Die Trainer-Seite lädt rewards.js selbst, auch die muss offline da sein
+  expect(await page.evaluate(() => typeof JNR.rewards)).toBe('object');
+});
+
+test('KOB11: Knobeln geht ohne Netz, auch wenn die Knobelwerkstatt nie offen war', async ({ page, context }) => {
+  await ohneTutorials(page);
+  await seed(page, {});
+  await wartenBisAlleSwAktiv(page);
+  await offlineOhneHttpCache(context, page);
+  await page.reload();
+  await page.locator('#kachel-knobeln').click();
+  const spiel = page.frameLocator('#game-frame');
+  await expect(spiel.locator('#menu')).toBeVisible();
+  await starteRaetsel(spiel, page, 'mauer', 1);
+  await loeseRaetsel(spiel, page);
+  await expect(spiel.locator('#s-xp')).toHaveText('Ohne Tipp geschafft!');
 });
 
 test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abgezogen', async ({ page, context }) => {
@@ -97,8 +112,7 @@ test('M1: Lumo läuft offline im Trainer, der Stern wird erst nach dem Laden abg
   await zuSpiel(page, 'jnr'); // Spiele-Seite, Karte „Lumo“ antippen
   const frame = page.frameLocator('#game-frame');
   await expect(frame.locator('#menu')).toBeVisible({ timeout: 10000 });
-  // N2: der Knopf nennt keine feste Reihe mehr (die wählt das Kind vor dem Start)
-  await expect(frame.locator('button[data-level="1-2"] small')).toHaveText('Reihe wählst du vor dem Start');
+  await expect(frame.locator('button[data-level="1-2"]')).toContainText('Zahlenwiese');
   expect(await page.evaluate(() => {
     const w = document.getElementById('game-frame').contentWindow;
     return !!(w.JNR && w.JNR.host && w.JNR.levels && w.navigator.serviceWorker.controller);

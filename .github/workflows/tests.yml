@@ -39,7 +39,7 @@ jobs:
       - run: npm run test:unit
 
   klein:
-    name: Browser-Tests klein (${{ matrix.projekt }})
+    name: Browser-Tests klein (${{ matrix.projekt }} ${{ matrix.teil }})
     if: ${{ !(github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && !github.event.pull_request.draft)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -47,8 +47,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { projekt: chromium, engine: chromium }
-          - { projekt: iphone, engine: webkit }
+          # WebKit braucht gut doppelt so lang: Ein großer Pull Request käme sonst über die 40 Minuten.
+          - { projekt: chromium, engine: chromium, teil: 1/1 }
+          - { projekt: iphone, engine: webkit, teil: 1/2 }
+          - { projekt: iphone, engine: webkit, teil: 2/2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,14 +63,14 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Grundschutz
-        run: npm run test:e2e:kern -- --project=${{ matrix.projekt }} --reporter=list,html
+        run: npm run test:e2e:kern -- --project=${{ matrix.projekt }} --shard=${{ matrix.teil }} --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/kern
       # Der Entwurf eines Release-PRs enthält alle Änderungen des Releases: dort nur der Grundschutz.
       - name: Geänderte Specs
         if: ${{ !cancelled() && !startsWith(github.head_ref, 'release/') }}
-        run: npx playwright test --project=${{ matrix.projekt }} --only-changed="origin/$ZIEL" --pass-with-no-tests --reporter=list,html
+        run: npx playwright test --project=${{ matrix.projekt }} --shard=${{ matrix.teil }} --only-changed="origin/$ZIEL" --pass-with-no-tests --reporter=list,html
         env:
           ZIEL: ${{ github.base_ref }}
           PLAYWRIGHT_HTML_OPEN: never
@@ -76,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: bericht-klein-${{ matrix.projekt }}
+          name: bericht-klein-${{ matrix.projekt }}-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 14
 

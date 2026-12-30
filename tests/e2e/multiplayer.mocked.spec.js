@@ -161,12 +161,12 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
   // Beim Start holt die App den Stand genau einmal: showScreen('home').
   const START_AUFRUFE = 1;
 
-  test('Inbox-Open triggert frischen Fetch (nicht nur Cache-Render)', async ({ page }) => {
+  test('Die Seite „Gruppe“ holt den Stand beim Öffnen frisch (nicht nur aus dem Speicher)', async ({ page }) => {
     let aufrufe = 0;
     await page.route(/\/api\/challenges\/stand$/, route => {
       aufrufe++;
-      // Erst der Aufruf beim Öffnen der Inbox kennt Annas Herausforderung.
-      const eingehend = aufrufe > START_AUFRUFE + 1
+      // Erst der Aufruf beim Öffnen der Seite kennt Annas Herausforderung.
+      const eingehend = aufrufe > START_AUFRUFE
         ? [{ id: 'c1', challenger_nickname: 'Anna', challenger_score: 42,
              seed: 7, seed_date: '2026-05-17',
              reihen_config: { alleReihen: true, rechenart: 'mult' } }]
@@ -177,14 +177,10 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
     await loginMocked(page);
     await expect.poll(() => aufrufe).toBe(START_AUFRUFE);
 
-    // Über die Gruppen-Seite zur Inbox, wie ein Kind.
     await page.locator('#mp-home-card').click();
     await expect(page.locator('#screen-mp-join')).toHaveClass(/active/);
-    await expect.poll(() => aufrufe, 'die Gruppen-Seite fragt sofort nach').toBe(START_AUFRUFE + 1);
-    await page.locator('#mp-inbox-btn').click();
-
-    await expect(page.locator('#challenge-inbox-list')).toContainText('Anna');
-    expect(aufrufe).toBe(START_AUFRUFE + 2);
+    await expect(page.locator('#duell-einladungen')).toContainText('Anna fordert dich heraus!');
+    expect(aufrufe).toBe(START_AUFRUFE + 1);
   });
 
   test('visibilitychange-Event triggert Refetch wenn App wieder sichtbar wird', async ({ page }) => {
@@ -214,7 +210,7 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
     await expect.poll(() => aufrufe).toBe(START_AUFRUFE + 1);
   });
 
-  test('Home-Card-Badge UND Gruppe-Inbox-Button werden beide aktualisiert', async ({ page }) => {
+  test('Startkarte und Seite „Gruppe“ zeigen beide die offenen Herausforderungen', async ({ page }) => {
     await page.route(/\/api\/challenges\/stand$/, route =>
       route.fulfill({ contentType: 'application/json',
         body: JSON.stringify({ ausgehend: [], ergebnisse: [], eingehend: [
@@ -228,14 +224,12 @@ test.describe('Issue #21 — Challenge-Polling-Refetch', () => {
 
     await loginMocked(page);
 
-    // Home-Card-Badge (mp-challenge-badge) zeigt "2 Challenges offen"
-    const badge = page.locator('#mp-challenge-badge');
-    await expect(badge).toBeVisible();
-    await expect(badge).toContainText('2');
+    await expect(page.locator('#mp-home-desc')).toHaveText('2 Herausforderungen an dich');
+    await expect(page.locator('#mp-home-zahl')).toBeVisible();
+    await expect(page.locator('#mp-home-zahl')).toHaveText('2');
 
-    // Gruppe-Screen → Inbox-Button zeigt "Herausforderungen an dich (2)"
     await page.evaluate(() => showScreen('mp-join'));
-    await expect(page.locator('#mp-inbox-btn')).toContainText('(2)');
+    await expect(page.locator('#duell-einladungen .dl')).toHaveCount(2);
   });
 });
 
