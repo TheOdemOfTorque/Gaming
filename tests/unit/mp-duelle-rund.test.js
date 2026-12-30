@@ -280,6 +280,6 @@ describe('Zusammenspiel mit 2.17', () => {
     const r = await worker.fetch(new Request('https://api.test/api/challenges/stand', { method: 'OPTIONS' }), env);
     expect(r.headers.get('Access-Control-Max-Age')).toBe('7200');
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe('*');
-    expect(r.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, X-Player-Token, X-Admin-Pin');
+    expect(r.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, X-Player-Token, X-Admin-Pin, X-Verwaltung');
   });
 });

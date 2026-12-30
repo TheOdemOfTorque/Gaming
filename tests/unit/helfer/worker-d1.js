@@ -27,7 +27,7 @@ function d1(db) {
       async first() { return db.prepare(sql).get(...args) ?? null; },
       async all() { return { results: db.prepare(sql).all(...args) }; },
       async run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
-      _sync() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
+      _sync() { if (/^\s*(SELECT|WITH)\b/i.test(sql)) return { success: true, results: db.prepare(sql).all(...args) }; const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
     };
     return st;
   };
