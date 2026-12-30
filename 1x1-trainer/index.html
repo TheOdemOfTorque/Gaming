@@ -2860,9 +2860,9 @@ function frageAnderesKind(knopf, dasselbe, los) {
 }
 
 async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText, knopf }) {
-  // Wird inzwischen eine Sicherung geholt oder meldet sich das Kind ab, gilt die Antwort nicht mehr.
-  const stand = state, abmeldungen = _abmeldungen;
-  const veraltet = () => state !== stand || _abmeldungen !== abmeldungen;
+  // Wird inzwischen eine Sicherung geholt, meldet sich das Kind ab oder ein anderes an, gilt die Antwort nicht mehr.
+  const stand = state, wechsel = _kindwechsel;
+  const veraltet = () => state !== stand || _kindwechsel !== wechsel;
   const beitritt = pfad === 'players/join', ohne = ohneGruppe(), umzug = beitritt && umzugMoeglich();
   try {
     const res = await mpRuf(pfad, {
@@ -2876,7 +2876,10 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText, 
     if (!res.ok) { melde(fehlerText(res.status, data)); return; }
     const dasselbe = ohne ? FreundeLogic.istDasselbeKind(data, state.mp) : !beitritt && !istAnderesKind(code, nick);
     const fertig = () => mpAngemeldet({ code, nick, data, dasselbe });
-    if (ohne) frageAnderesKind(knopf, dasselbe, fertig); else fertig();
+    // Sonst hat die App schon vor dem Senden gefragt.
+    if (!ohne || (beitritt && !umzug) || dasselbe || !nichtAngekommen()) return fertig();
+    // Die Rückfrage gehört zu dieser Seite: Ist das Kind schon woanders, bleibt alles, wie es war.
+    if (istOffen('mp-join') && formularDran()) frageAnderesKind(knopf, false, fertig);
   } catch (e) {
     if (!veraltet()) melde('Kein Internet? Versuch es nochmal.');
   }
@@ -2894,6 +2897,7 @@ function mpAngemeldet({ code, nick, data, dasselbe }) {
   delete state.mp.geloescht;
   delete state.mp.inGruppe;
   delete state.mp.kennung;
+  _elternCode = ''; // gilt in einer Gruppe nicht
   wechsleAnmeldung(state.mp.token, data.token);
   saveState();
   mpUpdateHomeButton();
@@ -2904,9 +2908,7 @@ function mpAngemeldet({ code, nick, data, dasselbe }) {
   holeFreunde(); // Vielleicht sind sie auf einem anderen Gerät eingeschaltet.
 }
 
-let _abmeldungen = 0;
 function mpLogout() {
-  _abmeldungen++;
   // Pure-Funktion aus logic.js mutiert nicht — daher Object.assign auf das
   // module-globale state-Objekt, damit existierende Referenzen weiter gültig
   // sind.
@@ -3267,7 +3269,11 @@ function zeigeDuellStand() {
 }
 
 // Abgemeldet oder anderes Kind
+let _kindwechsel = 0; // Antworten auf Anfragen von davor gelten nicht mehr
 function duelleVergessen() {
+  _kindwechsel++;
+  _elternCode = ''; _spitzname = '';
+  _freundeDanach = null;
   _pendingChallenges = []; _outgoingChallenges = []; _duellErgebnisse = []; _gespielteDuelle = []; _gespieltLokal = [];
   _nachRunde = [];
   _erledigteDuelle = new Set(); _geseheneErgebnisse = new Set(); _absagenJetzt = new Set();
@@ -3501,6 +3507,7 @@ let _freunde = null;          // Freunde, wie der Server sie kennt. null: noch n
 let _freundeSeite = 'freunde';
 let _freundeFehler = '';      // steht auf der offenen Seite in Rot
 let _freundeLaeuft = false;   // Eine Anfrage, die etwas ändert, ist unterwegs.
+let _freundeDanach = null;    // folgt, sobald sie beantwortet ist
 let _spitzname = '';          // eingetippt, noch nicht angelegt
 let _elternCode = '';         // nur hier und nur, bis die Seite verlassen wird
 const freundeZahl = () => (_freunde.length === 1 ? '1 Freund' : `${_freunde.length} Freunde`);
@@ -3637,8 +3644,7 @@ async function holeFreunde() {
     // Hier noch nicht eingeschaltet, oder auf einem anderen Gerät ausgeschaltet
     _freunde = null;
     if (state.mp.freunde) {
-      delete state.mp.freunde;
-      saveState();
+      vergissFreunde();
       if (seiteAktiv('screen-mp-freunde')) showScreen('mp-join');
     }
   } else fehler = r ? NICHT_GEKLAPPT : KEIN_NETZ;
@@ -3652,13 +3658,16 @@ async function frageFreunde(pfad, token, body, tu) {
   if (_freundeLaeuft) return;
   _freundeLaeuft = true;
   meldeFreunde('');
-  const stand = state, abmeldungen = _abmeldungen;
+  const stand = state, wechsel = _kindwechsel;
   let r = { ok: false, status: 0 };
   try { if (navigator.onLine) r = await mpSende(pfad, token, body, true); } catch (e) { /* keine Antwort */ }
   _freundeLaeuft = false;
-  // Wird inzwischen eine Sicherung geholt oder meldet sich das Kind ab, gilt die Antwort nicht mehr.
-  if (state !== stand || _abmeldungen !== abmeldungen) return;
+  // Wird inzwischen eine Sicherung geholt, meldet sich das Kind ab oder ein anderes an, gilt die Antwort nicht mehr.
+  if (state !== stand || _kindwechsel !== wechsel) return;
+  const danach = _freundeDanach;
+  _freundeDanach = null;
   tu({ ...r, daten: r.daten || {} });
+  if (danach) danach();
 }
 const freundeFehlerText = r => (r.status ? NICHT_GEKLAPPT : KEIN_NETZ);
 
@@ -3776,6 +3785,7 @@ function frageEntfernen(knopf) {
   gegenDoppeltipp('sicherung-dialog');
 }
 function entferneFreund(id) {
+  if (_freundeLaeuft) { _freundeDanach = () => entferneFreund(id); return; }
   frageFreunde('freunde/entfernen', state.mp.token, { id }, r => {
     if (!r.ok) {
       _freundeFehler = freundeFehlerText(r);
@@ -3830,6 +3840,7 @@ function meldeMitElternCodeAn() {
     if (FreundeLogic.istDasselbeKind(r.daten, state.mp)) return weiter(meldeKindWiederAn)();
     const n = nichtAngekommen();
     if (!n) return weiter(uebernehmeKind)();
+    if (!freundeSeiteOffen('anmelden')) return; // Die Rückfrage gehört zu dieser Seite.
     // Bis zur Antwort bleibt alles, wie es war, auch wenn die App geschlossen wird.
     _sicherungKnopf = document.querySelector('#freunde-inhalt [data-tu="anmelden"]');
     oeffneSicherungDialog({ titel: 'Das ist der Eltern-Code von einem anderen Kind', zeilen: [FreundeLogic.anderesKindText(n)],
@@ -3848,6 +3859,12 @@ function meldeKindWiederAn({ id, nickname, token }) {
   mpCheckPendingChallenges();
 }
 
+// Ausgeschaltet, hier oder auf einem anderen Gerät: Wartende Duelle mit Freunden sind auch weg.
+function vergissFreunde() {
+  delete state.mp.freunde;
+  state.mp.pendingUploads = state.mp.pendingUploads.filter(u => !(u.duell && u.duell.freundschaft));
+  saveState();
+}
 let _schaltetAus = false;
 async function frageAusschalten(knopf) {
   const feld = document.getElementById('fx-pin'), pin = feld && feld.value.trim();
@@ -3875,9 +3892,7 @@ function schalteFreundeAus(pinHash) {
     if (gruppe) {
       _freundeNr++;
       _freunde = null;
-      delete state.mp.freunde;
-      state.mp.pendingUploads = state.mp.pendingUploads.filter(u => !(u.duell && u.duell.freundschaft));
-      saveState();
+      vergissFreunde();
       zeigeDuellStand();
     } else mpLogout();
     if (freundeSeiteOffen('verwalten')) showScreen('mp-join');
@@ -3895,6 +3910,7 @@ function holeElternCode() {
   frageFreunde('freunde/eltern-code', token, undefined, r => {
     if (r.daten.code === 'nur_ohne_gruppe') return merkeSchonDabei();
     if (!r.ok || !r.daten.token) return meldeFreunde(freundeFehlerText(r));
+    if (lage().gruppe) return; // inzwischen beigetreten
     wechsleAnmeldung(token, r.daten.token);
     saveState();
     _elternCode = r.daten.elternCode;
@@ -4004,10 +4020,12 @@ window.addEventListener('storage', ev => {
       DuellLogic.kindVon(mp.token) !== DuellLogic.kindVon(state.mp.token)) return;
   // Nur eine jüngere Anmeldung zählt: Sonst weiß das andere Fenster bloß noch nichts von der Sperre.
   const juenger = !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token);
+  // Sonst liefe dieses Fenster mit der alten ins Leere, etwa nach einem neuen Eltern-Code, und meldete das Gerät ab.
+  // In der Pause wartet es damit, bis die Zustimmung da ist: Daran, dass sie jünger ist, erkennt es sie unten.
+  if (juenger && !(state.mp.pause && mp.pause)) wechsleAnmeldung(state.mp.token, mp.token);
   if (state.mp.abgelaufen && juenger) {
     delete state.mp.abgelaufen;
     delete state.mp.anmeldenGezeigt;
-    wechsleAnmeldung(state.mp.token, mp.token);
     mpUpdateStatusPanel();
     mpUpdateHomeButton();
     mpCheckPendingChallenges();
@@ -4016,10 +4034,7 @@ window.addEventListener('storage', ev => {
   const neu = (mp.pendingUploads || []).filter(u => !wartetSchon(u));
   state.mp.pendingUploads.push(...neu);
   // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung.
-  if (state.mp.pause && !mp.pause && juenger) {
-    wechsleAnmeldung(state.mp.token, mp.token);
-    beendePause();
-  }
+  if (state.mp.pause && !mp.pause && juenger) beendePause();
   if (!neu.length) return;
   zeigeDuellStand();
 });
@@ -4112,6 +4127,8 @@ function sendeOffenesDuell() {
 async function werteDuellAntwort({ duell }, res) {
   const { richtung, id, name, freundschaft } = duell, grund = res.daten && res.daten.code;
   let art = res.ok && !res.daten ? 'warten' : DuellLogic.ordneEin(richtung, res.status, grund);
+  // Der Server vor dem Freundes-Code verlangt einen Namen aus der Gruppe. Läuft er wieder, wartet das Duell auf den neuen.
+  if (freundschaft && res.status === 400 && /^challengedNickname/.test((res.daten && res.daten.error) || '')) art = 'warten';
   if (art === 'endgueltig' && richtung === 'neu' && res.status === 400) {
     // Vielleicht ist sie längst da, und nur die Antwort ging verloren.
     if (!await mpCheckPendingChallenges()) return false;
@@ -8950,6 +8967,7 @@ window.addEventListener('load', () => {
     if (!document.hidden && state.mp && state.mp.enabled) {
       mpSyncPending();
       mpCheckPendingChallenges();
+      if (lage().freunde) holeFreunde(); // meldet neue Freunde
       zeigeGruppe();
       zeigePauseVonSelbst();
     }

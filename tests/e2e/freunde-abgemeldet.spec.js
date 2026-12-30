@@ -179,12 +179,27 @@ test.describe('FA26: Eltern-Code eines anderen Kindes, das genauso heißt', () =
     expect((await mp(page)).kind).toBe(w.id.Zwilling);
   });
 
-  test('Ein Duell, das gerade übertragen wird, zählt mit', async ({ page }) => {
-    await oeffneAbgemeldet(page);
-    await page.evaluate(() => _unterwegs.add({ token: state.mp.token }));
+  test('Ein Duell, das gerade übertragen wird, zählt mit und landet nicht beim anderen Kind', async ({ page }) => {
+    const alt = w.token.Ben;
+    await oeffneAls(page, 'Ben', { mehr: { nickname: 'Blitzfuchs' } });
+    let los;
+    const halt = new Promise(r => { los = r; });
+    w.stoerung = async (p, m) => { if (p === '/api/challenges' && m === 'POST') await halt; };
+    await page.evaluate(d => { state.mp.pendingUploads.push(d); saveState(); mpSyncPending(); }, wartendNeu('Ida', fs));
+    await expect.poll(pfade).toContain('POST challenges');
+    await erneuere();
+    expect(w.token.Ben).not.toBe(alt);
+    await zeige(page, 'mp-join');
+    await expect(abKarte(page)).toBeVisible();
     await druecke(page, 'Eltern-Code eingeben');
     await gibElternCodeEin(page, w.eltern.Zwilling);
     await expect(page.locator('#sicherung-zeilen')).toHaveText('Hier wartet noch 1 Duell. Wenn ihr weitermacht, ist es weg.');
+    await antworte(page, 'Trotzdem anmelden');
+    await expect(titel(page)).toHaveText('Freunde');
+    los();
+    await page.waitForLoadState('networkidle');
+    expect(await mp(page)).toMatchObject({ kind: w.id.Zwilling, pendingUploads: [] });
+    expect(duelleAmServer()).toEqual([]);
   });
 });
 
