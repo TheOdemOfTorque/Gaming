@@ -513,6 +513,7 @@ test.describe('Alles löschen', () => {
         await expect(k).toBeInViewport({ ratio: 1 });
       }
       expect(await loeschDialog(page).evaluate(d => d.scrollWidth - d.clientWidth)).toBe(0);
+      await bereit(loeschDialog(page));
       await loeschDialog(page).getByRole('button', { name: 'Abbrechen' }).click();
     }
   });
