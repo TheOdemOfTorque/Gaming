@@ -21,7 +21,7 @@ async function druecke(page, taste, soll) {
   await page.keyboard.up(taste);
 }
 
-test('Im Space Invader steuern die Tasten weiter das Spiel, der Name für die Bestenliste nimmt jeden Buchstaben', async ({ page }) => {
+test('Im Space Invader steuern die Tasten das Spiel, danach gehören sie wieder den Textfeldern', async ({ page }) => {
   await page.goto('/1x1-trainer/index.html');
   await page.evaluate(() => {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -29,14 +29,10 @@ test('Im Space Invader steuern die Tasten weiter das Spiel, der Name für die Be
   });
   await druecke(page, 'Space', 'playing');
   await druecke(page, 'p', 'paused');
-  await page.evaluate(() => { document.getElementById('pauseOv').classList.remove('show'); lives = 0; showGoOverlay(); });
-  const name = page.locator('#goName');
-  await expect(name).toBeVisible();
+  await page.evaluate(() => { exitInvaderScreen(); showScreen('settings'); });
+  const name = page.locator('#settings-name-input');
   await name.fill('');
   await name.focus();
   await page.keyboard.type('Pia P');
   await expect(name).toHaveValue('Pia P');
-  // Danach gehören die Tasten wieder dem Spiel
-  await page.evaluate(() => { hideAll(); invState = 'menu'; });
-  await druecke(page, 'Space', 'playing');
 });

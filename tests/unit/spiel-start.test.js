@@ -2,7 +2,7 @@
 // alle Läufe. Ein process.env.TZ hier in der Datei wirkte nicht zuverlässig.
 const { lokalesDatum, spielGeladen, sternZeitEinloesen } = require('../../1x1-trainer/logic.js');
 
-describe('lokalesDatum (Knobel-Tages-XP, QA-Befund N3)', () => {
+describe('lokalesDatum (QA-Befund N3)', () => {
   afterEach(() => jest.useRealTimers());
 
   test('Testlauf rechnet in Europe/Berlin (Voraussetzung der übrigen Fälle)', () => {

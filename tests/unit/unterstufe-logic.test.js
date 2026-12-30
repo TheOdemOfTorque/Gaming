@@ -198,11 +198,10 @@ describe('Dezimalzahlen', () => {
     expect(q).toMatchObject({ ans: 0.55, display: '0,3 + 0,25 = ?' });
     for (let s = 1; s < 10; s++) expect(U.ablenker(q, rngVon(s))).toContain(0.28);
   });
-  test('Ablenker mit Kommafehler (Ergebnis mal 10 oder durch 10)', () => {
+  test('Ablenker mit Kommafehler (mal 10 zu viel oder in die falsche Richtung)', () => {
     const q = U.ausSchluessel('komma', 'k:3.7*10', ['D2']);
     expect(q).toMatchObject({ ans: 37, display: '3,7 · 10 = ?' });
-    const w = U.ablenker(q, rngVon(3));
-    expect(w.some((x) => x === 370 || x === 3.7)).toBe(true);
+    for (let s = 1; s < 20; s++) expect(U.ablenker(q, rngVon(s)).some((x) => x === 370 || x === 0.37)).toBe(true);
   });
   test('Rückbau aus dem Schlüssel für jedes Paket', () => {
     const rng = rngVon(9);
@@ -466,10 +465,11 @@ describe('Dezimalbrüche', () => {
   test('U1: fehlende Null als typischer Fehler (7/100 → 0,7)', () => {
     expect(U.ablenker(U.ausSchluessel('dezimalbrueche', 'u:k:7/100', ['U1']), rngVon(1))).toContain(0.7);
   });
-  test('U1 und U2: immer mindestens ein Kommafehler (mal oder geteilt durch 10)', () => {
+  test('U1 und U2: immer mindestens ein typischer Fehler (Kommafehler, fehlende Null oder Nenner hinter dem Komma)', () => {
     ['U1', 'U2'].forEach((p) => viele('dezimalbrueche', p).forEach((q) => {
       const w = U.ablenker(q, rngVon(2)).map(U.formatZahl);
-      expect(w.some((t) => t === U.formatZahl(q.ans * 10) || t === U.formatZahl(q.ans / 10))).toBe(true);
+      const typisch = [q.ans * 10, q.ans / 10, q.n === 10 ? q.z / 100 : q.n === 100 ? q.z / 10 : +('0.' + q.n)].map(U.formatZahl);
+      expect(w.some((t) => typisch.includes(t))).toBe(true);
     }));
   });
   test('U2: dieselbe Aufgabe bekommt nicht immer dieselben drei Ablenker; 0,1 selten', () => {

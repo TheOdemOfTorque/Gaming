@@ -109,7 +109,7 @@ test.describe('Finger', () => {
 test('T15: der Fokus geht beim Wechsel zur Stufenwahl nicht verloren', async ({ page }) => {
   const fokus = () => page.evaluate(() => { const a = document.activeElement; return a === document.body ? 'body' : a.closest('#stufen') ? 'stufen' : a.id; });
   await oeffne(page);
-  await knopf(page, "So geht's").click();
+  await knopf(page, 'Hilfe').click();
   await knopf(page, 'Alles klar').click();
   expect(await fokus()).toBe('stufen');
   await starte(page);

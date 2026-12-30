@@ -45,7 +45,7 @@ test('DE3: Kachel in jeder Klasse, mit und ohne Dino, unter Knobeln und Spiele',
   await expect(kachel).toContainText('9 von 30 geschlüpft');
   const y = async sel => (await page.locator(sel).boundingBox()).y;
   expect(await y('#kachel-album')).toBeGreaterThan(await y('#kachel-spiele'));
-  expect(await y('#kachel-album')).toBeLessThan(await y('#home-rekorde'));
+  expect(await y('#kachel-album')).toBeGreaterThan(await y('#level-karte'));
 });
 
 test('DE1: Kachel, Auswahl und Album zeigen dieselbe Stufe; Reihen über 10 haben kein Ei', async ({ page }) => {

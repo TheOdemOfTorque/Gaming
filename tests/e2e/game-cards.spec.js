@@ -12,22 +12,20 @@ const { bildKontrastBereit } = require('./helfer/bild-kontrast');
 // Produktionsserver angerufen. Datum und Schuljahr kommen aus der fest gestellten Uhr der Seite.
 
 const FEST = new Date(2027, 2, 15, 12, 0);
-const HEUTE = 'HEUTE'; // Platzhalter, seedState setzt das Datum der Seite ein
 
 // Je Zustand: Spielstand und erwartete Untertitel (Texte aus renderHome und renderSpieleSeite).
-const GESPERRT_KNOBEL = '🔒 Erst ein Training durchspielen';
-const OFFEN_KNOBEL = 'heute offen';
+const OFFEN_KNOBEL = 'Rätsel gehen immer';
 const SPIELBAR = { invader: 'Rechnen und schießen', jnr: 'Hüpf durch die Zahlennacht' };
 const OHNE_SERIE = 'Spiele gibt es ab 3 Tagen hintereinander. Noch 3 Tage!';
 const OHNE_STERNE = 'Keine Stern-Zeit übrig. Beim Rechnen verdienst du neue.';
 const ZUSTAENDE = {
-  'streak-und-runde-gesperrt': { stand: { streak: 0, stars: 0, gameSecondsLeft: 0, lastRoundDate: null },
-    texte: { knobel: GESPERRT_KNOBEL, invader: OHNE_SERIE, jnr: OHNE_SERIE } },
-  'keine-sterne':              { stand: { streak: 5, stars: 0, gameSecondsLeft: 0, lastRoundDate: HEUTE },
+  'keine-serie':               { stand: { streak: 0, stars: 0, gameSecondsLeft: 0 },
+    texte: { knobel: OFFEN_KNOBEL, invader: OHNE_SERIE, jnr: OHNE_SERIE } },
+  'keine-sterne':              { stand: { streak: 5, stars: 0, gameSecondsLeft: 0 },
     texte: { knobel: OFFEN_KNOBEL, invader: OHNE_STERNE, jnr: OHNE_STERNE } },
-  'zwei-sterne-keine-runde':   { stand: { streak: 5, stars: 2, gameSecondsLeft: 0, lastRoundDate: null },
-    texte: { knobel: GESPERRT_KNOBEL, ...SPIELBAR } },
-  'viele-sterne':              { stand: { streak: 5, stars: 7, gameSecondsLeft: 90, lastRoundDate: HEUTE },
+  'zwei-sterne':               { stand: { streak: 5, stars: 2, gameSecondsLeft: 0 },
+    texte: { knobel: OFFEN_KNOBEL, ...SPIELBAR } },
+  'viele-sterne':              { stand: { streak: 5, stars: 7, gameSecondsLeft: 90 },
     texte: { knobel: OFFEN_KNOBEL, ...SPIELBAR } },
 };
 
@@ -39,7 +37,6 @@ async function seedState(page, over) {
   const seeded = Object.assign({}, base, {
     name: 'TestKind', profil: await profilDerSeite(page, 4), lastPlayDate: heute, changelogSeenVersion: '9.9',
   }, over);
-  if (seeded.lastRoundDate === HEUTE) seeded.lastRoundDate = heute;
   if (seeded.mp.enabled) throw new Error('mp.enabled muss im Test false bleiben');
   await page.evaluate((state) => {
     localStorage.setItem('henry_einmaleins', JSON.stringify(state));
@@ -74,20 +71,15 @@ async function kartenMasse(page, container) {
   }, container);
 }
 
-// Die gesperrte Knobel-Kachel ist ein deaktivierter Knopf. Ihr Untertitel ist trotzdem ein
-// Hinweistext (Kachel mit Titel und Untertitel, Regel in helfer/bild-kontrast.js; Marco,
-// 18.12.2026: „Hinweistexte ja, Knöpfe nein.“) und wird gemessen wie bei aktiven Karten.
-// Welche Karten inaktiv sind, prüft der Test genau.
-function pruefeLesbar(karten, texte, spiele, inaktiv) {
+// Keine der Karten ist inaktiv, auch die Knobel-Kachel nicht (KOB10): Rätsel gehen immer.
+function pruefeLesbar(karten, texte, spiele) {
   expect(karten.map(k => k.game), 'Karten').toEqual(spiele);
-  expect(karten.filter(k => k.inaktiv).map(k => k.game), 'inaktive Karten').toEqual(inaktiv);
-  expect(karten.map(k => k.rolle), 'Rolle des Untertitels: Hinweistext in inaktiver Karte, sonst aktiv')
-    .toEqual(karten.map(k => (k.inaktiv ? 'hinweis' : null)));
+  expect(karten.filter(k => k.inaktiv).map(k => k.game), 'inaktive Karten').toEqual([]);
   for (const k of karten) {
     expect(k.text, `${k.game} Untertitel`).toBe(texte[k.game]);
     expect(k.fontPx, `${k.game} Schriftgröße`).toBeGreaterThanOrEqual(12);
     expect(k.kontrast.uebersprungen, `${k.game} Kontrast messbar`).toBeUndefined();
-    expect.soft(k.kontrast.kontrast, `${k.game}${k.inaktiv ? ' (inaktiv)' : ''} Kontrast des Untertitels „${k.text}“ (Schwelle ${k.kontrast.grenze}:1, WCAG 1.4.3)`).toBeGreaterThanOrEqual(k.kontrast.grenze);
+    expect.soft(k.kontrast.kontrast, `${k.game} Kontrast des Untertitels „${k.text}“ (Schwelle ${k.kontrast.grenze}:1, WCAG 1.4.3)`).toBeGreaterThanOrEqual(k.kontrast.grenze);
     expect(k.subScrollW, `${k.game} Untertitel "${k.text}" läuft über`).toBeLessThanOrEqual(k.subClientW);
     expect(k.kartScrollW, `${k.game} Karte läuft über`).toBeLessThanOrEqual(k.kartClientW);
     // Auch senkrecht nicht abgeschnitten: der Untertitel endet innerhalb der Karte (Zeilenumbruch in
@@ -111,14 +103,14 @@ for (const vp of VIEWPORTS) {
     test.use({ viewport: vp });
 
     for (const [name, { stand, texte }] of Object.entries(ZUSTAENDE)) {
-      test(`${name}: Untertitel mit erwartetem Text, Kontrast nach WCAG 1.4.3 (auch in der gesperrten Kachel), nicht abgeschnitten, Karten gleich hoch`, async ({ page }) => {
+      test(`${name}: Untertitel mit erwartetem Text, Kontrast nach WCAG 1.4.3, nicht abgeschnitten, Karten gleich hoch`, async ({ page }) => {
         await seedState(page, stand);
         await expect(page.locator('#kachel-knobeln.game-card')).toHaveCount(1);
-        pruefeLesbar(await kartenMasse(page, '#kachel-knobeln'), texte, ['knobel'], texte.knobel === GESPERRT_KNOBEL ? ['knobel'] : []);
+        pruefeLesbar(await kartenMasse(page, '#kachel-knobeln'), texte, ['knobel']);
         await page.click('#kachel-spiele');
         await expect(page.locator('#spiele-karten .game-card')).toHaveCount(3);
         const karten = await kartenMasse(page, '#spiele-karten');
-        pruefeLesbar(karten, { ...texte, jagd: 'Fang die richtigen Zahlen' }, ['invader', 'jnr', 'jagd'], []); // in Klasse 3 und 4 immer offen
+        pruefeLesbar(karten, { ...texte, jagd: 'Fang die richtigen Zahlen' }, ['invader', 'jnr', 'jagd']); // in Klasse 3 und 4 immer offen
         const hoehen = karten.map(k => k.kartH);
         expect(Math.max(...hoehen) - Math.min(...hoehen), 'Kartenhöhen').toBeLessThanOrEqual(1);
       });

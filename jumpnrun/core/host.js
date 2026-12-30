@@ -19,12 +19,19 @@
 //       (noch) nicht kennt: Lumo merkt sich das Flag zusaetzlich in sessionStorage (`henry_jnr_tutorial`),
 //       damit es in derselben Browser-Sitzung nicht bei jedem Oeffnen wieder startet.
 //
+//   Spiel -> Trainer, wenn das Kind einen der drei Schalter umlegt (buildOptionenMessage), auch ueber
+//   "Einfacher: Lumo laeuft von selbst" im Dialog "Alle Leben verbraucht":
+//     parent.postMessage({ type: 'jnr:optionen', steuerung: 'standard'|'einfach', mathe: 'ziel'|'aus',
+//                          farbhilfe: true|false }, location.origin)
+//       Der Trainer uebernimmt alle drei nach state.jnr.options (applyJnrOptionen in 1x1-trainer/logic.js)
+//       und schickt sie beim naechsten jnr:init im Feld jnr mit. Fehlt ein Wert oder ist einer unbekannt,
+//       aendert er nichts. Ein alter Trainer ignoriert die Meldung, die Schalter gelten dann bis zum Schliessen.
+//
 //   Spiel -> Trainer, bei jedem Wechsel von aktiv oder zeit (createAktivMelder):
 //     parent.postMessage({ type: 'jnr:aktiv', aktiv: true|false, zeit: true|false }, location.origin)
 //       aktiv  true nur in mode 'play' (ein Level oder das Mitmach-Tutorial laeuft), false in Menue/
 //              Levelauswahl, Reihenwahl, Pause-Dialog (auch Hilfe daraus, Dreh-Hinweis), Game Over,
 //              Gewonnen-Dialog und nach jnr:timeup. Die Hilfe im Menue bleibt mode 'menu'.
-//              Der Trainer nutzt aktiv fuer das X seiner Leiste (im Level erst Pause, schliessKnopfAktion).
 //       zeit   true, solange die Stern-Zeit laufen soll: in Menue/Levelauswahl (auch Hilfe dort),
 //              Reihenwahl und mode 'play'; false in Pause (auch Hilfe daraus, Dreh-Hinweis), Game Over,
 //              Gewonnen-Dialog und nach jnr:timeup (zeitLaeuft). Gleiche Regel wie Space Invader
@@ -38,17 +45,17 @@
 //
 //   Spiel -> Trainer, wenn das Kind Lumo verlassen will (buildBeendenMessage):
 //     parent.postMessage({ type: 'jnr:beenden' }, location.origin)
-//       Gesendet vom Knopf "Zurueck zum Trainer" im Lumo-Menue (nur eingebettet sichtbar) und vom Dialog
-//       "Deine Stern-Zeit ist vorbei" nach jnr:timeup. Der Trainer schliesst daraufhin das Overlay
+//       Gesendet vom Knopf "Zurueck" im Dialog "Deine Stern-Zeit ist vorbei" nach jnr:timeup. Bis 2.19
+//       sendete es auch der Knopf "Zurueck zum Trainer" im Lumo-Menue. Der Trainer schliesst daraufhin das Overlay
 //       (closeGame). Ablauf bei Zeitablauf: Trainer sendet jnr:timeup -> Lumo haelt an (mode 'ended'),
 //       zeigt den Dialog mit genau einem Knopf und bestaetigt sofort mit jnr:zeitende -> Knopf sendet
 //       jnr:beenden -> Trainer schliesst.
-//       Standalone (ohne Parent) gibt es den Menue-Knopf nicht und jnr:timeup kommt nie.
+//       Standalone (ohne Parent) kommt jnr:timeup nie.
 //
 //   Spiel -> Trainer, sofort als Antwort auf jnr:timeup (buildZeitendeMessage):
 //     parent.postMessage({ type: 'jnr:zeitende' }, location.origin)
 //       Bestaetigt, dass der Dialog "Deine Stern-Zeit ist vorbei" steht und das Kind ihn selbst mit
-//       "Zurueck zum Trainer" (jnr:beenden) schliesst; der Trainer wartet dann beliebig lange.
+//       "Zurueck" (jnr:beenden) schliesst; der Trainer wartet dann beliebig lange.
 //       Fallback im Trainer: kommt innerhalb von LUMO_BEENDEN_FALLBACK_MS (5 s, 1x1-trainer/logic.js)
 //       nach jnr:timeup weder jnr:zeitende noch jnr:beenden (altes Lumo aus dem Cache, das den Dialog
 //       ohne Knopf zeigt), schliesst der Trainer von selbst.
@@ -69,14 +76,19 @@
 //                schwaechsten Reihen auf dem Reihen-Auswahlbildschirm. Fehlt das Feld oder ist es
 //                ungueltig, ist lernstand null: alle Reihen waehlbar, keine Empfehlung. Ungueltige
 //                Eintraege fallen einzeln weg. Nur fluechtig, landet nie im Spielstand.
-//     { type: 'jnr:pause' }   pausiert das Spiel (App-Wechsel, Dialog über dem Spiel; auch das X der
-//                             Trainer-Leiste, solange Lumo aktiv meldet: erst Pause, das zweite X schliesst;
-//                             auch beim Stern-Zeit-Ablauf, wenn der Trainer „Stern einsetzen“ anbietet)
+//     { type: 'jnr:pause' }   pausiert das Spiel (App-Wechsel, Dialog über dem Spiel; auch beim
+//                             Stern-Zeit-Ablauf, wenn der Trainer „Stern einsetzen“ anbietet)
+//     { type: 'spiel:zurueck', nr }  „← Zurück“ in der Leiste der App. Das Spiel geht genau einen Schritt
+//                             zurueck (Level -> Pause -> Menue; Hilfe, Einstellungen, Reihenwahl zu) und
+//                             antwortet { type: 'spiel:zurueck', nr, raus: false }. Gibt es keinen Schritt
+//                             mehr (Menue, Stern-Zeit vorbei), antwortet es raus: true und der Trainer
+//                             schliesst. Bleibt die Antwort 1 s aus (altes Spiel), schliesst er auch.
+//                             Knobelwerkstatt und Zahlenjagd halten denselben Vertrag ein.
 //     { type: 'jnr:weiter' }  das Kind hat im Trainer einen Stern eingesetzt: Lumo setzt die Pause fort
 //                             (resume), sonst nichts. Ein altes Lumo ignoriert die Nachricht, das Kind
 //                             tippt dann selbst „Weiter“.
 //     { type: 'jnr:timeup' }  Stern-Zeit abgelaufen und keine Sterne mehr: Spiel stoppt sauber (Loop aus, Ton aus) und zeigt
-//                             "Deine Stern-Zeit ist vorbei" mit dem Knopf "Zurueck zum Trainer" (jnr:beenden),
+//                             "Deine Stern-Zeit ist vorbei" mit dem Knopf "Zurueck" (jnr:beenden),
 //                             antwortet sofort mit jnr:zeitende, bleibt in mode 'ended' haengen, bis ein erneutes jnr:init kommt (Reset-Pfad,
 //                             z.B. nach Einloesen eines neuen Sterns); ein jnr:init aus mode 'won' wirkt genauso
 //
@@ -99,10 +111,16 @@
 
   function buildTutorialMessage() { return { type: 'jnr:tutorial', gesehen: true }; }
 
-  // "Zurueck zum Trainer" (Menue, nur eingebettet) und "Deine Stern-Zeit ist vorbei": der Trainer schliesst Lumo.
+  function buildOptionenMessage(o) {
+    return { type: 'jnr:optionen', steuerung: o.steuerung, mathe: o.mathe, farbhilfe: o.farbhilfe };
+  }
+
+  // "Zurueck" im Dialog "Deine Stern-Zeit ist vorbei": der Trainer schliesst Lumo.
   function buildBeendenMessage() { return { type: 'jnr:beenden' }; }
   // Antwort auf jnr:timeup: der Dialog steht, der Trainer soll auf jnr:beenden warten (kein Fallback).
   function buildZeitendeMessage() { return { type: 'jnr:zeitende' }; }
+
+  function buildZurueckMessage(nr, raus) { return { type: 'spiel:zurueck', nr: nr, raus: raus }; }
 
   function sanitizeLernstand(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -121,6 +139,7 @@
     if (data.type === 'jnr:pause') return { kind: 'pause' };
     if (data.type === 'jnr:timeup') return { kind: 'timeup' };
     if (data.type === 'jnr:weiter') return { kind: 'weiter' };
+    if (data.type === 'spiel:zurueck') return { kind: 'zurueck', nr: data.nr };
     if (data.type === 'jnr:init') {
       var merged = Object.assign({}, data.jnr && typeof data.jnr === 'object' ? data.jnr : {});
       if (data.options && typeof data.options === 'object') merged.options = data.options;
@@ -171,5 +190,5 @@
 
   function isEmbedded(win) { return win.parent !== win; }
 
-  return { buildResultMessage: buildResultMessage, buildTutorialMessage: buildTutorialMessage, buildBeendenMessage: buildBeendenMessage, buildZeitendeMessage: buildZeitendeMessage, buildAktivMessage: buildAktivMessage, istAktiv: istAktiv, zeitLaeuft: zeitLaeuft, createAktivMelder: createAktivMelder, debugErlaubt: debugErlaubt, parseHostMessage: parseHostMessage, sanitizeLernstand: sanitizeLernstand, isTrustedMessage: isTrustedMessage, isEmbedded: isEmbedded };
+  return { buildResultMessage: buildResultMessage, buildTutorialMessage: buildTutorialMessage, buildOptionenMessage: buildOptionenMessage, buildBeendenMessage: buildBeendenMessage, buildZeitendeMessage: buildZeitendeMessage, buildZurueckMessage: buildZurueckMessage, buildAktivMessage: buildAktivMessage, istAktiv: istAktiv, zeitLaeuft: zeitLaeuft, createAktivMelder: createAktivMelder, debugErlaubt: debugErlaubt, parseHostMessage: parseHostMessage, sanitizeLernstand: sanitizeLernstand, isTrustedMessage: isTrustedMessage, isEmbedded: isEmbedded };
 });

@@ -133,11 +133,11 @@ const ranglisteOffen = () => document.getElementById('screen-mp-leaderboard').cl
 const param = (call, name) => new URL('https://x' + call.split(' ')[1]).searchParams.get(name);
 
 // Rangliste ohne gespielte Runde öffnen, wie das Kind: Startseite → Mehrspieler-Karte → Gruppen-Seite →
-// „Rangliste anzeigen“. Auf der Gruppen-Seite steht der Knopf schon da.
+// „Rangliste“. Auf der Gruppen-Seite steht die Karte schon da.
 async function ranglisteUeberKnopf(page) {
-  if (!(await page.locator('#mp-group-actions').isVisible())) await page.click('#mp-home-card');
-  await expect(page.locator('#mp-group-actions')).toBeVisible();
-  await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
+  const gruppe = page.locator('#mp-gruppe-an');
+  if (!(await gruppe.isVisible())) await page.click('#mp-home-card');
+  await gruppe.getByRole('button', { name: /Rangliste/ }).click();
   await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
 }
 
@@ -161,16 +161,17 @@ test('Einmaleins-Blitz: Runde wird gemeldet, ohne Tagesfolge, Rangliste Einmalei
 test('zweite Runde am selben Tag wird auch gemeldet, mit neuen Aufgaben', async ({ page }) => {
   await eingeloggt(page);
   await blitzStarten(page);
-  const seed1 = await page.evaluate(() => state.mp.lastSeed);
+  const aufgabe = () => page.evaluate(() => `${game.q.display} | ${game.q.choices.join(' ')}`);
+  const erste = await aufgabe();
   await blitzZuEnde(page);
   // Zweite Runde wie das Kind: „Nochmal ⚡“ unter der Einmaleins-Rangliste startet sofort den nächsten Blitz.
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Einmaleins');
   await page.click('#screen-mp-leaderboard button:has-text("Nochmal")');
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
-  const seed2 = await page.evaluate(() => state.mp.lastSeed);
+  const zweite = await aufgabe();
   await blitzZuEnde(page);
   expect(api.posts).toHaveLength(2);
-  expect(seed1).not.toBe(seed2);
+  expect(zweite).not.toBe(erste); // Aufgabe samt Reihenfolge der Antworten: zufällig gleich fast nie
 });
 
 test('Plus-Blitz: Runde wird mit Bereich Plus gemeldet, Rangliste Plus, „Nochmal“ startet Plus', async ({ page }) => {
@@ -197,13 +198,10 @@ test('Reiter je Bereich: Klasse 5 sieht alle acht, ein Tipp lädt die Liste des 
 });
 
 test('Reiter je Bereich: Klasse 1 öffnet die Rangliste im Reiter Plus und sieht genau Plus und Minus', async ({ page }) => {
-  // Klasse 1 hat kein Einmaleins (Klassenkonzept): auch der Knopf „Rangliste anzeigen“ der Gruppe
+  // Klasse 1 hat kein Einmaleins (Klassenkonzept): auch die Karte „Rangliste“ der Gruppe
   // darf keinen Einmaleins-Reiter und kein „Jemanden herausfordern“ zeigen.
   await eingeloggt(page, 1);
-  await page.click('#mp-home-card');
-  await expect(page.locator('#mp-group-actions')).toBeVisible();
-  await page.click('#mp-group-actions button:has-text("Rangliste anzeigen")');
-  await expect(page.locator('#screen-mp-leaderboard')).toHaveClass(/active/);
+  await ranglisteUeberKnopf(page);
   await expect(page.locator('#mp-rangliste-bereiche button')).toHaveText(['Plus', 'Minus']);
   await expect(page.locator('#mp-rangliste-bereiche [aria-pressed="true"]')).toHaveText('Plus');
   await expect(page.locator('#mp-rangliste-herausfordern')).toBeHidden();

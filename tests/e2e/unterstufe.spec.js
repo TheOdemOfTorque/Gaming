@@ -77,8 +77,9 @@ test.describe('Quadratzahlen', () => {
     await page.locator('#kachel-quadrat').click();
     await expect(page.locator('#screen-pm')).toHaveAttribute('data-bereich', 'quadrat');
     await expect(erkl).toBeHidden();
-    await page.locator('#pm-hilfe').click();
+    await page.getByRole('button', { name: 'Hilfe', exact: true }).click();
     await expect(erkl).toBeVisible();
+    await expect(erkl.locator('.modal-title')).toHaveText("So geht's"); // ZH24: hier übt das Kind mit
     await page.locator('#erklaer-ueberspringen').click();
     await expect(erkl).toBeHidden();
   });

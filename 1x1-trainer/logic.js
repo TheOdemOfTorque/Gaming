@@ -18,7 +18,9 @@ function mulberry32(seed) {
 function initSeededRNG(seed) { _rng = mulberry32(seed); }
 function resetRNG()           { _rng = function () { return Math.random(); }; }
 
-var STATE_VERSION = 20;
+var _antworten = typeof require === 'function' ? require('./antworten-logic.js') : AntwortenLogic;
+
+var STATE_VERSION = 21;
 // Sterne für echte Übungszeit (Marco, 18.12.2026): je 30 Minuten aktives Üben ein Stern, je Aufgabe
 // zählen höchstens 30 s. Ab STERN_VORRAT_MAX ungenutzten Sternen ruht der Zähler.
 var STERN_UEBUNG_SEK = 1800;
@@ -94,7 +96,9 @@ function defaultProfil() {
 }
 // Bereiche mit Aufgabenpaketen: Plus, Minus und die Bereiche für Klasse 5 und 6.
 var PM_BEREICHE = ['plus', 'minus', 'quadrat', 'komma', 'brueche', 'bruchrechnen', 'dezimalbrueche'];
-function defaultPMBereich() { return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0 }; }
+function defaultPMBereich() {
+  return { stats: {}, pakete: null, klasse: null, blitzRekord: 0, marathonRekord: 0, blitzListe: [], marathonListe: [] };
+}
 function defaultPM() {
   const pm = {};
   PM_BEREICHE.forEach(b => { pm[b] = defaultPMBereich(); });
@@ -226,9 +230,8 @@ var STATE_MIGRATIONS = [
     }
     return s;
   },
-  // v12 → v13: lastRoundDate (nur endGame() bei gezählter Runde). Fehlt es,
-  // bleibt die Knobelwerkstatt bis zur nächsten Runde gesperrt; lastPlayDate
-  // wird bewusst nicht übernommen (Streak-Schutz setzt es ohne Runde).
+  // v12 → v13: lastRoundDate, bis 2.19 die Sperre der Knobelwerkstatt. Seit 2.20 liest
+  // und setzt es niemand mehr, das Feld bleibt in alten Ständen stehen.
   (s) => {
     if (s.lastRoundDate === undefined) s.lastRoundDate = null;
     return s;
@@ -293,7 +296,33 @@ var STATE_MIGRATIONS = [
   // v19 → v20: Dino-Sammelalbum. null: Beim Start rechnet die App den Lernstand einmal um (album-logic.js).
   // Ein vorhandenes Album bleibt: Nach einem Rückweg auf 2.18 steht es im Stand, trägt aber wieder Fassung 19.
   (s) => { if (s.album === undefined) s.album = null; return s; },
+  // v20 → v21: Listen der besten 5 Runden in allen Bereichen. Das erledigt ordneRekorde bei jedem Laden.
+  (s) => s,
 ];
+
+// Bringt die Listen der besten 5 Runden in Ordnung und trägt einen Bestwert, der darin fehlt, ohne Datum
+// nach (angezeigt als „früher“). Läuft bei jedem Laden und ändert beim zweiten Mal nichts mehr.
+function ordneRekorde(s) {
+  const ordne = liste => (Array.isArray(liste) ? liste : [])
+    .filter(e => istObjekt(e) && Number.isInteger(e.score) && e.score >= 1).sort((a, b) => b.score - a.score);
+  const ergaenze = (liste, best) => (best > (liste.length ? liste[0].score : 0)
+    ? addBlitzListeEntry(liste, { score: best, datum: null }) : liste.slice(0, 5));
+  PM_BEREICHE.forEach(b => {
+    const st = s.pm[b];
+    ['blitz', 'marathon'].forEach(art => {
+      let liste = ordne(st[art + 'Liste']);
+      if (!Number.isInteger(st[art + 'Rekord']) || st[art + 'Rekord'] < 0) st[art + 'Rekord'] = liste.length ? liste[0].score : 0;
+      // 2.19 setzt beim Zurücksetzen nur den Bestwert auf 0: Was darüber liegt, ist von davor.
+      liste = liste.filter(e => e.score <= st[art + 'Rekord']);
+      st[art + 'Liste'] = ergaenze(liste, st[art + 'Rekord']);
+    });
+  });
+  if (!istObjekt(s.highScores)) return;
+  [['blitzListe', ['blitz', 'blitzDiv', 'blitzGemischt']], ['marathonListe', ['turnier', 'turnierDiv', 'turnierGemischt']]].forEach(([liste, werte]) => {
+    const best = Math.max(0, ...werte.map(k => s.highScores[k]).filter(Number.isInteger));
+    s.highScores[liste] = ergaenze(ordne(s.highScores[liste]), best);
+  });
+}
 
 function migrateState(s) {
   const fromVersion = s._version || 0;
@@ -305,8 +334,9 @@ function migrateState(s) {
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
   // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
-  if (!s.pm || typeof s.pm !== 'object') s.pm = {};
-  PM_BEREICHE.forEach(b => { if (!s.pm[b]) s.pm[b] = defaultPMBereich(); });
+  if (!istObjekt(s.pm)) s.pm = {};
+  PM_BEREICHE.forEach(b => { if (!istObjekt(s.pm[b])) s.pm[b] = defaultPMBereich(); });
+  ordneRekorde(s);
   return s;
 }
 
@@ -376,7 +406,9 @@ function marathonZahl(ober) { const f = rnd(1, ober); return f === 1 ? 0 : f; }
 
 // Einmaleins-Aufgabe mit Anzeige und vier Antworten. Mit 0 (#48): „7 × 0“ oder „0 × 7“ zufällig,
 // geteilt „0 ÷ 7“; die typische Falschantwort (die Reihe selbst) steht immer zur Auswahl.
-// Ohne 0 gleiche Rechnung und gleiche Zufallszüge wie vorher. Achtung: blitzZahl zieht seit 2.17 ab 0,
+// Je Aufgabe genau so viele Züge aus _rng wie in 2.19, sonst laufen Duelle zwischen alter und neuer App
+// auseinander; die falschen Antworten wählt antworten-logic.js mit einer eigenen Folge.
+// Achtung: blitzZahl zieht seit 2.17 ab 0,
 // ein Duell zwischen 2.16 und 2.17 bekommt bei gleichem Seed also verschiedene Aufgaben (bis alle aktualisiert sind).
 function baueEinmaleinsFrage(a, b, rechenart) {
   let ans, display, pool;
@@ -395,14 +427,11 @@ function baueEinmaleinsFrage(a, b, rechenart) {
     [1,2,3,5,b,a].forEach(d=>{ if(ans+d>0) pool.add(ans+d); if(ans-d>0) pool.add(ans-d); });
   }
   pool.delete(ans);
-  let wrongs;
-  if (b === 0) {
-    pool.delete(a);
-    wrongs = [a, ...shuffle([...pool]).slice(0, 2)];
-  } else {
-    wrongs = shuffle([...pool]).slice(0, 3);
-  }
-  while (wrongs.length < 3) wrongs.push(ans + wrongs.length + 1);
+  if (b === 0) pool.delete(a);
+  const folge = _antworten.folgeStattMischen(pool.size, _rng);
+  // vorgabe: Bei 0 und (geteilt) 1 ist die Lösung immer die kleinste Zahl. Zum Ausgleich ist sie es sonst seltener.
+  const wrongs = _antworten.ziehe(ans, b === 0 ? [a, ...pool] : [...pool], folge,
+    { muss: b === 0 ? [a] : [], vorgabe: { kleinste: rechenart === 'div' || a === 1 ? 36 : 12 } });
   return { ans, display, choices: shuffle([ans, ...wrongs]) };
 }
 
@@ -656,37 +685,24 @@ function computeStreakProtection(state, todayStr) {
 // Von Marco bestätigt am 30.10.2026 (siehe Vault-Plan Spiele-Integration):
 // Space Invader und Lumo kosten Stern-Zeit und brauchen 3 Tage Streak (wie
 // bisher nur Invader); die Knobelwerkstatt ist ein Lernspiel ohne Sterne und
-// Streak-Mindestwert, im Trainer aber erst nach einer gezählten Runde am selben
-// Kalendertag spielbar (nachRundeHeute). Die Adresse /knobel/ bleibt offen.
+// Streak-Mindestwert. Es geht immer, auch ohne Training am selben Tag, und bringt keine XP
+// (Marco, 28.12.2026).
 const GAME_RULES = {
   invader: { kostetSternZeit: true,  minStreak: 3 },
   jnr:      { kostetSternZeit: true,  minStreak: 3 },
-  knobel:   { kostetSternZeit: false, minStreak: 0, nachRundeHeute: true },
+  knobel:   { kostetSternZeit: false, minStreak: 0 },
   jagd:     { kostetSternZeit: false, minStreak: 0 },
 };
 
 // Tests: tests/unit/spiele-zugang.test.js
-// heute: new Date().toDateString(); lastRoundDate setzt nur endGame() bei einer Runde. Kalendertag-Vergleich, keine 24-h-Rechnung.
-function getGameAccess(state, gameId, heute) {
+function getGameAccess(state, gameId) {
   const rule = GAME_RULES[gameId];
   if (!rule) return { spielbar: false, grund: 'unbekannt' };
-  if (rule.nachRundeHeute && state.lastRoundDate !== (heute || new Date().toDateString())) {
-    return { spielbar: false, grund: 'keine_runde' };
-  }
   if ((state.streak || 0) < rule.minStreak) return { spielbar: false, grund: 'streak' };
   if (rule.kostetSternZeit && (state.stars || 0) === 0 && (state.gameSecondsLeft || 0) <= 0) {
     return { spielbar: false, grund: 'keine_sterne' };
   }
   return { spielbar: true, grund: null };
-}
-
-// Zählt die Runde für die Knobel-Freischaltung (state.lastRoundDate)? Nur ein durchgespieltes
-// Training (endGame('complete')) mit mindestens einer beantworteten Aufgabe; Blitz und Marathon
-// schalten nichts frei (Marco, 26.10.2026). Die Streak-Logik in endGame() ist davon unabhängig.
-// Tests: tests/unit/spiele-zugang.test.js
-function rundeSchaltetKnobelFrei(game, reason) {
-  if (!game || game.mode !== 'training' || reason !== 'complete') return false;
-  return (game.correct || 0) + (game.wrong || 0) > 0;
 }
 
 // ── SPIELZEIT (gleiche Regel für Space Invader und Lumo, Marco 30.10.2026) ──
@@ -712,9 +728,9 @@ function lumoTimerSollLaufen(z, { sichtbar, sternZeit }) {
 }
 
 // Space Invader: die Zeit läuft im Spiel und im Menü (auch in den Einstellungen aus dem Menü). Sie steht
-// in der Pause, in Game Over, Namenseingabe und Bestenliste (Marco 31.10.2026, wie Lumos Dialoge), in
+// in der Pause, in Game Over und Bestenliste (Marco 31.10.2026, wie Lumos Dialoge), in
 // den Einstellungen aus Pause oder Bestenliste, solange der Stern-Dialog offen ist und im Hintergrund.
-const INVADER_ZEIT_STEHT = ['paused', 'dying', 'entering', 'scores'];
+const INVADER_ZEIT_STEHT = ['paused', 'dying', 'scores'];
 function invaderTimerSollLaufen({ invState, settFrom, sichtbar, sternDialog }) {
   if (!sichtbar || sternDialog) return false;
   if (INVADER_ZEIT_STEHT.includes(invState)) return false;
@@ -750,8 +766,8 @@ function zeitAnzeige(sekunden) {
   return { text: `⏱ ${m}:${String(ss).padStart(2, '0')}`, warnung: sek <= ZEIT_WARNUNG_AB_SEK };
 }
 
-// Lumo will verlassen werden (Knopf "Zurück zum Trainer" im Menü oder im Dialog "Deine Stern-Zeit
-// ist vorbei", Vertrag jumpnrun/core/host.js, jnr:beenden): nur, wenn Lumo gerade im Overlay läuft.
+// Lumo will verlassen werden (Knopf "Zurück" im Dialog "Deine Stern-Zeit ist vorbei", bis 2.19 auch
+// "Zurück zum Trainer" im Menü, Vertrag jumpnrun/core/host.js, jnr:beenden): nur, wenn Lumo gerade im Overlay läuft.
 // Nach jnr:timeup wartet der Trainer LUMO_BEENDEN_FALLBACK_MS auf jnr:zeitende (Bestätigung, siehe
 // lumoZeitendeBestaetigt) oder jnr:beenden und schließt sonst selbst (altes Lumo aus dem Cache kennt
 // beide Nachrichten nicht). Tests: tests/unit/lumo-beenden.test.js
@@ -766,11 +782,11 @@ function lumoZeitendeBestaetigt(currentGame, data) {
   return currentGame === 'jnr' && !!data && typeof data === 'object' && data.type === 'jnr:zeitende';
 }
 
-// Das ✕ der Trainer-Leiste bleibt Notausgang, löst aber im laufenden Level zuerst die Pause aus
-// (Soll-Struktur im Review, B6): 'pausieren', wenn Lumo läuft und per jnr:aktiv aktiv meldet, sonst
-// 'schliessen' (Pause, Menü, Dialoge, anderes Spiel, altes Lumo ohne jnr:aktiv).
-function schliessKnopfAktion(currentGame, z) {
-  return currentGame === 'jnr' && !!z && z.meldet && z.aktiv ? 'pausieren' : 'schliessen';
+// Antwort eines Spiels auf „← Zurück“ (spiel:zurueck). nr ist die Nummer des Tipps, auf den der Trainer
+// noch wartet, sonst null. 'bleiben': Das Spiel ist selbst einen Schritt zurückgegangen. null: zählt nicht.
+function spielZurueckAntwort(nr, data) {
+  if (nr === null || !data || data.type !== 'spiel:zurueck' || data.nr !== nr || typeof data.raus !== 'boolean') return null;
+  return data.raus ? 'schliessen' : 'bleiben';
 }
 
 // Eine Sekunde geteilte Stern-Zeit verbrauchen. Pure — der setInterval-Loop
@@ -802,51 +818,17 @@ function spielGeladen(gameId, win) {
   try { return merkmal(win); } catch (e) { return false; }
 }
 
-// Lokales Kalenderdatum 'YYYY-MM-DD' (Knobel rechnet seinen Tages-XP-Deckel genauso,
-// knobel/index.html heute()). toISOString wäre UTC und kippt in DE um 0-2 Uhr falsch.
+// Lokales Kalenderdatum 'YYYY-MM-DD' (wie heute() in knobel/index.html). toISOString wäre UTC und kippt in DE um 0-2 Uhr falsch.
 function lokalesDatum(d) {
   const t = d || new Date();
   const p = (x) => (x < 10 ? '0' : '') + x;
   return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
 }
 
-// ── SPIEL-ERGEBNISSE (Knobelwerkstatt + Lumo) ───────────────────────────────
-// Beide Funktionen bekommen die Rechenfunktion des jeweiligen Spiels
-// injiziert (computeKnobelXP aus knobel/knobel-logic.js bzw. mergeResult
-// aus jumpnrun/core/rewards.js), damit logic.js dependency-frei bleibt.
-// index.html lädt die echten Module zusätzlich per <script>; Jest requirt sie
-// direkt. Tests: tests/unit/spiele-ergebnisse.test.js
-
-// msg: { type:'knobel:result', mode:'mauer'|'kaefige', stufe, tipps, xp, seed }
-// heute: 'YYYY-MM-DD' (oder jedes andere Tagesformat, solange konsistent).
-// computeKnobelXPFn: computeKnobelXP(opt, tagesXpBisher) -> { xp, gedeckelt, basis }
-function applyKnobelResult(state, msg, heute, computeKnobelXPFn) {
-  // Dieselbe Nachricht (z.B. durch doppeltes postMessage) nicht zweimal
-  // gutschreiben — Signatur des zuletzt verarbeiteten Ergebnisses merken.
-  const signatur = JSON.stringify([msg.mode, msg.stufe, msg.tipps, msg.xp, msg.seed]);
-  const letzte = state.knobel.letzteNachricht;
-  if (letzte && letzte.datum === heute && letzte.signatur === signatur) {
-    return { state: Object.assign({}, state), creditedXp: 0 };
-  }
-
-  const bisher = state.knobel.tagesXp.datum === heute ? state.knobel.tagesXp.xp : 0;
-  // tagesraetsel ist im Ergebnis nicht bekannt -> Obergrenze mit dem
-  // großzügigsten Fall (Tagesrätsel-Bonus) berechnen und darauf kappen.
-  const obergrenze = computeKnobelXPFn({ stufe: msg.stufe, tipps: msg.tipps, tagesraetsel: true }, bisher).xp;
-  // Nicht-numerische/absurde xp (gefälschte Nachricht) darf den Zähler nicht
-  // mit NaN zerstören — Math.min/-max geben bei nicht-numerischen Operanden NaN.
-  const gemeldeteXp = typeof msg.xp === 'number' && isFinite(msg.xp) ? msg.xp : 0;
-  const credit = Math.max(0, Math.min(gemeldeteXp, obergrenze));
-  const stufe = Object.assign({}, state.knobel.stufe);
-  if (msg.mode) stufe[msg.mode] = msg.stufe;
-  return {
-    state: Object.assign({}, state, {
-      xp: (state.xp || 0) + credit,
-      knobel: { tagesXp: { datum: heute, xp: bisher + credit }, stufe: stufe, letzteNachricht: { datum: heute, signatur: signatur } },
-    }),
-    creditedXp: credit,
-  };
-}
+// ── SPIEL-ERGEBNISSE (Lumo) ─────────────────────────────────────────────────
+// applyJnrResult bekommt mergeResult aus jumpnrun/core/rewards.js übergeben, damit logic.js
+// ohne Abhängigkeit bleibt. index.html lädt das Modul per <script>, Jest per require.
+// Tests: tests/unit/spiele-ergebnisse.test.js
 
 // msg: { type:'jnr:result', level, medaillen, funken, xp }
 // mergeResultFn: rewards.mergeResult(jnr, msg) -> neues jnr (idempotent)
@@ -866,6 +848,15 @@ function applyJnrResult(state, msg, mergeResultFn) {
 function applyJnrTutorial(state, msg) {
   if (!msg || msg.gesehen !== true) return state;
   return Object.assign({}, state, { jnr: Object.assign({}, state.jnr, { tutorialGesehen: true }) });
+}
+
+// msg: { type:'jnr:optionen', steuerung, mathe, farbhilfe } (Vertrag jumpnrun/core/host.js): Lumos drei Schalter.
+// Fehlt ein Wert oder ist einer unbekannt, bleibt derselbe State. Mutiert nichts.
+function applyJnrOptionen(state, msg) {
+  if (!msg || !['standard', 'einfach'].includes(msg.steuerung) || !['ziel', 'aus'].includes(msg.mathe)
+    || typeof msg.farbhilfe !== 'boolean') return state;
+  const options = Object.assign({}, state.jnr.options, { steuerung: msg.steuerung, mathe: msg.mathe, farbhilfe: msg.farbhilfe });
+  return Object.assign({}, state, { jnr: Object.assign({}, state.jnr, { options }) });
 }
 
 // Lernstand je Reihe fuer Lumo (Feld `lernstand` in jnr:init, Vertrag jumpnrun/core/host.js).
@@ -1067,20 +1058,6 @@ function changelogSince(changelog, seenVersion, currentVersion) {
   return filtered.slice().sort((a, b) => compareVersion(b.version, a.version));
 }
 
-// Cleart aktive Challenge-Felder aus state.mp — pure, kein Side-Effect.
-// Wird von quitGame gerufen, damit ein abgebrochener Challenge-Run keinen
-// stale _activeChallengeId zurücklässt, der spätere endGames ungewollt
-// als Challenge-Submit deuten würde.
-function resetActiveChallengeState(state) {
-  const mp = (state && state.mp) || {};
-  return Object.assign({}, state, {
-    mp: Object.assign({}, mp, {
-      _activeChallengeId: null,
-      _activeChallengeTheirScore: null,
-    }),
-  });
-}
-
 // #47: Nach wie vielen Millisekunden die Blitz-Aufgabe verdeckt wird (0 = nie).
 // Ohne eigene Wahl (null) gilt der Standard: 1 s, in Klasse 1 2 s (Marco, 08.12.2026).
 // Im Bruchrechnen wird ohne eigene Wahl nicht verdeckt: vier Zahlen lassen sich nicht in 1 s merken.
@@ -1116,23 +1093,6 @@ function rundeHatAntworten(game) {
   return (game.correct || 0) + (game.wrong || 0) - (game.uebersprungen || 0) > 0;
 }
 
-// Entscheidet, ob eine ausgehende Challenge wirklich gesendet werden soll.
-// Verhindert den Tab-im-Hintergrund-Fall (Timer läuft auf 0 ohne Antworten),
-// wo eine 0-Punkte-Challenge an den Gegner ginge.
-function shouldSubmitOutgoingChallenge(game) {
-  if (!game) return false;
-  return (game.correct || 0) > 0;
-}
-
-// Bestimmt die Labels für die Challenge-Ergebnis-Tabelle (Bug 4).
-// Echte Nicknames werden bevorzugt; "Du"/"Gegner" als Fallback wenn fehlend.
-function formatChallengeResultLabels(myNickname, opponentNickname) {
-  return {
-    myLabel:    (myNickname    && String(myNickname).trim())    || 'Du',
-    theirLabel: (opponentNickname && String(opponentNickname).trim()) || 'Gegner',
-  };
-}
-
 // Formatiert ein "vor X Sekunden/Minuten/Stunden/Tagen"-Label für Challenge-Alter.
 // Eingabe: secondsAgo (kann auch negativ sein bei Uhr-Drift). Pure.
 // Tests: tests/unit/challenge-format.test.js
@@ -1147,47 +1107,11 @@ function formatChallengeAge(secondsAgo) {
   return days === 1 ? 'gestern' : `vor ${days} Tagen`;
 }
 
-// Formatiert eine ausgehende Challenge für die UI-Anzeige.
-// Eingabe: challenge-Objekt vom Worker, nowSec = aktueller Unix-Timestamp in Sekunden.
-// Output: { title, subtitle } — pure, kein DOM.
-function formatOutgoingChallengeRow(challenge, nowSec) {
-  const nick = challenge.challenged_nickname || 'Unbekannt';
-  const age  = formatChallengeAge(nowSec - (challenge.created_at || nowSec));
-  const score = challenge.challenger_score ?? 0;
-  const correct = challenge.challenger_correct ?? 0;
-  return {
-    title:    `Du hast ${nick} herausgefordert`,
-    subtitle: `${age} · ${score} Punkte, ${correct} richtig`,
-  };
-}
-
 // ── Duelle: Texte und Regeln (Spec „Duelle rund machen Design“, Abschnitt 5) ──
 function duellAusgangText(result, name) {
   return result === 'won' ? `🏆 Gewonnen gegen ${name}!`
     : result === 'tied' ? `🤝 Unentschieden mit ${name}!`
     : `💪 ${name} war diesmal besser.`;
-}
-
-// Zahlen beider Kinder. Die Punkte stehen nur dabei, wenn sie den Ausgang erklären.
-function duellZahlen(e, name) {
-  const mitPunkten = e.myCorrect === e.theirCorrect && e.myScore !== e.theirScore;
-  const wer = (n, richtig, punkte) => `${n} ${richtig} richtig` + (mitPunkten ? `, ${punkte} Punkte` : '');
-  return { mitPunkten, ich: wer('Du', e.myCorrect, e.myScore), anderes: wer(name, e.theirCorrect, e.theirScore) };
-}
-
-// Eintrag unter „Ergebnisse“ aus GET /api/challenges/stand.
-function duellErgebnisZeilen(e, nowSec) {
-  const name = e.challenged_nickname;
-  const alter = formatChallengeAge(nowSec - e.responded_at);
-  if (e.status === 'declined') return { titel: `${name} möchte gerade nicht spielen.`, zeile: alter };
-  const z = duellZahlen(e, name);
-  return { titel: duellAusgangText(e.result, name), zeile: `${z.ich} · ${z.anderes} · ${alter}` };
-}
-
-// Einblendung für ein angenommenes Duell, wenn das Kind den Ergebnisbildschirm schon verlassen hat.
-function duellEinblendung(e) {
-  const z = duellZahlen(e, e.theirNickname);
-  return `${duellAusgangText(e.result, e.theirNickname)} ${z.ich}${z.mitPunkten ? ' ·' : ','} ${z.anderes}.`;
 }
 
 // Zweite Zeile in der Auswahlliste „Wen willst du herausfordern?“, null ohne offenes Duell.
@@ -1197,9 +1121,9 @@ const DUELLE_OFFEN_SEK = 7 * 86400;
 function duellAuswahlHinweis(name, eingehend, ausgehend, nowSec) {
   const eigene = ausgehend.filter(c => c.challenged_nickname === name);
   if (eigene.filter(c => nowSec - c.created_at < DUELLE_OFFEN_SEK).length >= DUELLE_OFFEN_MAX)
-    return { text: `📤 Warte, bis ${name} gespielt hat`, gesperrt: true };
-  if (eingehend.some(c => c.challenger_nickname === name)) return { text: '📬 wartet auf dich', gesperrt: false };
-  return eigene.length ? { text: '📤 hat noch nicht gespielt', gesperrt: false } : null;
+    return { text: `Warte, bis ${name} gespielt hat`, gesperrt: true };
+  if (eingehend.some(c => c.challenger_nickname === name)) return { text: 'fordert dich heraus', gesperrt: false };
+  return eigene.length ? { text: 'hat noch nicht gespielt', gesperrt: false } : null;
 }
 
 // Pause bis zur nächsten Nachfrage nach dem Stand der Duelle, in Millisekunden.
@@ -1435,10 +1359,8 @@ if (typeof module !== 'undefined') {
                      pickBlitzReihe, addBlitzListeEntry,
                      resolveRechenart, shuffle, rnd,
                      compareVersion, changelogSince,
-                     formatChallengeAge, formatOutgoingChallengeRow,
-                     duellErgebnisZeilen, duellEinblendung, duellAuswahlHinweis, duellStandAbstand,
-                     resetActiveChallengeState, shouldSubmitOutgoingChallenge,
-                     formatChallengeResultLabels,
+                     formatChallengeAge, duellAusgangText,
+                     duellAuswahlHinweis, duellStandAbstand,
                      STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
                      STATE_MIGRATIONS, migrateState, getLevelInfo,
@@ -1446,12 +1368,12 @@ if (typeof module !== 'undefined') {
                      nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,
-                     GAME_RULES, getGameAccess, tickStarTime, rundeSchaltetKnobelFrei,
+                     GAME_RULES, getGameAccess, tickStarTime,
                      ordneOhneDirekteWiederholung, zieheOhneWiederholung,
                      lumoAktivNeu, applyJnrAktiv, lumoTimerSollLaufen, invaderTimerSollLaufen, zeitAbgelaufenAktion, zeitAnzeige, sammleSpielzeit,
-                     lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, schliessKnopfAktion,
+                     lumoBeendenGewuenscht, LUMO_BEENDEN_FALLBACK_MS, lumoZeitendeBestaetigt, spielZurueckAntwort,
                      sternZeitEinloesen, spielGeladen, lokalesDatum,
-                     applyKnobelResult, applyJnrResult, applyJnrTutorial, computeLernstand,
+                     applyJnrResult, applyJnrTutorial, applyJnrOptionen, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
                      buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };

@@ -127,13 +127,15 @@ test.describe('Namen anderer Kinder: gekürzt und ohne Code', () => {
     await expect(knopf).toContainText('Maximiliane-Sophie-…');
     await expect(page.locator('#challenge-player-list img')).toHaveCount(0);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-    // Antippen startet die Blitz-Runde; an ihrem Ende geht die Herausforderung an den Server.
+    // Nach „Los!“ läuft die Blitz-Runde; an ihrem Ende geht die Herausforderung an den Server.
     await page.locator('#challenge-player-list button').first().click();
+    await expect(page.locator('#screen-mp-vor img')).toHaveCount(0);
+    await page.locator('#duell-los').click();
     await expect(page.locator('#screen-game')).toHaveClass(/active/);
-    // Ohne richtige Antwort schickt die App keine Herausforderung (shouldSubmitOutgoingChallenge, logic.js).
+    // Ohne richtige Antwort schickt die App keine Herausforderung.
     await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
     await page.click('#choice-' + await page.evaluate(() => game.q.choices.indexOf(game.q.ans)));
-    await page.evaluate(() => { game.timeLeft = 1; });
+    await page.evaluate(() => endGame('timeout'));
     await expect.poll(() => api.herausforderungen.length, { timeout: 10000 }).toBe(1);
     expect(api.herausforderungen[0].challengedNickname).toBe(BOESE);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
@@ -142,10 +144,10 @@ test.describe('Namen anderer Kinder: gekürzt und ohne Code', () => {
   test('offene Herausforderung: Name, Datum und Reihen als Text', async ({ page }) => {
     await appMock(page);
     await eingeloggt(page);
-    await page.evaluate(() => mpShowChallengeInbox());
-    const liste = page.locator('#challenge-inbox-list');
+    await page.evaluate(() => showScreen('mp-join'));
+    const liste = page.locator('#duell-einladungen');
     await expect(liste).toContainText('<img src=x onerror=…');
-    await expect(liste.locator('img, b, i')).toHaveCount(0);
+    await expect(liste.locator('img, i, b b')).toHaveCount(0); // die App selbst setzt den Namen in <b>
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   });
 });

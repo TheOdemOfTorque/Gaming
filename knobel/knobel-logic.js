@@ -14,39 +14,28 @@
  *
  * Eingebettet = (window.parent !== window). Dann gilt:
  *
- * 1. Knobelwerkstatt -> Trainer, nach JEDEM geloesten Raetsel:
- *      parent.postMessage({
- *        type:  'knobel:result',
- *        mode:  'plus' | 'mauer' | 'kaefige' | 'ziel',
- *        stufe: 1..5,
- *        tipps: <Anzahl benutzter Tipps>,
- *        xp:    <vom Spiel berechnete XP, nach Tagescap>,
- *        seed:  <Seed des Raetsels>
- *      }, location.origin)
- *    Der Trainer darf die XP mit computeKnobelXP() nachrechnen und selbst
- *    verbuchen; die Knobelwerkstatt schreibt nie nach henry_einmaleins.
+ * 1. Knobelwerkstatt -> Trainer: nichts. Raetsel gehen immer und bringen keine
+ *    Punkte im Trainer (Marco, 28.12.2026).
  *
  * 2. Trainer -> Knobelwerkstatt (optional, beliebig oft):
  *      iframe.contentWindow.postMessage({
  *        type: 'knobel:init',
- *        tagesXp: { datum: 'YYYY-MM-DD', xp: <heute bereits geholte Knobel-XP> },
  *        stufe:   { mauer: 1..5, kaefige: 1..5 },   // empfohlene Stufen
  *        stumm:   true | false,                     // Ton aus
  *        inhalte: { plus: [Stufen], mauer: [Stufen], kaefige: [Stufen], ziel: [Stufen],
  *                   zielTagesraetsel: true | false }   // Arten und Stufen fuer die Klasse
  *      }, location.origin)
  *    Fehlt `ziel` in `inhalte` (aelterer Trainer), bleibt die Zielzahl eingebettet verborgen.
- *    Alle Felder sind optional. Die Knobelwerkstatt uebernimmt sie fuer den
- *    Tagescap, die Stufen-Empfehlung und den Stummschalter.
+ *    Alle Felder sind optional, unbekannte (aelterer Trainer) werden ignoriert.
+ *    Der Trainer schickt nur `inhalte`.
  *
- * 3. Beide Seiten pruefen event.origin === location.origin und akzeptieren
- *    nur die Typen 'knobel:init' bzw. 'knobel:result'. Alles andere wird
- *    ignoriert.
+ * 3. Die Knobelwerkstatt prueft event.origin === location.origin und akzeptiert
+ *    nur den Typ 'knobel:init'. Alles andere wird ignoriert.
  * ---------------------------------------------------------------------------
  * SPEICHER-UEBERSICHT (drei getrennte localStorage-Schluessel)
  * ---------------------------------------------------------------------------
  * - henry_einmaleins  : nur der Trainer schreibt hier (siehe oben).
- * - henry_knobel      : Raetsel-Fortschritt, Stufen, XP (knobelMigration()).
+ * - henry_knobel      : Raetsel-Fortschritt und Stufen (knobelMigration()).
  * - henry_knobel_ui   : rein praesentationsbezogene Einstellungen, kein
  *   Raetsel-Zustand. Aktuell { dubletteWarnung: bool, tutorialGesehen: {
  *   mauer: bool, kaefige: bool } }. Laden/Speichern lebt in index.html
@@ -767,20 +756,7 @@
     return neu;
   }
 
-  // ===== XP, Stufen, Seeds =====
-  // Marco 30.10.2026: hoechstens ein Drittel einer Trainingsreihe pro Tag (eine Reihe mit 20 richtigen
-  // bringt 328 XP), pro Raetsel 30 bis 100 je Stufe. Tipps und Tagesraetsel wirken wie bisher.
-  var BASIS_XP = { 1: 30, 2: 40, 3: 55, 4: 75, 5: 100 };
-  var TAGES_CAP = 110;
-  function computeKnobelXP(opt, tagesXpBisher) {
-    var basis = BASIS_XP[opt.stufe] || 0;
-    var f = Math.max(0.4, 1 - 0.2 * (opt.tipps || 0));
-    var voll = Math.round(basis * f * (opt.tagesraetsel ? 1.5 : 1));
-    var rest = Math.max(0, TAGES_CAP - (tagesXpBisher || 0));
-    var gedeckelt = voll > rest;
-    return { xp: Math.min(voll, rest), gedeckelt: gedeckelt, basis: basis };
-  }
-
+  // ===== Stufen, Seeds =====
   // serie: positiv = saubere Loesungen in Folge, negativ = unsaubere (Tipp/Abbruch)
   function nextKnobelStufe(stufe, serie, sauber) {
     if (sauber) {
@@ -811,7 +787,7 @@
       geloest: { mauer: 0, kaefige: 0, plus: 0, ziel: 0 },
       ohneTipp: { mauer: 0, kaefige: 0, plus: 0, ziel: 0 },
       bestSek: { mauer: {}, kaefige: {}, plus: {} }, // die Zielzahl hat keine Bestzeit
-      tagesXp: { datum: null, xp: 0 },
+      tagesXp: { datum: null, xp: 0 }, // bis 2.19, wird nur noch mitgefuehrt
       tagesraetsel: { datum: null, modus: null, geloest: false },
       laufend: null,
       stumm: false
@@ -864,9 +840,6 @@
     out.v = KNOBEL_STATE_VERSION;
     return out;
   }
-  function tagesXpFuer(tagesXp, heute) {
-    return tagesXp && tagesXp.datum === heute ? (tagesXp.xp || 0) : 0;
-  }
 
   return {
     GEN_VERSION: GEN_VERSION, STUFEN: STUFEN, MAX_STEIN: MAX_STEIN,
@@ -880,9 +853,8 @@
     istFest: istFest, festerWert: festerWert, kaefigFuer: kaefigFuer, wirksam: wirksam,
     zielRechne: zielRechne, zielStand: zielStand, zielTipp: zielTipp, zielTippZaehlen: zielTippZaehlen,
     applyMove: applyMove, undoMove: undoMove,
-    BASIS_XP: BASIS_XP, TAGES_CAP: TAGES_CAP, computeKnobelXP: computeKnobelXP,
     nextKnobelStufe: nextKnobelStufe, dailySeed: dailySeed, tagesModus: tagesModus,
     KNOBEL_STATE_VERSION: KNOBEL_STATE_VERSION, defaultKnobelState: defaultKnobelState,
-    knobelMigration: knobelMigration, tagesXpFuer: tagesXpFuer
+    knobelMigration: knobelMigration
   };
 });
