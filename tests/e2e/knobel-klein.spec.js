@@ -196,6 +196,7 @@ for (const g of GROESSEN) for (const stufe of [2, 4, 5]) test(`ZH70, Stufe ${stu
         c.childNodes[1].textContent = max;
         if (!c.querySelector('.ok')) { const o = document.createElement('span'); o.className = 'ok'; o.textContent = '✓'; c.append(o); }
       }), max);
+      await zweiBilder(page);
       // Runde Ziffern reichen tiefer als 1 und 2
       for (const ziffer of '123456') {
         await spiel(page).locator('#board').evaluate((b, ziffer) => b.querySelectorAll('.cell').forEach(z => {
