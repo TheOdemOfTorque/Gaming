@@ -28,7 +28,12 @@ export default {
       if (err.retryAfter) {
         return json({ error: err.message, retryAfter: err.retryAfter }, 429, { ...cors, 'Retry-After': String(err.retryAfter) });
       }
-      return json({ error: err.message, code: err.code }, err.status || 500, cors);
+      // Unerwartet, etwa von der Datenbank: Der Wortlaut geht nur ins Protokoll.
+      if (!err.status) {
+        console.error(`${method} ${path}: ${err.message}`);
+        return json({ error: 'Internal error' }, 500, cors);
+      }
+      return json({ error: err.message, code: err.code }, err.status, cors);
     }
   }
 };
@@ -138,7 +143,7 @@ const neueAnmeldung = (env, player, beginn) =>
 // ── PIN-Prüfwerte ─────────────────────────────────────────────────────────
 // Die App schickt den SHA-256-Wert der PIN. Früher stand er so in der Datenbank (pin_hash, admin_pin_hash);
 // bei 10.000 PINs verrät er die PIN. Jetzt steht in pin_wert ein HMAC mit PIN_SECRET und Zufallswert je Zeile.
-// Der alte Wert bleibt für den Rückweg zum Server von 2.17 stehen, bis ihn jemand mit der Master-PIN leert.
+// Der alte Wert bleibt für den Rückweg zum vorigen Server stehen, bis ihn jemand mit der Master-PIN leert.
 const einrichtungsFehler = () => fehler(500, 'Server is not set up correctly');
 const KONTROLLTEXT = 'kontrolle';
 
@@ -197,7 +202,7 @@ async function handlePinUmstellung(request, env) {
   return json({ umgestellt: ergebnis.reduce((n, r) => n + r.meta.changes, 0), fehlen: await pinWerteFehlen(env) });
 }
 
-// Danach führt kein Weg mehr zum Server von 2.17 zurück. Alles in einer Transaktion.
+// Danach führt kein Weg mehr zum vorigen Server zurück. Alles in einer Transaktion.
 async function handlePinAltwerteLeeren(request, env) {
   const umgestellt = await requireMasterOderPasswort(request, env);
   if (umgestellt) {
@@ -230,9 +235,14 @@ const SPERR_REGELN = {
   ip:     { max: 20, fenster: 900 },
 };
 const LAENGSTES_FENSTER = Math.max(...Object.values(SPERR_REGELN).map(r => r.fenster));
-function adresse(request) {
-  return request.headers.get('CF-Connecting-IP') || 'unbekannt';
+// Bei IPv6 gehört einem Anschluss meist ein ganzes /64-Netz: Nur die ersten 64 Bit zählen.
+function netz(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [vorn, hinten] = ip.split('::').map(t => (t ? t.split(':') : []));
+  const alle = hinten ? [...vorn, ...Array(Math.max(0, 8 - vorn.length - hinten.length)).fill('0'), ...hinten] : vorn;
+  return alle.slice(0, 4).map(t => parseInt(t, 16).toString(16)).join(':') + '::/64';
 }
+const adresse = request => netz(request.headers.get('CF-Connecting-IP') || 'unbekannt');
 function sperrFehler(sekunden) {
   return Object.assign(new Error('Too many wrong PINs, try again later'), { status: 429, retryAfter: Math.max(1, sekunden) });
 }
@@ -286,15 +296,8 @@ async function erfolg(env, ziel, ip) {
 // sich weiter raten. Zählen und Nachschlagen laufen in einer Transaktion: So zählt ein richtiger Code nie,
 // auch nicht vorübergehend, und gleichzeitige Anfragen kommen nicht über die Grenze.
 const CODE_REGEL = { max: 40, fenster: 900 };
-// Bei IPv6 gehört einem Anschluss meist ein ganzes /64-Netz: Nur die ersten 64 Bit zählen.
-function netz(ip) {
-  if (!ip.includes(':') || ip.includes('.')) return ip;
-  const [vorn, hinten] = ip.split('::').map(t => (t ? t.split(':') : []));
-  const alle = hinten ? [...vorn, ...Array(Math.max(0, 8 - vorn.length - hinten.length)).fill('0'), ...hinten] : vorn;
-  return alle.slice(0, 4).map(t => parseInt(t, 16).toString(16)).join(':') + '::/64';
-}
 async function sucheGruppe(request, env, code) {
-  const k = JSON.stringify(['codes', netz(adresse(request))]), t = now(), { max, fenster } = CODE_REGEL;
+  const k = JSON.stringify(['codes', adresse(request)]), t = now(), { max, fenster } = CODE_REGEL;
   const [, vorher, , , gruppe] = await env.DB.batch([
     alteZaehlerLoeschen(env, t),
     env.DB.prepare('SELECT gesperrt_bis FROM fehlversuche WHERE schluessel = ?').bind(k),
@@ -516,13 +519,13 @@ function pruefeName(n) {
 async function handlePlayerJoin(request, env) {
   const body = await getBody(request);
   const { groupCode, pinHash } = body;
-  if (!groupCode || !body.nickname || !pinHash || typeof pinHash !== 'string') {
+  if (!body.nickname || ![groupCode, pinHash].every(x => x && typeof x === 'string')) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const nickname = pruefeName(body.nickname);
   if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} letters, digits, spaces, . - _ or emoji` }, 400);
   const umgestellt = await pruefePinStand(env);
-  const code = String(groupCode).toUpperCase();
+  const code = groupCode.toUpperCase();
   const group = await sucheGruppe(request, env, code);
   if (!group) return json({ error: 'Group not found' }, 404);
   // Die App zeigt den Text an, auch schon 2.16.
@@ -543,12 +546,13 @@ async function handlePlayerJoin(request, env) {
   return json({ id, nickname, groupCode: code, token });
 }
 
-const zielKind = (code, nickname) => ['spieler', code, nickname];
+// Code und Name kommen von außen und landen in der Tabelle der Versuche.
+const zielKind = (code, nickname) => ['spieler', code.slice(0, 64), nickname.slice(0, 64)];
 
 async function handlePlayerAuth(request, env) {
   const body = await getBody(request);
   const { groupCode, pinHash } = body;
-  if (!groupCode || typeof body.nickname !== 'string' || !pinHash) {
+  if (![groupCode, body.nickname, pinHash].every(x => x && typeof x === 'string')) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const nickname = body.nickname.normalize('NFC').trim().replace(/ {2,}/g, ' ');

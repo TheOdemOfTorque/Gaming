@@ -2,7 +2,7 @@
 """PIN-Prüfwerte auf dem Server umstellen oder die alten Werte leeren (Gruppen schützen, Teil 1).
 
   python3 scripts/pin-umstellung.py <Server-Adresse> umstellen   wiederholbar, bis nichts mehr fehlt
-  python3 scripts/pin-umstellung.py <Server-Adresse> leeren      danach geht es nicht mehr zurück zum Server von 2.17
+  python3 scripts/pin-umstellung.py <Server-Adresse> leeren      danach geht es nicht mehr zurück zum vorigen Server
 
 Die Master-PIN wird verdeckt abgefragt. Sie steht so weder im Befehlsverlauf noch in einer Datei.
 """
