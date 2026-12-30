@@ -56,12 +56,15 @@
   // ── Reiter ──
   const BEREICH = {
     Kinder(da, luecke) {
-      const k = K.nachAktivitaet(kinder()), heute = Q.daten('kinder')?.heute;
+      const k = K.nachAktivitaet(kinder()), heute = Q.daten('kinder')?.heute, fehlt = k.filter(ohneZustimmung);
+      const mitEltern = k.some(x => typeof x.zugestimmt === 'boolean'); // Ein älterer Server sagt dazu nichts.
       return [
+        fehlt.length > 0 && zustimmungHinweis(fehlt.map(x => x.nickname)),
         !da ? luecke : !k.length ? h('p', { class: 'feldblau' }, NIEMAND) : h('section', { class: 'stapel' },
           h('h2', null, K.aktivSatz(k.filter(x => x.aktiv7d).length, k.length)),
-          tabelle([{ t: 'Kind' }, { t: 'Zuletzt aktiv' }, { t: 'Aktive Tage, letzte 30' }, { t: '', aktion: true }], k.map(x => [
+          tabelle([{ t: 'Kind' }, { t: 'Zuletzt aktiv' }, { t: 'Aktive Tage, letzte 30' }, ...(mitEltern ? [{ t: 'Eltern' }] : []), { t: '', aktion: true }], k.map(x => [
             { kopf: x.nickname }, K.zuletztText(x.zuletzt, heute, x.dabeiSeit), balken(x.activeDays30d || 0),
+            ...(mitEltern ? [ohneZustimmung(x) ? h('span', { class: 'schild o' }, 'Zustimmung fehlt') : h('span', { class: 'schild g' }, 'zugestimmt')] : []),
             knopf('Öffnen', () => zeigeKind(x), { f: `kind-${x.id}`, 'aria-label': `${x.nickname} öffnen` }),
           ]), true)),
         h('section', { class: 'feldblau zwei' },
@@ -128,6 +131,14 @@
       ];
     },
   };
+  const ohneZustimmung = kind => kind.zugestimmt === false;
+  const loeschSatz = text => V.loeschSatz(text, loeschtag(), Q.daten('kinder').heute);
+  const loeschtag = () => Q.daten('kinder')?.loeschtag; // fehlt, solange die Gruppe nicht pausiert
+  function zustimmungHinweis(namen) {
+    const s = K.fehlendeZustimmung(namen, loeschtag());
+    return h('section', { class: 'hinweis zeile' }, h('div', { class: 'stapel eng breite' }, h('h2', null, s.titel), h('p', null, s.text), s.loeschen && loeschSatz(s.loeschen)),
+      knopf('Text für die Eltern', zeigeElternText, { art: 'haupt', f: 'elterntext' }));
+  }
   // Der Haken zeigt immer den Stand des Servers, er springt erst mit dessen Antwort um.
   function beitritt(gruppe) {
     const zu = !!gruppe.beitrittZu;
@@ -155,9 +166,16 @@
   const legende = () => h('div', { class: 'legende leise', 'aria-hidden': 'true' }, Object.entries(FARBE).map(([wort, f]) => h('span', null, h('i', { class: f }), wort)));
 
   // ── Dialoge ──
+  function zeigeElternText() {
+    const text = K.elternText(name(), loeschtag());
+    dialog('Text für die Eltern', h('p', null, 'Schick ihn den Eltern, bei denen die Zustimmung fehlt.'), h('div', { class: 'zitat' }, text),
+      h('div', { class: 'knoepfe' }, knopf('Text kopieren', () => V.kopiere(text, 'Der Text'), { art: 'haupt' }), abbrechen('Schließen')));
+  }
   function zeigeKind(k) {
     dialog(k.nickname,
       h('p', null, `Dabei seit ${K.datum(k.dabeiSeit)}. An ${k.activeDays30d || 0} der letzten 30 Tage aktiv, zuletzt ${K.zuletztText(k.zuletzt, Q.daten('kinder')?.heute, k.dabeiSeit)}.`),
+      ohneZustimmung(k) && h('div', { class: 'hinweis' }, h('p', null, loeschtag() ? 'Die Zustimmung der Eltern fehlt, die Gruppe macht Pause.' : 'Die Zustimmung der Eltern fehlt noch.'),
+        loeschtag() && loeschSatz(`Ohne Zustimmung werden die Daten am ${K.datum(loeschtag())} gelöscht.`)),
       h('div', { class: 'stapel halb' }, h('h3', null, 'Einmaleins'), k.reiheStats ? [reihen(k), legende()] : h('p', { class: 'leise' }, KEIN_STAND)),
       h('div', { class: 'stapel halb' }, h('h3', null, 'PIN vergessen?'), h('div', null, knopf('Neue PIN geben', () => neuePin(k)))),
       h('div', { class: 'gefahr stapel halb' }, h('h3', null, 'Aus der Gruppe löschen'), h('div', { class: 'knoepfe' }, knopf(`${k.nickname} löschen …`, () => loescheKind(k), { art: 'rot' }))),

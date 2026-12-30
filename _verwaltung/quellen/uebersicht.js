@@ -8,22 +8,26 @@
   function zeichne() {
     const da = Q.daten('gruppen'), g = da?.gruppen || [], summe = f => g.reduce((n, x) => n + (x[f] || 0), 0);
     const kachel = (n, ...text) => h('div', null, h('b', null, n), text);
+    const mitEltern = g.some(x => typeof x.ohneZustimmung === 'number'); // Ein älterer Server sagt dazu nichts.
     document.title = 'Alle Gruppen · Rechenheld Verwaltung';
     V.mal(V.kopf(
       h('div', { class: 'zeile' }, h('div', null, h('p', { class: 'leise' }, 'Rechenheld · Verwaltung'), V.ueberschrift('Alle Gruppen')),
         h('div', { class: 'knoepfe' }, knopf('Neue Gruppe', neueGruppe, { art: 'haupt', f: 'neu' }), V.abmeldeKnopf())),
       da ? h('div', { class: 'kacheln' }, kachel(g.length, g.length === 1 ? 'Gruppe' : 'Gruppen'), kachel(summe('kinder'), summe('kinder') === 1 ? 'Kind in Gruppen' : 'Kinder in Gruppen'),
         kachel(summe('aktiv7d'), 'davon aktiv in den letzten 7 Tagen'), kachel(summe('offeneDuelle'), `offene Heraus\u00adforderung${summe('offeneDuelle') === 1 ? '' : 'en'}`)) : h('div', { class: 'unten' }),
-    ), V.haupt(Q.luecke('gruppen') || (!g.length ? h('p', { class: 'feldblau' }, 'Es gibt noch keine Gruppe.') : h('section', { class: 'stapel' },
+    ), V.haupt(Q.luecke('gruppen') || (!g.length ? h('p', { class: 'feldblau' }, 'Es gibt noch keine Gruppe.') : [h('section', { class: 'stapel' },
       h('h2', null, 'Gruppen nach letzter Aktivität'),
-      V.tabelle([{ t: 'Gruppe' }, { t: 'Aktiv, letzte 7 Tage' }, { t: 'Zuletzt aktiv' }, { t: 'Runden, letzte 7 Tage' }, { t: '', aktion: true }], g.map(x => [
+      V.tabelle([{ t: 'Gruppe' }, { t: 'Aktiv, letzte 7 Tage' }, { t: 'Zuletzt aktiv' }, { t: 'Runden, letzte 7 Tage' }, ...(mitEltern ? [{ t: 'Zustimmung der Eltern' }] : []), { t: '', aktion: true }], g.map(x => [
         { kopf: [x.name, h('small', null, x.code)] },
         h('span', { class: 'aktiv' }, `${x.aktiv7d} von ${x.kinder}`, x.aktiv7d > 0 && woche(x.aktivJeTag)),
         zweizeilig(K.zuletztText(x.zuletzt, da.heute), K.stilleText(x.zuletzt, da.heute)),
         zweizeilig(x.runden7d ? K.anzahl(x.runden7d, 'Blitz-Runde', 'Blitz-Runden') : 'keine Runden', x.duelle7d + x.offeneDuelle > 0 && `Duelle: ${x.duelle7d} gespielt, ${x.offeneDuelle} offen`),
+        ...(mitEltern ? [x.ohneZustimmung > 0 && h('span', { class: 'schild o' }, `fehlt bei ${x.ohneZustimmung}`)] : []),
         V.verweis('Öffnen', `/gruppe?gruppe=${encodeURIComponent(x.code)}`, { 'aria-label': `${x.name} öffnen`, 'data-f': `gruppe-${x.code}` }),
-      ]), true)))));
+      ]), true)), da.loeschtag && summe('ohneZustimmung') > 0 && anstehend(g.filter(x => x.ohneZustimmung > 0), summe('ohneZustimmung'), da)])));
   }
+  const anstehend = (gruppen, n, { loeschtag, heute }) => h('section', { class: 'feldblau stapel' }, h('h2', null, 'Anstehendes Löschen'),
+    V.loeschSatz(K.anstehendesLoeschen(n, loeschtag), loeschtag, heute), h('ul', { class: 'liste' }, gruppen.map(x => h('li', null, `${x.name}: ${x.ohneZustimmung}`))));
   const zweizeilig = (oben, unten) => h('span', null, oben, unten && [h('br'), h('span', { class: 'leise' }, unten)]);
   function woche(zahlen) {
     const hoechste = Math.max(...zahlen);

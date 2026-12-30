@@ -295,9 +295,9 @@ describe('Übersicht', () => {
     duell('Tom', 'Mia'); duell('Tom', 'Mia', gespielt(1, 1, 2, 2)); duell('Tom', 'Mia', { ...gespielt(1, 1, 2, 2), responded_at: jetzt() - 7 * TAG });
     const u = await uebersicht();
     expect(u).toEqual({ heute: '2026-12-29', gruppen: [
-      { code: 'EINS-0001', name: 'Klasse Eins', kinder: 2, aktiv7d: 2, aktivJeTag: [1, 0, 0, 0, 0, 2, 1], zuletzt: '2026-12-29', runden7d: 3, duelle7d: 1, offeneDuelle: 1 },
-      { code: 'ZWEI-0002', name: 'Klasse Zwei', kinder: 1, aktiv7d: 0, aktivJeTag: [0, 0, 0, 0, 0, 0, 0], zuletzt: '2026-12-26', runden7d: 0, duelle7d: 0, offeneDuelle: 0 },
-      { code: 'DREI-0003', name: 'Klasse Drei', kinder: 0, aktiv7d: 0, aktivJeTag: [0, 0, 0, 0, 0, 0, 0], zuletzt: null, runden7d: 0, duelle7d: 0, offeneDuelle: 0 },
+      { code: 'EINS-0001', name: 'Klasse Eins', kinder: 2, aktiv7d: 2, aktivJeTag: [1, 0, 0, 0, 0, 2, 1], zuletzt: '2026-12-29', runden7d: 3, duelle7d: 1, offeneDuelle: 1, ohneZustimmung: 2 },
+      { code: 'ZWEI-0002', name: 'Klasse Zwei', kinder: 1, aktiv7d: 0, aktivJeTag: [0, 0, 0, 0, 0, 0, 0], zuletzt: '2026-12-26', runden7d: 0, duelle7d: 0, offeneDuelle: 0, ohneZustimmung: 1 },
+      { code: 'DREI-0003', name: 'Klasse Drei', kinder: 0, aktiv7d: 0, aktivJeTag: [0, 0, 0, 0, 0, 0, 0], zuletzt: null, runden7d: 0, duelle7d: 0, offeneDuelle: 0, ohneZustimmung: 0 },
     ] });
     for (const g of u.gruppen) {
       const k = await kinder(g.code);

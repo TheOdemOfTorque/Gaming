@@ -39,6 +39,9 @@ const Verwaltung = (() => {
         : h('td', { role: 'cell', class: klasse(spalten[i]), 'data-l': stapelbar && !spalten[i].aktion && spalten[i].t }, inhalt))))))));
   }
 
+  // Satz mit dem Löschdatum: ab 30 Tagen vorher fett und orange
+  const loeschSatz = (text, loeschtag, heute) => (AdminKern.baldGeloescht(loeschtag, heute) ? h('p', null, h('strong', { class: 'bald' }, text)) : h('p', { class: 'leise' }, text));
+
   // ── Gerüst ──
   const app = h('div'), dlg = h('dialog', { 'aria-labelledby': 'd-titel' }), toast = h('p', { id: 'toast', role: 'status' });
   let seite, lauf = 0, beschaeftigt = false, zurueckZu = null, spaeter = [], toastUhr;
@@ -250,5 +253,5 @@ const Verwaltung = (() => {
     los();
   }
 
-  return { h, knopf, verweis, feld, pinFeld, fehlerFeld, kopf, haupt, ueberschrift, tabelle, mal, melde, meldeSpaeter, kopiere, dialog, schliesse, abbrechen, hole, ohneAntwort, fehlerText, einmal, formular, quellen, sha256, abmelden, abmeldeKnopf, start };
+  return { h, knopf, verweis, feld, pinFeld, fehlerFeld, kopf, haupt, ueberschrift, tabelle, loeschSatz, mal, melde, meldeSpaeter, kopiere, dialog, schliesse, abbrechen, hole, ohneAntwort, fehlerText, einmal, formular, quellen, sha256, abmelden, abmeldeKnopf, start };
 })();

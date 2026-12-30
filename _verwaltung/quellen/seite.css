@@ -30,6 +30,7 @@ nav button[aria-current=page]{background:#fff;font-weight:900}nav button:focus-v
 .code{font-size:26px;font-weight:900;letter-spacing:.04em;overflow-wrap:anywhere}
 .schild{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap}
 .o{background:#ffe3c7;color:var(--orange)}.g{background:#d9f5ef;color:var(--gruen)}.n{background:#e8e8f2;color:#4a4a6c}
+.hinweis{background:#fff4d6;border-radius:18px;padding:16px 20px}.bald{color:var(--orange);font-weight:900}
 .kasten{border:1px solid var(--linie);border-radius:18px;overflow:clip}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left}thead th{font-size:13px;font-weight:800;color:var(--leise);padding:10px 14px;border-bottom:2px solid var(--linie);vertical-align:bottom}
@@ -62,6 +63,7 @@ dialog .stapel{gap:16px}.fehler{color:var(--rot);font-size:15px;min-height:1.4em
  .stack tbody th{font-size:18px;text-align:left;display:block}
  .stack td[data-l]::before{content:attr(data-l);color:var(--leise);font-size:14px;text-align:left;flex:none;max-width:50%}
  .stack td.breit{display:block;text-align:left}.stack td.breit::before{display:block;max-width:none;margin-bottom:4px}
+ .stack td:empty{display:none}
  .stack tr{position:relative}.stack td.aktion{position:absolute;top:8px;right:14px;padding:0}.stack tr:has(.aktion) th{padding-right:110px;min-height:44px}
  thead th,td,tbody th{padding-inline:10px}
 }
@@ -69,6 +71,7 @@ dialog .stapel{gap:16px}.fehler{color:var(--rot);font-size:15px;min-height:1.4em
 .vor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .reihen li,.woche,.kasten{position:relative}
 .schmal{max-width:560px}.breite{flex:1 1 320px}.eng{gap:4px}.halb{gap:8px}.oben{margin-top:14px}.unten{padding-bottom:24px}
+.liste{margin:0;padding-left:20px;overflow-wrap:anywhere}
 .aktion .k{white-space:nowrap;overflow-wrap:normal}
 .aktiv{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .login{max-width:460px}

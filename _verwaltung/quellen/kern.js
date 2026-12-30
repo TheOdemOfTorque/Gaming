@@ -90,12 +90,33 @@ const AdminKern = (() => {
   const anzahl = (n, einzahl, mehrzahl) => `${n} ${n === 1 ? einzahl : mehrzahl}`;
   const aktivSatz = (aktiv, alle) => `${aktiv} von ${alle} ${alle === 1 ? 'Kind' : 'Kindern'} ${aktiv === 1 || alle === 1 ? 'war' : 'waren'} in den letzten 7 Tagen aktiv`;
   const wartenSatz = n => (n ? `${anzahl(n, 'Herausforderung wartet', 'Herausforderungen warten')} auf eine Antwort` : 'Keine Herausforderung wartet auf eine Antwort');
+
+  // ── Zustimmung der Eltern ── loeschtag kommt vom Server und fehlt, solange die Gruppe noch nicht pausiert.
+  const aufzaehlung = namen => (namen.length > 1 ? `${namen.slice(0, -1).join(', ')} und ${namen[namen.length - 1]}` : namen[0]);
+  function fehlendeZustimmung(namen, loeschtag) {
+    const eins = namen.length === 1, wer = aufzaehlung(namen);
+    return {
+      titel: `Bei ${anzahl(namen.length, 'Kind', 'Kindern')} fehlt ${loeschtag ? '' : 'noch '}die Zustimmung der Eltern`,
+      text: loeschtag ? `${wer}: Die Gruppe macht für ${eins ? 'das Kind' : 'sie'} Pause, bis die Eltern zustimmen.` : `${wer} ${eins ? 'kann' : 'können'} vorerst weiter mitmachen.`,
+      loeschen: loeschtag ? `Ohne Zustimmung werden ${eins ? 'seine' : 'ihre'} Daten in der Gruppe am ${datum(loeschtag)} gelöscht.` : null,
+    };
+  }
+  const anstehendesLoeschen = (n, loeschtag) =>
+    `Bei ${anzahl(n, 'Kind', 'Kindern')} fehlt die Zustimmung der Eltern. ${n === 1 ? 'Seine Daten in der Gruppe' : 'Ihre Daten in den Gruppen'} werden am ${datum(loeschtag)} gelöscht:`;
+  const baldGeloescht = (loeschtag, heute) => abstand(heute, loeschtag) <= 30;
+  const elternText = (gruppe, loeschtag) => [
+    `Hallo, dein Kind ist in unserer Rechenheld-Gruppe „${gruppe}“. Dafür brauchen wir einmal deine Zustimmung, denn für Rangliste und Duelle speichert ein Server Spitzname, Ergebnisse, Lernstand und Spielzeiten.`,
+    'So geht es: Öffne Rechenheld mit Internet auf dem Gerät deines Kindes, tippe auf „Freunde und Gruppe“, lies die Seite „Für Eltern“ und setz das Häkchen. Dort steht auch, was gespeichert wird und wie du es löschst.',
+    [loeschtag && 'Bis dahin macht die Gruppe für dein Kind Pause. Üben und Spielen gehen weiter.', 'Möchtest du nicht zustimmen, kannst du die Daten dort gleich löschen.',
+      loeschtag && `Sonst löschen wir sie am ${datum(loeschtag)}.`, 'Der Spielstand auf dem Gerät bleibt.'].filter(Boolean).join(' '),
+  ].join('\n\n');
+
   // Wie sperrHinweis in logic.js. Die Verwaltung lädt logic.js nicht, sonst änderte sich ihr Prüfwert mit fast jeder Änderung an der App.
   function sperrHinweis(retryAfter, was = 'die falsche PIN') {
     const m = Math.ceil(Number(retryAfter) / 60);
     return `Zu oft ${was}. Versuch es ${m > 0 ? `in ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : 'später'} noch einmal.`;
   }
 
-  return { anzahl, aktivSatz, wartenSatz, sperrHinweis, BEREICHE, kurz, datum, tage, zuletztText, stilleText, zeitpunkt, dauer, wochen, loeschTage, lernstand, nachName, nachAktivitaet, ausgangText, aufgabenText };
+  return { fehlendeZustimmung, anstehendesLoeschen, baldGeloescht, elternText, anzahl, aktivSatz, wartenSatz, sperrHinweis, BEREICHE, kurz, datum, tage, zuletztText, stilleText, zeitpunkt, dauer, wochen, loeschTage, lernstand, nachName, nachAktivitaet, ausgangText, aufgabenText };
 })();
 if (typeof module !== 'undefined') module.exports = AdminKern;
