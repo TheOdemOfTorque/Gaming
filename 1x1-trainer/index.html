@@ -779,8 +779,21 @@
     #mp-rangliste-duell { width: 100%; }
     #mp-rangliste-duell h2 { width: fit-content; margin: 20px 0 8px; font-size: 1.1rem; font-weight: 800; }
     /* Eigene Fläche, sonst steht die Schrift je nach Länge der Liste auf Sonne oder Planet. */
-    #mp-rangliste-duell h2, #mp-leaderboard-offline:not(:empty) { padding: 6px 14px; border-radius: 14px; background: var(--karte); }
-    @media (max-width: 350px) { .rl-knopf { gap: 10px; padding: 12px; } }
+    #mp-rangliste-duell h2 { padding: 6px 14px; border-radius: 14px; background: var(--karte); }
+    #mp-rangliste-karte { width: 100%; padding: 12px 8px; border-radius: 20px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); }
+    #mp-rangliste-karte table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    #mp-rangliste-karte th { padding: 6px 8px; text-align: left; color: var(--text2); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    #mp-rangliste-karte td { padding: 8px; }
+    #mp-rangliste-karte :is(th, td):nth-child(n+3) { text-align: right; }
+    #mp-rangliste-karte td:nth-child(2) { overflow-wrap: anywhere; }
+    #mp-rangliste-hinweis { margin-bottom: 8px; color: var(--text2); font-size: 0.9rem; text-align: center; }
+    #mp-leaderboard-offline { color: var(--text2); font-size: 0.82rem; text-align: center; }
+    #mp-leaderboard-offline:not(:empty) { margin-top: 12px; }
+    @media (max-width: 350px) {
+      .rl-knopf { gap: 10px; padding: 12px; }
+      #mp-rangliste-karte :is(th, td) { padding-left: 4px; padding-right: 4px; }
+      #mp-rangliste-karte th { letter-spacing: 0; }
+    }
     .hub-unterstufe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
@@ -1838,24 +1851,24 @@
   <div class="settings-header">
     <h1 id="mp-leaderboard-title" style="font-size:1.8rem;font-weight:900">⚡ Rangliste dieser Woche</h1>
   </div>
-  <div id="mp-rangliste-hinweis" style="color:var(--text2);font-size:0.9rem;text-align:center;margin-bottom:12px">Hier zählt deine beste Blitz-Runde der Woche.</div>
   <div id="mp-rangliste-bereiche" class="rangliste-reiter" role="group" aria-label="Bereich"></div>
   <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:var(--wahl);border-radius:12px;margin-bottom:16px;overflow-wrap:anywhere"></div>
   <button class="btn btn-primary rl-knopf" id="mp-rangliste-nochmal" onclick="ranglisteBlitz()"><span class="rl-zeichen" aria-hidden="true">⚡</span><span class="rl-text"><b>Blitz spielen</b> <small id="mp-rangliste-text"></small></span></button>
-  <div style="overflow-x:auto">
-    <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
+  <div id="mp-rangliste-karte">
+    <div id="mp-rangliste-hinweis">Hier zählt deine beste Blitz-Runde der Woche.</div>
+    <table>
       <thead>
-        <tr style="color:var(--text2);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em">
-          <th style="text-align:left;padding:6px 8px">#</th>
-          <th style="text-align:left;padding:6px 8px">Name</th>
-          <th style="text-align:right;padding:6px 8px">Aufgaben</th>
-          <th style="text-align:right;padding:6px 8px">Punkte</th>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Aufgaben</th>
+          <th>Punkte</th>
         </tr>
       </thead>
       <tbody id="mp-leaderboard-body"></tbody>
     </table>
+    <div id="mp-leaderboard-offline"></div>
   </div>
-  <div id="mp-leaderboard-offline" style="color:var(--text2);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
   <div id="mp-rangliste-duell">
     <h2>Oder gegen jemanden spielen</h2>
@@ -2176,7 +2189,7 @@ const ACHIEVEMENTS = FortschrittLogic.TROPHAEEN;
 // Migrations-Funktion an STATE_MIGRATIONS anhängen. Alte Saves
 // werden automatisch Schritt für Schritt auf die aktuelle Version
 // gebracht (v0→v1→v2→…), sodass kein Fortschritt verloren geht.
-const APP_VERSION = '2.20'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
+const APP_VERSION = '2.20.1'; // Anzeigeversion in Einstellungen — bei Releases auch sw.js CACHE hochzählen
 
 // CHANGELOG: bei jedem APP_VERSION-Bump einen Eintrag hinzu, oben einsortiert.
 // Konvention (siehe memory/project_release_notes_convention.md): max 5 Bullets
@@ -2184,6 +2197,9 @@ const APP_VERSION = '2.20'; // Anzeigeversion in Einstellungen — bei Releases 
 // emoji-Präfix nach Typ: 🆕 neues Feature · ⚡ UX-Verbesserung · 🔧 Bug-Fix
 // · 🐛 Sammel-Bugfixes ("kleine Verbesserungen unter der Haube").
 const CHANGELOG = [
+  { version: '2.20.1', date: '2026-12-30', entries: [
+    '🧩 Rechenkäfige: Violette Zahlen sind schon fertig',
+  ]},
   { version: '2.20', date: '2026-12-30', entries: [
     '⚔️ Duelle: Am Ende steht groß da, wer gewonnen hat. Jeder hat einen Versuch',
     '🏆 Tippe auf dein Level: Trophäen und deine besten Runden',
@@ -2691,10 +2707,10 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
         ? 'font-weight:700;background:var(--wahl);border-radius:8px'
         : '';
       return `<tr${isMe ? ' class="rangliste-eigene"' : ''} style="${rowStyle}">
-        <td style="padding:8px">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
-        <td style="padding:8px">${namensAnzeige(e.nickname)}${umfang}${offBadge}</td>
-        <td style="text-align:right;padding:8px">${zahl(e.correct_count)}</td>
-        <td style="text-align:right;padding:8px">${zahl(e.score)}</td>
+        <td>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
+        <td>${namensAnzeige(e.nickname)}${umfang}${offBadge}</td>
+        <td>${zahl(e.correct_count)}</td>
+        <td>${zahl(e.score)}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Noch keine Einträge diese Woche</td></tr>';
 
@@ -7618,10 +7634,8 @@ function drawMenu(){
   ctx.save();ctx.textAlign='center';
   ctx.font='bold 52px "Courier New"';
   ctx.fillStyle='#00ccff';ctx.shadowColor='#00ccff';ctx.shadowBlur=30;ctx.fillText('SPACE',W/2,H/2-130);
-  ctx.fillStyle='#ff8800';ctx.shadowColor='#ff8800';ctx.fillText('BLASTER',W/2,H/2-78);
-  drawPlayerShip(W/2,H/2-26,28);
-  ctx.shadowBlur=12;ctx.font='bold 17px "Courier New"';
-  ctx.fillStyle='#ffff44';ctx.shadowColor='#ffff44';ctx.fillText('— für Henry! 🚀❤️ —',W/2,H/2+32);
+  ctx.fillStyle='#ff8800';ctx.shadowColor='#ff8800';ctx.fillText('INVADER',W/2,H/2-78);
+  drawPlayerShip(W/2,H/2,28);
   ctx.shadowBlur=0;ctx.fillStyle='#555577';ctx.font='12px "Courier New"';
   ctx.fillText('HI-SCORE: '+bestScore(SETTINGS.diff),W/2,H/2+70);
   ctx.fillStyle='#445566';ctx.fillText('Schwierigkeit: '+DIFF[SETTINGS.diff].label,W/2,H/2+90);
