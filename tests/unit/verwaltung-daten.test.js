@@ -195,7 +195,7 @@ describe('Herausforderungen', () => {
   test('AS13: Stand, Namen, Zahlen und Aufgaben, nur aus dieser Gruppe, ohne Kennungen', async () => {
     v.kind.Udo = { id: 'udo' };
     setze('players', { id: 'udo', group_id: 'g-zwei', nickname: 'Udo', pin_hash: 'x', created_at: 1 });
-    duell('Tom', 'Mia', { created_at: jetzt() - 30, reihen_config: '{"reihen":[3,7],"rechenart":"mixed"}' });
+    duell('Tom', 'Mia', { created_at: jetzt() - 30, reihen_config: '{"reihen":[3,7],"rechenart":"gemischt"}' });
     duell('Mia', 'Tom', { created_at: jetzt() - 20, ...gespielt(12, 300, 9, 200), reihen_config: '{"alleReihen":true,"rechenart":"div"}' });
     duell('Tom', 'Mia', { created_at: jetzt() - 10, status: 'declined', responded_at: jetzt(), reihen_config: 'kaputt' });
     duell('Eva', 'Udo');
@@ -203,7 +203,7 @@ describe('Herausforderungen', () => {
     expect(liste).toEqual([
       { am: jetzt() - 10, von: 'Tom', an: 'Mia', stand: 'abgelehnt', offen: false, vonRichtig: 10, anRichtig: null, ausgang: null, nachPunkten: false, aufgaben: grund },
       { am: jetzt() - 20, von: 'Mia', an: 'Tom', stand: 'gespielt', offen: false, vonRichtig: 12, anRichtig: 9, ausgang: 'von', nachPunkten: false, aufgaben: { alleReihen: true, rechenart: 'div' } },
-      { am: jetzt() - 30, von: 'Tom', an: 'Mia', stand: 'offen', offen: true, vonRichtig: 10, anRichtig: null, ausgang: null, nachPunkten: false, aufgaben: { reihen: [3, 7], rechenart: 'mixed' } },
+      { am: jetzt() - 30, von: 'Tom', an: 'Mia', stand: 'offen', offen: true, vonRichtig: 10, anRichtig: null, ausgang: null, nachPunkten: false, aufgaben: { reihen: [3, 7], rechenart: 'gemischt' } },
     ]);
     expect((await duelle('ZWEI-0002')).map(d => [d.von, d.an])).toEqual([['Eva', 'Udo']]);
     expect(await duelle('DREI-0003')).toEqual([]);

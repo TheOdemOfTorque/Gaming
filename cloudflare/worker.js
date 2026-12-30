@@ -860,7 +860,7 @@ async function handleElternCode(request, env) {
 }
 
 async function handleFreunde(request, env) {
-  const { id } = await requireFreunde(request, env);
+  const player = await requireFreunde(request, env), { id } = player;
   const [freunde, code] = (await env.DB.batch([
     env.DB.prepare(
       `SELECT f.id, ${spitzname('p')} AS nickname, f.created_at AS seit, f.neu_fuer FROM freundschaften f JOIN players p ON p.id = ${FREUND_VON_1}
@@ -868,7 +868,8 @@ async function handleFreunde(request, env) {
     ).bind(id),
     env.DB.prepare('SELECT gueltig_bis FROM freundes_codes WHERE player_id = ? AND gueltig_bis > ?').bind(id, now()),
   ])).map(e => e.results);
-  return json({ freunde: freunde.map(({ neu_fuer, ...f }) => ({ ...f, neu: neu_fuer === id })), codeGiltBis: code[0]?.gueltig_bis ?? null });
+  // inGruppe: So erfährt ein zweites Gerät, dass das Kind beigetreten ist und der Eltern-Code nicht mehr gilt.
+  return json({ inGruppe: !ohneGruppe(player), freunde: freunde.map(({ neu_fuer, ...f }) => ({ ...f, neu: neu_fuer === id })), codeGiltBis: code[0]?.gueltig_bis ?? null });
 }
 
 const FREUNDES_CODE_S = 86400;
@@ -1300,21 +1301,23 @@ function liesJson(text, sonst) {
   try { return JSON.parse(text) ?? sonst; } catch { return sonst; }
 }
 
-// Der Umfang eines Duells kommt vom Gerät eines Kindes: nur bekannte Felder mit gültigen Werten weitergeben.
+// Der Umfang eines Duells kommt vom Gerät eines Kindes: nur bekannte Felder mit bekannten Werten weitergeben, sonst käme
+// darin freier Text zu Freunden. Rechenarten wie in blitzRundenCfg der App, „both“ schickten ältere.
+const RECHENARTEN = ['mult', 'div', 'gemischt', 'both'];
+const istReiheMax = n => Number.isInteger(n) && n >= 1 && n <= 20;
 function aufgabenAus(text) {
   const c = liesJson(text, null);
   if (!c || typeof c !== 'object' || Array.isArray(c)) return { alleReihen: true, rechenart: 'mult' };
-  const wort = x => typeof x === 'string' && /^[a-z0-9_-]{1,20}$/i.test(x);
   return {
     ...(typeof c.alleReihen === 'boolean' && { alleReihen: c.alleReihen }),
     ...(Array.isArray(c.reihen) && { reihen: c.reihen.filter(r => Number.isInteger(r) && r >= 1 && r <= 20).slice(0, 20) }),
-    rechenart: wort(c.rechenart) ? c.rechenart : 'mult',
-    ...(wort(c.bereich) && { bereich: c.bereich }),
+    rechenart: RECHENARTEN.includes(c.rechenart) ? c.rechenart : 'mult',
+    ...(BLITZ_BEREICHE.includes(c.bereich) && { bereich: c.bereich }),
     ...(typeof c.grosses1x1 === 'boolean' && { grosses1x1: c.grosses1x1 }),
-    ...(Number.isInteger(c.reiheMax) && { reiheMax: c.reiheMax }),
+    ...(istReiheMax(c.reiheMax) && { reiheMax: c.reiheMax }),
     // So schickt es die App: größte Zahl je Reihe
     ...(c.reiheMax && typeof c.reiheMax === 'object' && {
-      reiheMax: Object.fromEntries(Object.entries(c.reiheMax).filter(([r, max]) => /^\d{1,2}$/.test(r) && Number.isInteger(max))),
+      reiheMax: Object.fromEntries(Object.entries(c.reiheMax).filter(([r, max]) => /^([1-9]|1\d|20)$/.test(r) && istReiheMax(max))),
     }),
   };
 }

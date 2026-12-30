@@ -435,6 +435,24 @@ describe('Duelle', () => {
       expect(duellRundenCfg(cfg, defaultSettings())).toEqual(duellRundenCfg(echt, defaultSettings()));
     }
   });
+  test('Auch ein einzelnes Wort oder eine beliebige Zahl kommt nicht beim Freund an', async () => {
+    const f = u.fs('Ben', 'Ida'), wort = 'DU-BIST-DOOF';
+    expect((await u.fordere('Ben', { freundschaft: f }, { reihenConfig: { alleReihen: true, rechenart: wort, bereich: wort, grosses1x1: true,
+      reiheMax: { 3: 12, 4: 4915, 99: 20 } } })).status).toBe(200);
+    const an = (await u.stand('Ida')).eingehend[0].reihen_config;
+    expect(typeof an === 'string' ? JSON.parse(an) : an).toEqual({ alleReihen: true, rechenart: 'mult', grosses1x1: true, reiheMax: { 3: 12 } });
+  });
+  test('FC24b: Die Freundesliste sagt, ob das Kind in einer Gruppe ist, ohne Code und Namen', async () => {
+    const liste = wer => u.ruf('GET', '/api/freunde', { wer });
+    expect((await liste('Ben')).body.inGruppe).toBe(false);
+    expect((await liste('Tom')).body.inGruppe).toBe(true);
+    const umzug = await u.ruf('POST', '/api/players/join', { wer: 'Ben',
+      body: { groupCode: 'ZWEI-0002', nickname: 'Benno', pinHash: h('2222'), zustimmung: 'eltern-1', umzug: true } });
+    expect(umzug.status).toBe(200);
+    const r = await liste('Ben'); // das zweite Gerät, noch mit der alten Anmeldung
+    expect([r.status, r.body.inGruppe]).toEqual([200, true]);
+    expect(r.text).not.toMatch(/ZWEI|Benno|Gruppe g2/);
+  });
   test('FS24: Drei offene Duelle zählen über Gruppe und Freundschaft zusammen', async () => {
     await u.befreunde('Tom', 'Mia');
     await gruppenduell('Tom', 'Mia'); await gruppenduell('Tom', 'Mia'); await duell('Tom', 'Mia');
