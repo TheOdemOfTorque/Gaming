@@ -887,7 +887,8 @@ for (const [wer, als, starte] of beidesmal) {
     await ruhig(page);
     const typ = (await imSpeicher(page)).filter(t => t.startsWith('challenges'));
     expect(typ).toHaveLength(1);
-    await expect.poll(() => wartende(b)).toEqual(typ);
+    // Mit dem Duell übernimmt es auch die Blitz-Runde.
+    await expect.poll(async () => (await wartende(b)).sort()).toEqual([...typ, 'blitz-runden'].sort());
     await b.evaluate(() => saveState());
     expect((await imSpeicher(b)).filter(t => t.startsWith('challenges'))).toEqual(typ);
     await page.close();
@@ -898,6 +899,7 @@ for (const [wer, als, starte] of beidesmal) {
     await ruhig(b);
     expect(duelle(w).map(d => [d.status, wer === 'Mia' ? d.challenged_correct : d.challenger_correct])).toEqual([[wer === 'Mia' ? 'completed' : 'pending', 1]]);
     expect(await wartende(b)).toEqual([]);
+    expect(w.db.prepare('SELECT correct_count n FROM blitz_runden').all().map(z => z.n)).toEqual([1]); // genau einmal
   });
 }
 test('KD20: Ein Fenster mit einem anderen Kind übernimmt nichts', async ({ page }) => {

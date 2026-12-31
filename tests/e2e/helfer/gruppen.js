@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { expect } = require('../fixtures');
 const { neueUmgebung } = require('../../unit/helfer/worker-d1');
 const { frischerStart } = require('./start');
+const { pmBlitzStarten } = require('./runde-starten');
 
 const API = 'https://1x1-api.marco-moebus.workers.dev';
 const TAG = 86400000, START = Date.UTC(2027, 1, 1, 10); // Montag, 1.2.2027, 11 Uhr
@@ -26,7 +27,7 @@ async function neueWelt(ordner) {
   for (const name of Object.keys(w)) delete w[name];
   const k = Object.assign(w, { ...u, token: {}, id: {}, anfragen: [], stoerung: null, stelle: ms => { jetzt = ms; }, uhr: () => jetzt });
   for (const [nickname, groupCode, pin] of [['Mia', 'EINS-0001', '1111'], ['Tom', 'EINS-0001', '2222'], ['Mia', 'ZWEI-0002', '3333']]) {
-    const { body } = await u.anfrage('POST', '/api/players/join', { groupCode, nickname, pinHash: h(pin) });
+    const { body } = await u.anfrage('POST', '/api/players/join', { groupCode, nickname, pinHash: h(pin), zustimmung: 'eltern-1' });
     const wer = nickname + (groupCode === 'ZWEI-0002' ? '2' : '');
     k.token[wer] = body.token; k.id[wer] = body.id;
   }
@@ -73,5 +74,36 @@ const knopf = (page, name) => page.getByRole('button', { name, exact: true });
 const mp = page => page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp);
 const wartet = async page => (await mp(page)).pendingUploads.map(u => u.payload.correctCount);
 const dialog = page => page.locator('#sicherung-dialog');
+// Seite „Für Eltern“: Häkchen und „Weiter“
+async function elternJa(page) {
+  await page.locator('#mp-eltern-ja').check();
+  await page.locator('#mp-eltern').getByRole('button', { name: 'Weiter', exact: true }).click();
+}
+async function tritt(page, { code = 'EINS-0001', nick = 'Lia', pin = '1111' } = {}) {
+  await knopf(page, 'Neu beitreten').click();
+  await elternJa(page);
+  await feld(page, 'join-code').fill(code);
+  await feld(page, 'join-nick').fill(nick);
+  await feld(page, 'join-pin').fill(pin);
+  await knopf(page, 'Gruppe beitreten ✓').click();
+}
+async function meldeAn(page, { code, nick, pin }) {
+  await knopf(page, 'Anmelden').click();
+  if (code) await feld(page, 'login-code').fill(code);
+  if (nick) await feld(page, 'login-nick').fill(nick);
+  await feld(page, 'login-pin').fill(pin);
+  await knopf(page, 'Anmelden →').click();
+}
+// Eine Blitz-Runde in Plus mit einer richtigen Aufgabe, bis zum Bildschirm danach
+async function spieleRunde(page) {
+  await zeige(page, 'home');
+  await pmBlitzStarten(page, 'plus');
+  await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
+  await page.evaluate(() => { game.timeLeft = 1; });
+  await page.clock.runFor(1000);
+  await expect(page.locator('#screen-results')).toBeVisible();
+  await page.clock.resume();
+}
 
-module.exports = { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog };
+module.exports = { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
+  elternJa, tritt, meldeAn, spieleRunde };

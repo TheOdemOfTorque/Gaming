@@ -15,7 +15,7 @@ async function ruf(methode, pfad, { wer, body, ip = '203.0.113.1', admin } = {})
   return { status: res.status, body: await res.json(), neu: res.headers.get('X-Neue-Anmeldung') };
 }
 async function beitreten(wer, nickname = wer, groupCode = 'EINS-0001', pin = '1111') {
-  const r = await ruf('POST', '/api/players/join', { body: { groupCode, nickname, pinHash: h(pin) } });
+  const r = await ruf('POST', '/api/players/join', { body: { groupCode, nickname, pinHash: h(pin), zustimmung: 'eltern-1' } });
   token[wer] = r.body.token; id[wer] = r.body.id;
 }
 const anmelden = (nickname, pin = '1111', o = {}) =>

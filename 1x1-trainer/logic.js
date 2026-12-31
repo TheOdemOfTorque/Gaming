@@ -934,6 +934,18 @@ function buildBlitzRundePayload(game, datum, offline) {
   return p;
 }
 
+// Kennung einer Blitz-Runde: Mit ihr zählt der Server dieselbe Runde nur einmal. (crypto.randomUUID fehlt ohne https.)
+function rundenKennung() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+// Inhalt eines wartenden Eintrags, wie er gesendet wird. Runden aus App 2.17 und älter haben noch keine Kennung. Sie
+// ergibt sich aus dem Eintrag selbst: So ist sie bei jedem Versuch gleich, auch in einem zweiten Fenster.
+function mitKennung(upload) {
+  const p = upload.payload;
+  if (upload.type !== 'blitz-runden' || p.kennung) return p;
+  return { ...p, kennung: ['alt', upload.createdAt, p.bereich, p.datum, p.score, p.correctCount].join('-') };
+}
+
 // Einmaleins-Blitz kommt nur mit dem ganzen 1×1 in die Rangliste (Marco, 15.12.2026):
 // 'klein' bei allen Reihen bis 10, 'gross' bei allen Reihen mit großem 1×1, sonst null.
 // cfg ist der Umfang der gespielten Runde (blitzRundenCfg oder duellRundenCfg).
@@ -1416,5 +1428,5 @@ if (typeof module !== 'undefined') {
                      applyJnrResult, applyJnrTutorial, applyJnrOptionen, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, ranglisteKnopfText, ranglisteNichtGezaehlt, ranglisteErsterReiter, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, rundenKennung, mitKennung, blitzUmfang, ranglisteKnopfText, ranglisteNichtGezaehlt, ranglisteErsterReiter, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };
 }

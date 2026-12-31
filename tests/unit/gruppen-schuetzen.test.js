@@ -21,7 +21,7 @@ async function ruf(methode, pfad, { wer, body, ip = '203.0.113.1', admin, mit = 
   return { status: res.status, body: JSON.parse(text), neu: res.headers.get('X-Neue-Anmeldung'), headers: res.headers };
 }
 const beitreten = (name, pin = '1111', code = 'EINS-0001', o = {}) =>
-  ruf('POST', '/api/players/join', { ...o, body: { groupCode: code, nickname: name, pinHash: h(pin) } });
+  ruf('POST', '/api/players/join', { ...o, body: { groupCode: code, nickname: name, pinHash: h(pin), zustimmung: 'eltern-1' } });
 const anmelden = (name, pin = '1111', code = 'EINS-0001', o = {}) =>
   ruf('POST', '/api/players/auth', { ...o, body: { groupCode: code, nickname: name, pinHash: h(pin) } });
 const adminRuf = (pin = '9001', code = 'EINS-0001', o = {}) => ruf('GET', `/api/admin/group/${code}`, { ...o, admin: pin });

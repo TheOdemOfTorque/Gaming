@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS players (
   created_at   INTEGER NOT NULL,
   pin_wert     TEXT,           -- „Zufallswert:HMAC“, leer (NULL) = noch nicht umgestellt
   anmeldung_ab INTEGER,        -- in Millisekunden; ältere Anmeldungen hat „Neue PIN“ beendet
+  zustimmung_at      INTEGER,  -- wann die Eltern zugestimmt haben (Uhr des Servers), leer (NULL) = nie
+  zustimmung_fassung TEXT,     -- welchem Text, siehe TEXTFASSUNGEN in worker.js
   UNIQUE(group_id, nickname)
 );
 
@@ -85,9 +87,11 @@ CREATE TABLE IF NOT EXISTS blitz_runden (
   correct_count  INTEGER NOT NULL,
   submitted_at   INTEGER NOT NULL,
   offline_played INTEGER DEFAULT 0,
-  umfang         TEXT  -- nur Einmaleins: 'klein' (Reihen 1 bis 10) oder 'gross' (bis 20), 15.12.2026
+  umfang         TEXT, -- nur Einmaleins: 'klein' (Reihen 1 bis 10) oder 'gross' (bis 20), 15.12.2026
+  kennung        TEXT  -- vom Gerät, je Kind einmalig: Dieselbe Runde zählt nur einmal. Leer bei App bis 2.17
 );
 CREATE INDEX IF NOT EXISTS idx_blitz_runden_gruppe ON blitz_runden(group_id, bereich, datum);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_blitz_runden_kennung ON blitz_runden(player_id, kennung);
 
 -- Falsche PIN-Versuche je Ziel (spieler:CODE:Name, admin:CODE, master) und je Adresse (ip:…), 16.12.2026.
 CREATE TABLE IF NOT EXISTS fehlversuche (
@@ -98,7 +102,8 @@ CREATE TABLE IF NOT EXISTS fehlversuche (
 );
 
 -- Was sich der Server merkt: pin_kontrolle (erkennt ein falsches PIN_SECRET), pin_alt_geleert (alte
--- Prüfwerte sind geleert, der Server schreibt keine mehr), 27.12.2026.
+-- Prüfwerte sind geleert, der Server schreibt keine mehr), phase_b_gesehen (in Millisekunden: seit wann der
+-- tägliche Lauf Phase B sieht), 27.12.2026.
 CREATE TABLE IF NOT EXISTS einstellungen (
   name TEXT PRIMARY KEY,
   wert TEXT NOT NULL

@@ -1051,7 +1051,9 @@ test.describe('Neue PIN und Beitritt', () => {
 
   test('G-14: Die Rangliste kommt auch in Phase B', async ({ page }) => {
     w.env.PHASE_B_AB = '2020-01-01T00:00:00Z';
-    w.blitz(kinder.Tom, 12);
+    // Mias Eltern haben nicht zugestimmt, sie fehlt in der Rangliste (G-7).
+    w.db.prepare('UPDATE players SET zustimmung_at = 1 WHERE id = ?').run(kinder.Tom.id);
+    w.blitz(kinder.Tom, 12); w.blitz(kinder.Mia, 15);
     await alsAdmin(page);
     await reiter(page, 'Rangliste');
     await expect(namen(page)).toHaveText(['Tom']);

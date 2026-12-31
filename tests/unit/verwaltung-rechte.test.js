@@ -27,6 +27,7 @@ const ANFRAGEN = {
   'POST /api/admin/pin-umstellung': () => ['/api/admin/pin-umstellung', {}],
   // Leeren geht erst, wenn alle Prüfwerte umgestellt sind.
   'POST /api/admin/pin-altwerte-leeren': async () => { await umstellen(); return ['/api/admin/pin-altwerte-leeren', {}]; },
+  'GET /api/admin/loeschungen': () => ['/api/admin/loeschungen'],
   'POST /api/admin/beitritt/': () => ['/api/admin/beitritt/EINS-0001', { zu: true }],
   'POST /api/admin/players/': () => [`/api/admin/players/${v.kind.Tom.id}/pin?group=EINS-0001`, { pinHash: PIN2 }],
   'DELETE /api/admin/scores/': () => ['/api/admin/scores/EINS-0001?date=2026-12-29'],

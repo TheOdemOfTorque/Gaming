@@ -20,9 +20,9 @@ function server(pause) {
   return { ruf, lauf, zugriffe: () => zugriffe };
 }
 
-// Jeder Weg aus route() und VERWALTUNG in worker.js; Platzhalter sind eingesetzt.
+// Jeder Weg aus ADRESSEN und VERWALTUNG in worker.js; Platzhalter sind eingesetzt.
 const WEGE = [
-  ['POST', '/api/groups'], ['POST', '/api/players/join'], ['POST', '/api/players/auth'], ['POST', '/api/players/loeschen'], ['GET', '/api/challenge/today'],
+  ['POST', '/api/groups'], ['POST', '/api/players/join'], ['POST', '/api/players/auth'], ['POST', '/api/players/loeschen'], ['POST', '/api/players/zustimmung'], ['GET', '/api/challenge/today'],
   ['POST', '/api/scores'], ['POST', '/api/blitz-runden'], ['GET', '/api/leaderboard/TEST-0001?zeitraum=woche&bereich=plus'],
   ['POST', '/api/progress'], ['POST', '/api/sessions'], ['GET', '/api/players'], ['POST', '/api/challenges'],
   ['GET', '/api/challenges/pending'], ['GET', '/api/challenges/outgoing'], ['GET', '/api/challenges/stand'],
@@ -31,15 +31,18 @@ const WEGE = [
   ['DELETE', '/api/admin/players/p1?group=TEST-0001'], ['DELETE', '/api/admin/scores/TEST-0001?date=2026-12-28'], ['GET', '/api/gibtsnicht'],
   ['POST', '/api/super/anmelden'], ['POST', '/api/admin/anmelden'], ['GET', '/api/super/gruppen'], ['GET', '/api/admin/herausforderungen/TEST-0001'],
   ['POST', '/api/admin/pin-umstellung'], ['POST', '/api/admin/pin-altwerte-leeren'], ['POST', '/api/admin/beitritt/TEST-0001'],
-  ['POST', '/api/admin/players/p1/pin?group=TEST-0001'],
+  ['POST', '/api/admin/players/p1/pin?group=TEST-0001'], ['GET', '/api/admin/loeschungen'],
 ];
 
 test('die Liste oben kennt jeden Weg des Servers', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../cloudflare/worker.js'), 'utf8');
-  const route = [/async function route\([\s\S]*?\n}/, /const VERWALTUNG = \[[\s\S]*?\n];/].map(r => r.exec(src)[0]).join('\n');
-  const feste = [...route.matchAll(/'(\/api\/[^']*)'/g)].map(m => m[1]);
-  expect(feste.length).toBeGreaterThan(20);
-  expect(feste.filter(p => !WEGE.some(([, w]) => w.startsWith(p)))).toEqual([]);
+  const mod = {};
+  new Function('module', 'exports', fs.readFileSync(path.join(__dirname, '../../cloudflare/worker.js'), 'utf8')
+    .replace('export default {', 'module.exports = {') + '\nmodule.exports.LISTEN = { ADRESSEN, VERWALTUNG };')(mod, {});
+  const { ADRESSEN, VERWALTUNG } = mod.exports.LISTEN;
+  const wege = WEGE.map(([m, w]) => [m, w.split('?')[0]]);
+  expect(ADRESSEN.length + VERWALTUNG.length).toBeGreaterThan(30);
+  expect(ADRESSEN.filter(a => !wege.some(([m, w]) => (!a.methode || a.methode === m) && (typeof a.pfad === 'string' ? a.pfad === w : a.pfad.test(w))))).toEqual([]);
+  expect(VERWALTUNG.map(([m, anfang]) => [m, anfang]).filter(([m, anfang]) => !wege.some(([wm, w]) => wm === m && w.startsWith(anfang)))).toEqual([]);
 });
 
 test.each(WEGE)('Pause: %s %s bekommt 503 und rührt die Datenbank nicht an', async (methode, pfad) => {

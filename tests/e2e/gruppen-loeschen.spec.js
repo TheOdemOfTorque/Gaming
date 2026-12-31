@@ -618,6 +618,8 @@ test.describe('Alles löschen', () => {
     w.stoerung = p => (p === '/api/challenges/stand' ? 'netz' : undefined);
     await zeige(page, 'mp-join');
     await page.locator('#mp-tab-join').click();
+    await page.locator('#mp-eltern-ja').check();
+    await page.locator('#mp-eltern-weiter').click();
     await feld(page, 'join-code').fill('EINS-0001'); await feld(page, 'join-nick').fill('Mia'); await feld(page, 'join-pin').fill('1234');
     await page.evaluate(() => mpJoin());
     await expect(page.locator('#screen-home')).toBeVisible();
@@ -667,6 +669,17 @@ test.describe('Alles löschen', () => {
     await page.evaluate(() => mpCheckPendingChallenges());
     await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
     await expect(dialog(page)).toBeHidden();
+    expect((await mp(page)).geloescht).toBe(true);
+  });
+
+  test('LB16: Gelöscht, während das Lösch-Fenster offen ist: Es schließt sich, die Erklärung bleibt', async ({ page }) => {
+    await mitWartenden(page, [runde(1)]);
+    await zumLoeschen(page);
+    await pin(page).fill('1111');
+    await loesche();
+    await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await expect(page.locator('.modal-overlay.active')).toHaveCount(0);
     expect((await mp(page)).geloescht).toBe(true);
   });
 

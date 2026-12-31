@@ -282,6 +282,8 @@ for (const wie of ['Vordergrund', 'Neuladen']) test(`GV14 (V5) Nach „Noch blei
 });
 
 async function alsBen(page) {
+  await page.locator('#mp-eltern-ja').check();
+  await page.locator('#mp-eltern-weiter').click();
   await page.locator('#mp-join-code').fill('TEST-0001');
   await page.locator('#mp-join-nick').fill('Ben');
   await page.locator('#mp-join-pin').fill('1234');
