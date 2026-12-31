@@ -5862,6 +5862,11 @@ function zeigeErklaerung(bereich, paket = null, rest = [], weiter = null) {
     box.appendChild(b);
   });
   modal.classList.add('active');
+  if (!paket) return;
+  // Der zweite Tipp auf den Startknopf oder auf „Los geht's!“ träfe sonst „Überspringen“ oder eine Antwort.
+  gegenDoppeltipp('erklaer-modal');
+  modal.querySelector('.modal-sheet').scrollTop = 0;
+  document.getElementById('erklaer-titel').focus({ preventScroll: true });
 }
 function schliesseErklaerung(ueberspringen = false) {
   const bereich = _erklaerBereich, paket = _erklaerPaket, rest = _erklaerRest, weiter = _erklaerWeiter;
@@ -5875,10 +5880,6 @@ function schliesseErklaerung(ueberspringen = false) {
   saveState();
   if (rest.length && !ueberspringen) {
     zeigeErklaerung(bereich, rest[0], rest.slice(1), weiter);
-    // Ein Doppeltipp auf „Los geht's!“ träfe sonst „Überspringen“ im nächsten Blatt.
-    gegenDoppeltipp('erklaer-modal');
-    document.querySelector('#erklaer-modal .modal-sheet').scrollTop = 0;
-    document.getElementById('erklaer-titel').focus({ preventScroll: true });
   } else if (weiter) weiter();
 }
 

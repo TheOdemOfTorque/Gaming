@@ -10,7 +10,7 @@ const AL = require('../../1x1-trainer/album-logic.js');
 const da = (tag = '2026-12-20') => fach(10, { da: tag });
 const name = id => DINOS.L[AL.EI[id].zeichnung][AL.EI[id].nr][0];
 const NAMEN = AL.EIER.map(e => name(e.id));
-const ALLE = Object.fromEntries(AL.EIER.map((e, i) => [e.id, da(`2026-${i < 25 ? '11' : '12'}-${String(i % 25 + 1).padStart(2, '0')}`)]));
+const ALLE = Object.fromEntries(AL.EIER.map((e, i) => [e.id, da(`2026-${i < 28 ? '11' : '12'}-${String(i % 28 + 1).padStart(2, '0')}`)]));
 const ALLE_NEUESTE_ZUERST = Object.keys(ALLE).reverse();
 const nackt = t => t.replace(/\u00ad/g, '').trim();
 
@@ -158,7 +158,7 @@ for (const [wie, schliesse] of Object.entries(SCHLIESSEN)) {
     await schliesse(page);
     await expect(brief(page)).toBeHidden();
     await expect(seite(page)).toBeVisible();
-    const letzte = karte(page, ALLE_NEUESTE_ZUERST[49]);
+    const letzte = karte(page, ALLE_NEUESTE_ZUERST.at(-1));
     await expect(letzte).toBeFocused();
     expect(await ganzImBild(letzte)).toBe(true);
   });
@@ -593,7 +593,7 @@ test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 53 Dinos', async ({ page,
   await bis('album-szene');
   expect(await sichtbar()).toBe(true);
   await page.keyboard.press('Enter');
-  await bis(ALLE_NEUESTE_ZUERST[49]);
+  await bis(ALLE_NEUESTE_ZUERST.at(-1));
   expect(await sichtbar()).toBe(true);
   await page.keyboard.press('Enter');
   for (let i = 0; i < 6; i++) {
@@ -601,7 +601,7 @@ test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 53 Dinos', async ({ page,
     await page.keyboard.press(i < 3 ? 'Tab' : 'Shift+Tab');
   }
   await page.keyboard.press('Escape');
-  await expect(karte(page, ALLE_NEUESTE_ZUERST[49])).toBeFocused();
+  await expect(karte(page, ALLE_NEUESTE_ZUERST.at(-1))).toBeFocused();
   await seite(page).getByRole('button', { name: '← Zurück' }).focus();
   await page.keyboard.press('Enter');
   await expect(szene(page)).toBeFocused();

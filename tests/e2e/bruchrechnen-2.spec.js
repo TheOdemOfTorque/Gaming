@@ -19,6 +19,8 @@ const weg = page => page.locator('#zwanzigerfeld');
 const blatt = page => page.locator('#erklaer-modal');
 const los = page => page.locator('#erklaer-los');
 const ueberspringen = page => page.locator('#erklaer-ueberspringen');
+// Ein frisches Blatt nimmt 500 ms keine Tipps an
+const ueberspringe = async page => { await expect(page.locator('#erklaer-modal.frisch')).toHaveCount(0); await ueberspringen(page).click(); };
 const lies = (page, k = 'henry_einmaleins') => page.evaluate(k => JSON.parse(localStorage.getItem(k)), k);
 const gesehen = async page => (await lies(page)).pm[B].gesehen || [];
 const text = loc => loc.evaluate(el => {
@@ -271,6 +273,7 @@ for (const [name, los1] of Object.entries(WEGE)) test(`BZ25: erster Start mit R3
   expect(await text(page.locator('#erklaer-frage'))).toBe('1/2 + 1/3 = □/6');
   expect((await page.locator('#erklaer-antworten button').allTextContents()).sort()).toEqual(['2', '4', '5', '6']);
   await expect(los(page)).toBeHidden();
+  await expect(page.locator('#erklaer-modal.frisch')).toHaveCount(0);
   await page.locator('#erklaer-antworten button', { hasText: /^2$/ }).click();
   expect(await text(page.locator('#erklaer-weg'))).toBe(e.beispiel.weg);
   await expect(los(page)).toBeHidden();
@@ -324,7 +327,7 @@ test('BZ26: „Überspringen“ beim ersten überspringt alle und startet die Ru
   await oeffne(page, 'training');
   await page.locator('#pm-start').click();
   await expect(page.locator('#erklaer-satz')).toHaveText(U.ERKLAERUNG_PAKET.R3.satz);
-  await ueberspringen(page).click();
+  await ueberspringe(page);
   await expect(blatt(page)).toBeHidden();
   await offen(page);
   expect(await gesehen(page)).toEqual(NEU);
@@ -387,6 +390,22 @@ test('BZ28: Doppeltipp zwischen zwei Erklärungen überspringt die zweite nicht;
   await offen(page);
 });
 
+for (const [name, los1] of [['Startknopf', WEGE.Blitz], ['Dino-Album', WEGE.Album]]) test(`BZ28: Doppeltipp beim Start (${name}): Der zweite Tipp löst nichts im Blatt aus`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 }); // Hier liegt „Überspringen“ unter dem Startknopf
+  await start(page, { neu: NEU, pakete: NEU });
+  await uhrAnhalten(page); // Der Schutz endet nach 500 ms
+  await los1(page);
+  await page.evaluate(() => Promise.all(document.querySelector('#erklaer-modal .modal-sheet').getAnimations().map(a => a.finished)));
+  for (const sel of ['#erklaer-antworten button >> nth=0', '#erklaer-ueberspringen']) {
+    const b = await page.locator(sel).boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  }
+  await expect(blatt(page)).toBeVisible();
+  await expect(page.locator('#erklaer-weg')).toHaveText('');
+  expect([await keineRunde(page), await gesehen(page)]).toEqual([true, []]);
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('erklaer-titel');
+});
+
 test('BZ29: Mit R1, R2 und R4 kommt nichts Neues; „?“ zeigt vier nacheinander', async ({ page }) => {
   await start(page, { neu: NEU });
   for (const modus of ['training', 'blitz', 'marathon']) {
@@ -403,8 +422,7 @@ test('BZ29: Mit R1, R2 und R4 kommt nichts Neues; „?“ zeigt vier nacheinande
   expect(await keineRunde(page)).toBe(true);
   await page.locator('#pm-hilfe').click();
   await beende(page, null);
-  await expect(page.locator('#erklaer-modal.frisch')).toHaveCount(0);
-  await ueberspringen(page).click();
+  await ueberspringe(page);
   await expect(blatt(page)).toBeHidden();
   expect(await keineRunde(page)).toBe(true);
   await expect(page.locator('#screen-pm')).toBeVisible();
@@ -414,7 +432,7 @@ test('BZ29: „Überspringen“ über „?“ merkt nur, was zu sehen war', asyn
   await start(page, { neu: NEU, pakete: ['R3'] });
   await oeffne(page);
   await page.locator('#pm-hilfe').click();
-  await ueberspringen(page).click();
+  await ueberspringe(page);
   await expect(blatt(page)).toBeHidden();
   expect(await gesehen(page)).toEqual([]);
   await page.locator('#screen-pm .mode-card.pm-training').click();
