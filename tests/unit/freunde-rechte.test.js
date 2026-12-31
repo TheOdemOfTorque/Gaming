@@ -120,7 +120,10 @@ test('FS5, FS6, FS41: Über Freunde gibt es nur Spitzname, Datum und gemeinsame 
       await u.fordere(wer, { freundschaft: von }), await u.spiele(wer, eigenes), await u.spiele(wer, uuid()), await u.lehneAb(wer, eigenes), await u.fordere(wer, { freundschaft: uuid() })];
     return r.map(x => x.text).join('\n');
   };
-  const verboten = (text, liste) => expect(liste.filter(x => text.includes(String(x)))).toEqual([]);
+  // Zahlen nur als eigener Wert: In einer zufälligen Kennung kann auch einmal „7777“ stehen.
+  const steht = (text, x) => typeof x === 'number' ? new RegExp(`(?<![\\w-])${x}(?![\\w-])`).test(text) : text.includes(x);
+  expect([steht('{"id":"64b28d8a-7777-4b04-8e35-77774f80b71c"}', 7777), steht('{"a":7777}', 7777), steht('{"7777":1}', 7777)]).toEqual([false, true, true]);
+  const verboten = (text, liste) => expect(liste.filter(x => steht(text, x))).toEqual([]);
   const kennungen = wer => Object.entries(u.id).filter(([n]) => n !== wer).flatMap(([, i]) => [i, technisch[i]]).filter(x => !['Tom', 'Mia', 'Eva'].includes(x));
   const tom = await antworten('Tom', bt, u.fs('Ben', 'Tom'));
   expect(tom).toContain('Ben'); expect(tom).toContain('1111');
