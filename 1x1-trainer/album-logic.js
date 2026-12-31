@@ -17,14 +17,16 @@
     minus: Object.assign({ P5: 'Halbieren', P7: 'Zweistellig minus einstellig' }, ZAHLEN),
     komma: { D1: 'Zehntel', D3: 'Hundertstel' },
   };
-  var BEISPIEL = { B4: '12/18', R1: '2/7 + 3/7', R2: '1/2 + 1/4' };
+  var BEISPIEL = { B4: '12/18', R1: '2/7 + 3/7', R2: '1/2 + 1/4', R3: '1/2 + 1/3', R5: '2/3 · 4/5', R6: '3/4 : 2/5' };
+  // Muster auf dem Ei, sonst wie nr: R3, R5 und R6 kamen später, das Ei von R4 soll gleich bleiben.
+  var MUSTER = { R3: 0, R4: 2, R5: 1, R6: 0 };
 
-  // zeichnung und nr: Platz des Dinos in DINOS.L
+  // zeichnung und nr: Platz des Dinos in DINOS.L; muster: Muster auf dem Ei
   var EIER = [];
   function eierFuer(bereich, pakete, logik) {
     pakete.forEach(function (p, i) {
       var info = logik && logik.PAKET_INFO[p];
-      EIER.push({ id: bereich + ':' + p, bereich: bereich, paket: p, zeichnung: logik ? bereich : 'einmaleins', nr: i,
+      EIER.push({ id: bereich + ':' + p, bereich: bereich, paket: p, zeichnung: logik ? bereich : 'einmaleins', nr: i, muster: p in MUSTER ? MUSTER[p] : i,
                   titel: !logik ? p + 'er-Reihe' : TITEL[bereich] && TITEL[bereich][p] || info.titel,
                   beispiel: !logik ? p + ' × 7' : BEISPIEL[p] || info.beispiel[bereich] });
     });

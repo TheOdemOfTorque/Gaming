@@ -195,8 +195,8 @@ test('R-10: Erklärung und Beispielaufgabe', () => {
   });
 });
 
-test('R-12: sichtbar je Klasse, alle drei Pakete voreingestellt', () => {
-  const H1 = new Date('2026-10-01T12:00:00'), alle = { voreingestellt: ['R1', 'R2', 'R4'], sichtbar: ['R1', 'R2', 'R4'] }, nichts = { voreingestellt: [], sichtbar: [] };
+test('R-12: sichtbar je Klasse, R1, R2 und R4 voreingestellt', () => {
+  const H1 = new Date('2026-10-01T12:00:00'), alle = { voreingestellt: ['R1', 'R2', 'R4'], sichtbar: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'] }, nichts = { voreingestellt: [], sichtbar: [] };
   const inh = (klasse, zusatz = []) => P.inhalteFuer({ ...L.defaultProfil(), klasse, zusatz }, H1)[B];
   [1, 2].forEach(k => expect([inh(k), inh(k, ['unterstufe'])]).toEqual([nichts, nichts]));
   [3, 4].forEach(k => expect([inh(k), inh(k, ['unterstufe'])]).toEqual([nichts, alle]));

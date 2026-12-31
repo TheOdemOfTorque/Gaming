@@ -1,4 +1,4 @@
-// 50 Dinos und das Ei als SVG, alle nach rechts blickend, viewBox 0 0 200 160, Boden bei y=150.
+// 53 Dinos und das Ei als SVG, alle nach rechts blickend, viewBox 0 0 200 160, Boden bei y=150.
 // Bauplaene: lang (Langhals), jaeger (Zweibeiner), platten, horn, panzer, schnabel, kuppel.
 var DINOS = (function () {
   // name, Bauplan, Farbton, Akzentton, Muster, Merkmal, Futter (p/f/a), Laenge in m, Bedeutung, Satz
@@ -55,7 +55,10 @@ var DINOS = (function () {
     bruchrechnen: [
       ['Kosmoceratops','horn',175,20,'','kranz','p',4.5,'Schmuck-Horngesicht','Er hatte 15 Hörner und hornartige Spitzen am Kopf.'],
       ['Nigersaurus','lang',25,170,'punkte','','p',9,'Niger-Echse','In seinem Maul steckten mehr als 500 Zähne.'],
-      ['Cryolophosaurus','jaeger',210,190,'streifen','kamm','f',7,'Kalt-Kamm-Echse','Man fand ihn in der eisigen Antarktis.']],
+      ['Dacentrurus','platten',228,18,'streifen','spitz','p',8,'Sehr spitzer Schwanz','Er war der erste Dino mit Rückenplatten, von dem man viele Knochen fand.'],
+      ['Cryolophosaurus','jaeger',210,190,'streifen','kamm','f',7,'Kalt-Kamm-Echse','Man fand ihn in der eisigen Antarktis.'],
+      ['Prenocephale','kuppel',118,325,'punkte','','p',2.4,'Schräger Kopf','Um seine Kopfkuppel saß eine Reihe kleiner Knochenhöcker.'],
+      ['Borealopelta','panzer',14,40,'','stachel','p',5.5,'Schild aus dem Norden','Seine Haut war wohl rotbraun. Reste davon sind bis heute erhalten.']],
     dezimalbrueche: [
       ['Therizinosaurus','jaeger',65,25,'','krallen','p',10,'Sensen-Echse','Seine Krallen waren bis zu einem halben Meter lang.'],
       ['Giganotosaurus','jaeger',230,10,'streifen','','f',12,'Riesige Südechse','Er war etwa so lang wie der Tyrannosaurus.'],

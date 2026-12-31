@@ -10,8 +10,8 @@ const { messe, FAELLE, N, einmaleins, kandidaten219, maengel, sortiert } = requi
 
 const klein = name => /^(Einmaleins|plus|minus) /.test(name);
 messe(klein);
-test('gemessen werden alle 44 Aufgabenarten: 4 im Einmaleins, 20 in Plus und Minus, 20 in Klasse 5 und 6', () => {
-  expect([FAELLE.filter(f => klein(f[0])).length, FAELLE.length]).toEqual([24, 44]);
+test('gemessen werden alle 47 Aufgabenarten: 4 im Einmaleins, 20 in Plus und Minus, 23 in Klasse 5 und 6', () => {
+  expect([FAELLE.filter(f => klein(f[0])).length, FAELLE.length]).toEqual([24, 47]);
 });
 
 test('AN6: jede Aufgabe des kleinen und großen Einmaleins hat nur Kandidaten aus 2.19', () => {

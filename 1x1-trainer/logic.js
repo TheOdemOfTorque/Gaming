@@ -1126,16 +1126,16 @@ function verdeckZeit(cfg, klasse, bereich) {
 
 // Blitz: Aufgabe nach dieser Zeit ohne Antwort überspringen (Henry, Marco 14.12.2026); 0 = aus,
 // dann bleibt sie stehen wie früher. Ohne eigene Wahl (null) 5 s, in Klasse 1 und 2 8 s,
-// im Bruchrechnen 10 s.
+// im Bruchrechnen 10 s, bei verschiedenen Nennern (R3) und Bruch durch Bruch (R6) 15 s.
 // Richtwerte: Schulmaterial nennt 4 bis 5 s als Ziel für Klasse 3, Einstiegsübungen bis 10 s.
 var UEBERSPRING_STUFEN = [0, 3000, 5000, 8000, 10000];
-function standardUeberspringZeit(klasse, bereich) {
-  if (bereich === 'bruchrechnen') return 10000;
+function standardUeberspringZeit(klasse, bereich, paket) {
+  if (bereich === 'bruchrechnen') return paket === 'R3' || paket === 'R6' ? 15000 : 10000;
   return klasse === 1 || klasse === 2 ? 8000 : 5000;
 }
-function ueberspringZeit(cfg, klasse, bereich) {
+function ueberspringZeit(cfg, klasse, bereich, paket) {
   const ms = cfg ? cfg.ueberspringen : null;
-  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse, bereich);
+  return UEBERSPRING_STUFEN.includes(ms) ? ms : standardUeberspringZeit(klasse, bereich, paket);
 }
 
 // #50: Hat das Kind in der Runde überhaupt etwas beantwortet (richtig oder falsch)?
@@ -1312,10 +1312,10 @@ function marathonSofortOeffnen(s) {
 
 // Wie lange die Rückmeldung nach einer Antwort stehen bleibt (ms). Falsch im Training 4 s, damit
 // das Kind die Lösung lesen kann (Marco, 10.12.2026); Blitz und Marathon bleiben flott.
-// Im Bruchrechnen steht der Rechenweg dabei, darum 6 s.
-function rueckmeldeZeit(ok, mode, bereich) {
+// Im Bruchrechnen steht der Rechenweg dabei, darum 6 s, bei verschiedenen Nennern (R3) mit fünf Brüchen 8 s.
+function rueckmeldeZeit(ok, mode, bereich, paket) {
   if (ok) return 600;
-  if (mode === 'training') return bereich === 'bruchrechnen' ? 6000 : 4000;
+  if (mode === 'training') return bereich !== 'bruchrechnen' ? 4000 : paket === 'R3' ? 8000 : 6000;
   return mode === 'blitz' ? 1500 : 2000;
 }
 
