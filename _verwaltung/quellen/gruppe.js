@@ -219,7 +219,7 @@
   function loescheGruppe() {
     const n = Q.daten('kinder') ? kinder().length : null, titel = name();
     const wer = { 0: 'Es ist kein Kind dabei.', 1: 'Das eine Kind und seine Ergebnisse werden gelöscht.' }[n] || `Alle ${n === null ? '' : `${n} `}Kinder und ihre Ergebnisse werden gelöscht.`;
-    dialog(`${titel} löschen?`, V.formular({}, [h('p', null, `${wer} Das lässt sich nicht rückgängig machen.`), V.feld(`Tippe zur Bestätigung ${S.code}`, { name: 'code' })],
+    dialog(`${titel} löschen?`, V.formular({}, [h('p', null, `${wer} Das lässt sich nicht rückgängig machen.`), h('p', null, 'Kinder, die nur über diese Gruppe angemeldet sind, verlieren auch ihre Freunde.'), V.feld(`Tippe zur Bestätigung ${S.code}`, { name: 'code' })],
       h('div', { class: 'knoepfe' }, h('button', { class: 'k rot voll' }, 'Gruppe löschen'), abbrechen()),
       async ({ code }, sage) => {
         if (code.trim().toUpperCase() !== S.code) return sage('Der Code stimmt nicht.');
