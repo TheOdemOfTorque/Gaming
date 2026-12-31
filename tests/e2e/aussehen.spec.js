@@ -225,10 +225,20 @@ for (const [width, height] of [[320, 568], [390, 664], [734, 343]]) test(`OF7: �
 });
 
 // Quer reichte der Zeilenkasten der Aufgabe schon vorher 2 Pixel unter den Knopf, deshalb zählt sie hier nicht mit.
+// Tastatur wie in tastatur-querformat.spec.js: Eine von Hand gesetzte Klasse nimmt die App beim nächsten Ereignis weg.
 for (const [width, height] of [[390, 664], [734, 343], [568, 320]]) test(`OF7: „Pause“ ist auch bei offener Tastatur groß genug, ${width}×${height}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
+  await page.addInitScript(() => {
+    const vv = new EventTarget();
+    Object.assign(vv, { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
+  });
   await app(page, { klasse: 3 });
-  await page.evaluate(() => { _doStartGame('turnier', [7], 'type', 'einmaleins'); document.getElementById('screen-game').classList.add('tastatur-offen'); });
+  await page.evaluate(() => {
+    _doStartGame('turnier', [7], 'type', 'einmaleins');
+    window.visualViewport.height = window.innerHeight - 120;
+    window.visualViewport.dispatchEvent(new Event('resize'));
+  });
   await expect(page.locator('#screen-game')).toHaveClass(/tastatur-offen/);
   expect((await flaeche(page, '#pause-btn', width > height ? '#question-text' : '')).f).toEqual([]);
 });

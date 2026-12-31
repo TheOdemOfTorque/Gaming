@@ -278,8 +278,7 @@ test.describe('ZH7: Zahlenjagd', () => {
   });
   test('direkt nach dem letzten Fang einer Welle: erst Pause, die neue Regel kommt nach „Weiter“', async ({ page }) => {
     await jagdRunde(page);
-    await intern(page, 'runde.gefangen = [1,2,3,4,5].map(n => n * runde.regel.zahl); const p = J.passt; J.passt = () => true; gewechselt = -Infinity; fange(runde.zahlen[0]); J.passt = p');
-    await knopf(page).click();
+    await intern(page, 'runde.gefangen = [1,2,3,4,5].map(n => n * runde.regel.zahl); const p = J.passt; J.passt = () => true; gewechselt = -Infinity; fange(runde.zahlen[0]); J.passt = p; parent.document.getElementById("game-overlay-close").click()'); // im selben Zug: Auf einem langsamen Rechner wären die 700 ms bis zur neuen Regel sonst vorbei
     await da(page, 'pause');
     await page.waitForTimeout(900);
     await da(page, 'pause');
@@ -289,8 +288,7 @@ test.describe('ZH7: Zahlenjagd', () => {
   });
   test('direkt nach dem letzten Fang der Runde: Das Ergebnis kommt sofort, der Rekord bleibt', async ({ page }) => {
     await jagdRunde(page);
-    await intern(page, 'runde.nr = J.WELLEN - 1; runde.gefangen = [1,2,3,4,5].map(n => n * runde.regel.zahl); const p = J.passt; J.passt = () => true; gewechselt = -Infinity; fange(runde.zahlen[0]); J.passt = p');
-    await zurueck(page);
+    await intern(page, 'runde.nr = J.WELLEN - 1; runde.gefangen = [1,2,3,4,5].map(n => n * runde.regel.zahl); const p = J.passt; J.passt = () => true; gewechselt = -Infinity; fange(runde.zahlen[0]); J.passt = p; parent.document.getElementById("game-overlay-close").click()'); // im selben Zug, siehe oben
     await da(page, 'ende');
     expect(await intern(page, 'stand.rekorde[1].medaillen')).toBe(3);
     await zurueck(page);
