@@ -140,19 +140,35 @@ const ohneZustimmungErlaubt = new WeakSet(); // Anfragen
 // In Phase B sind pausierte Kinder für die anderen nicht da. p: Name der Tabelle players in der Abfrage
 const nichtPausiert = (env, p = 'players') => (phaseBSeit(env) === null ? '' : `AND ${p}.zustimmung_at IS NOT NULL`);
 
-const geprueft = new WeakMap(); // Anfrage → angemeldetes Kind, damit die Datenbank nur einmal gefragt wird
-function requirePlayer(request, env) {
-  if (!geprueft.has(request)) geprueft.set(request, pruefeKind(request, env));
-  return geprueft.get(request);
-}
-// Die Reihenfolge ist festgelegt: Unterschrift, Kind vorhanden, durch „Neue PIN“ beendet, Zustimmung, Alter.
-async function pruefeKind(request, env) {
+// Feste Kennung einer Gruppe, die nur der Server benutzt (für den Freundes-Code). Für alle anderen gibt es sie nicht:
+// Ihr Code gilt überall als unbekannt, und ihre Kinder bekommen auf jede Anfrage 503. Ohne `code`, sonst meldete die
+// App sie ab oder öffnete die Seite „Für Eltern“. Angelegt wird sie noch nicht.
+const RESERVIERTE_GRUPPE = 'reservierte-gruppe';
+const nichtReserviert = spalte => `${spalte} != '${RESERVIERTE_GRUPPE}'`;
+const reserviert = () => fehler(503, 'Not available', { reserviert: true });
+
+// Kind zur Anmeldung, bevor geprüft ist, was es darf. beginn: siehe neueAnmeldung
+async function liesKind(request, env) {
   if (!env.TOKEN_SECRET) throw einrichtungsFehler();
   const beginn = Date.now();
   const anmeldung = await verifyToken(request.headers.get('X-Player-Token'), env.TOKEN_SECRET);
   if (!anmeldung) throw fehler(401, 'Unauthorized');
   const player = await env.DB.prepare('SELECT id, group_id, anmeldung_ab, zustimmung_at FROM players WHERE id = ?').bind(anmeldung.playerId).first();
   if (!player) throw kindGeloescht();
+  if (player.group_id === RESERVIERTE_GRUPPE) throw reserviert();
+  return { beginn, anmeldung, player };
+}
+const gelesen = new WeakMap(); // Anfrage → Ergebnis von liesKind aus route(), für die erste Prüfung
+
+const geprueft = new WeakMap(); // Anfrage → angemeldetes Kind, damit die Datenbank nur einmal gefragt wird
+function requirePlayer(request, env) {
+  if (!geprueft.has(request)) geprueft.set(request, pruefeKind(request, env, gelesen.get(request)));
+  return geprueft.get(request);
+}
+// Die Reihenfolge ist festgelegt: Unterschrift, Kind vorhanden, reservierte Gruppe, durch „Neue PIN“ beendet,
+// Zustimmung, Alter. Ohne `stand` liest sie das Kind neu aus der Datenbank.
+async function pruefeKind(request, env, stand = liesKind(request, env)) {
+  const { beginn, anmeldung, player } = await stand;
   if (anmeldung.zeit < player.anmeldung_ab) throw anmeldungAbgelaufen(request);
   const phaseB = phaseBSeit(env);
   if (phaseB !== null && player.zustimmung_at === null) {
@@ -337,7 +353,7 @@ async function sucheGruppe(request, env, code) {
     env.DB.prepare('SELECT gesperrt_bis FROM fehlversuche WHERE schluessel = ?').bind(k),
     env.DB.prepare(
       `INSERT INTO fehlversuche (schluessel, anzahl, seit, gesperrt_bis)
-       SELECT ?1, 1, ?2, 0 WHERE NOT EXISTS (SELECT 1 FROM groups WHERE code = ?4)
+       SELECT ?1, 1, ?2, 0 WHERE NOT EXISTS (SELECT 1 FROM groups WHERE code = ?4 AND ${nichtReserviert('id')})
        ON CONFLICT(schluessel) DO UPDATE SET
          anzahl = CASE WHEN ?2 - seit < ?3 THEN anzahl + 1 ELSE 1 END,
          seit   = CASE WHEN ?2 - seit < ?3 THEN seit ELSE ?2 END
@@ -345,7 +361,7 @@ async function sucheGruppe(request, env, code) {
     ).bind(k, t, fenster, code),
     env.DB.prepare('UPDATE fehlversuche SET anzahl = 0, seit = ?1, gesperrt_bis = ?1 + ?2 WHERE schluessel = ?3 AND anzahl >= ?4')
       .bind(t, fenster, k, max),
-    env.DB.prepare('SELECT id, beitritt_zu FROM groups WHERE code = ?').bind(code),
+    env.DB.prepare(`SELECT id, beitritt_zu FROM groups WHERE code = ? AND ${nichtReserviert('id')}`).bind(code),
   ]);
   const rest = (vorher.results[0]?.gesperrt_bis ?? 0) - t;
   if (rest > 0) throw fehler(429, 'Too many wrong group codes, try again later', { retryAfter: rest });
@@ -407,7 +423,7 @@ async function pruefeMasterPasswort(env, hash, ip) {
   return true;
 }
 const gruppeZuCode = (env, code) =>
-  env.DB.prepare('SELECT id, code, admin_pin_hash, pin_wert, name, beitritt_zu FROM groups WHERE code = ?').bind(code).first();
+  env.DB.prepare(`SELECT id, code, admin_pin_hash, pin_wert, name, beitritt_zu FROM groups WHERE code = ? AND ${nichtReserviert('id')}`).bind(code).first();
 
 // ── Anmeldung der Verwaltung (Admin-Seite, ADR-0004) ───────────────────────
 // Die Seiten schicken PIN oder Passwort nur beim Anmelden. Danach weist sie die Kopfzeile X-Verwaltung aus:
@@ -603,7 +619,7 @@ async function handlePlayerAuth(request, env) {
   const beginn = Date.now();
   const ziel = zielKind(groupCode.toUpperCase(), nickname), ip = adresse(request);
   const staende = await versuch(env, zaehlerFuer(ziel, ip));
-  const group = await env.DB.prepare('SELECT id FROM groups WHERE code = ?')
+  const group = await env.DB.prepare(`SELECT id FROM groups WHERE code = ? AND ${nichtReserviert('id')}`)
     .bind(groupCode.toUpperCase()).first();
   if (!group) {
     await fehlversuch(env, staende);
@@ -626,8 +642,8 @@ async function handlePlayerAuth(request, env) {
 // Die Eltern stimmen für ein Kind zu, das schon in der Gruppe ist. Nur der Aufruf, der die Zustimmung einträgt,
 // bekommt eine neue Anmeldung. Für jeden weiteren gelten die normalen Regeln, auch das Ablaufen.
 async function handleZustimmung(request, env) {
-  const beginn = Date.now();
   const player = await requirePlayer(request, env);
+  const { beginn } = await gelesen.get(request);
   const { fassung } = await getBody(request);
   if (!TEXTFASSUNGEN.includes(fassung)) return json({ error: 'fassung: unknown' }, 400);
   const r = await env.DB.prepare(
@@ -1063,7 +1079,8 @@ async function handleAdminHerausforderungen({ env, group }) {
 async function handleUebersicht({ env }) {
   const { heute, woche, kinder } = await aktivitaet(env);
   const [gruppen, duelle] = (await env.DB.batch([
-    env.DB.prepare('SELECT g.id, g.code, g.name, COUNT(p.id) AS kinder FROM groups g LEFT JOIN players p ON p.group_id = g.id GROUP BY g.id ORDER BY g.name, g.code'),
+    env.DB.prepare(`SELECT g.id, g.code, g.name, COUNT(p.id) AS kinder FROM groups g LEFT JOIN players p ON p.group_id = g.id
+                    WHERE ${nichtReserviert('g.id')} GROUP BY g.id ORDER BY g.name, g.code`),
     env.DB.prepare(`SELECT group_id, SUM(CASE WHEN status = 'pending' AND created_at >= ?1 THEN 1 ELSE 0 END) AS offen,
                            SUM(CASE WHEN status = 'completed' AND responded_at >= ?2 THEN 1 ELSE 0 END) AS gespielt
                     FROM direct_challenges GROUP BY group_id`).bind(now() - OFFEN_VERWALTUNG_S, tagesbeginn(woche[0])),
@@ -1141,16 +1158,15 @@ async function handleNeuePin({ request, env, group, rest }) {
 // Admin löscht die ganze Gruppe samt allen Spielern und Daten („Gruppe löschen“). Eine Transaktion: entweder alles weg oder nichts.
 async function handleDeleteGroup({ env, group }) {
   const g = group.id;
-  const spielerDerGruppe = 'SELECT id FROM players WHERE group_id = ?';
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM blitz_runden WHERE group_id = ?').bind(g),
-    env.DB.prepare(`DELETE FROM scores WHERE player_id IN (${spielerDerGruppe})
-                    OR challenge_id IN (SELECT id FROM challenges WHERE group_id = ?)`).bind(g, g),
-    env.DB.prepare(`DELETE FROM progress_snapshots WHERE player_id IN (${spielerDerGruppe})`).bind(g),
-    env.DB.prepare(`DELETE FROM session_events WHERE player_id IN (${spielerDerGruppe})`).bind(g),
-    env.DB.prepare('DELETE FROM direct_challenges WHERE group_id = ?').bind(g),
-    env.DB.prepare('DELETE FROM challenges WHERE group_id = ?').bind(g),
-    env.DB.prepare('DELETE FROM players WHERE group_id = ?').bind(g),
+    env.DB.prepare('DELETE FROM scores WHERE challenge_id IN (SELECT id FROM challenges WHERE group_id = ?)').bind(g),
+    // Auch Duelle ihrer Kinder, die unter einer anderen Gruppe stehen
+    ...kinderLoeschen(env, 'group_id = ?1', g),
+    ...['blitz_runden', 'direct_challenges', 'challenges'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE group_id = ?`).bind(g)),
+    zaehlerLoeschen(env, ['admin', group.code.slice(0, 64)]),
+    // Auch zu Namen, die es in der Gruppe nie gab
+    ...['ziel', 'paar'].map(art => env.DB.prepare('DELETE FROM fehlversuche WHERE substr(schluessel, 1, length(?1)) = ?1')
+      .bind(JSON.stringify([art, 'spieler', group.code.slice(0, 64)]).slice(0, -1) + ',')),
     env.DB.prepare('DELETE FROM groups WHERE id = ?').bind(g),
   ]);
   return json({ deleted: group.code });
@@ -1426,7 +1442,7 @@ async function anstehendeLoeschungen(env, groupId = null) {
   if (Date.parse(tag) - Date.parse(deutscherTag(now())) > 30 * 86400000) return { gruppen: [] };
   const { results } = await env.DB.prepare(
     `SELECT g.code, g.name, COUNT(*) AS anzahl FROM players p JOIN groups g ON g.id = p.group_id
-     WHERE p.${OHNE_ZUSTIMMUNG} AND (?1 IS NULL OR g.id = ?1) GROUP BY g.id ORDER BY g.code`
+     WHERE p.${OHNE_ZUSTIMMUNG} AND ${nichtReserviert('g.id')} AND (?1 IS NULL OR g.id = ?1) GROUP BY g.id ORDER BY g.code`
   ).bind(groupId).all();
   return { tag: results.length ? tag : undefined, gruppen: results };
 }
@@ -1489,6 +1505,11 @@ const ADRESSEN = [
 async function route(request, url, method, path, env) {
   const adresse = ADRESSEN.find(a => (!a.methode || a.methode === method) && (typeof a.pfad === 'string' ? a.pfad === path : a.pfad.test(path)));
   if (!adresse) return json({ error: 'Not Found' }, 404);
+  if (request.headers.get('X-Player-Token')) {
+    gelesen.set(request, liesKind(request, env));
+    // Alle anderen Gründe behandelt die Adresse selbst.
+    await gelesen.get(request).catch(e => { if (e.reserviert || !e.status) throw e; });
+  }
   if (adresse.ohneZustimmung) ohneZustimmungErlaubt.add(request);
   else if (phaseBSeit(env) !== null && request.headers.get('X-Player-Token')) {
     // Alle anderen Gründe behandelt die Adresse selbst: Manche gehen auch ohne Anmeldung.
