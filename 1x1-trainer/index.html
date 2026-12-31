@@ -748,7 +748,7 @@
     .screen .stats-card.green           { background-color: var(--gut-grund); }
     .btn-primary { background: var(--haupt); color: var(--haupt-text); box-shadow: 0 4px 0 var(--haupt-schatten); }
     .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--haupt-schatten); }
-    .screen .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
+    .screen .btn-primary.btn-gesperrt, .modal-overlay .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
     /* ── KLASSENSTUFEN (#37): Bereichsfarben, Startseite als Übersicht ── */
     .home-klasse { display: inline-block; margin-top: 6px; padding: 3px 12px; border: 0; border-radius: 12px; background: var(--karte); color: var(--einmaleins-text); font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
     .hub-titel { align-self: flex-start; font-size: 0.85rem; font-weight: 800; color: var(--text2); margin: 14px 0 6px; }
@@ -5764,7 +5764,7 @@ function passeRundeEin() {
 }
 // Startknopf der Auswahlblätter: Mit Tab angesprungene Kacheln rollen neben ihn, auch wenn er mehrere Zeilen hat.
 const leistenBeobachter = new ResizeObserver(liste => liste.forEach(({ target }) => {
-  target.parentElement.style.scrollPadding = `12px 0 ${target.offsetHeight + 32}px`;
+  target.parentElement.style.scrollPadding = `12px 0 calc(${target.offsetHeight + 20}px + max(12px, env(safe-area-inset-bottom)))`;
 }));
 document.querySelectorAll('.start-leiste').forEach(l => leistenBeobachter.observe(l));
 const rundeBeobachter = new ResizeObserver(passeRundeEin);

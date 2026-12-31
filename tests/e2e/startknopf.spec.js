@@ -125,6 +125,11 @@ test('SK4: ganz unten reagieren Reihe, „Aufgabe verdecken“ und Paket', async
   await page.locator('#blitz-verdecken-toggle [data-ms="2000"]').click();
   expect(await page.evaluate(() => [state.blitzConfig.reihen, state.blitzConfig.verdecken])).toEqual([[20], 2000]);
   await page.evaluate(() => closeBlitzModal());
+  await oeffne(page, 'bruchrechnen blitz');
+  const vorher = await page.evaluate(() => [..._pmAuswahl]);
+  await page.locator('#pm-pakete button:visible').last().click();
+  expect(await page.evaluate(() => [..._pmAuswahl])).not.toEqual(vorher);
+  await page.evaluate(() => schliessePMPicker());
   await oeffne(page, 'Training');
   await page.locator('#reihe-grid button').last().click();
   await page.locator('#start-training-btn').click();
@@ -134,8 +139,12 @@ test('SK4: ganz unten reagieren Reihe, „Aufgabe verdecken“ und Paket', async
 test('SK5: bei 568×320 ist über dem Startknopf Platz für eine ganze Reihe Kacheln', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await app(page, { voll: true });
-  for (const [name, kachel] of [['Training', '#reihe-grid button'], ['Blitz', '#blitz-reihe-grid button'], ['bruchrechnen blitz', '#pm-pakete button'], ['plus training', '#pm-pakete button']]) {
+  for (const [name, kachel, lang] of [['Training', '#reihe-grid button'], ['Training', '#reihe-grid button', true], ['Blitz', '#blitz-reihe-grid button'], ['bruchrechnen blitz', '#pm-pakete button'], ['plus training', '#pm-pakete button']]) {
     await oeffne(page, name);
+    if (lang) { // längste Beschriftung, der Knopf hat dann mehrere Zeilen
+      await page.evaluate(() => { state.trainingConfig.alleReihen = false; state.trainingConfig.reihen = [...Array(19).keys()].map(i => i + 2); updateTrainingStartBtn(); });
+      await page.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))));
+    }
     const [blatt, start] = BLAETTER[name];
     const m = await page.evaluate(([blatt, start, kachel]) => {
       const sheet = document.querySelector(blatt + ' .modal-sheet'), k = document.querySelector(kachel);
@@ -193,7 +202,37 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) test(`SK7: ${thema}: nic
   expect(new Set(bilder).size).toBe(1);
 });
 
-test('SK8: der Startknopf bleibt über dem Balken am iPhone', () => {
+test('SK7: auch bei Plus ohne gewähltes Paket sieht der Startknopf gesperrt aus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await app(page);
+  await oeffne(page, 'plus training');
+  const start = page.locator('#pm-start'), farbe = () => start.evaluate(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor);
+  await expect(start).toBeEnabled();
+  const frei = await farbe();
+  await page.evaluate(() => { _pmAuswahl = []; renderPMPakete(); });
+  await expect(start).toBeDisabled();
+  expect(await farbe()).not.toBe(frei);
+});
+
+test('SK8: mit Balken am iPhone steht der Knopf darüber, und Tab rollt Kacheln ganz über die Leiste', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'nur Chromium kann den Balken nachstellen (CDP)');
+  await page.setViewportSize({ width: 390, height: 664 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34, bottomMax: 34 } });
+  await app(page, { voll: true });
+  await oeffne(page, 'Training');
+  const m = () => page.evaluate(() => { const e = document.activeElement.getBoundingClientRect(), k = document.querySelector('#start-training-btn').getBoundingClientRect(); return { fokusUnten: e.bottom, knopfOben: k.top, knopfUnten: k.bottom }; });
+  expect((await m()).knopfUnten).toBeLessThanOrEqual(664 - 34);
+  await page.locator('#training-modal button:visible').first().focus();
+  const zahl = await page.locator('#reihe-grid button').count();
+  for (let i = 0; i < zahl; i++) {
+    await page.keyboard.press('Tab');
+    const { fokusUnten, knopfOben } = await m();
+    expect(fokusUnten, `Tab ${i + 1}`).toBeLessThanOrEqual(knopfOben - 8); // 8px deckt die Leiste über dem Knopf ab
+  }
+});
+
+test('SK8: der Startknopf bleibt über dem Balken am iPhone (Regel im CSS)', () => {
   const css = fs.readFileSync(path.join(__dirname, '../../1x1-trainer/index.html'), 'utf8');
   expect(css).toMatch(/\.start-leiste \{[^}]*bottom: max\(\d+px, env\(safe-area-inset-bottom\)\)/);
 });
