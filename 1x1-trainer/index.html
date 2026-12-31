@@ -338,6 +338,14 @@
        max. 34px) bereits ab; es wird bewusst nicht addiert, damit sich das Hochformat nicht verschiebt. */
     .modal-sheet { background: var(--karte); border: 1px solid var(--linie); border-radius: 24px 24px 0 0; padding: 20px 16px 40px; width: 100%; max-width: 480px; animation: slideUp 0.3s ease;
       max-height: 100vh; max-height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+    /* Startknopf der Auswahlblätter: bleibt beim Rollen unten stehen, über dem Balken am iPhone. ::before deckt
+       ab, was darunter durchrollt; steht der Knopf an seinem Platz, ist es unsichtbar (gleiche Farbe wie das Blatt). */
+    .start-leiste { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 1; }
+    .start-leiste::before { content: ''; position: absolute; z-index: -1; inset: -8px -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); background: var(--dialog); }
+    .start-leiste ~ .btn { position: relative; z-index: 1; }
+    /* Der Abstand unten zählt sonst beim Haften mit: Der Knopf stünde 40px zu hoch, darunter schauten Kacheln hervor. */
+    .modal-sheet:has(.start-leiste) { padding-bottom: 0; }
+    .modal-sheet:has(.start-leiste)::after { content: ''; display: block; height: 40px; }
     @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .modal-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 16px; text-align: center; }
     .reihe-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
@@ -439,6 +447,18 @@
     /* FLOATING XP */
     .float-xp { position: fixed; font-size: 1.2rem; font-weight: 800; color: var(--gold); pointer-events: none; z-index: 200; animation: floatUp 1s ease forwards; }
     @keyframes floatUp { 0%{opacity:1;transform:translateY(0)} 100%{opacity:0;transform:translateY(-60px)} }
+
+    /* KURZE MELDUNGEN (showToast): gestapelt, ganz im Bild, für Tipps durchlässig. Bei einem offenen
+       Dialog stehen sie oben, sonst verdeckten sie seine Knöpfe, ebenso über #sicherung-meldung. */
+    #meldungen { position: fixed; bottom: 80px; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+      display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 500; pointer-events: none; }
+    body:has(.modal-overlay.active, #sicherung-meldung:not(:empty)) #meldungen { bottom: auto; top: max(8px, env(safe-area-inset-top)); }
+    /* Auswahlblätter vor einer Runde reichen bis fast nach oben: Das Kind ist weiter, die Meldung macht Platz. */
+    body:has(:is(#training-modal, #blitz-modal, #turnier-modal, #pm-modal, #erklaer-modal, #input-type-modal).active) #meldungen { opacity: 0; }
+    .meldung { max-width: min(440px, 100%); padding: 10px 18px; border-radius: 20px; background: rgba(245,158,11,0.95); color: #000;
+      font-weight: 800; font-size: 0.9rem; line-height: 1.3; text-align: center; animation: meldungWeg 0.4s ease 3s forwards; }
+    .meldung span { white-space: nowrap; }
+    @keyframes meldungWeg { to { opacity: 0; } }
 
     /* CONFETTI */
     .confetti-piece { position: fixed; pointer-events: none; z-index: 999; animation: confettiFall linear forwards; }
@@ -740,7 +760,7 @@
     .screen .stats-card.green           { background-color: var(--gut-grund); }
     .btn-primary { background: var(--haupt); color: var(--haupt-text); box-shadow: 0 4px 0 var(--haupt-schatten); }
     .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--haupt-schatten); }
-    .screen .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
+    .screen .btn-primary.btn-gesperrt, .modal-overlay .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
     /* ── KLASSENSTUFEN (#37): Bereichsfarben, Startseite als Übersicht ── */
     .home-klasse { display: inline-block; margin-top: 6px; padding: 3px 12px; border: 0; border-radius: 12px; background: var(--karte); color: var(--einmaleins-text); font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
     .hub-titel { align-self: flex-start; font-size: 0.85rem; font-weight: 800; color: var(--text2); margin: 14px 0 6px; }
@@ -767,8 +787,20 @@
     .paket-btn .paket-bsp .bruch { font-size: 0.8em; }
     .k-komma, #screen-pm[data-bereich="komma"], #screen-game[data-bereich="komma"], #erklaer-modal[data-bereich="komma"] { --farbe: var(--komma); --farbe-grund: var(--komma-grund); --farbe-text: var(--komma-text); }
     .hub-titel[hidden] { display: none; }
-    .rangliste-reiter[hidden], #results-again-btn[hidden], #mp-rangliste-herausfordern[hidden] { display: none; }
+    .rangliste-reiter[hidden], #results-again-btn[hidden] { display: none; }
     #mp-rangliste-herausfordern { background: var(--wahl); border: 1px solid rgba(139,92,246,0.5); }
+    #mp-own-rank:empty { display: none; }
+    .rl-knopf { justify-content: flex-start; gap: 14px; padding: 12px 18px; text-align: left; line-height: 1.2; }
+    .rl-zeichen { flex: none; font-size: 1.6rem; line-height: 1; }
+    .rl-text { min-width: 0; }
+    .rl-text b { display: block; font-size: 1.1rem; font-weight: 800; }
+    .rl-text small { display: block; margin-top: 2px; font-size: 0.88rem; font-weight: 700; }
+    #mp-rangliste-nochmal { margin-bottom: 16px; }
+    #mp-rangliste-duell { width: 100%; }
+    #mp-rangliste-duell h2 { width: fit-content; margin: 20px 0 8px; font-size: 1.1rem; font-weight: 800; }
+    /* Eigene Fläche, sonst steht die Schrift je nach Länge der Liste auf Sonne oder Planet. */
+    #mp-rangliste-duell h2, #mp-leaderboard-offline:not(:empty) { padding: 6px 14px; border-radius: 14px; background: var(--karte); }
+    @media (max-width: 350px) { .rl-knopf { gap: 10px; padding: 12px; } }
     .hub-unterstufe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; width: 100%; }
     .hub-unterstufe[hidden] { display: none; }
     .rechen-kachel.klein { min-height: 118px; }
@@ -1659,7 +1691,7 @@
   </div>
 
   <div class="settings-section">
-    <div class="settings-section-title">Diamanten</div>
+    <div class="settings-section-title" id="diamanten-titel" tabindex="-1">Diamanten</div>
     <div class="settings-hinweis" style="margin-top:0;margin-bottom:10px">
       💎 Diamanten schützen deine Tage-Serie, wenn du mal einen Tag verpasst.
     </div>
@@ -1824,6 +1856,7 @@
   <div id="mp-rangliste-hinweis" style="color:var(--text2);font-size:0.9rem;text-align:center;margin-bottom:12px">Hier zählt deine beste Blitz-Runde der Woche.</div>
   <div id="mp-rangliste-bereiche" class="rangliste-reiter" role="group" aria-label="Bereich"></div>
   <div id="mp-own-rank" style="font-size:1.2rem;font-weight:700;text-align:center;padding:12px;background:var(--wahl);border-radius:12px;margin-bottom:16px;overflow-wrap:anywhere"></div>
+  <button class="btn btn-primary rl-knopf" id="mp-rangliste-nochmal" onclick="ranglisteBlitz()"><span class="rl-zeichen" aria-hidden="true">⚡</span><span class="rl-text"><b>Blitz spielen</b> <small id="mp-rangliste-text"></small></span></button>
   <div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
       <thead>
@@ -1839,8 +1872,10 @@
   </div>
   <div id="mp-leaderboard-offline" style="color:var(--text2);margin-top:12px;font-size:0.82rem;text-align:center"></div>
   <div class="spacer"></div>
-  <button class="btn btn-primary mt-8" id="mp-rangliste-nochmal" onclick="ranglisteNochmal()">Nochmal ⚡</button>
-  <button class="btn mt-8" id="mp-rangliste-herausfordern" onclick="showScreen('mp-challenge-send')">⚔️ Jemanden herausfordern</button>
+  <div id="mp-rangliste-duell">
+    <h2>Oder gegen jemanden spielen</h2>
+    <button class="btn rl-knopf" id="mp-rangliste-herausfordern" onclick="showScreen('mp-challenge-send')"><span class="rl-zeichen" aria-hidden="true">⚔️</span><span class="rl-text"><b>Zum Duell herausfordern</b> <small>Beide spielen eine Blitzrunde mit denselben Aufgaben</small></span></button>
+  </div>
 </div>
 
 <!-- DUELL: Kind auswählen -->
@@ -1901,6 +1936,7 @@
   </div>
 </div>
 <div id="sicherung-meldung" role="alert"></div>
+<div id="meldungen" role="status" aria-atomic="false"></div>
 
 <div class="modal-overlay" id="star-expired-modal">
   <div class="modal-sheet" id="star-expired-sheet" tabindex="-1" style="outline:none">
@@ -1949,7 +1985,7 @@
       </div>
       <div style="font-size:0.72rem;color:var(--text2);margin-top:6px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
     </div>
-    <button class="btn btn-primary mt-12" id="pm-start" onclick="startePM()">▶ Los geht's!</button>
+    <div class="start-leiste mt-12"><button class="btn btn-primary" id="pm-start" onclick="startePM()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="schliessePMPicker()">Abbrechen</button>
   </div>
 </div>
@@ -1993,7 +2029,7 @@
       </div>
     </button>
     <div class="reihe-grid" id="reihe-grid"></div>
-    <button class="btn btn-training" id="start-training-btn" onclick="startTraining()" disabled style="opacity:0.5">▶ Los geht's!</button>
+    <div class="start-leiste"><button class="btn btn-training" id="start-training-btn" onclick="startTraining()" disabled style="opacity:0.5">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeTrainingModal()">Abbrechen</button>
   </div>
 </div>
@@ -2027,7 +2063,7 @@
       <button class="rechenart-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
     </div>
     <div style="font-size:0.72rem;color:var(--text2);margin:-6px 0 14px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
-    <button class="btn btn-primary" id="blitz-start-btn" onclick="startBlitz()">▶ Los geht's!</button>
+    <div class="start-leiste"><button class="btn btn-primary" id="blitz-start-btn" onclick="startBlitz()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeBlitzModal()">Abbrechen</button>
   </div>
 </div>
@@ -2051,7 +2087,7 @@
         <button class="rechenart-btn" data-r="gemischt" onclick="selectTurnierRechenart('gemischt')">× ÷</button>
       </div>
     </div>
-    <button class="btn btn-primary" style="background:linear-gradient(135deg,#3B82F6,#1D4ED8);box-shadow:0 4px 20px rgba(59,130,246,0.4)" onclick="startTurnier()">▶ Los geht's!</button>
+    <div class="start-leiste"><button class="btn btn-primary" id="turnier-start-btn" style="background:linear-gradient(135deg,#3B82F6,#1D4ED8);box-shadow:0 4px 20px rgba(59,130,246,0.4)" onclick="startTurnier()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeTurnierModal()">Abbrechen</button>
   </div>
 </div>
@@ -2555,7 +2591,8 @@ function mpUpdateStatusPanel() {
 }
 
 // Wochen-Rangliste je Bereich (14.12.2026): beste Runde je Kind, nach richtigen Aufgaben.
-let _ranglisteBereich = 'einmaleins';
+let _ranglisteBereich = 'einmaleins'; // der gezeigte Reiter
+let _ranglisteWahl = null; // vom Kind gewählt oder zuletzt gespielt, gilt bis zum Neuladen
 function ranglisteBereiche() {
   const inh = inhalte();
   const liste = [];
@@ -2573,37 +2610,42 @@ function zeigeRanglisteReiter() {
     `<button type="button" class="rangliste-reiter-btn" data-bereich="${b}" aria-pressed="${b === _ranglisteBereich}">${ranglisteName(b)}</button>`).join('');
   box.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => mpShowLeaderboard(null, btn.dataset.bereich)));
 }
-function ranglisteNochmal() {
-  if (_ranglisteBereich === 'einmaleins') return startBlitz();
+// Im Einmaleins immer mit allen Reihen, nur dann zählt die Runde. Die gespeicherte Auswahl bleibt, wie sie ist.
+function ranglisteBlitz() {
+  if (_ranglisteBereich === 'einmaleins') {
+    tastaturVorhalten();
+    return startGame('blitz', null, 'einmaleins', null, true);
+  }
   oeffnePM(_ranglisteBereich);
   zeigePMPicker('blitz');
 }
 
-// Einmaleins-Blitz zählt nur mit allen Reihen (Marco, 15.12.2026).
-const NUR_ALLE_REIHEN = 'In die Rangliste kommen nur Runden mit allen Reihen.';
 const UMFANG_NAMEN = { klein: 'kleines 1×1', gross: 'großes 1×1' };
 let _ranglisteNr = 0; // zählt jedes Öffnen: späte Antworten einer früheren Ansicht ändern nichts mehr
 async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
   showScreen('mp-leaderboard');
-  if (bereich) _ranglisteBereich = bereich;
-  // Ohne gewählten Bereich (Knopf „Rangliste anzeigen“): einen Bereich der eigenen Klasse zeigen.
-  // Klasse 1 hat kein Einmaleins und startet deshalb bei Plus.
-  else if (!ranglisteBereiche().includes(_ranglisteBereich)) _ranglisteBereich = ranglisteBereiche()[0] || 'einmaleins';
+  if (bereich) _ranglisteWahl = bereich;
+  _ranglisteBereich = bereich || ranglisteErsterReiter(ranglisteBereiche(), klasseBeschraenktReihen(), _ranglisteWahl);
   const nr = ++_ranglisteNr;
-  document.getElementById('mp-rangliste-herausfordern').hidden = _ranglisteBereich !== 'einmaleins'; // nur dort gibt es Duelle
+  document.getElementById('mp-rangliste-duell').hidden = _ranglisteBereich !== 'einmaleins'; // nur dort gibt es Duelle
   zeigeRanglisteReiter();
   const tbody     = document.getElementById('mp-leaderboard-body');
   const offlineEl = document.getElementById('mp-leaderboard-offline');
   const rankEl    = document.getElementById('mp-own-rank');
   tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Lade…</td></tr>';
-  offlineEl.textContent = '';
+  offlineEl.textContent = zaehltNicht ? ranglisteNichtGezaehlt(klasseBeschraenktReihen(), ranglisteBereiche()) : '';
   rankEl.textContent    = '';
+  const zeigeKnopfText = platz => {
+    document.getElementById('mp-rangliste-text').textContent = ranglisteKnopfText({ platz,
+      beschraenkt: _ranglisteBereich === 'einmaleins' && klasseBeschraenktReihen(), gross: !!state.settings.grosses1x1 });
+  };
+  zeigeKnopfText();
 
   if (!navigator.onLine) {
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">📴 Offline: keine Rangliste</td></tr>';
     // Ohne gespielte Runde (Knopf „Rangliste anzeigen“) gibt es kein Ergebnis zu melden.
     if (myCorrect != null) {
-      offlineEl.textContent = zaehltNicht ? NUR_ALLE_REIHEN : 'Dein Ergebnis kommt später in die Rangliste.';
+      if (!zaehltNicht) offlineEl.textContent = 'Dein Ergebnis kommt später in die Rangliste.';
       rankEl.textContent = `Diese Runde: ${myCorrect} Aufgaben`;
     }
     return;
@@ -2632,6 +2674,7 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     }).join('') || '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Noch keine Einträge diese Woche</td></tr>';
 
     const myRank = entries.findIndex(e => e.nickname === state.mp.nickname) + 1;
+    zeigeKnopfText(myRank);
     if (myCorrect != null) {
       const beste = myRank > 0 ? entries[myRank - 1].correct_count : null;
       rankEl.textContent = myRank === 0
@@ -2642,11 +2685,9 @@ async function mpShowLeaderboard(myCorrect, bereich, zaehltNicht = false) {
     } else {
       rankEl.textContent = myRank > 0 ? `Du bist auf Platz #${myRank}` : '';
     }
-    if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
   } catch (e) {
     if (nr !== _ranglisteNr) return;
     if (myCorrect != null) rankEl.textContent = `Diese Runde: ${myCorrect} Aufgaben`;
-    if (zaehltNicht) offlineEl.textContent = NUR_ALLE_REIHEN;
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px">Rangliste konnte nicht geladen werden.</td></tr>';
   }
 }
@@ -3361,13 +3402,16 @@ function confetti(n = 40) {
 // ── TOAST ──────────────────────────────────────────────
 function showToast(msg) {
   const el = document.createElement('div');
-  el.textContent = msg;
-  el.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);' +
-    'background:rgba(245,158,11,0.95);color:#000;font-weight:800;font-size:0.9rem;' +
-    'padding:10px 18px;border-radius:20px;z-index:500;white-space:nowrap;' +
-    'animation:floatUp 2.5s ease forwards;pointer-events:none;';
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2500);
+  el.className = 'meldung';
+  // Umbruch nur zwischen Wörtern: „365-Tage-Serie“ bliebe sonst am Bindestrich hängen
+  for (const teil of msg.split(/(\S*-\S*)/)) {
+    if (!teil.includes('-')) { el.append(teil); continue; }
+    const wort = document.createElement('span');
+    wort.textContent = teil;
+    el.append(wort);
+  }
+  document.getElementById('meldungen').append(el);
+  setTimeout(() => el.remove(), 3500);
 }
 
 // ── FLOAT XP ───────────────────────────────────────────
@@ -3829,6 +3873,7 @@ function showScreen(name) {
   brichVerlassenAb();
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
+  if (name === 'game') document.getElementById('meldungen').replaceChildren(); // nichts über der Aufgabe
   // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
@@ -3910,6 +3955,7 @@ function schliesseSicherungDialog() {
   const zu = _sicherungZu;
   _sicherungJa = _sicherungZu = null;
   document.getElementById('sicherung-dialog').classList.remove('active');
+  ruheVorTipps(document.getElementById('screen-settings')); // Doppeltipp: Darunter liegen „Alle Daten zurücksetzen“ und andere Knöpfe
   if (_sicherungKnopf) _sicherungKnopf.focus();
   if (zu) zu();
 }
@@ -4121,8 +4167,23 @@ function updateDiamondShopUI() {
   }
 }
 
-// Click-Handler — delegiert an buyDiamond() in logic-Schicht-Stil.
-function buyDiamondFromShop() { buyDiamond(); }
+// „Diamant kaufen“ fragt erst nach: Der Kauf kostet XP und kann die Stufe senken.
+function buyDiamondFromShop() {
+  if (!canBuyDiamond(state)) return;
+  const stufe = stufeNachKauf(state.xp);
+  _sicherungKnopf = document.getElementById('diamond-buy-btn');
+  oeffneSicherungDialog({
+    titel: 'Diamant kaufen?',
+    zeilen: [`Er kostet ${DIAMOND_PRICE} XP.`, ...(stufe ? [`Du wirst dann wieder ${stufe}.`] : [])],
+    knopf: 'Kaufen',
+    ja: () => {
+      buyDiamond();
+      // Reicht es für keinen weiteren, ist der Knopf gesperrt und kann den Fokus nicht behalten
+      if (_sicherungKnopf.disabled) document.getElementById('diamanten-titel').focus();
+    },
+  });
+  gegenDoppeltipp('sicherung-dialog');
+}
 
 // Kauft einen Diamanten (Settings-Shop-Trigger). Logik kommt aus
 // applyDiamondPurchase (pure, getestet). UI-Schicht ist nur State-Apply +
@@ -5574,17 +5635,18 @@ function makeQuestion() {
 }
 
 // ── START GAME ─────────────────────────────────────────
-let _pendingMode = null, _pendingReihen = null, _pendingBereich = 'einmaleins', _pendingEi = null;
+let _pendingMode = null, _pendingReihen = null, _pendingBereich = 'einmaleins', _pendingEi = null, _pendingAlle = false;
 
 // ei: „Jetzt üben“ im Dino-Album, dann kommt das Paket aus dem Ei statt aus der gespeicherten Auswahl
-function startGame(mode, reihen = null, bereich = 'einmaleins', ei = null) {
+// alleReihen: Einmaleins-Blitz aus der Rangliste, die gespeicherte Auswahl der Reihen gilt für ihn nicht
+function startGame(mode, reihen = null, bereich = 'einmaleins', ei = null, alleReihen = false) {
   const im = state.settings.inputMode;
   if (im === 'both') {
-    _pendingMode = mode; _pendingReihen = reihen; _pendingBereich = bereich; _pendingEi = ei;
+    _pendingMode = mode; _pendingReihen = reihen; _pendingBereich = bereich; _pendingEi = ei; _pendingAlle = alleReihen;
     document.getElementById('input-type-modal').classList.add('active');
     return;
   }
-  _doStartGame(mode, reihen, im, bereich, ei);
+  _doStartGame(mode, reihen, im, bereich, ei, null, alleReihen);
 }
 
 // Antwortart-Dialog verlassen: zurück zum Dialog des Modus, ohne Spiel.
@@ -5593,7 +5655,7 @@ function abbrechenEingabeart() {
   tastaturSchliessen();
   resetRNG();
   saveState();
-  if (_pendingEi) return; // das Album oder die Ergebnisseite ist noch offen
+  if (_pendingEi || _pendingAlle) return; // Album, Rangliste oder Ergebnisseite ist noch offen
   if (_pendingBereich !== 'einmaleins') { zeigePMPicker(_pendingMode); return; }
   if (_pendingMode === 'training') showTrainingPicker();
   else if (_pendingMode === 'blitz') showBlitzPicker();
@@ -5607,7 +5669,7 @@ document.getElementById('input-type-modal').addEventListener('click', function(e
 function pickInputType(type) {
   document.getElementById('input-type-modal').classList.remove('active');
   const resolved = type === 'random' ? (Math.random() < 0.5 ? 'tap' : 'type') : type;
-  _doStartGame(_pendingMode, _pendingReihen, resolved, _pendingBereich, _pendingEi);
+  _doStartGame(_pendingMode, _pendingReihen, resolved, _pendingBereich, _pendingEi, null, _pendingAlle);
 }
 
 // Label-Helper: Single-Row "7er-Reihe", Mix "Mix · 3 Reihen", Alle "Alle Reihen".
@@ -5619,7 +5681,10 @@ function formatReihenLabel(reihen, settings) {
   return `Mix · ${reihen.length} Reihen`;
 }
 
-function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null, duell = null) {
+// Reihen, Rechenart und Zeiten eines Einmaleins-Blitz: die gespeicherte Auswahl, aus der Rangliste mit allen Reihen.
+const blitzAuswahl = alleReihen => (alleReihen ? { ...state.blitzConfig, alleReihen: true, reihen: [] } : state.blitzConfig);
+
+function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null, duell = null, alleReihen = false) {
   const pm = bereich !== 'einmaleins';
   stoppeWeiterTimer();
   // Ein neuer Marathon ersetzt einen wartenden (er sichert sich gleich selbst); andere Spiele
@@ -5639,8 +5704,8 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null
   // Blitz: Umfang dieser Runde, einmal festgelegt. Im angenommenen Duell der des herausfordernden Kindes.
   // duell: { richtung, id, name, umfang, token }
   const blitzCfg = !pm && mode === 'blitz'
-    ? duell?.umfang ?? blitzRundenCfg(state.blitzConfig, state.settings, inhalte().einmaleins) : null;
-  game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ei, duell, ausGruppe: !!duell,
+    ? duell?.umfang ?? blitzRundenCfg(blitzAuswahl(alleReihen), state.settings, inhalte().einmaleins) : null;
+  game = { mode, reihen, inputType, sequence, perReihe, bereich, pakete, ei, duell, alleReihen, ausGruppe: !!duell,
            blitzCfg, umfang: blitzUmfang(blitzCfg),
            score:0, correct:0, wrong:0, combo:0, maxCombo:0,
            lives:3, timeLeft:60, timer:null, xpEarned:0, qCount:0,
@@ -5754,6 +5819,15 @@ function passeRundeEin() {
   if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
   seite.classList.toggle('runde-fest', fest);
 }
+// Startknopf der Auswahlblätter: Mit Tab angesprungene Kacheln rollen neben ihn, auch wenn er mehrere Zeilen hat.
+const leistenBeobachter = new ResizeObserver(liste => liste.forEach(({ target }) => {
+  target.parentElement.style.scrollPadding = `12px 0 calc(${target.offsetHeight + 20}px + max(12px, env(safe-area-inset-bottom)))`;
+}));
+document.querySelectorAll('.start-leiste').forEach(l => {
+  leistenBeobachter.observe(l);
+  // Firefox rollt bei Tab nur, was gar nicht zu sehen ist. :focus-visible: Beim Antippen bleibt das Blatt stehen.
+  l.parentElement.addEventListener('focusin', e => { if (e.target.matches(':focus-visible') && !l.contains(e.target)) e.target.scrollIntoView({ block: 'nearest' }); });
+});
 const rundeBeobachter = new ResizeObserver(passeRundeEin);
 [...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
 window.addEventListener('resize', passeRundeEin);
@@ -6277,7 +6351,7 @@ const rekordDatum = () => new Date().toLocaleDateString('de-DE', { day: '2-digit
 function endGame(reason) {
   resetRNG();
   if (!game.active) return;
-  const auswahl = game.duell?.umfang ?? state.blitzConfig; // für die Rekordliste: im Duell dessen Umfang
+  const auswahl = game.duell?.umfang ?? blitzAuswahl(game.alleReihen); // für die Rekordliste: im Duell dessen Umfang
   schliesseDuellFrage();
   // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
   offeneAufgabeVerbuchen();
@@ -6298,6 +6372,7 @@ function endGame(reason) {
   state.totalCorrect += game.correct;
   if (geuebt) state.totalGames++;
   const pmRunde = istPM();
+  if (game.mode === 'blitz' && !game.duell) _ranglisteWahl = pmRunde ? game.bereich : 'einmaleins'; // auch wenn das Kind geht, bevor die Rangliste kommt
   if (pmRunde && game.mode === 'blitz') {
     // Plus/Minus-Blitz: eigener Rekord, keine Einmaleins-Rekorde und keine Rangliste (#37)
     const pmStand = state.pm[game.bereich];
@@ -6556,7 +6631,7 @@ function showResults(reason, leveledUp, newAchs) {
 function playAgain() {
   if (istPM()) startGame(game.mode, null, game.bereich, game.ei);
   else if (game.mode === 'training') startGame('training', game.reihen, 'einmaleins', game.ei);
-  else startGame(game.mode);
+  else startGame(game.mode, null, 'einmaleins', null, game.alleReihen);
 }
 
 // ── STATS SCREEN ───────────────────────────────────────
