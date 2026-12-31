@@ -452,13 +452,16 @@
     var folge = ANTWORTEN.folgeStattMischen((f.kandidaten || []).length, rng);
     var fest = (f.fest || []).filter(geht).map(runde3), alle = fest.concat((f.kandidaten || []).filter(geht).map(runde3));
     // Mal und geteilt durch 10, 100, 1000: oft ein zweiter Kommafehler, sonst verraten die Ziffern die Lösung
-    var komma = q.paket === 'D2' ? fest.concat([ans * 10, ans / 10, ans * 100, ans / 100].filter(geht).map(runde3)) : [];
+    var d2 = q.paket === 'D2', komma = d2 ? fest.concat([ans * 10, ans / 10, ans * 100, ans / 100].filter(geht).map(runde3)) : [];
     alle = alle.concat(komma);
     // Bei Lösungen bis 3 bleiben fast nur die vorderen Plätze. Zum Ausgleich liegen größere dort seltener.
     var gross = ans > 3 && ans % 1 === 0 && q.bereich !== 'quadrat';
     var schritt = Math.pow(10, -stellen(ans));
     [1, 2, 3, 5, 10, 20].forEach(function (d) { alle = alle.concat([ans + d * schritt, ans - d * schritt].map(runde3).filter(nah)); });
-    return ANTWORTEN.ziehe(ans, alle, folge, { muss: fest, gern: komma, oft: 0.6, vorgabe: { kleinste: gross ? 12 : 0, zweitkleinste: gross ? 8 : 0, nachbar: komma.length ? 30 : 0 } });
+    var vorgabe = { kleinste: gross ? 12 : 0, zweitkleinste: gross ? 8 : 0 };
+    // Für D2 ausgemessen: kein Trick über 35 %, unter den Zahlen mit gleichen Ziffern keine Stelle über 45 % (AV1, AV11)
+    if (d2) vorgabe = { kleinste: gross ? 12 : 0, zweitkleinste: gross ? 24 : 0, nachbar: 36, kleinsteMitZiffern: 12, mittlereMitZiffern: -18 };
+    return ANTWORTEN.ziehe(ans, alle, folge, { muss: fest, gern: komma, oft: 0.6, komma: d2, vorgabe: vorgabe });
   }
 
   // Gewicht wie beim 1×1 und bei Plus/Minus: Fehler zählen mehr, sichere Aufgaben seltener.
