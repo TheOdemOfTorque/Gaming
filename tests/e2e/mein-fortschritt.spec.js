@@ -435,7 +435,7 @@ test.describe('Runden und Spielstand', () => {
     await page.evaluate(() => { state.blitzConfig.rechenart = 'mult'; showScreen('home'); });
     await zuModus(page, 'blitz');
     await page.click('#blitz-modal .btn-secondary');
-    await expect(page.locator('#blitz-rekord-label')).toHaveText('Rekord 11 (×)');
+    await expect(page.locator('#blitz-rekord-label')).toHaveText('🏆 Rekord: 11 (×)');
     await page.evaluate(() => showScreen('home'));
     await page.click('#kachel-plus');
     await expect(page.locator('#pm-marathon-rekord')).toHaveText('🏆 Rekord: 11');

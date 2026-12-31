@@ -28,7 +28,7 @@ async function gruppe(ordner) {
     token[nickname] = (await ruf(null, 'POST', '/api/players/join', { groupCode: 'TEST-0001', nickname, pinHash: 'x' })).body.token;
   }
   const w = {
-    db, env, worker, token, ruf, anfragen: [], stoerung: null, unterwegs: 0,
+    db, env, worker, token, ruf, anfragen: [], stoerung: null, unterwegs: 0, gehalten: 0,
     fordere: async (von, an, richtig = 12, punkte = 180) => (await ruf(von, 'POST', '/api/challenges',
       { challengedNickname: an, seed: 1, seedDate: '2026-12-27', score: punkte, correctCount: richtig, reihenConfig: { alleReihen: true, rechenart: 'mult' } })).body.id,
     spiele: (wer, id, richtig = 9, punkte = 130) => ruf(wer, 'POST', `/api/challenges/${id}/respond`, { score: punkte, correctCount: richtig }),
@@ -57,9 +57,9 @@ async function beantworte(w, route) {
   if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: KOPF });
   const pfad = new URL(r.url()).pathname;
   w.anfragen.push(`${r.method()} ${pfad}`);
-  w.unterwegs--; // was der Test absichtlich hält, zählt nicht
+  w.unterwegs--; w.gehalten++; // was der Test absichtlich hält, zählt nicht
   let s;
-  try { s = w.stoerung && await w.stoerung(pfad, r.method()); } finally { w.unterwegs++; }
+  try { s = w.stoerung && await w.stoerung(pfad, r.method()); } finally { w.unterwegs++; w.gehalten--; }
   if (s === 'netz') return route.abort().catch(() => {});
   if (s) return route.fulfill(s).catch(() => {});
   const res = await w.worker.fetch(new Request(r.url(), { method: r.method(), headers: r.headers(), body: r.postData() ?? undefined }), w.env);
@@ -184,11 +184,14 @@ const beenden = async page => {
   await page.clock.runFor(600);
   await knopf(dialog(page), 'Beenden').click();
 };
-// Netz und Server haben alles verarbeitet, was unterwegs ist.
+// Netz und Server haben alles verarbeitet, was unterwegs ist. Zwischen zwei Anfragen eines Sendelaufs ist
+// kurz keine unterwegs, deshalb muss auch der Lauf der App zu Ende sein (außer der Test hält gerade etwas).
 const ruhig = async page => {
-  await expect.poll(() => server.get(page).unterwegs, { timeout: 15000 }).toBe(0);
+  const w = server.get(page);
+  const still = () => expect.poll(async () => w.unterwegs === 0 && (w.gehalten > 0 || await page.evaluate(() => !_sendelauf)), { timeout: 15000 }).toBe(true);
+  await still();
   await laufe(page, 500);
-  await expect.poll(() => server.get(page).unterwegs, { timeout: 15000 }).toBe(0);
+  await still();
 };
 const wartende = page => page.evaluate(() => state.mp.pendingUploads.map(u => u.type));
 

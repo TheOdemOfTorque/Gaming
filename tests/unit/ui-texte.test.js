@@ -51,11 +51,12 @@ const WEG = [
   'Ergebnis der Herausforderung',
   'Level 5 erreicht',
   'Offline — keine Rangliste',
+  'von Marco oder deinen Eltern',
 ];
 
 const DA = [
   '📰 Was ist neu?',
-  'Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.',
+  'Du brauchst einen <strong>Gruppen-Code</strong>. Den bekommst du von einem Erwachsenen.',
   'Herausforderungen an dich',
   'Wartet auf Antwort',
   '× Mal',
