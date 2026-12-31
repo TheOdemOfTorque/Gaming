@@ -150,8 +150,11 @@ for (const [b, h] of GROESSEN) for (const [name, knopf] of [['Kaufen', ja], ['Ab
   for (let y = 0; y <= ganz; y += 90) {
     await page.evaluate(y => { scrollTo(0, y); state.xp = 6500; state.diamonds = 0; updateDiamondShopUI(); buyDiamondFromShop(); scrollTo(0, y); }, y);
     await page.clock.runFor(600);
+    // Das Blatt fährt in echter Zeit herein, auch wenn die Testuhr steht: erst messen, wenn es liegt
+    await page.locator('#sicherung-dialog .modal-sheet').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)));
     const r = await knopf(page).boundingBox(), x = r.x + r.width / 2, oben = r.y + r.height / 2;
     await page.mouse.click(x, oben);
+    await expect(dialog(page), `Tipp bei ${y} hat den Knopf getroffen`).not.toHaveClass(/active/);
     await page.clock.runFor(200);
     await page.mouse.click(x, oben);
     await page.clock.runFor(400);
