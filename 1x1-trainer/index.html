@@ -440,6 +440,18 @@
     .float-xp { position: fixed; font-size: 1.2rem; font-weight: 800; color: var(--gold); pointer-events: none; z-index: 200; animation: floatUp 1s ease forwards; }
     @keyframes floatUp { 0%{opacity:1;transform:translateY(0)} 100%{opacity:0;transform:translateY(-60px)} }
 
+    /* KURZE MELDUNGEN (showToast): gestapelt, ganz im Bild, für Tipps durchlässig. Bei einem offenen
+       Dialog stehen sie oben, sonst verdeckten sie seine Knöpfe, ebenso über #sicherung-meldung. */
+    #meldungen { position: fixed; bottom: 80px; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+      display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 500; pointer-events: none; }
+    body:has(.modal-overlay.active, #sicherung-meldung:not(:empty)) #meldungen { bottom: auto; top: max(8px, env(safe-area-inset-top)); }
+    /* Auswahlblätter vor einer Runde reichen bis fast nach oben: Das Kind ist weiter, die Meldung macht Platz. */
+    body:has(:is(#training-modal, #blitz-modal, #turnier-modal, #pm-modal, #erklaer-modal, #input-type-modal).active) #meldungen { opacity: 0; }
+    .meldung { max-width: min(440px, 100%); padding: 10px 18px; border-radius: 20px; background: rgba(245,158,11,0.95); color: #000;
+      font-weight: 800; font-size: 0.9rem; line-height: 1.3; text-align: center; animation: meldungWeg 0.4s ease 3s forwards; }
+    .meldung span { white-space: nowrap; }
+    @keyframes meldungWeg { to { opacity: 0; } }
+
     /* CONFETTI */
     .confetti-piece { position: fixed; pointer-events: none; z-index: 999; animation: confettiFall linear forwards; }
     @keyframes confettiFall { 0%{transform:translateY(-20px) rotate(0deg);opacity:1} 100%{transform:translateY(100vh) rotate(720deg);opacity:0} }
@@ -1916,6 +1928,7 @@
   </div>
 </div>
 <div id="sicherung-meldung" role="alert"></div>
+<div id="meldungen" role="status" aria-atomic="false"></div>
 
 <div class="modal-overlay" id="star-expired-modal">
   <div class="modal-sheet" id="star-expired-sheet" tabindex="-1" style="outline:none">
@@ -3381,13 +3394,16 @@ function confetti(n = 40) {
 // ── TOAST ──────────────────────────────────────────────
 function showToast(msg) {
   const el = document.createElement('div');
-  el.textContent = msg;
-  el.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);' +
-    'background:rgba(245,158,11,0.95);color:#000;font-weight:800;font-size:0.9rem;' +
-    'padding:10px 18px;border-radius:20px;z-index:500;white-space:nowrap;' +
-    'animation:floatUp 2.5s ease forwards;pointer-events:none;';
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2500);
+  el.className = 'meldung';
+  // Umbruch nur zwischen Wörtern: „365-Tage-Serie“ bliebe sonst am Bindestrich hängen
+  for (const teil of msg.split(/(\S*-\S*)/)) {
+    if (!teil.includes('-')) { el.append(teil); continue; }
+    const wort = document.createElement('span');
+    wort.textContent = teil;
+    el.append(wort);
+  }
+  document.getElementById('meldungen').append(el);
+  setTimeout(() => el.remove(), 3500);
 }
 
 // ── FLOAT XP ───────────────────────────────────────────
@@ -3849,6 +3865,7 @@ function showScreen(name) {
   brichVerlassenAb();
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
+  if (name === 'game') document.getElementById('meldungen').replaceChildren(); // nichts über der Aufgabe
   // Jeder Bildschirm beginnt oben: sonst bliebe z. B. im Querformat die Scrollposition der
   // Startseite stehen und Uhr, Pause oder „Zurück“ lägen oberhalb des Bildes.
   window.scrollTo(0, 0);
