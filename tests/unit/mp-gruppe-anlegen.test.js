@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 const anlegen = (masterPinHash, code = 'NEUE-0001') =>
   anfrage('POST', '/api/groups', { name: 'Klasse 3b', groupCode: code, adminPinHash: 'admin', masterPinHash });
-const anzahl = () => db.prepare('SELECT COUNT(*) AS n FROM groups').get().n;
+const anzahl = () => db.prepare('SELECT COUNT(*) AS n FROM groups WHERE id != ?').get('reservierte-gruppe').n;
 
 test('mit richtiger Master-PIN: Gruppe wird angelegt', async () => {
   const r = await anlegen('hash-der-master-pin');

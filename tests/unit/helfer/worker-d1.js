@@ -10,6 +10,8 @@ const ROOT = path.join(__dirname, '../../../cloudflare');
 // Server von 2.17, für Tests zum Zusammenspiel der Versionen
 const STAND_2_17 = path.join(__dirname, '../fixtures/server-2.17');
 const STAND_2_19 = path.join(__dirname, '../fixtures/server-2.19');
+// Erster Server-Schritt von 2.21 („Gruppen schützen“, ohne Freundes-Code), der Rückweg für den zweiten
+const STAND_2_21_SCHRITT_1 = path.join(__dirname, '../fixtures/server-2.21-schritt-1');
 
 // Uhr: eigene Date-Klasse, wenn ein Browser-Test nur die Zeit des Servers stellt
 function ladeWorker(ordner = ROOT, Uhr = undefined) {
@@ -80,4 +82,4 @@ function dazwischen(env, muster, tu) {
   return merke;
 }
 
-module.exports = { neueUmgebung, ladeWorker, dazwischen, STAND_2_17, STAND_2_19 };
+module.exports = { neueUmgebung, ladeWorker, dazwischen, STAND_2_17, STAND_2_19, STAND_2_21_SCHRITT_1 };

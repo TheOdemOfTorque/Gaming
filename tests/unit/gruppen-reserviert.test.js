@@ -1,4 +1,5 @@
-// Gruppen schützen, Vorbereitung für den Freundes-Code (G-25, G-26), Testfälle VF1 bis VF15.
+// Gruppen schützen, technische Gruppe für den Freundes-Code (G-25, G-26), Testfälle VF1 bis VF15.
+// Was Kinder ohne Gruppe dürfen, prüft freunde-rechte.test.js.
 // Echter Server-Code, Datenbank im Speicher. Der echte Server wird nicht berührt.
 const fs = require('fs');
 const path = require('path');
@@ -44,7 +45,8 @@ beforeEach(() => {
   const gruppe = db.prepare('INSERT INTO groups (id, code, name, admin_pin_hash, created_at, beitritt_zu) VALUES (?, ?, ?, ?, 0, ?)');
   gruppe.run('g1', 'EINS-0001', 'Gruppe 1', h('9001'), 0);
   gruppe.run('g2', 'ZWEI-0002', 'Gruppe 2', h('9002'), 0);
-  gruppe.run(RESERVIERT, GEHEIM, 'Technik', h('9003'), 1);
+  // Sie steht schon in schema.sql. Hier mit bekanntem Code und einer PIN, die trotzdem nie gelten darf.
+  db.prepare("UPDATE groups SET code = ?, name = 'Technik', admin_pin_hash = ? WHERE id = ?").run(GEHEIM, h('9003'), RESERVIERT);
   for (const [wer, g] of [['Mia', 'g1'], ['Tom', 'g1'], ['Eva', 'g2'], ['Leo', 'g2'], ['Ida', RESERVIERT], ['Jan', RESERVIERT]]) {
     id[wer] = `k-${wer.toLowerCase()}`;
     db.prepare(`INSERT INTO players (id, group_id, nickname, pin_hash, created_at, zustimmung_at, zustimmung_fassung)
@@ -62,6 +64,10 @@ describe('G-25: Gruppe mit Duellen aus anderen Gruppen löschen', () => {
       duell(`d${nr++}`, 'Mia', 'Eva', { gruppe, status }); duell(`d${nr++}`, 'Eva', 'Mia', { gruppe, status });
     }
     duell('bleibt', 'Eva', 'Leo', { gruppe: 'g2' });
+    for (const [a, b] of [['Eva', 'Mia'], ['Eva', 'Leo']]) {
+      db.prepare('INSERT INTO freundschaften (id, a_id, b_id, created_at) VALUES (?, ?, ?, 0)').run(a + b, id[a], id[b]);
+      db.prepare('INSERT INTO freundes_codes (player_id, wert, gueltig_bis) VALUES (?, ?, ?)').run(id[b], 'wert-' + b, jetzt);
+    }
     for (const [wer, code] of [['Mia', 'EINS-0001'], ['Eva', 'ZWEI-0002']]) {
       const { body } = await ruf('GET', `/api/challenge/today?group=${code}`, { wer });
       await ruf('POST', '/api/scores', { wer, body: { challengeId: body.challengeId, score: 5, correctCount: 1 } });
@@ -261,7 +267,7 @@ describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {
       expect([status.slice(0, 40).every(s => s === 404), status[40]]).toEqual([true, 429]);
     });
 
-    test('VF9: Ida bekommt überall 503, auch bei neuen Adressen, nichts ändert sich', async () => {
+    test('VF9: Ida kommt nur an die ausdrücklich erlaubten Adressen, auch nicht an neue, nichts ändert sich', async () => {
       const pfade = ADRESSEN.flatMap(a => {
         if (typeof a.pfad === 'string') return [a.pfad];
         const beispiele = ['/api/leaderboard/' + GEHEIM, '/api/leaderboard/EINS-0001', '/api/challenges/d1/ablehnen', '/api/challenges/d1/respond',
@@ -273,12 +279,12 @@ describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {
       duell('d1', 'Tom', 'Ida', { gruppe: RESERVIERT });
       const vorher = alles();
       for (const pfad of pfade) {
-        const methoden = [...new Set(ADRESSEN.filter(a => (typeof a.pfad === 'string' ? a.pfad === pfad : a.pfad.test(pfad))).map(a => a.methode || 'GET'))];
+        const methoden = [...new Set(ADRESSEN.filter(a => !a.ohneGruppe && (typeof a.pfad === 'string' ? a.pfad === pfad : a.pfad.test(pfad))).map(a => a.methode || 'GET'))];
         const varianten = pfad === '/api/challenge/today' ? [`?group=${GEHEIM}`, '?group=EINS-0001', ''] : [''];
         for (const methode of methoden) for (const v of varianten) {
           const r = await ruf(methode, pfad + v, { wer: 'Ida', body: methode === 'GET' ? undefined
             : { groupCode: 'EINS-0001', nickname: 'Neu', pinHash: h('1111'), zustimmung: 'eltern-1', fassung: 'eltern-1', score: 1, correctCount: 1, ids: ['d1'] } });
-          expect([methode, pfad + v, r.status, r.body.code, r.neu]).toEqual([methode, pfad + v, 503, undefined, null]);
+          expect([methode, pfad + v, r.status, r.body.code, r.neu]).toEqual([methode, pfad + v, 403, 'keine_gruppe', null]);
         }
       }
       expect(alles()).toEqual(vorher);
@@ -292,13 +298,14 @@ describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {
     });
   });
 
-  test('VF10: abgelaufen, durch „Neue PIN“ beendet, ohne Zustimmung: 503 ohne code. Gefälscht 401, gelöscht 404', async () => {
+  test('VF10: Ohne Gruppe gilt die Anmeldung 365 Tage. Beendet 401, ohne Zustimmung 503, gefälscht 401, gelöscht 404', async () => {
     phase(true);
     const kurz = async () => { const r = await ruf('GET', '/api/challenges/stand', { wer: 'Ida' }); return [r.status, r.body.code, r.body.loeschtag]; };
     const heute = jetzt;
-    jetzt += 200 * TAG; expect(await kurz()).toEqual([503, undefined, undefined]); jetzt = heute;
-    db.prepare("UPDATE players SET anmeldung_ab = ? WHERE id = 'k-ida'").run(jetzt); expect(await kurz()).toEqual([503, undefined, undefined]);
-    db.exec("UPDATE players SET anmeldung_ab = NULL, zustimmung_at = NULL WHERE id = 'k-ida'"); expect(await kurz()).toEqual([503, undefined, undefined]);
+    jetzt += 200 * TAG; expect(await kurz()).toEqual([200, undefined, undefined]);
+    jetzt += 164 * TAG; expect(await kurz()).toEqual([401, 'anmeldung_abgelaufen', undefined]); jetzt = heute;
+    db.prepare("UPDATE players SET anmeldung_ab = ? WHERE id = 'k-ida'").run(jetzt); expect(await kurz()).toEqual([401, 'anmeldung_abgelaufen', undefined]);
+    db.exec("UPDATE players SET anmeldung_ab = NULL, zustimmung_at = NULL WHERE id = 'k-ida'"); expect(await kurz()).toEqual([503, 'zustimmung_fehlt', expect.any(String)]);
     expect((await ruf('GET', '/api/challenges/stand', { wer: 'k-ida:1:falsch' })).status).toBe(401);
     db.exec("DELETE FROM players WHERE id = 'k-ida'");
     expect(await kurz()).toEqual([404, 'kind_geloescht', undefined]);
@@ -311,7 +318,7 @@ describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {
     for (const pfad of ['/api/players', '/api/leaderboard/EINS-0001?zeitraum=woche']) {
       expect(JSON.stringify((await ruf('GET', pfad, { wer: 'Tom' })).body)).not.toMatch(/Ida|Jan/);
     }
-    for (const wer of ['Ida', 'Jan']) expect((await ruf('GET', '/api/players', { wer })).status).toBe(503);
+    for (const wer of ['Ida', 'Jan']) expect((await ruf('GET', '/api/players', { wer })).status).toBe(403);
   });
 
   test.each(PHASEN)('VF12: Ein bestehendes Duell von Ida kann Tom sehen, spielen und ablehnen (Phase %s)', async (name, an) => {
@@ -329,6 +336,7 @@ describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {
     db.prepare("INSERT INTO players (id, group_id, nickname, pin_hash, created_at) VALUES ('k-ohne', ?, 'Ohne', '', 0)").run(RESERVIERT);
     duell('alt', 'Ida', 'Tom', { gruppe: RESERVIERT });
     jetzt = START + 396 * TAG;
+    db.prepare("UPDATE players SET zuletzt_at = ? WHERE nickname IN ('Ida', 'Jan')").run(jetzt / 1000 - 86400);
     await worker.scheduled({ cron: '43 2 * * *' }, env, {});
     expect(db.prepare('SELECT nickname FROM players WHERE group_id = ? ORDER BY 1').all(RESERVIERT).map(z => z.nickname)).toEqual(['Ida', 'Jan']);
     expect(db.prepare('SELECT COUNT(*) n FROM groups').get().n).toBe(3);
@@ -337,18 +345,18 @@ describe('G-26: Die reservierte Gruppe ist für alle unbekannt', () => {
 
   test('VF14: PIN-Werte umstellen und leeren wird fertig, danach bleibt sie unbekannt', async () => {
     const umstellen = await ruf('POST', '/api/admin/pin-umstellung', { body: { masterPinHash: MASTER } });
-    expect(umstellen.body).toEqual({ umgestellt: 9, fehlen: 0 });
+    expect(umstellen.body).toEqual({ umgestellt: 6, fehlen: 0 }); // zwei Gruppen, vier Kinder
     expect((await ruf('POST', '/api/admin/pin-altwerte-leeren', { body: { masterPinHash: MASTER } })).body).toEqual({ geleert: true });
     expect((await ruf('GET', `/api/admin/group/${GEHEIM}`, { kopf: { 'X-Admin-Pin': h('9003') } })).status).toBe(404);
     const auth = await ruf('POST', '/api/players/auth', { body: { groupCode: GEHEIM, nickname: 'Ida', pinHash: h('1111') } });
     expect([auth.status, auth.body]).toEqual([404, { error: 'Group not found' }]);
   });
 
-  test('VF15: Der Server legt die Gruppe nirgends an', () => {
+  test('VF15: Nur Schema und Migration legen die Gruppe an, der Server nie', () => {
     const ordner = path.join(__dirname, '../../cloudflare');
     const sql = [path.join(ordner, 'schema.sql'), ...fs.readdirSync(path.join(ordner, 'migrations')).map(d => path.join(ordner, 'migrations', d))];
     expect(RESERVIERT).not.toBe('fehlt');
-    for (const datei of sql) expect(fs.readFileSync(datei, 'utf8')).not.toContain(RESERVIERT);
+    expect(sql.filter(d => fs.readFileSync(d, 'utf8').includes(RESERVIERT)).map(d => path.basename(d))).toEqual(['schema.sql', '2026-12-30-freunde.sql']);
     expect(QUELLE.match(/INSERT INTO groups/g)).toHaveLength(1);
   });
 });

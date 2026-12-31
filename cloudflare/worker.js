@@ -88,7 +88,7 @@ async function verifyToken(token, secret) {
 }
 
 async function getBody(request) {
-  return request.json().catch(() => ({}));
+  return (await request.json().catch(() => null)) ?? {}; // „null“ ist gültiges JSON
 }
 
 function todayUTC() {
@@ -123,6 +123,10 @@ function phaseBSeit(env) {
 // es höchstens einmal am Tag eine neue (Kopfzeile X-Neue-Anmeldung). Die alte läuft normal aus.
 const NEUE_ANMELDUNG = 'X-Neue-Anmeldung';
 const ANMELDUNG_MS = 90 * 86400000, VERLAENGERN_NACH_MS = 86400000;
+// Ohne Gruppe gibt es keinen Namen und keine PIN zum Wiederanmelden, deshalb so lange, wie es das Kind höchstens gibt.
+const ANMELDUNG_OHNE_GRUPPE_MS = 365 * 86400000;
+// Merkt sich den Tag, für die Löschfrist von Kindern ohne Gruppe
+const gemeldet = (env, id) => env.DB.prepare('UPDATE players SET zuletzt_at = ? WHERE id = ?').bind(now(), id);
 const verlaengert = new WeakMap(); // Anfrage → neue Anmeldung
 
 // App 2.16 und 2.17 verwerfen eine Blitz-Runde bei 400 bis 499, bei 503 heben sie sie auf.
@@ -140,12 +144,13 @@ const ohneZustimmungErlaubt = new WeakSet(); // Anfragen
 // In Phase B sind pausierte Kinder für die anderen nicht da. p: Name der Tabelle players in der Abfrage
 const nichtPausiert = (env, p = 'players') => (phaseBSeit(env) === null ? '' : `AND ${p}.zustimmung_at IS NOT NULL`);
 
-// Feste Kennung einer Gruppe, die nur der Server benutzt (für den Freundes-Code). Für alle anderen gibt es sie nicht:
-// Ihr Code gilt überall als unbekannt, und ihre Kinder bekommen auf jede Anfrage 503. Ohne `code`, sonst meldete die
-// App sie ab oder öffnete die Seite „Für Eltern“. Angelegt wird sie noch nicht.
+// Technische Gruppe: Hier stehen Kinder ohne Gruppe und alle Duelle unter Freunden. Nach außen gibt es sie nicht,
+// ihr Code gilt überall als unbekannt. Ihre Kinder kennen einander nicht und dürfen nur an Adressen mit `ohneGruppe`.
 const RESERVIERTE_GRUPPE = 'reservierte-gruppe';
 const nichtReserviert = spalte => `${spalte} != '${RESERVIERTE_GRUPPE}'`;
-const reserviert = () => fehler(503, 'Not available', { reserviert: true });
+const ohneGruppe = player => player.group_id === RESERVIERTE_GRUPPE;
+// Schalter FREUNDE_AUS in wrangler.toml. Ohne `code`, sonst meldete die App das Kind ab.
+const freundeAus = () => fehler(503, 'Friends are switched off');
 
 // Kind zur Anmeldung, bevor geprüft ist, was es darf. beginn: siehe neueAnmeldung
 async function liesKind(request, env) {
@@ -153,9 +158,9 @@ async function liesKind(request, env) {
   const beginn = Date.now();
   const anmeldung = await verifyToken(request.headers.get('X-Player-Token'), env.TOKEN_SECRET);
   if (!anmeldung) throw fehler(401, 'Unauthorized');
-  const player = await env.DB.prepare('SELECT id, group_id, anmeldung_ab, zustimmung_at FROM players WHERE id = ?').bind(anmeldung.playerId).first();
+  const player = await env.DB.prepare('SELECT id, group_id, anmeldung_ab, anmeldung_ausser, zustimmung_at, freunde_zustimmung_at, zuletzt_at FROM players WHERE id = ?')
+    .bind(anmeldung.playerId).first();
   if (!player) throw kindGeloescht();
-  if (player.group_id === RESERVIERTE_GRUPPE) throw reserviert();
   return { beginn, anmeldung, player };
 }
 const gelesen = new WeakMap(); // Anfrage → Ergebnis von liesKind aus route(), für die erste Prüfung
@@ -165,17 +170,24 @@ function requirePlayer(request, env) {
   if (!geprueft.has(request)) geprueft.set(request, pruefeKind(request, env, gelesen.get(request)));
   return geprueft.get(request);
 }
-// Die Reihenfolge ist festgelegt: Unterschrift, Kind vorhanden, reservierte Gruppe, durch „Neue PIN“ beendet,
+// Die Reihenfolge ist festgelegt: Unterschrift, Kind vorhanden, durch „Neue PIN“ oder „Neuer Eltern-Code“ beendet,
 // Zustimmung, Alter. Ohne `stand` liest sie das Kind neu aus der Datenbank.
 async function pruefeKind(request, env, stand = liesKind(request, env)) {
   const { beginn, anmeldung, player } = await stand;
-  if (anmeldung.zeit < player.anmeldung_ab) throw anmeldungAbgelaufen(request);
+  if (anmeldung.zeit < player.anmeldung_ab && anmeldung.zeit !== player.anmeldung_ausser) throw anmeldungAbgelaufen(request);
+  // Die Antwort mit der neuen Anmeldung ist angekommen, die Ausnahme für die alte endet.
+  if (player.anmeldung_ausser !== null && anmeldung.zeit >= player.anmeldung_ab) {
+    await env.DB.prepare('UPDATE players SET anmeldung_ausser = NULL WHERE id = ? AND anmeldung_ab = ?').bind(player.id, player.anmeldung_ab).run();
+  }
   const phaseB = phaseBSeit(env);
   if (phaseB !== null && player.zustimmung_at === null) {
     if (!ohneZustimmungErlaubt.has(request)) throw await zustimmungFehlt(env);
     return player; // Bis zur Zustimmung läuft die Anmeldung nicht ab und wird auch nicht verlängert.
   }
-  if (phaseB !== null && beginn - Math.max(anmeldung.zeit, phaseB) >= ANMELDUNG_MS) throw anmeldungAbgelaufen(request);
+  if (ohneGruppe(player)) {
+    if (beginn - anmeldung.zeit >= ANMELDUNG_OHNE_GRUPPE_MS) throw anmeldungAbgelaufen(request);
+    if (player.zuletzt_at === null || deutscherTag(player.zuletzt_at) !== deutscherTag(now())) await gemeldet(env, player.id).run();
+  } else if (phaseB !== null && beginn - Math.max(anmeldung.zeit, phaseB) >= ANMELDUNG_MS) throw anmeldungAbgelaufen(request);
   if (beginn - anmeldung.zeit >= VERLAENGERN_NACH_MS) verlaengert.set(request, await neueAnmeldung(env, player, beginn));
   return player;
 }
@@ -229,8 +241,9 @@ const altwertSql = (neu, alt) => `CASE WHEN ${neu} IS NOT NULL
   AND EXISTS (SELECT 1 FROM einstellungen WHERE name = 'pin_alt_geleert') THEN '' ELSE ${alt} END`;
 
 const PORTION = 20; // Cloudflare erlaubt im freien Tarif 50 Datenbankbefehle je Aufruf
-const FEHLEN_SQL = `(SELECT COUNT(*) FROM players WHERE pin_wert IS NULL)
-  + (SELECT COUNT(*) FROM groups WHERE pin_wert IS NULL)`;
+// Kinder ohne Gruppe und die technische Gruppe haben keine PIN.
+const FEHLEN_SQL = `(SELECT COUNT(*) FROM players WHERE pin_wert IS NULL AND ${nichtReserviert('group_id')})
+  + (SELECT COUNT(*) FROM groups WHERE pin_wert IS NULL AND ${nichtReserviert('id')})`;
 const pinWerteFehlen = async env => (await env.DB.prepare(`SELECT ${FEHLEN_SQL} AS n`).first()).n;
 
 // Stellt eine Portion um und meldet, wie viele Zeilen noch fehlen. So oft aufrufen, bis es 0 sind.
@@ -240,8 +253,8 @@ async function handlePinUmstellung(request, env) {
   await env.DB.prepare("INSERT INTO einstellungen (name, wert) VALUES ('pin_kontrolle', ?) ON CONFLICT(name) DO NOTHING")
     .bind(await hmac(env.PIN_SECRET, KONTROLLTEXT)).run();
   const zeilen = await env.DB.prepare(
-    `SELECT 'players' AS tabelle, id, pin_hash AS alt FROM players WHERE pin_wert IS NULL
-     UNION ALL SELECT 'groups', id, admin_pin_hash FROM groups WHERE pin_wert IS NULL LIMIT ?`
+    `SELECT 'players' AS tabelle, id, pin_hash AS alt FROM players WHERE pin_wert IS NULL AND ${nichtReserviert('group_id')}
+     UNION ALL SELECT 'groups', id, admin_pin_hash FROM groups WHERE pin_wert IS NULL AND ${nichtReserviert('id')} LIMIT ?`
   ).bind(PORTION).all();
   // Setzt jemand gerade eine neue PIN, passt der gelesene alte Wert nicht mehr, und die Zeile bleibt stehen.
   const befehle = await Promise.all(zeilen.results.map(async z => env.DB.prepare(z.tabelle === 'players'
@@ -342,31 +355,35 @@ async function erfolg(env, ziel, ip) {
     .bind(schluesselIp(ip)).run();
 }
 
-// Falsche Gruppen-Codes: 40 in 15 Minuten je Adresse, dann 15 Minuten Sperre auch für richtige, sonst ließe
-// sich weiter raten. Zählen und Nachschlagen laufen in einer Transaktion: So zählt ein richtiger Code nie,
+// Falsche Codes (Gruppe, Freunde, Eltern): 40 in 15 Minuten je Adresse, dann 15 Minuten Sperre auch für richtige,
+// sonst ließe sich weiter raten. Zählen und Nachschlagen laufen in einer Transaktion: So zählt ein richtiger Code nie,
 // auch nicht vorübergehend, und gleichzeitige Anfragen kommen nicht über die Grenze.
-const CODE_REGEL = { max: 40, fenster: 900 };
-async function sucheGruppe(request, env, code) {
-  const k = JSON.stringify(['codes', adresse(request)]), t = now(), { max, fenster } = CODE_REGEL;
-  const [, vorher, , , gruppe] = await env.DB.batch([
+// zaehler: [{ k, max }], ist einer gesperrt, zählt keiner. treffer: SELECT mit ?1 für den Code
+const CODES_FENSTER = 900, CODES_JE_ADRESSE = 40, CODES_JE_KIND = 10;
+async function sucheCode(env, zaehler, treffer, wert) {
+  const t = now(), schluessel = JSON.stringify(zaehler.map(z => z.k)), alle = 'schluessel IN (SELECT value FROM json_each(?1))';
+  const [, vorher, ...rest] = await env.DB.batch([
     alteZaehlerLoeschen(env, t),
-    env.DB.prepare('SELECT gesperrt_bis FROM fehlversuche WHERE schluessel = ?').bind(k),
+    env.DB.prepare(`SELECT MAX(gesperrt_bis) AS bis FROM fehlversuche WHERE ${alle}`).bind(schluessel),
     env.DB.prepare(
       `INSERT INTO fehlversuche (schluessel, anzahl, seit, gesperrt_bis)
-       SELECT ?1, 1, ?2, 0 WHERE NOT EXISTS (SELECT 1 FROM groups WHERE code = ?4 AND ${nichtReserviert('id')})
+       SELECT value, 1, ?2, 0 FROM json_each(?3)
+       WHERE NOT EXISTS (${treffer}) AND NOT EXISTS (SELECT 1 FROM fehlversuche WHERE gesperrt_bis > ?2 AND schluessel IN (SELECT value FROM json_each(?3)))
        ON CONFLICT(schluessel) DO UPDATE SET
-         anzahl = CASE WHEN ?2 - seit < ?3 THEN anzahl + 1 ELSE 1 END,
-         seit   = CASE WHEN ?2 - seit < ?3 THEN seit ELSE ?2 END
-       WHERE gesperrt_bis <= ?2`
-    ).bind(k, t, fenster, code),
-    env.DB.prepare('UPDATE fehlversuche SET anzahl = 0, seit = ?1, gesperrt_bis = ?1 + ?2 WHERE schluessel = ?3 AND anzahl >= ?4')
-      .bind(t, fenster, k, max),
-    env.DB.prepare(`SELECT id, beitritt_zu FROM groups WHERE code = ? AND ${nichtReserviert('id')}`).bind(code),
+         anzahl = CASE WHEN ?2 - seit < ${CODES_FENSTER} THEN anzahl + 1 ELSE 1 END,
+         seit   = CASE WHEN ?2 - seit < ${CODES_FENSTER} THEN seit ELSE ?2 END`
+    ).bind(wert, t, schluessel),
+    ...zaehler.map(({ k, max }) => env.DB.prepare(
+      'UPDATE fehlversuche SET anzahl = 0, seit = ?1, gesperrt_bis = ?1 + ?2 WHERE schluessel = ?3 AND anzahl >= ?4'
+    ).bind(t, CODES_FENSTER, k, max)),
+    env.DB.prepare(treffer).bind(wert),
   ]);
-  const rest = (vorher.results[0]?.gesperrt_bis ?? 0) - t;
-  if (rest > 0) throw fehler(429, 'Too many wrong group codes, try again later', { retryAfter: rest });
-  return gruppe.results[0] ?? null;
+  const gesperrt = (vorher.results[0].bis ?? 0) - t;
+  if (gesperrt > 0) throw fehler(429, 'Too many wrong codes, try again later', { retryAfter: gesperrt });
+  return rest.at(-1).results[0] ?? null;
 }
+const sucheGruppe = (request, env, code) => sucheCode(env, [{ k: JSON.stringify(['codes', adresse(request)]), max: CODES_JE_ADRESSE }],
+  `SELECT id, beitritt_zu FROM groups WHERE code = ?1 AND ${nichtReserviert('id')}`, code);
 // Die Gruppe des angemeldeten Kindes, wenn der Code zu ihr gehört, sonst null (auch ohne gültige Anmeldung).
 async function eigeneGruppe(request, env, code) {
   if (!request.headers.get('X-Player-Token')) return null;
@@ -522,7 +539,7 @@ async function handleAdminAnmelden(request, env) {
 
 // Der Server würfelt den Code, die Person wählt höchstens den Anfang: IGEL-7KM4XP. Kein 0, O, 1, I.
 const CODE_ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen: Jedes ist gleich wahrscheinlich
-const zufallsCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => CODE_ZEICHEN[b % 32]).join('');
+const zufallsCode = (laenge = 6) => [...crypto.getRandomValues(new Uint8Array(laenge))].map(b => CODE_ZEICHEN[b % 32]).join('');
 function codeAnfang(wunsch) {
   const umlaute = { Ä: 'AE', Ö: 'OE', Ü: 'UE' };
   return String(wunsch ?? '').normalize('NFC').toUpperCase().split('-')[0]
@@ -577,8 +594,14 @@ async function handlePlayerJoin(request, env) {
     return json({ error: 'groupCode, nickname, pinHash required' }, 400);
   }
   const fassung = TEXTFASSUNGEN.includes(body.zustimmung) ? body.zustimmung : null;
+  // Eine Anmeldung zählt hier nur, wenn es das Kind noch gibt.
+  const { player: bisher, beginn } = gelesen.has(request) ? await gelesen.get(request).catch(() => ({})) : {};
+  // Ein Kind ohne Gruppe zieht um: Es behält Kennung, Freunde und Duelle. Mit `umzug` sagt die App, dass sie das will:
+  // Dann entsteht nie ein neues Kind. Sonst kann die Anmeldung auch einem Geschwisterkind am selben Gerät gehören.
+  const umzug = !!bisher && ohneGruppe(bisher);
+  if (umzug || body.umzug) await requirePlayer(request, env);
   // Diesen Text zeigen auch die Apps 2.16 und 2.17 an, die noch nicht nach der Zustimmung fragen.
-  if (!fassung && phaseBSeit(env) !== null) {
+  if (!fassung && (umzug || phaseBSeit(env) !== null)) {
     return json({ error: 'Bitte öffne Rechenheld neu, dann bekommst du die neue Version. Danach kannst du beitreten.' }, 403);
   }
   const nickname = pruefeName(body.nickname);
@@ -587,6 +610,7 @@ async function handlePlayerJoin(request, env) {
   const code = groupCode.toUpperCase();
   const group = await sucheGruppe(request, env, code);
   if (!group) return json({ error: 'Group not found' }, 404);
+  if (body.umzug && !umzug) return schonBeigetreten(request, env, { group, code, nickname, pinHash });
   // Die App zeigt den Text an, auch schon 2.16.
   if (group.beitritt_zu) {
     return json({
@@ -594,19 +618,58 @@ async function handlePlayerJoin(request, env) {
     }, 403);
   }
 
-  const id = uuid(), neu = umgestellt ? await pinWert(env, pinHash) : null;
+  const neu = umgestellt ? await pinWert(env, pinHash) : null;
+  if (umzug) {
+    const token = await neueAnmeldung(env, bisher, beginn);
+    const r = await env.DB.prepare(
+      `UPDATE OR IGNORE players SET group_id = ?1, nickname = ?2, pin_hash = ${altwertSql('?4', '?3')}, pin_wert = ?4,
+         zustimmung_at = ?5, zustimmung_fassung = ?6, anzeigename = NULL, eltern_code_wert = NULL, anmeldung_ausser = NULL, zuletzt_at = NULL
+       WHERE id = ?7 AND group_id = '${RESERVIERTE_GRUPPE}'`
+    ).bind(group.id, nickname, pinHash, neu, now(), fassung, bisher.id).run();
+    if (!r.meta.changes) {
+      const { player } = await liesKind(request, env); // inzwischen umgezogen oder gelöscht?
+      return ohneGruppe(player) ? nameVergeben() : schonBeigetreten(request, env, { group, code, nickname, pinHash });
+    }
+    verlaengert.delete(request);
+    return json({ id: bisher.id, nickname, groupCode: code, token });
+  }
+  const id = uuid();
   // Zuerst die Anmeldung: Scheitert sie, bleibt der Name frei.
   const token = await createToken(id, env.TOKEN_SECRET, Date.now());
   const r = await env.DB.prepare(
     `INSERT INTO players (id, group_id, nickname, pin_hash, created_at, pin_wert, zustimmung_at, zustimmung_fassung)
      VALUES (?1, ?2, ?3, ${altwertSql('?6', '?4')}, ?5, ?6, ?7, ?8) ON CONFLICT(group_id, nickname) DO NOTHING`
   ).bind(id, group.id, nickname, pinHash, now(), neu, fassung && now(), fassung).run();
-  if (!r.meta.changes) return json({ error: 'Nickname already taken in this group' }, 409);
+  if (!r.meta.changes) return nameVergeben();
   return json({ id, nickname, groupCode: code, token });
+}
+const nameVergeben = () => json({ error: 'Nickname already taken in this group' }, 409);
+// Kam die Antwort auf den Umzug nicht an, schickt die App ihn noch einmal. Mit Gruppe, Name und PIN dieses Kindes gelingt
+// er, sonst soll es sich anmelden. Falsche PINs zählen wie beim Anmelden, sonst ließen sie sich hier raten.
+async function schonBeigetreten(request, env, { group, code, nickname, pinHash }) {
+  const { player, beginn } = await liesKind(request, env);
+  const kind = await env.DB.prepare('SELECT id, nickname, pin_hash, pin_wert, anmeldung_ab FROM players WHERE id = ? AND group_id = ?')
+    .bind(player.id, group.id).first();
+  if (kind?.nickname !== nickname || !await pinStimmt(request, env, { ...kind, code }, pinHash)) {
+    return json({ error: 'Already in a group, log in instead', code: 'schon_beigetreten' }, 409);
+  }
+  verlaengert.delete(request);
+  return json({ id: kind.id, nickname, groupCode: code, token: await neueAnmeldung(env, kind, beginn) });
 }
 
 // Code und Name kommen von außen und landen in der Tabelle der Versuche.
 const zielKind = (code, nickname) => ['spieler', code.slice(0, 64), nickname.slice(0, 64)];
+// PIN eines angemeldeten Kindes prüfen. Falsche zählen wie beim Anmelden.
+async function pinStimmt(request, env, kind, pinHash) {
+  const ziel = zielKind(kind.code, kind.nickname), ip = adresse(request);
+  const staende = await versuch(env, zaehlerFuer(ziel, ip));
+  if (!await pinPasst(env, kind.pin_wert, kind.pin_hash, pinHash)) {
+    await fehlversuch(env, staende);
+    return false;
+  }
+  await erfolg(env, ziel, ip);
+  return true;
+}
 
 async function handlePlayerAuth(request, env) {
   const body = await getBody(request);
@@ -670,6 +733,8 @@ function kinderLoeschen(env, bedingung, ...werte) {
                              rtrim(json_array('paar', 'spieler', substr(g.code, 1, 64), substr(p.nickname, 1, 64)), ']') || ',' AS paar
                       FROM players p JOIN groups g ON g.id = p.group_id WHERE p.id IN (${kinder}))
        WHERE schluessel = ziel OR substr(schluessel, 1, length(paar)) = paar)`,
+    // Wie schluesselFreundesCodes(). Freundschaften und Freundes-Codes löscht die Datenbank mit dem Kind.
+    `DELETE FROM fehlversuche WHERE schluessel IN (SELECT json_array('freundes-codes', id) FROM players WHERE ${bedingung})`,
     `DELETE FROM players WHERE ${bedingung}`,
   ].map(sql => env.DB.prepare(sql).bind(...werte));
 }
@@ -677,22 +742,224 @@ function kinderLoeschen(env, bedingung, ...werte) {
 // Ein Kind löscht sich selbst. Die Anmeldung allein genügt nicht, falsche PINs zählen wie beim Anmelden.
 async function handleKindLoeschen(request, env) {
   const { id } = await requirePlayer(request, env);
+  await verlangePin(request, env, id);
+  await env.DB.batch(kinderLoeschen(env, 'id = ?1', id));
+  verlaengert.delete(request);
+  return json({ geloescht: true });
+}
+async function verlangePin(request, env, id) {
   const { pinHash } = await getBody(request);
-  if (!pinHash || typeof pinHash !== 'string') return json({ error: 'pinHash required' }, 400);
+  if (!pinHash || typeof pinHash !== 'string') throw fehler(400, 'pinHash required');
   await pruefePinStand(env);
   const kind = await env.DB.prepare(
     `SELECT p.id, p.nickname, p.pin_hash, p.pin_wert, g.code FROM players p JOIN groups g ON g.id = p.group_id WHERE p.id = ?`
   ).bind(id).first();
   if (!kind) throw kindGeloescht();
-  const ziel = zielKind(kind.code, kind.nickname), ip = adresse(request);
-  const staende = await versuch(env, zaehlerFuer(ziel, ip));
-  if (!await pinPasst(env, kind.pin_wert, kind.pin_hash, pinHash)) {
-    await fehlversuch(env, staende);
-    return json({ error: 'Invalid PIN', code: 'pin_falsch' }, 403);
+  if (!await pinStimmt(request, env, kind, pinHash)) throw fehler(403, 'Invalid PIN', { code: 'pin_falsch' });
+}
+
+// ── Freundes-Code ─────────────────────────────────────────────────────────
+// Freunde sind je Paar eine Zeile. Über einen Freund erfährt ein Kind nur Spitzname, Datum und gemeinsame Duelle,
+// nie Kennung, Gruppe oder weitere Freunde. Nach außen zählt die Kennung der Freundschaft.
+const FREUNDE_FASSUNGEN = ['freunde-1']; // bekannte Texte der Seite „Für Eltern“ zu Freunden
+const FREUNDE_MAX = 20;
+// p: Name der Tabelle players in der Abfrage. Ohne Gruppe steht der Spitzname in anzeigename.
+const spitzname = p => `COALESCE(${p}.anzeigename, ${p}.nickname)`;
+// Das andere Kind einer Freundschaft f, von ?1 aus gesehen
+const FREUND_VON_1 = 'CASE WHEN f.a_id = ?1 THEN f.b_id ELSE f.a_id END';
+
+function pruefeFreunde(player) {
+  if (player.freunde_zustimmung_at === null) throw fehler(403, 'Parental consent for friends required', { code: 'freunde_zustimmung_fehlt' });
+  return player;
+}
+const requireFreunde = async (request, env) => pruefeFreunde(await requirePlayer(request, env));
+
+// Codes liegen nur als Prüfwert in der Datenbank. Beim Eintippen zählen Groß und Klein, Leerzeichen und Striche nicht.
+async function codeWert(env, zweck, code) {
+  if (!env.PIN_SECRET) throw einrichtungsFehler();
+  await pruefePinStand(env); // Mit falschem Geheimnis gälte sonst jeder Code als falsch.
+  const zeichen = typeof code === 'string' ? code.slice(0, 200).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+  return hmac(env.PIN_SECRET, `${zweck}|${zeichen}`);
+}
+const neuerElternCode = async env => {
+  const elternCode = zufallsCode(16);
+  return { elternCode, wert: await codeWert(env, 'eltern-code', elternCode) };
+};
+const schluesselFreundesCodes = id => JSON.stringify(['freundes-codes', id]);
+
+// Neue Kinder: 40 in 24 Stunden je Adresse, ab dem ersten gerechnet. gesperrt_bis steht hier von Anfang an auf dem
+// Ende, damit das Aufräumen den Zähler so lange stehen lässt.
+const NEUE_KINDER_MAX = 40, NEUE_KINDER_FENSTER = 86400;
+async function zaehleNeuesKind(request, env) {
+  const t = now();
+  const z = await env.DB.prepare(
+    `INSERT INTO fehlversuche (schluessel, anzahl, seit, gesperrt_bis) VALUES (?1, 1, ?2, ?2 + ?3)
+     ON CONFLICT(schluessel) DO UPDATE SET
+       anzahl       = CASE WHEN gesperrt_bis > ?2 THEN anzahl + 1 ELSE 1 END,
+       seit         = CASE WHEN gesperrt_bis > ?2 THEN seit ELSE ?2 END,
+       gesperrt_bis = CASE WHEN gesperrt_bis > ?2 THEN gesperrt_bis ELSE ?2 + ?3 END
+     RETURNING anzahl, gesperrt_bis`
+  ).bind(JSON.stringify(['neue-kinder', adresse(request)]), t, NEUE_KINDER_FENSTER).first();
+  if (z.anzahl > NEUE_KINDER_MAX) throw fehler(429, 'Too many new children, try again later', { retryAfter: z.gesperrt_bis - t });
+}
+
+// Legt ein Kind ohne Gruppe an. Kam die Antwort nicht an, schickt das Gerät dieselbe Kennung noch einmal und bekommt
+// dasselbe Kind mit neuem Eltern-Code. Das geht nur, bis sich das Kind gemeldet hat, und höchstens 24 Stunden.
+async function handleFreundeKind(request, env) {
+  const body = (await getBody(request)) || {}, { zustimmung, kennung } = body;
+  if (!FREUNDE_FASSUNGEN.includes(zustimmung)) return json({ error: 'zustimmung: unknown' }, 400);
+  if (typeof kennung !== 'string' || !DUELL_ID.test(kennung)) return json({ error: 'kennung: UUID required' }, 400);
+  const nickname = pruefeName(body.nickname);
+  if (!nickname) return json({ error: `nickname: 1 to ${NAME_MAX} letters, digits, spaces, . - _ or emoji` }, 400);
+  const beginn = Date.now(), t = now(), { elternCode, wert } = await neuerElternCode(env);
+  await zaehleNeuesKind(request, env);
+  const geraet = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(kennung)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const kind = await env.DB.prepare(
+    `INSERT INTO players (id, group_id, nickname, anzeigename, pin_hash, created_at, zustimmung_at, zustimmung_fassung,
+                          freunde_zustimmung_at, freunde_fassung, eltern_code_wert, geraet_wert)
+     VALUES (?1, '${RESERVIERTE_GRUPPE}', ?2, ?3, '', ?4, ?4, ?5, ?4, ?5, ?6, ?7)
+     ON CONFLICT(geraet_wert) DO UPDATE SET eltern_code_wert = excluded.eltern_code_wert
+       WHERE zuletzt_at IS NULL AND created_at > ?4 - 86400 AND group_id = '${RESERVIERTE_GRUPPE}'
+     RETURNING id, anzeigename, anmeldung_ab`
+  ).bind(uuid(), uuid(), nickname, t, zustimmung, wert, geraet).first();
+  if (!kind) return json({ error: 'kennung already used', code: 'kennung_verbraucht' }, 409);
+  return json({ id: kind.id, nickname: kind.anzeigename, token: await neueAnmeldung(env, kind, beginn), elternCode });
+}
+
+async function handleFreundeZustimmung(request, env) {
+  const player = await requirePlayer(request, env), { fassung } = (await getBody(request)) || {};
+  if (!FREUNDE_FASSUNGEN.includes(fassung)) return json({ error: 'fassung: unknown' }, 400);
+  await env.DB.prepare('UPDATE players SET freunde_zustimmung_at = ?, freunde_fassung = ? WHERE id = ? AND freunde_zustimmung_at IS NULL')
+    .bind(now(), fassung, player.id).run();
+  return json({ ok: true });
+}
+
+async function handleFreundeAnmelden(request, env) {
+  const { elternCode } = (await getBody(request)) || {}, beginn = Date.now();
+  const kind = await sucheCode(env, [{ k: JSON.stringify(['eltern-codes', adresse(request)]), max: CODES_JE_ADRESSE }],
+    `SELECT id, anzeigename, anmeldung_ab FROM players WHERE eltern_code_wert = ?1 AND group_id = '${RESERVIERTE_GRUPPE}'`,
+    await codeWert(env, 'eltern-code', elternCode));
+  if (!kind) return json({ error: 'Invalid code', code: 'eltern_code_ungueltig' }, 401);
+  await gemeldet(env, kind.id).run();
+  return json({ id: kind.id, nickname: kind.anzeigename, token: await neueAnmeldung(env, kind, beginn) });
+}
+
+// Der alte Eltern-Code und alle anderen Anmeldungen enden. Die eigene bisherige gilt weiter: Käme die Antwort nicht an,
+// hätte sonst niemand mehr eine gültige Anmeldung oder einen Code.
+async function handleElternCode(request, env) {
+  const player = await requirePlayer(request, env);
+  if (!ohneGruppe(player)) return json({ error: 'Only without a group', code: 'nur_ohne_gruppe' }, 403);
+  const { elternCode, wert } = await neuerElternCode(env), { anmeldung } = await gelesen.get(request);
+  const kind = await env.DB.prepare(
+    `UPDATE players SET eltern_code_wert = ?1, anmeldung_ausser = ?2, anmeldung_ab = MAX(?3, COALESCE(anmeldung_ab, 0)) + 1
+     WHERE id = ?4 AND group_id = '${RESERVIERTE_GRUPPE}' AND anmeldung_ab IS ?5 RETURNING id, anmeldung_ab`
+  ).bind(wert, anmeldung.zeit, Date.now(), player.id, player.anmeldung_ab).first();
+  if (!kind) return json({ error: 'Changed meanwhile, try again' }, 409);
+  verlaengert.delete(request); // vor dem Erneuern ausgestellt, also schon beendet
+  return json({ elternCode, token: await neueAnmeldung(env, kind, 0) });
+}
+
+async function handleFreunde(request, env) {
+  const player = await requireFreunde(request, env), { id } = player;
+  const [freunde, code] = (await env.DB.batch([
+    env.DB.prepare(
+      `SELECT f.id, ${spitzname('p')} AS nickname, f.created_at AS seit, f.neu_fuer FROM freundschaften f JOIN players p ON p.id = ${FREUND_VON_1}
+       WHERE ?1 IN (f.a_id, f.b_id) ${nichtPausiert(env, 'p')} ORDER BY nickname, f.created_at, f.id`
+    ).bind(id),
+    env.DB.prepare('SELECT gueltig_bis FROM freundes_codes WHERE player_id = ? AND gueltig_bis > ?').bind(id, now()),
+  ])).map(e => e.results);
+  // inGruppe: So erfährt ein zweites Gerät, dass das Kind beigetreten ist und der Eltern-Code nicht mehr gilt.
+  return json({ inGruppe: !ohneGruppe(player), freunde: freunde.map(({ neu_fuer, ...f }) => ({ ...f, neu: neu_fuer === id })), codeGiltBis: code[0]?.gueltig_bis ?? null });
+}
+
+const FREUNDES_CODE_S = 86400;
+async function handleFreundesCode(request, env) {
+  const { id } = await requireFreunde(request, env), code = zufallsCode(8), gueltigBis = now() + FREUNDES_CODE_S;
+  const r = await env.DB.prepare(
+    `INSERT INTO freundes_codes (player_id, wert, gueltig_bis) SELECT id, ?2, ?3 FROM players WHERE id = ?1 AND freunde_zustimmung_at IS NOT NULL
+     ON CONFLICT(player_id) DO UPDATE SET wert = excluded.wert, gueltig_bis = excluded.gueltig_bis`
+  ).bind(id, await codeWert(env, 'freundes-code', code), gueltigBis).run();
+  if (!r.meta.changes) pruefeFreunde(await pruefeKind(request, env)); // inzwischen ausgeschaltet oder gelöscht
+  return json({ code, gueltigBis });
+}
+
+async function handleEinloesen(request, env) {
+  let ich = await requireFreunde(request, env);
+  const { code } = (await getBody(request)) || {}, wert = await codeWert(env, 'freundes-code', code);
+  const zaehler = [{ k: schluesselFreundesCodes(ich.id), max: CODES_JE_KIND }, { k: JSON.stringify(['freundes-codes-adresse', adresse(request)]), max: CODES_JE_ADRESSE }];
+  const gueltig = `SELECT p.id, ${spitzname('p')} AS nickname FROM freundes_codes c JOIN players p ON p.id = c.player_id
+    WHERE c.wert = ?1 AND c.gueltig_bis > ${now()} AND p.freunde_zustimmung_at IS NOT NULL ${nichtPausiert(env, 'p')}`;
+  const anzahl = k => `(SELECT COUNT(*) FROM freundschaften WHERE ${k} IN (a_id, b_id))`;
+  // Ändert sich zwischen Prüfen und Eintragen etwas, geht es von vorn los und nennt dann den Grund.
+  for (let i = 0; i < 3; i++) {
+    if (i) ich = pruefeFreunde(await pruefeKind(request, env));
+    const freund = await sucheCode(env, zaehler, gueltig, wert);
+    // Falsch, abgelaufen, benutzt oder ersetzt: immer dieselbe Antwort
+    if (!freund) return json({ error: 'Invalid code', code: 'code_ungueltig' }, 404);
+    if (freund.id === ich.id) return json({ error: 'Your own code', code: 'eigener_code' }, 409);
+    const [a, b] = [ich.id, freund.id].sort();
+    const stand = await env.DB.prepare(
+      `SELECT EXISTS (SELECT 1 FROM freundschaften WHERE a_id = ?1 AND b_id = ?2) AS schon, MAX(${anzahl('?1')}, ${anzahl('?2')}) AS anzahl`
+    ).bind(a, b).first();
+    if (stand.schon) return json({ error: 'Already friends', code: 'schon_befreundet' }, 409);
+    if (stand.anzahl >= FREUNDE_MAX) return json({ error: 'Too many friends', code: 'liste_voll' }, 409);
+    const id = uuid(), seit = now();
+    const [neu] = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO freundschaften (id, a_id, b_id, created_at, neu_fuer)
+         SELECT ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (${gueltig} AND p.id = ?6)
+           AND EXISTS (SELECT 1 FROM players WHERE id = ?7 AND freunde_zustimmung_at IS NOT NULL)
+           AND ${anzahl('?3')} < ${FREUNDE_MAX} AND ${anzahl('?4')} < ${FREUNDE_MAX}
+         ON CONFLICT(a_id, b_id) DO NOTHING`
+      ).bind(wert, id, a, b, seit, freund.id, ich.id),
+      env.DB.prepare('DELETE FROM freundes_codes WHERE wert = ?1 AND EXISTS (SELECT 1 FROM freundschaften WHERE id = ?2)').bind(wert, id),
+    ]);
+    if (neu.meta.changes) return json({ freund: { id, nickname: freund.nickname, seit, neu: false } });
   }
-  await erfolg(env, ziel, ip);
-  await env.DB.batch(kinderLoeschen(env, 'id = ?1', id));
-  verlaengert.delete(request);
+  return json({ error: 'Changed meanwhile, try again' }, 409);
+}
+
+async function handleFreundeGesehen(request, env) {
+  const player = await requireFreunde(request, env), ids = await liesIds(request);
+  await env.DB.prepare(`UPDATE freundschaften SET neu_fuer = NULL WHERE neu_fuer = ?1 AND id IN (SELECT value FROM json_each(?2))`)
+    .bind(player.id, JSON.stringify(ids)).run();
+  return json({ ok: true });
+}
+
+// Immer dieselbe Antwort, auch wenn es die Freundschaft nicht gibt oder sie anderen gehört
+async function handleEntfernen(request, env) {
+  const player = await requirePlayer(request, env), { id } = (await getBody(request)) || {};
+  if (typeof id !== 'string' || !id) return json({ error: 'id required' }, 400);
+  await env.DB.batch([
+    env.DB.prepare(
+      `DELETE FROM direct_challenges WHERE group_id = '${RESERVIERTE_GRUPPE}' AND ?1 IN (challenger_id, challenged_id) AND EXISTS (
+         SELECT 1 FROM freundschaften f WHERE f.id = ?2 AND ${PAAR_DES_DUELLS('direct_challenges')})`
+    ).bind(player.id, id),
+    env.DB.prepare('DELETE FROM freundschaften WHERE id = ?2 AND ?1 IN (a_id, b_id)').bind(player.id, id),
+  ]);
+  return json({ ok: true });
+}
+// Freundschaft f zwischen den beiden Kindern eines Duells. MIN und MAX mit zwei Werten vergleichen nur diese beiden.
+const PAAR_DES_DUELLS = dc => `f.a_id = MIN(${dc}.challenger_id, ${dc}.challenged_id) AND f.b_id = MAX(${dc}.challenger_id, ${dc}.challenged_id)`;
+
+// Ohne Gruppe verschwindet das ganze Kind, in einer Gruppe nur, was zu Freunden gehört. Dort mit PIN, wie beim Löschen.
+async function handleFreundeAusschalten(request, env) {
+  const player = await requirePlayer(request, env), { id } = player;
+  if (ohneGruppe(player)) {
+    // Ist das Kind inzwischen einer Gruppe beigetreten, trifft die Bedingung nicht zu.
+    const ergebnis = await env.DB.batch(kinderLoeschen(env, `id = ?1 AND group_id = '${RESERVIERTE_GRUPPE}'`, id));
+    if (!ergebnis.at(-1).meta.changes) return json({ error: 'Changed meanwhile, try again' }, 409);
+    verlaengert.delete(request);
+    return json({ geloescht: true });
+  }
+  await verlangePin(request, env, id);
+  await env.DB.batch([
+    `DELETE FROM direct_challenges WHERE group_id = '${RESERVIERTE_GRUPPE}' AND ?1 IN (challenger_id, challenged_id)`,
+    'DELETE FROM freundschaften WHERE ?1 IN (a_id, b_id)',
+    'DELETE FROM freundes_codes WHERE player_id = ?1',
+    "DELETE FROM fehlversuche WHERE schluessel = json_array('freundes-codes', ?1)",
+    'UPDATE players SET freunde_zustimmung_at = NULL, freunde_fassung = NULL WHERE id = ?1',
+  ].map(sql => env.DB.prepare(sql).bind(id)));
   return json({ geloescht: true });
 }
 
@@ -1034,18 +1301,24 @@ function liesJson(text, sonst) {
   try { return JSON.parse(text) ?? sonst; } catch { return sonst; }
 }
 
-// Der Umfang eines Duells kommt vom Gerät eines Kindes: nur bekannte Felder mit gültigen Werten weitergeben.
+// Der Umfang eines Duells kommt vom Gerät eines Kindes: nur bekannte Felder mit bekannten Werten weitergeben, sonst käme
+// darin freier Text zu Freunden. Rechenarten wie in blitzRundenCfg der App, „both“ schickten ältere.
+const RECHENARTEN = ['mult', 'div', 'gemischt', 'both'];
+const istReiheMax = n => Number.isInteger(n) && n >= 1 && n <= 20;
 function aufgabenAus(text) {
   const c = liesJson(text, null);
   if (!c || typeof c !== 'object' || Array.isArray(c)) return { alleReihen: true, rechenart: 'mult' };
-  const wort = x => typeof x === 'string' && /^[a-z0-9_-]{1,20}$/i.test(x);
   return {
     ...(typeof c.alleReihen === 'boolean' && { alleReihen: c.alleReihen }),
     ...(Array.isArray(c.reihen) && { reihen: c.reihen.filter(r => Number.isInteger(r) && r >= 1 && r <= 20).slice(0, 20) }),
-    rechenart: wort(c.rechenart) ? c.rechenart : 'mult',
-    ...(wort(c.bereich) && { bereich: c.bereich }),
+    rechenart: RECHENARTEN.includes(c.rechenart) ? c.rechenart : 'mult',
+    ...(BLITZ_BEREICHE.includes(c.bereich) && { bereich: c.bereich }),
     ...(typeof c.grosses1x1 === 'boolean' && { grosses1x1: c.grosses1x1 }),
-    ...(Number.isInteger(c.reiheMax) && { reiheMax: c.reiheMax }),
+    ...(istReiheMax(c.reiheMax) && { reiheMax: c.reiheMax }),
+    // So schickt es die App: größte Zahl je Reihe
+    ...(c.reiheMax && typeof c.reiheMax === 'object' && {
+      reiheMax: Object.fromEntries(Object.entries(c.reiheMax).filter(([r, max]) => /^([1-9]|1\d|20)$/.test(r) && istReiheMax(max))),
+    }),
   };
 }
 
@@ -1188,16 +1461,23 @@ async function handleGetGroupPlayers(request, env) {
 // Groß und Klein, sonst gäbe es dasselbe Duell zweimal.
 const DUELL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// Duelle unter Freunden stehen in der technischen Gruppe und nennen in Antworten die Freundschaft. Für die übrigen
+// sehen die Antworten aus wie vor dem Freundes-Code.
+const FREUNDSCHAFT_SQL = `(SELECT f.id FROM freundschaften f WHERE dc.group_id = '${RESERVIERTE_GRUPPE}' AND ${PAAR_DES_DUELLS('dc')}) AS freundschaft`;
+const mitFreundschaft = d => (d.freundschaft ? { freundschaft: d.freundschaft } : {});
+const nurInGruppen = (env, spalte) => (env.FREUNDE_AUS ? `AND ${nichtReserviert(spalte)}` : '');
+
 // Gibt es die Kennung schon? Dieselbe Herausforderung noch einmal: Erfolg. Sonst 400, ohne Hinweis auf ein fremdes Duell.
-async function schonAngelegt(env, id, playerId, { challengedNickname, seed, score, correctCount }) {
+async function schonAngelegt(env, id, playerId, { freundschaft, challengedNickname, seed, score, correctCount }) {
   const d = await env.DB.prepare(
-    `SELECT dc.challenger_id, dc.seed, dc.challenger_score, dc.challenger_correct, dc.status, p.nickname
+    `SELECT dc.challenger_id, dc.seed, dc.challenger_score, dc.challenger_correct, dc.status, p.nickname, ${FREUNDSCHAFT_SQL}
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.challenged_id
      WHERE dc.id = ?`
   ).bind(id).first();
   if (!d) return null;
-  const gleich = d.challenger_id === playerId && d.nickname === challengedNickname && d.seed === seed
+  const passt = freundschaft === undefined ? !d.freundschaft && d.nickname === challengedNickname : d.freundschaft === freundschaft;
+  const gleich = d.challenger_id === playerId && passt && d.seed === seed
     && d.challenger_score === score && d.challenger_correct === correctCount;
   return gleich ? json({ id, status: d.status }) : json({ error: 'Invalid id' }, 400);
 }
@@ -1205,12 +1485,17 @@ async function schonAngelegt(env, id, playerId, { challengedNickname, seed, scor
 async function handleCreateDirectChallenge(request, env) {
   const player = await requirePlayer(request, env);
   const body = await getBody(request);
-  const { challengedNickname, seed, seedDate, score, correctCount, reihenConfig } = body;
-  if (!challengedNickname || seed == null || !seedDate || score == null || correctCount == null) {
+  const { freundschaft, challengedNickname, seed, seedDate, score, correctCount, reihenConfig } = body;
+  if (freundschaft !== undefined && env.FREUNDE_AUS) throw freundeAus();
+  if ((!challengedNickname && freundschaft === undefined) || seed == null || !seedDate || score == null || correctCount == null) {
     return json({ error: 'challengedNickname, seed, seedDate, score, correctCount required' }, 400);
   }
   if (!punkteGueltig(score, correctCount)) {
     return json({ error: 'Score implausible' }, 400);
+  }
+  // An Freunde außerhalb der Gruppe geht kein freier Text.
+  if (freundschaft !== undefined && !(Number.isInteger(seed) && typeof seedDate === 'string' && wocheVon(seedDate))) {
+    return json({ error: 'seed, seedDate invalid' }, 400);
   }
   const eigeneId = body.id !== undefined;
   if (eigeneId) {
@@ -1219,16 +1504,15 @@ async function handleCreateDirectChallenge(request, env) {
     const vorhanden = await schonAngelegt(env, body.id, player.id, body);
     if (vorhanden) return vorhanden;
   }
-  const challenged = await env.DB.prepare(
-    'SELECT id, zustimmung_at FROM players WHERE group_id = ? AND nickname = ?'
-  ).bind(player.group_id, challengedNickname).first();
+  const challenged = await gegenueber(env, player, body);
   // code: Nur damit verwirft die App eine wartende Herausforderung, ein anderes 404 heißt weiter warten.
-  if (!challenged) return json({ error: 'Player not found in group', code: 'kind_fehlt' }, 404);
+  if (!challenged) return freundschaft === undefined ? json({ error: 'Player not found in group', code: 'kind_fehlt' }, 404) : freundschaftFehlt();
   if (phaseBSeit(env) !== null && challenged.zustimmung_at === null) return kindUnbekannt();
   if (challenged.id === player.id) return json({ error: 'Cannot challenge yourself' }, 400);
 
   const id = eigeneId ? body.id : uuid(), jetzt = now();
-  const configJson = JSON.stringify(reihenConfig || { alleReihen: true, rechenart: 'mult' });
+  const configText = JSON.stringify(reihenConfig || { alleReihen: true, rechenart: 'mult' });
+  const configJson = freundschaft === undefined ? configText : JSON.stringify(aufgabenAus(configText));
   // Zählen und Anlegen in einem Befehl: Zwei gleichzeitige Anfragen kommen so nicht über die Grenze.
   const r = await env.DB.prepare(
     `INSERT INTO direct_challenges
@@ -1236,15 +1520,33 @@ async function handleCreateDirectChallenge(request, env) {
      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      WHERE (SELECT COUNT(*) FROM direct_challenges
             WHERE challenger_id = ? AND challenged_id = ? AND status = 'pending' AND created_at > ?) < ?
+       ${freundschaft === undefined ? '' : 'AND EXISTS (SELECT 1 FROM freundschaften WHERE id = ?)'}
      ON CONFLICT(id) DO NOTHING`
-  ).bind(id, player.group_id, player.id, challenged.id, seed, seedDate, configJson, score, correctCount, jetzt,
-    player.id, challenged.id, jetzt - OFFEN_FENSTER_S, OFFEN_MAX).run();
+  ).bind(id, freundschaft === undefined ? player.group_id : RESERVIERTE_GRUPPE, player.id, challenged.id, seed, seedDate, configJson, score, correctCount, jetzt,
+    player.id, challenged.id, jetzt - OFFEN_FENSTER_S, OFFEN_MAX, ...(freundschaft === undefined ? [] : [freundschaft])).run();
   if (!r.meta.changes) {
     // Seit dem Nachschlagen oben kann eine zweite Anfrage mit derselben Kennung schneller gewesen sein.
-    return (eigeneId && await schonAngelegt(env, id, player.id, body)) || json({ error: 'Too many open challenges' }, 409);
+    const vorhanden = eigeneId && await schonAngelegt(env, id, player.id, body);
+    if (vorhanden) return vorhanden;
+    if (freundschaft !== undefined && !await gegenueber(env, player, body)) return freundschaftFehlt();
+    return json({ error: 'Too many open challenges' }, 409);
   }
   return json({ id, status: 'pending' });
 }
+// Wen darf das Kind herausfordern? Nur hier entschieden: ein Kind seiner echten Gruppe über den Spitznamen oder einen
+// Freund über die Kennung der Freundschaft. Steht beides da, muss es zusammenpassen.
+function gegenueber(env, player, { freundschaft, challengedNickname }) {
+  if (freundschaft === undefined) {
+    return env.DB.prepare(`SELECT id, zustimmung_at FROM players WHERE group_id = ? AND nickname = ? AND ${nichtReserviert('group_id')}`)
+      .bind(player.group_id, challengedNickname).first();
+  }
+  if (typeof freundschaft !== 'string') return null;
+  return env.DB.prepare(
+    `SELECT p.id, p.zustimmung_at FROM freundschaften f JOIN players p ON p.id = ${FREUND_VON_1}
+     WHERE f.id = ?2 AND ?1 IN (f.a_id, f.b_id) AND (?3 IS NULL OR ${spitzname('p')} = ?3)`
+  ).bind(player.id, freundschaft, challengedNickname === undefined ? null : String(challengedNickname)).first();
+}
+const freundschaftFehlt = () => json({ error: 'No such friend', code: 'freundschaft_fehlt' }, 404);
 const kindUnbekannt = () => json({ error: 'Player not found in group' }, 404);
 // Höchstens so viele offene Duelle gegen dasselbe Kind; ältere zählen nicht, damit niemand dauerhaft gesperrt ist.
 const OFFEN_MAX = 3, OFFEN_FENSTER_S = 7 * 86400;
@@ -1253,15 +1555,15 @@ const OFFEN_MAX = 3, OFFEN_FENSTER_S = 7 * 86400;
 async function offeneDuelle(env, playerId, ich, andere) {
   const rows = await env.DB.prepare(
     `SELECT dc.id, dc.seed, dc.seed_date, dc.reihen_config, dc.challenger_score, dc.challenger_correct, dc.created_at,
-            p.nickname AS ${andere}_nickname
+            ${spitzname('p')} AS ${andere}_nickname, ${FREUNDSCHAFT_SQL}
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.${andere}_id
-     WHERE dc.${ich}_id = ? AND dc.status = 'pending' ${ich === 'challenged' ? nichtPausiert(env, 'p') : ''}
+     WHERE dc.${ich}_id = ? AND dc.status = 'pending' ${ich === 'challenged' ? nichtPausiert(env, 'p') : ''} ${nurInGruppen(env, 'dc.group_id')}
      ORDER BY dc.created_at DESC`
   ).bind(playerId).all();
   // reihen_config ist JSON-Text, die App bekommt ein Objekt
-  return (rows.results || []).map(c => ({
-    ...c,
+  return (rows.results || []).map(({ freundschaft, ...c }) => ({
+    ...c, ...mitFreundschaft({ freundschaft }),
     reihen_config: JSON.parse(c.reihen_config || '{"alleReihen":true,"rechenart":"mult"}'),
   }));
 }
@@ -1284,12 +1586,12 @@ const ERGEBNIS_FENSTER_S = 14 * 86400, UNGESEHEN_PAUSE_S = 30 * 86400, ERGEBNIS_
 async function duellErgebnisse(env, playerId) {
   const ungesehen = phaseBSeit(env) === null ? '' : `AND (p.zustimmung_at IS NOT NULL OR dc.responded_at > ${now() - UNGESEHEN_PAUSE_S})`;
   const rows = await env.DB.prepare(
-    `SELECT dc.id, dc.status, dc.responded_at, dc.gesehen_at, p.nickname AS challenged_nickname,
+    `SELECT dc.id, dc.status, dc.responded_at, dc.gesehen_at, ${spitzname('p')} AS challenged_nickname, ${FREUNDSCHAFT_SQL},
             dc.challenger_score, dc.challenger_correct, dc.challenged_score, dc.challenged_correct
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.challenged_id
      WHERE dc.challenger_id = ? AND dc.status IN ('completed', 'declined')
-       AND ((dc.gesehen_at IS NULL ${ungesehen}) OR dc.responded_at > ?)
+       AND ((dc.gesehen_at IS NULL ${ungesehen}) OR dc.responded_at > ?) ${nurInGruppen(env, 'dc.group_id')}
      ORDER BY dc.responded_at DESC, dc.created_at DESC
      LIMIT ?`
   ).bind(playerId, now() - ERGEBNIS_FENSTER_S, ERGEBNIS_MAX).all();
@@ -1297,7 +1599,7 @@ async function duellErgebnisse(env, playerId) {
     const e = {
       id: d.id, challenged_nickname: d.challenged_nickname, status: d.status,
       myCorrect: d.challenger_correct, myScore: d.challenger_score,
-      responded_at: d.responded_at, neu: d.gesehen_at == null,
+      responded_at: d.responded_at, neu: d.gesehen_at == null, ...mitFreundschaft(d),
     };
     if (d.status === 'completed') {
       Object.assign(e, {
@@ -1311,11 +1613,11 @@ async function duellErgebnisse(env, playerId) {
 // Duelle, zu denen das Kind herausgefordert war und die es gespielt hat, aus seiner Sicht
 async function gespielteDuelle(env, playerId) {
   const rows = await env.DB.prepare(
-    `SELECT dc.id, dc.responded_at, p.nickname AS challenger_nickname,
+    `SELECT dc.id, dc.responded_at, ${spitzname('p')} AS challenger_nickname, ${FREUNDSCHAFT_SQL},
             dc.challenger_score, dc.challenger_correct, dc.challenged_score, dc.challenged_correct
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.challenger_id
-     WHERE dc.challenged_id = ? AND dc.status = 'completed' AND dc.responded_at > ?
+     WHERE dc.challenged_id = ? AND dc.status = 'completed' AND dc.responded_at > ? ${nurInGruppen(env, 'dc.group_id')}
      ORDER BY dc.responded_at DESC, dc.created_at DESC
      LIMIT ?`
   ).bind(playerId, now() - ERGEBNIS_FENSTER_S, ERGEBNIS_MAX).all();
@@ -1324,7 +1626,7 @@ async function gespielteDuelle(env, playerId) {
     result: duellAusgang(d.challenged_correct, d.challenged_score, d.challenger_correct, d.challenger_score),
     myCorrect: d.challenged_correct, myScore: d.challenged_score,
     theirCorrect: d.challenger_correct, theirScore: d.challenger_score,
-    responded_at: d.responded_at,
+    responded_at: d.responded_at, ...mitFreundschaft(d),
   }));
 }
 async function handleDuellStand(request, env) {
@@ -1336,15 +1638,20 @@ async function handleDuellStand(request, env) {
 
 async function handleDuelleGesehen(request, env) {
   const player = await requirePlayer(request, env);
-  const { ids } = (await getBody(request)) || {};
-  if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every(id => typeof id === 'string')) {
-    return json({ error: 'ids: 1 to 50 strings required' }, 400);
-  }
+  const ids = await liesIds(request);
   await env.DB.prepare(
     `UPDATE direct_challenges SET gesehen_at = ?
-     WHERE challenger_id = ? AND status != 'pending' AND gesehen_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})`
+     WHERE challenger_id = ? AND status != 'pending' AND gesehen_at IS NULL AND id IN (${ids.map(() => '?').join(', ')})
+       ${nurInGruppen(env, 'group_id')}`
   ).bind(now(), player.id, ...ids).run();
   return json({ ok: true });
+}
+async function liesIds(request) {
+  const { ids } = (await getBody(request)) || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every(id => typeof id === 'string')) {
+    throw fehler(400, 'ids: 1 to 50 strings required');
+  }
+  return ids;
 }
 
 // Sieger nach richtigen Aufgaben, bei Gleichstand nach Punkten (Marco, 16.12.2026); aus Sicht des ersten Kindes
@@ -1361,16 +1668,24 @@ const duellPausiert = async (env, id, player) => phaseBSeit(env) !== null && !!a
    WHERE dc.id = ? AND dc.challenged_id = ? AND dc.status = 'pending' AND p.zustimmung_at IS NULL`
 ).bind(id, player.id).first();
 
+// Mit FREUNDE_AUS bleiben Duelle unter Freunden liegen, wie sie sind.
+async function freundesduellAus(env, id, player) {
+  if (env.FREUNDE_AUS && await env.DB.prepare(
+    `SELECT 1 FROM direct_challenges WHERE id = ? AND challenged_id = ? AND group_id = '${RESERVIERTE_GRUPPE}'`
+  ).bind(id, player.id).first()) throw freundeAus();
+}
+
 async function handleRespondToChallenge(request, path, env) {
   const player = await requirePlayer(request, env);
   const id = duellId(path);
+  await freundesduellAus(env, id, player);
   const { score, correctCount } = await getBody(request);
   if (score == null || correctCount == null) return json({ error: 'score, correctCount required' }, 400);
   if (!punkteGueltig(score, correctCount)) return json({ error: 'Score implausible' }, 400);
   if (await duellPausiert(env, id, player)) return kindUnbekannt();
 
   const lies = () => env.DB.prepare(
-    `SELECT dc.*, p.nickname AS challenger_nickname
+    `SELECT dc.*, ${spitzname('p')} AS challenger_nickname
      FROM direct_challenges dc
      JOIN players p ON p.id = dc.challenger_id
      WHERE dc.id = ? AND dc.challenged_id = ?`
@@ -1402,6 +1717,7 @@ async function handleRespondToChallenge(request, path, env) {
 
 async function handleDeclineChallenge(request, path, env) {
   const player = await requirePlayer(request, env);
+  await freundesduellAus(env, duellId(path), player);
   if (await duellPausiert(env, duellId(path), player)) return kindUnbekannt();
   const r = await env.DB.prepare(
     `UPDATE direct_challenges SET status = 'declined', responded_at = ?
@@ -1476,6 +1792,11 @@ async function raeumeAuf(env) {
     tagesergebnisse: db('DELETE FROM scores WHERE submitted_at < ?', seitJahr),
     zaehler: () => alteZaehlerLoeschen(env, now()).run(),
     'ohne Zustimmung': () => ohneZustimmungLoeschen(env),
+    freundescodes: db('DELETE FROM freundes_codes WHERE gueltig_bis <= ?', now()),
+    // 12 Monate ohne Anfrage. Hat sich ein Kind nie gemeldet, kam die Antwort beim Anlegen wohl nie an.
+    'Kinder ohne Gruppe': () => env.DB.batch(kinderLoeschen(env,
+      `group_id = '${RESERVIERTE_GRUPPE}' AND CASE WHEN zuletzt_at IS NULL THEN created_at < ?1 ELSE zuletzt_at < ?2 END`,
+      tagesbeginn(ersterTag({ tage: 30 })), seitJahr)),
   };
   let gescheitert = null;
   for (const [name, loesche] of Object.entries(teile)) {
@@ -1487,9 +1808,20 @@ async function raeumeAuf(env) {
 
 // ── Adressen ──────────────────────────────────────────────────────────────
 // Der erste passende Eintrag gilt. Ohne `ohneZustimmung: true` ist die Adresse für Kinder gesperrt, deren Eltern
-// noch nicht zugestimmt haben. So ist eine neue Adresse gesperrt, wenn niemand daran denkt.
+// noch nicht zugestimmt haben, ohne `ohneGruppe: true` für Kinder ohne Gruppe. So ist eine neue Adresse gesperrt, wenn
+// niemand daran denkt. `freunde`: Mit FREUNDE_AUS für alle abgeschaltet, `trotzAus`: geht auch dann, zum Löschen.
 const ADRESSEN = [
-  { methode: 'POST', pfad: '/api/players/join', tu: handlePlayerJoin, ohneZustimmung: true },
+  { methode: 'GET', pfad: '/api/freunde', tu: handleFreunde, ohneGruppe: true, freunde: true },
+  { methode: 'POST', pfad: '/api/freunde/kind', tu: handleFreundeKind, freunde: true, ohneZustimmung: true },
+  { methode: 'POST', pfad: '/api/freunde/anmelden', tu: handleFreundeAnmelden, freunde: true, ohneZustimmung: true },
+  { methode: 'POST', pfad: '/api/freunde/zustimmung', tu: handleFreundeZustimmung, ohneGruppe: true, freunde: true },
+  { methode: 'POST', pfad: '/api/freunde/eltern-code', tu: handleElternCode, ohneGruppe: true, freunde: true },
+  { methode: 'POST', pfad: '/api/freunde/code', tu: handleFreundesCode, ohneGruppe: true, freunde: true },
+  { methode: 'POST', pfad: '/api/freunde/einloesen', tu: handleEinloesen, ohneGruppe: true, freunde: true },
+  { methode: 'POST', pfad: '/api/freunde/gesehen', tu: handleFreundeGesehen, ohneGruppe: true, freunde: true },
+  { methode: 'POST', pfad: '/api/freunde/entfernen', tu: handleEntfernen, ohneGruppe: true, ohneZustimmung: true, freunde: true, trotzAus: true },
+  { methode: 'POST', pfad: '/api/freunde/ausschalten', tu: handleFreundeAusschalten, ohneGruppe: true, ohneZustimmung: true, freunde: true, trotzAus: true },
+  { methode: 'POST', pfad: '/api/players/join', tu: handlePlayerJoin, ohneZustimmung: true, ohneGruppe: true },
   { methode: 'POST', pfad: '/api/players/auth', tu: handlePlayerAuth, ohneZustimmung: true },
   { methode: 'POST', pfad: '/api/players/zustimmung', tu: handleZustimmung, ohneZustimmung: true },
   { methode: 'POST', pfad: '/api/players/loeschen', tu: handleKindLoeschen, ohneZustimmung: true },
@@ -1500,13 +1832,13 @@ const ADRESSEN = [
   { methode: 'POST', pfad: '/api/progress', tu: handlePostProgress },
   { methode: 'POST', pfad: '/api/sessions', tu: handlePostSession },
   { methode: 'GET', pfad: '/api/players', tu: handleGetGroupPlayers },
-  { methode: 'POST', pfad: '/api/challenges', tu: handleCreateDirectChallenge },
-  { methode: 'GET', pfad: '/api/challenges/pending', tu: handleGetPendingChallenges },
-  { methode: 'GET', pfad: '/api/challenges/outgoing', tu: handleGetOutgoingChallenges },
-  { methode: 'GET', pfad: '/api/challenges/stand', tu: handleDuellStand },
-  { methode: 'POST', pfad: '/api/challenges/gesehen', tu: handleDuelleGesehen },
-  { methode: 'POST', pfad: /^\/api\/challenges\/[^/]+\/ablehnen$/, tu: (request, env, url) => handleDeclineChallenge(request, url.pathname, env) },
-  { methode: 'POST', pfad: /^\/api\/challenges\/.*\/respond$/, tu: (request, env, url) => handleRespondToChallenge(request, url.pathname, env) },
+  { methode: 'POST', pfad: '/api/challenges', tu: handleCreateDirectChallenge, ohneGruppe: true },
+  { methode: 'GET', pfad: '/api/challenges/pending', tu: handleGetPendingChallenges, ohneGruppe: true },
+  { methode: 'GET', pfad: '/api/challenges/outgoing', tu: handleGetOutgoingChallenges, ohneGruppe: true },
+  { methode: 'GET', pfad: '/api/challenges/stand', tu: handleDuellStand, ohneGruppe: true },
+  { methode: 'POST', pfad: '/api/challenges/gesehen', tu: handleDuelleGesehen, ohneGruppe: true },
+  { methode: 'POST', pfad: /^\/api\/challenges\/[^/]+\/ablehnen$/, tu: (request, env, url) => handleDeclineChallenge(request, url.pathname, env), ohneGruppe: true },
+  { methode: 'POST', pfad: /^\/api\/challenges\/.*\/respond$/, tu: (request, env, url) => handleRespondToChallenge(request, url.pathname, env), ohneGruppe: true },
   // Verwaltung: nicht mit der Anmeldung eines Kindes, Rechte siehe VERWALTUNG
   { methode: 'POST', pfad: '/api/super/anmelden', tu: handleSuperAnmelden, ohneZustimmung: true },
   { methode: 'POST', pfad: '/api/admin/anmelden', tu: handleAdminAnmelden, ohneZustimmung: true },
@@ -1515,12 +1847,17 @@ const ADRESSEN = [
 
 async function route(request, url, method, path, env) {
   const adresse = ADRESSEN.find(a => (!a.methode || a.methode === method) && (typeof a.pfad === 'string' ? a.pfad === path : a.pfad.test(path)));
-  if (!adresse) return json({ error: 'Not Found' }, 404);
+  let kind = null;
   if (request.headers.get('X-Player-Token')) {
     gelesen.set(request, liesKind(request, env));
     // Alle anderen Gründe behandelt die Adresse selbst.
-    await gelesen.get(request).catch(e => { if (e.reserviert || !e.status) throw e; });
+    kind = await gelesen.get(request).then(g => g.player, e => { if (!e.status) throw e; return null; });
   }
+  const allein = !!kind && ohneGruppe(kind);
+  if (env.FREUNDE_AUS && !adresse?.trotzAus && (allein || adresse?.freunde)) throw freundeAus();
+  // Vor allem anderen: Ein Kind ohne Gruppe kommt nur durch, wo es ausdrücklich erlaubt ist.
+  if (allein && !adresse?.ohneGruppe) throw fehler(403, 'Not without a group', { code: 'keine_gruppe' });
+  if (!adresse) return json({ error: 'Not Found' }, 404);
   if (adresse.ohneZustimmung) ohneZustimmungErlaubt.add(request);
   else if (phaseBSeit(env) !== null && request.headers.get('X-Player-Token')) {
     // Alle anderen Gründe behandelt die Adresse selbst: Manche gehen auch ohne Anmeldung.

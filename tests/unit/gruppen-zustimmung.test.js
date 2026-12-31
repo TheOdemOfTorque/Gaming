@@ -158,7 +158,8 @@ describe('Pause ohne Zustimmung', () => {
     db.prepare("INSERT INTO einstellungen VALUES ('phase_b_gesehen', ?)").run(String(START)); // sonst merkt sich der Server ihn jetzt
     const mit = mitListe(), vorher = ohneZaehler();
     const erlaubt = mit.ADRESSEN.filter(a => a.ohneZustimmung).map(a => String(a.pfad));
-    expect(erlaubt.filter(p => !p.includes('admin'))).toEqual(['/api/players/join', '/api/players/auth', '/api/players/zustimmung', '/api/players/loeschen', '/api/super/anmelden']);
+    expect(erlaubt.filter(p => !p.includes('admin'))).toEqual(['/api/freunde/kind', '/api/freunde/anmelden', '/api/freunde/entfernen', '/api/freunde/ausschalten',
+      '/api/players/join', '/api/players/auth', '/api/players/zustimmung', '/api/players/loeschen', '/api/super/anmelden']);
     const gesperrt = mit.ADRESSEN.filter(a => !a.ohneZustimmung);
     expect(gesperrt.length).toBeGreaterThan(12);
     const nr = db.prepare('SELECT id FROM direct_challenges WHERE challenged_id = ?').get(id.Mia).id;
@@ -539,7 +540,7 @@ test('Migrationen und schema.sql ergeben dasselbe', () => {
   const neu = new DatabaseSync(':memory:'), alt = new DatabaseSync(':memory:');
   neu.exec(lies('schema.sql'));
   alt.exec(fs.readFileSync(path.join(STAND_2_17, 'schema.sql'), 'utf8'));
-  for (const f of fs.readdirSync(path.join(__dirname, '../../cloudflare/migrations')).filter(f => f.startsWith('2026-12-27')).sort()) alt.exec(lies('migrations/' + f));
+  for (const f of fs.readdirSync(path.join(__dirname, '../../cloudflare/migrations')).filter(f => f >= '2026-12-27').sort()) alt.exec(lies('migrations/' + f));
   const spalten = d => ['players', 'blitz_runden'].map(t => d.prepare(`SELECT name, type FROM pragma_table_info('${t}') ORDER BY name`).all());
   const indizes = d => d.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name").all();
   expect(spalten(alt)).toEqual(spalten(neu));

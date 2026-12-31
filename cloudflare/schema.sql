@@ -18,7 +18,37 @@ CREATE TABLE IF NOT EXISTS players (
   anmeldung_ab INTEGER,        -- in Millisekunden; ältere Anmeldungen hat „Neue PIN“ beendet
   zustimmung_at      INTEGER,  -- wann die Eltern zugestimmt haben (Uhr des Servers), leer (NULL) = nie
   zustimmung_fassung TEXT,     -- welchem Text, siehe TEXTFASSUNGEN in worker.js
+  -- Freundes-Code, 30.12.2026. Kinder ohne Gruppe stehen in der technischen Gruppe (letzter Befehl dieser Datei).
+  anzeigename      TEXT,       -- Spitzname eines Kindes ohne Gruppe, darf mehrmals vorkommen; nickname ist dort Zufall
+  eltern_code_wert TEXT,       -- Prüfwert des Eltern-Codes (HMAC mit PIN_SECRET), nur ohne Gruppe
+  freunde_zustimmung_at INTEGER, -- wann die Eltern den Freunden zugestimmt haben, leer (NULL) = Freunde sind aus
+  freunde_fassung  TEXT,       -- welchem Text, siehe FREUNDE_FASSUNGEN in worker.js
+  zuletzt_at       INTEGER,    -- letzter Tag mit einer Anfrage, nur ohne Gruppe; leer (NULL) = noch nie gemeldet
+  geraet_wert      TEXT,       -- SHA-256 der Kennung vom Gerät, damit ein zweiter Versuch kein zweites Kind anlegt
+  anmeldung_ausser INTEGER,    -- diese ältere Anmeldung gilt trotz anmeldung_ab: das Gerät, das den Eltern-Code erneuert hat
   UNIQUE(group_id, nickname)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_eltern_code ON players(eltern_code_wert);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_players_geraet ON players(geraet_wert);
+
+-- Je Paar eine Zeile, die kleinere Kennung zuerst
+CREATE TABLE IF NOT EXISTS freundschaften (
+  id         TEXT PRIMARY KEY,
+  a_id       TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  b_id       TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  neu_fuer   TEXT,             -- Kind, dessen Code benutzt wurde, bis es die Freundschaft gesehen hat
+  UNIQUE(a_id, b_id),
+  CHECK (a_id < b_id)
+);
+CREATE INDEX IF NOT EXISTS idx_freundschaften_b ON freundschaften(b_id);
+
+-- Je Kind höchstens ein gültiger Freundes-Code
+CREATE TABLE IF NOT EXISTS freundes_codes (
+  player_id   TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  wert        TEXT NOT NULL UNIQUE, -- Prüfwert (HMAC mit PIN_SECRET)
+  gueltig_bis INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS challenges (
@@ -108,3 +138,7 @@ CREATE TABLE IF NOT EXISTS einstellungen (
   name TEXT PRIMARY KEY,
   wert TEXT NOT NULL
 );
+
+-- Die technische Gruppe für Kinder ohne Gruppe. Ihr Code ist Zufall und steht nirgends, niemand kann ihr beitreten.
+INSERT INTO groups (id, code, name, admin_pin_hash, created_at, beitritt_zu)
+VALUES ('reservierte-gruppe', hex(randomblob(16)), 'Kinder ohne Gruppe', '', 0, 1) ON CONFLICT DO NOTHING;

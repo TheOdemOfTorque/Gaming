@@ -32,6 +32,7 @@ const WEGE = [
   ['POST', '/api/super/anmelden'], ['POST', '/api/admin/anmelden'], ['GET', '/api/super/gruppen'], ['GET', '/api/admin/herausforderungen/TEST-0001'],
   ['POST', '/api/admin/pin-umstellung'], ['POST', '/api/admin/pin-altwerte-leeren'], ['POST', '/api/admin/beitritt/TEST-0001'],
   ['POST', '/api/admin/players/p1/pin?group=TEST-0001'], ['GET', '/api/admin/loeschungen'],
+  ['GET', '/api/freunde'], ...['kind', 'anmelden', 'zustimmung', 'eltern-code', 'code', 'einloesen', 'gesehen', 'entfernen', 'ausschalten'].map(w => ['POST', '/api/freunde/' + w]),
 ];
 
 test('die Liste oben kennt jeden Weg des Servers', () => {

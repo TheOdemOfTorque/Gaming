@@ -92,6 +92,12 @@ describe('Kind löscht sich selbst', () => {
     await fuelle('Mia', 'Mia', 'Tom', 'Tom');
     await fuelle('Ben', 'Ben', 'Tom', 'Tom');
     await falschVonZweiAdressen('Mia'); await falschVonZweiAdressen('Ben');
+    // Freundschaften stehen sortiert: „!“ kommt vor jeder Kennung, „~“ danach.
+    for (const k of ['!', '~']) db.prepare("INSERT INTO players (id, group_id, nickname, pin_hash, created_at) VALUES (?, 'g2', ?, '', 0)").run(k, k);
+    for (const wer of ['Mia', 'Ben']) {
+      for (const [a, b] of [['!', id[wer]], [id[wer], '~']]) db.prepare('INSERT INTO freundschaften (id, a_id, b_id, created_at) VALUES (?, ?, ?, 0)').run(a + b, a, b);
+      db.prepare('INSERT INTO freundes_codes (player_id, wert, gueltig_bis) VALUES (?, ?, 1)').run(id[wer], 'wert-' + wer);
+    }
     // Jede Tabelle mit einem Verweis auf players ist gefüllt, sonst prüfte der Test sie nicht.
     for (const t of tabellen()) {
       for (const f of db.prepare(`PRAGMA foreign_key_list(${t})`).all().filter(x => x.table === 'players')) {
@@ -332,7 +338,8 @@ describe('Fristen, zeitgesteuert', () => {
       protokoll.mockClear();
       await expect(lauf()).rejects.toThrow('gestellter Fehler');
       aus();
-      expect(protokoll).toHaveBeenCalledTimes(1);
+      // Das Löschen der Kinder ohne Gruppe räumt selbst in fehlversuche auf und scheitert dann mit.
+      expect(protokoll.mock.calls.filter(([m]) => !m.includes('Kinder ohne Gruppe'))).toHaveLength(1);
       const danach = reste();
       expect(danach[t]).toBeGreaterThan(0);
       expect({ ...danach, [t]: 0 }).toEqual(leer);
