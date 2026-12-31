@@ -5766,7 +5766,11 @@ function passeRundeEin() {
 const leistenBeobachter = new ResizeObserver(liste => liste.forEach(({ target }) => {
   target.parentElement.style.scrollPadding = `12px 0 calc(${target.offsetHeight + 20}px + max(12px, env(safe-area-inset-bottom)))`;
 }));
-document.querySelectorAll('.start-leiste').forEach(l => leistenBeobachter.observe(l));
+document.querySelectorAll('.start-leiste').forEach(l => {
+  leistenBeobachter.observe(l);
+  // Firefox rollt bei Tab nur, was gar nicht zu sehen ist. :focus-visible: Beim Antippen bleibt das Blatt stehen.
+  l.parentElement.addEventListener('focusin', e => { if (e.target.matches(':focus-visible') && !l.contains(e.target)) e.target.scrollIntoView({ block: 'nearest' }); });
+});
 const rundeBeobachter = new ResizeObserver(passeRundeEin);
 [...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
 window.addEventListener('resize', passeRundeEin);

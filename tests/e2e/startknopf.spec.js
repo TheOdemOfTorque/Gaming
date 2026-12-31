@@ -184,6 +184,44 @@ for (const [b, h] of [[320, 568], [568, 320]]) for (const name of ['Training', '
   expect(fehler).toEqual([]);
 });
 
+// Kachel so rollen, dass der Startknopf ihre untere Hälfte verdeckt
+const halbVerdeckt = page => page.evaluate(() => {
+  const sheet = document.querySelector('#training-modal .modal-sheet'), k = document.querySelectorAll('#reihe-grid button')[8], l = sheet.querySelector('.start-leiste');
+  sheet.scrollTop += k.getBoundingClientRect().top + k.offsetHeight / 2 - l.getBoundingClientRect().top;
+  const r = k.getBoundingClientRect();
+  return { x: r.left + r.width / 2, oben: r.top + 12, unten: r.bottom, leiste: l.getBoundingClientRect().top };
+});
+
+// Firefox rollt bei Tab nur, wenn das Element gar nicht zu sehen ist. preventScroll stellt das in jedem Browser nach.
+test('SK6: Fokus per Tastatur auf einer halb verdeckten Kachel rollt sie neben den Startknopf', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await app(page, { voll: true });
+  await oeffne(page, 'Training');
+  const vorher = await halbVerdeckt(page);
+  expect(vorher.unten).toBeGreaterThan(vorher.leiste + 20);
+  await page.keyboard.press('Shift');
+  const m = await page.evaluate(() => {
+    const k = document.querySelectorAll('#reihe-grid button')[8];
+    k.focus({ preventScroll: true, focusVisible: true });
+    return { sichtbar: k.matches(':focus-visible'), unten: k.getBoundingClientRect().bottom, leiste: document.querySelector('#training-modal .start-leiste').getBoundingClientRect().top };
+  });
+  expect(m.sichtbar).toBe(true);
+  expect(m.unten).toBeLessThanOrEqual(m.leiste - 8);
+});
+
+test('SK4: Tipp auf eine halb verdeckte Kachel wählt sie, das Blatt rollt nicht', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await app(page, { voll: true });
+  await oeffne(page, 'Training');
+  const { x, oben } = await halbVerdeckt(page);
+  const reihe = await page.locator('#reihe-grid button').nth(8).evaluate(e => parseInt(e.textContent.match(/\d+/)[0], 10));
+  await page.mouse.click(x, oben);
+  expect(await page.evaluate(() => state.trainingConfig.reihen)).toEqual([reihe]);
+  // Gemessen an der Kachel: Ändert sich darüber die Höhe eines Hinweises, gleicht der Browser das beim Rollen aus
+  const nachher = await page.locator('#reihe-grid button').nth(8).evaluate(e => e.getBoundingClientRect().top + 12);
+  expect(Math.abs(nachher - oben)).toBeLessThanOrEqual(8);
+});
+
 for (const thema of ['tag', 'nacht', 'dino', 'sterne']) test(`SK7: ${thema}: nichts scheint durch den gesperrten Startknopf und seine Leiste`, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await app(page, { voll: true, thema });
