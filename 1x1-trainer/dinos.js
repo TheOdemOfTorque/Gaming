@@ -95,7 +95,7 @@ var DINOS = (function () {
       kopf = gesicht(172, 98, 6.3, 176, 109) + wange(168, 110);
     } else if (plan === 'panzer') {
       koerper = 'M22 112C36 112 40 92 60 82C88 68 124 70 142 88C152 84 170 82 182 92C194 102 190 120 174 122C164 123 156 122 150 122C136 136 70 136 54 126C42 122 30 122 22 120Z';
-      hinten = bein(74, 114, 20, s) + bein(128, 114, 19, s) + (m === 'keinekeule' || m === 'stachel' ? '<path d="M30 110L4 118l26 6z" fill="' + c + '"/>' : '<circle cx="16" cy="110" r="13" fill="' + aks + '"/><circle cx="13" cy="106" r="7" fill="' + ak + '"/>');
+      hinten = bein(74, 114, 20, s) + bein(128, 114, 19, s) + (m === 'keinekeule' || m === 'stachel' ? '<path d="M39 100.5C31 108 21 111.5 4 118C18 121 40 122 54 126z" fill="' + c + '"/>' : '<circle cx="16" cy="110" r="13" fill="' + aks + '"/><circle cx="13" cy="106" r="7" fill="' + ak + '"/>');
       vorn = bein(56, 110, 23, c, 1) + bein(108, 112, 21, c, 1); bauch = '<ellipse cx="102" cy="134" rx="48" ry="13"/>';
       kopf = '<path d="M50 104C54 74 82 62 104 64C128 66 142 80 146 100C118 110 78 112 50 104Z" fill="' + s + '"/>' + [[66, 96], [84, 100], [103, 101], [122, 98], [138, 93], [74, 83], [92, 86], [111, 86], [128, 82], [86, 72], [105, 71]].map(function (p) { return '<path d="M' + (p[0] - 7) + ' ' + (p[1] + 4) + 'Q' + p[0] + ' ' + (p[1] - 12) + ' ' + (p[0] + 7) + ' ' + (p[1] + 4) + 'z" fill="' + ak + '"/>'; }).join('');
       if (m === 'stachel') kopf += '<path d="M138 102l10-32 6 30zM122 106l4-30 12 27z" fill="' + horn + '"/>';
