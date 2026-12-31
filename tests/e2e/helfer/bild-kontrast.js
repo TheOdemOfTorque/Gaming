@@ -238,8 +238,9 @@ function kontrastWerkzeug(hinweisKnoepfe) {
     const t = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('');
     return t.trim() !== '' && t.replace(EMOJI, '') === '';
   };
-  // Sichtbar: hat Boxen (auch mit position:fixed, anders als offsetParent) und ist nicht versteckt.
-  const sichtbar = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  // Sichtbar: hat Boxen (auch mit position:fixed, anders als offsetParent) und ist nicht versteckt oder ganz
+  // weggeschnitten (.nur-vorlesen).
+  const sichtbar = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).clipPath !== 'inset(50%)';
 
   const eigenerText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
 

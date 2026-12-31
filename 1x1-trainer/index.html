@@ -119,6 +119,9 @@
       position: relative; z-index: 1;
     }
     .screen.active { display: flex; }
+    /* Nach jedem Wechsel liegt der Fokus auf der Überschrift, in der Runde auf der Aufgabe. Antippen kann man beide nicht. */
+    .screen h1, .question-text { outline: none; }
+    .nur-vorlesen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
     /* Cards */
     .card {
@@ -1224,7 +1227,6 @@
     .schon-dabei p { margin: 0 0 6px; }
     .schon-dabei small { display: block; margin-bottom: 10px; }
     .mp-hinweis { background: var(--wahl); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; line-height: 1.5; }
-    #freunde-titel { outline: none; }
     #mp-titel, #freunde-titel { font-size: min(1.6rem, 6.2vw); }
     #freunde-inhalt > .fx-k { margin-bottom: 12px; }
     #freunde-inhalt > .fx-t { margin-bottom: 12px; }
@@ -1364,7 +1366,7 @@
   <div class="name-screen-wrap">
     <img src="icon-192.png" alt="" width="96" height="96" style="border-radius:22px">
     <div>
-      <div class="name-screen-title">Willkommen!</div>
+      <h1 class="name-screen-title">Willkommen!</h1>
       <div class="name-screen-sub">Wie heißt du?</div>
     </div>
     <input type="text" class="text-input" id="name-input" placeholder="Dein Name…" maxlength="20" autocomplete="off" style="text-align:center">
@@ -1417,6 +1419,7 @@
 
 <!-- HOME -->
 <div id="screen-home" class="screen active">
+  <h1 class="nur-vorlesen">Rechenheld</h1>
   <div class="home-kopf">
     <span class="home-avatar" id="home-avatar">🚀</span>
     <div class="home-kopf-text">
@@ -1578,7 +1581,7 @@
   <div class="card question-card">
     <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none" aria-label="Pause">⏸ Pause</button>
     <div style="font-size:0.8rem;color:var(--text2);margin-bottom:8px;display:none" id="game-mode-label">⚡ Blitz-Modus</div>
-    <div class="question-text" id="question-text">7 × 8 = ?</div>
+    <div class="question-text" id="question-text" tabindex="-1">7 × 8 = ?</div>
     <div class="blitz-uhr" id="game-timer-wrap" role="timer" aria-label="Restzeit in Sekunden">
       <span class="game-timer zeit-gruen" id="game-timer">60</span><span class="blitz-uhr-einheit">Sek</span>
     </div>
@@ -1613,7 +1616,7 @@
   <div class="results-hero">
     <span class="results-emoji" id="results-emoji" hidden>🎉</span>
     <div class="results-zahl" id="results-zahl"></div>
-    <div class="results-title" id="results-title">Super gemacht!</div>
+    <h1 class="results-title" id="results-title">Super gemacht!</h1>
     <div class="xp-gained" id="xp-gained">+0 XP</div>
   </div>
   <div class="results-stats">
@@ -1934,7 +1937,7 @@
 <div id="screen-mp-freunde" class="screen duell-seite">
   <div class="seiten-kopf">
     <button class="btn btn-secondary zurueck-oben" onclick="freundeZurueck()">← Zurück</button>
-    <h1 class="bereich-titel" id="freunde-titel" tabindex="-1"></h1>
+    <h1 class="bereich-titel" id="freunde-titel"></h1>
   </div>
   <div id="freunde-inhalt" style="width:100%"></div>
 </div>
@@ -3183,8 +3186,8 @@ function zeigeRanglisteReiter() {
   const bereiche = ranglisteBereiche();
   if (!bereiche.includes(_ranglisteBereich)) bereiche.unshift(_ranglisteBereich);
   box.hidden = false;
-  box.innerHTML = bereiche.map(b =>
-    `<button type="button" class="rangliste-reiter-btn" data-bereich="${b}" aria-pressed="${b === _ranglisteBereich}">${ranglisteName(b)}</button>`).join('');
+  mitFokus(box, () => { box.innerHTML = bereiche.map(b =>
+    `<button type="button" class="rangliste-reiter-btn" data-bereich="${b}" aria-pressed="${b === _ranglisteBereich}">${ranglisteName(b)}</button>`).join(''); });
   box.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => mpShowLeaderboard(null, btn.dataset.bereich)));
 }
 // Im Einmaleins immer mit allen Reihen, nur dann zählt die Runde. Die gespeicherte Auswahl bleibt, wie sie ist.
@@ -3445,9 +3448,7 @@ function setzeListe(id, html) {
   const el = document.getElementById(id);
   if (el._html === html) return;
   el._html = html;
-  const war = el.contains(document.activeElement) ? document.activeElement.dataset : null;
-  el.innerHTML = html;
-  if (war) [...el.querySelectorAll('button')].find(b => b.dataset.tu === war.tu && b.dataset.id === war.id)?.focus();
+  mitFokus(el, () => { el.innerHTML = html; });
 }
 function zeigeGruppe() {
   const ein = offeneEinladungen();
@@ -3521,15 +3522,16 @@ async function mpShowChallengeSend() {
 // hole gibt die Kinder { name, freundschaft } zurück oder einen Text, der statt der Liste dort steht.
 async function fuelleWen(box, hole, standDa) {
   const kinder = await hole();
-  if (typeof kinder === 'string') { box.innerHTML = `<p class="fx-t">${kinder}</p>`; return; }
-  box.innerHTML = kinder.map(({ name, freundschaft }) => `<button type="button" class="zs-karte" data-nickname="${htmlSicher(name)}"${
+  if (typeof kinder === 'string') { mitFokus(box, () => { box.innerHTML = `<p class="fx-t">${kinder}</p>`; }); return; }
+  const html = kinder.map(({ name, freundschaft }) => `<button type="button" class="zs-karte" data-nickname="${htmlSicher(name)}"${
     freundschaft ? ` data-freundschaft="${htmlSicher(freundschaft)}"` : ''}>${duellBild(name)}
     <span><b>${namensAnzeige(name)}</b><span class="duell-hinweis"></span></span>${PFEIL}</button>`).join('');
-  const hinweise = () => [...box.children].forEach((b, i) => {
+  mitFokus(box, () => { box.innerHTML = html; });
+  const hinweise = () => mitFokus(box, () => [...box.children].forEach((b, i) => {
     const h = duellHinweis(kinder[i]);
     b.querySelector('.duell-hinweis').textContent = h ? h.text : '';
     b.disabled = !!h && h.gesperrt;
-  });
+  }));
   [...box.children].forEach((b, i) => b.addEventListener('click', () => oeffneVorDuell({ richtung: 'neu', ...kinder[i] })));
   hinweise();
   await standDa;
@@ -3604,7 +3606,7 @@ const FREUNDE_SEITEN = {
   meincode: { titel: 'Mein Code', davor: () => 'freunde', html: () => {
     const c = gemerkterCode();
     if (!c) return `<div class="fx-k">${_freundeFehler ? '' : 'Lade…'}${FREUNDE_FEHLER}</div>`;
-    return `<div class="fx-k"><p>Lies deinem Freund diesen Code vor:</p><div class="fcode" role="img" aria-label="${[...c.code].join(' ')}">${
+    return `<div class="fx-k"><p>Lies deinem Freund diesen Code vor:</p><div class="fcode" role="img" aria-label="${htmlSicher([...c.code].join(' '))}">${
       [...c.code].map(z => `<span${/\d/.test(z) ? ' class="z"' : ''}>${htmlSicher(z)}</span>`).join('')}</div>
       <div class="fcode-l" aria-hidden="true"><span><i></i>Buchstabe</span><span class="z"><i></i>Zahl</span></div>${FREUNDE_FEHLER}</div>
       <p class="fx-t">${FreundeLogic.giltText(c.gueltigBis, jetztSek())}</p><p class="fx-t">Gib ihn nur einem Kind, das du kennst.</p>${tuKnopf('neuer-code', 'Neuer Code')}`;
@@ -3631,6 +3633,7 @@ function freundeSeiteErlaubt() {
 }
 function geheFreunde(seite) {
   _freundeSeite = seite;
+  _seiteSeit = performance.now(); // für showScreen bleibt es dieselbe Seite
   _freundeFehler = '';
   showScreen('mp-freunde');
 }
@@ -4281,7 +4284,7 @@ function zeigeDuellSeite() {
   zahlen.innerHTML = `<div class="du-k ich">${duellBild(state.mp.nickname)}Du<span class="du-z">${zahl(ich)}</span><small>richtig</small></div>` + (allein ? '' : `
     <div class="du-g">gegen</div><div class="du-k">${duellBild(name)}${namensAnzeige(name)}<span class="du-z${kommt ? ' du-warte' : ''}">${
       art === 'fertig' ? zahl(e.theirCorrect) : '<span aria-hidden="true">?</span>'}</span><small>${unter}</small></div>`);
-  const grundKnopf = document.getElementById('duell-anmelden');
+  const grundKnopf = document.getElementById('duell-anmelden'), hatte = document.activeElement;
   grundKnopf.hidden = !['anmelden', 'elterncode', 'eltern'].includes(art);
   grundKnopf.textContent = { eltern: 'Für Eltern', elterncode: 'Eltern-Code eingeben' }[art] || 'Anmelden';
   const weiter = document.getElementById('duell-weiter'), h = duellHinweis({ name, freundschaft });
@@ -4289,6 +4292,7 @@ function zeigeDuellSeite() {
   weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt) || (art !== 'dran' && !!freundschaft && !!_freunde && !freundMit(freundschaft));
   weiter.textContent = text || '';
   weiter.className = 'btn ' + (art === 'dran' ? 'btn-secondary' : 'btn-primary');
+  if (hatte.hidden) fokusAufTitel();
 }
 const duellAnmelden = () => (_duellSeite.art === 'elterncode' ? geheFreunde('anmelden') : showScreen('mp-join'));
 function duellWeiterKnopf() {
@@ -4678,6 +4682,7 @@ let sternDialogFuer = null; // null | 'invader' | 'jnr'
 let invVorSternDialogAmSpielen = false;
 function zeigeSternDialog(spiel) {
   sternDialogFuer = spiel;
+  enterUnten = false;
   const n = state.stars;
   document.getElementById('star-count-in-modal').textContent = n === 1 ? '1 Stern' : n + ' Sterne';
   document.getElementById('star-expired-modal').classList.add('active');
@@ -4697,6 +4702,19 @@ function sternDialogSchliessen() {
   document.getElementById('star-expired-modal').classList.remove('active');
 }
 
+// Die Tasten steuern wieder das Spiel. Wer Enter auf dem Knopf noch hält, löst dort nichts aus: Erst nach dem Loslassen.
+let enterUnten = false;
+document.getElementById('star-expired-modal').addEventListener('keydown', e => { if (e.key === 'Enter') enterUnten = true; });
+document.addEventListener('keyup', e => {
+  if (e.key !== 'Enter') return;
+  enterUnten = false;
+  if (spielWartetAufEnter) fokusInsSpiel();
+}, true);
+let spielWartetAufEnter = false;
+function fokusInsSpiel() {
+  spielWartetAufEnter = enterUnten;
+  if (!enterUnten && currentGame && !sternDialogFuer) document.getElementById('game-frame').contentWindow.focus();
+}
 // Stern-Dialog: weiterspielen (einen Stern einsetzen)
 function continueWithStar() {
   const spiel = sternDialogFuer;
@@ -4709,6 +4727,7 @@ function continueWithStar() {
     updateLumoTimerDisplay();
     sendToGameFrame({ type: 'jnr:weiter' }); // Lumo setzt die Pause fort, meldet dann zeit true
     syncLumoTimer(); // läuft sofort, wenn Lumo im Menü stand (dort ändert jnr:pause nichts)
+    fokusInsSpiel();
     return;
   }
   // Spiel fortsetzen, falls es lief
@@ -4906,13 +4925,16 @@ function zurueckGeblieben() {
 }
 // Nach dem Schließen steht der Fokus dort, wo das Kind das Spiel geöffnet hat.
 function fokusNachSpiel(id) {
-  document.querySelector(id === 'knobel' ? '#kachel-knobeln' : `.game-card[data-game="${id}"] button`)?.focus({ preventScroll: true });
+  const knopf = document.querySelector(id === 'knobel' ? '#kachel-knobeln' : `.game-card[data-game="${id}"] button`);
+  if (knopf && kannFokus(knopf)) knopf.focus({ preventScroll: true });
+  else fokusAufTitel(); // gesperrt
 }
-// Eine gehaltene oder doppelt gedrückte Taste geht nur einen Schritt. Schließt er das Spiel, steht der Fokus
-// schon auf „Spielen“, dort würde sie es sofort wieder öffnen. Die Leertaste löst erst beim Loslassen aus.
+// Gehaltenes Enter drückt jeden Knopf nur einmal, auch den, der danach den Fokus hat. Doppelt gedrückt geht „Zurück“
+// nur einen Schritt: Schließt er das Spiel, steht der Fokus schon auf „Spielen“, dort würde die Taste es sofort
+// wieder öffnen. Die Leertaste löst erst beim Loslassen aus.
 let zurueckGehalten = false;
-const zurueckTasteZuViel = e => (e.code === 'Enter' || e.code === 'Space')
-  && (zurueckGehalten && e.repeat || performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS);
+const zurueckTasteZuViel = e => (e.key === 'Enter' || e.code === 'Space') // key: auch Enter auf dem Ziffernblock
+  && (e.repeat && (zurueckGehalten || e.key === 'Enter') || performance.now() - zurueckZuletzt < ZURUECK_SPERRE_MS);
 let zurueckVerschluckt = false;
 document.addEventListener('keydown', e => {
   const aufZurueck = !!e.target.closest?.('.spiel-zurueck');
@@ -4989,7 +5011,49 @@ window.addEventListener('message', (e) => {
 });
 
 // ── NAVIGATION ─────────────────────────────────────────
+// Nach einem Wechsel liegt der Fokus auf der Überschrift der neuen Seite, dort machen Tastatur und Vorlesehilfe weiter.
+// Wer ein eigenes Ziel hat, setzt es danach. Spec: Vault dev/gaming/specs/Fokus beim Seitenwechsel Design.md
+let _appOffen = false; // Beim Öffnen setzt die App keinen Fokus.
+let _titelOffen = false; // Hinter einem Dialog hat die Seite gewechselt: Die Überschrift ist dran, sobald er zu ist.
+const kannFokus = el => el !== document.body && el.isConnected && !el.disabled && el.getClientRects().length > 0;
+function fokusAufTitel() {
+  _titelOffen = dialogOffen();
+  const titel = document.querySelector('.screen.active h1'); // Die Runde hat keine, dort ist die Aufgabe das Ziel.
+  if (_titelOffen || currentGame || !_appOffen || !titel) return; // Nach einem Spiel: fokusNachSpiel
+  titel.tabIndex = -1;
+  titel.focus({ preventScroll: true });
+}
+// Schließt sich der Dialog mit eigenem Ziel, ist das schon gesetzt, bevor der Beobachter läuft.
+const _dialoge = new MutationObserver(() => {
+  if (!_titelOffen || dialogOffen()) return;
+  if (kannFokus(document.activeElement)) _titelOffen = false;
+  else fokusAufTitel();
+});
+document.querySelectorAll('.modal-overlay').forEach(d => _dialoge.observe(d, { attributeFilter: ['class'] }));
+// Zeichnet box neu. Geht dabei der Knopf mit dem Fokus verloren, bekommt ihn sein Nachfolger, sonst die Überschrift.
+const fokusSchluessel = el => el.id || [el.tagName, el.getAttribute('onclick'), JSON.stringify(el.dataset)].join();
+function mitFokus(box, zeichne) {
+  const war = document.activeElement, drin = war !== box && box.contains(war), schluessel = drin && fokusSchluessel(war);
+  zeichne();
+  if (!drin || kannFokus(document.activeElement)) return;
+  const neu = [...box.querySelectorAll('button, input, a[href]')].find(el => kannFokus(el) && fokusSchluessel(el) === schluessel);
+  if (neu) neu.focus({ preventScroll: true });
+  else fokusAufTitel();
+}
+let _seiteSeit = -Infinity;
 function showScreen(name) {
+  const vorher = document.querySelector('.screen.active'), warBeitritt = _beitritt, war = document.activeElement;
+  mitFokus(vorher, () => zeigeSeite(name));
+  const jetzt = document.querySelector('.screen.active'), el = document.activeElement;
+  if (jetzt === vorher && _beitritt === warBeitritt) return; // nur neu gezeichnet
+  _seiteSeit = performance.now();
+  if (el === war || !jetzt.contains(el)) fokusAufTitel(); // sonst hat die Seite schon ihr eigenes Ziel
+}
+// Der zweite Tipp eines Doppeltipps nimmt der Überschrift den Fokus nicht wieder weg.
+document.addEventListener('mousedown', e => {
+  if (performance.now() - _seiteSeit < DOPPELTIPP_MS && !e.target.closest('input, textarea, select')) e.preventDefault();
+}, true);
+function zeigeSeite(name) {
   brichVerlassenAb();
   _beitritt = name === 'mp-beitritt'; // dieselbe Seite, mit dem Formular
   if (_beitritt) name = 'mp-join';
@@ -5090,6 +5154,7 @@ function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 
 function schliesseDialog(id) {
   document.getElementById(id).classList.remove('active');
   if (_sicherungKnopf) _sicherungKnopf.focus();
+  if (!kannFokus(document.activeElement)) fokusAufTitel(); // Der Knopf ist inzwischen weg.
 }
 function schliesseSicherungDialog() {
   const zu = _sicherungZu;
@@ -5885,10 +5950,11 @@ function renderSpieleSeite() {
       <button class="spielen-btn" ${z.spielbar ? `onclick="${onClick}"` : 'disabled'}>Spielen</button>
     </div>`;
   };
-  document.getElementById('spiele-karten').innerHTML =
+  const karten = document.getElementById('spiele-karten');
+  mitFokus(karten, () => { karten.innerHTML =
     karte('invader', 'Space Invader', 'Rechnen und schießen', 'enterInvaderScreen()') +
     karte('jnr', 'Lumo', 'Hüpf durch die Zahlennacht', "openGame('jnr')") +
-    (inhalte().jagd.stufen.length ? karte('jagd', 'Zahlenjagd', 'Fang die richtigen Zahlen', "openGame('jagd')") : '');
+    (inhalte().jagd.stufen.length ? karte('jagd', 'Zahlenjagd', 'Fang die richtigen Zahlen', "openGame('jagd')") : ''); });
 }
 
 // ── Einstellungen „Meine Klasse“ ──
@@ -5901,13 +5967,13 @@ function renderMeineKlasse() {
   });
   const wrap = document.getElementById('zusatz-wrap');
   const schalter = k ? ProfilLogic.schalterFuer(k) : [];
-  wrap.innerHTML = schalter.length
+  mitFokus(wrap, () => { wrap.innerHTML = schalter.length
     ? `<div class="settings-section-title" style="margin-top:12px">Mehr freischalten</div>` + schalter.map(z => `
       <div class="settings-row">
         <div style="font-size:0.95rem;font-weight:700">${ZUSATZ_NAMEN[z]}</div>
         <label class="toggle"><input type="checkbox" data-zusatz="${z}" ${state.profil.zusatz.includes(z) ? 'checked' : ''} onchange="setzeZusatz('${z}', this.checked)"><span class="toggle-slider"></span></label>
       </div>`).join('')
-    : '';
+    : ''; });
   document.getElementById('grosses1x1-toggle').style.display = inhalte().einmaleins.grosses1x1 ? '' : 'none';
   document.getElementById('klasse-ferien-hinweis').hidden = !ProfilLogic.nachDenFerien(heuteDatum());
 }
@@ -6876,8 +6942,14 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null
   richteSpielAnzeigeEin(mode, reihen);
   showScreen('game');
   nextQuestion();
+  fokusAufAufgabe();
   if (mode === 'blitz') startTimer();
   merkeDuellRunde();
+}
+
+// Nur am Anfang der Runde, danach bleibt der Fokus, wo das Kind ihn hat. Beim Eintippen liegt er im Feld.
+function fokusAufAufgabe() {
+  if (game.inputType !== 'type') document.getElementById('question-text').focus({ preventScroll: true });
 }
 
 // Kopfzeile im Spiel: Bereich und Modus, beim Einmaleins-Training dazu die Reihen.
@@ -7078,7 +7150,7 @@ function spaeterMarathon() {
 // „Weiterspielen“ auf der Startseite: im Klick fortsetzen, damit iOS die Tastatur öffnet.
 function marathonWeiterspielen(bereich) {
   if (!bereich) bereich = document.getElementById('marathon-wartet').dataset.bereich || 'einmaleins';
-  if (setzeMarathonFort(bereich) && game.active && game.pausiert) weiterMarathon();
+  if (setzeMarathonFort(bereich) && game.active && game.pausiert) { weiterMarathon(); fokusAufAufgabe(); }
 }
 
 // Beim App-Start: gesicherten Marathon pausiert wieder aufnehmen. Liefert true, wenn ja.
@@ -9027,6 +9099,7 @@ window.addEventListener('load', () => {
   // APP_VERSION setzen, kein Modal. Existierende User mit changelogSeenVersion <
   // APP_VERSION → Modal mit allen neuen Einträgen.
   if (!standDefekt) showChangelogIfNew();
+  _appOffen = true;
 
   meldeGeloescht();
   // Multiplayer startup
