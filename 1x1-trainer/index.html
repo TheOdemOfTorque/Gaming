@@ -338,6 +338,14 @@
        max. 34px) bereits ab; es wird bewusst nicht addiert, damit sich das Hochformat nicht verschiebt. */
     .modal-sheet { background: var(--karte); border: 1px solid var(--linie); border-radius: 24px 24px 0 0; padding: 20px 16px 40px; width: 100%; max-width: 480px; animation: slideUp 0.3s ease;
       max-height: 100vh; max-height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+    /* Startknopf der Auswahlblätter: bleibt beim Rollen unten stehen, über dem Balken am iPhone. ::before deckt
+       ab, was darunter durchrollt; steht der Knopf an seinem Platz, ist es unsichtbar (gleiche Farbe wie das Blatt). */
+    .start-leiste { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 1; }
+    .start-leiste::before { content: ''; position: absolute; z-index: -1; inset: -8px -16px calc(-1 * max(12px, env(safe-area-inset-bottom))); background: var(--dialog); }
+    .start-leiste ~ .btn { position: relative; z-index: 1; }
+    /* Der Abstand unten zählt sonst beim Haften mit: Der Knopf stünde 40px zu hoch, darunter schauten Kacheln hervor. */
+    .modal-sheet:has(.start-leiste) { padding-bottom: 0; }
+    .modal-sheet:has(.start-leiste)::after { content: ''; display: block; height: 40px; }
     @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .modal-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 16px; text-align: center; }
     .reihe-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
@@ -740,7 +748,7 @@
     .screen .stats-card.green           { background-color: var(--gut-grund); }
     .btn-primary { background: var(--haupt); color: var(--haupt-text); box-shadow: 0 4px 0 var(--haupt-schatten); }
     .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--haupt-schatten); }
-    .screen .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
+    .screen .btn-primary.btn-gesperrt, .modal-overlay .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
     /* ── KLASSENSTUFEN (#37): Bereichsfarben, Startseite als Übersicht ── */
     .home-klasse { display: inline-block; margin-top: 6px; padding: 3px 12px; border: 0; border-radius: 12px; background: var(--karte); color: var(--einmaleins-text); font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
     .hub-titel { align-self: flex-start; font-size: 0.85rem; font-weight: 800; color: var(--text2); margin: 14px 0 6px; }
@@ -1949,7 +1957,7 @@
       </div>
       <div style="font-size:0.72rem;color:var(--text2);margin-top:6px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
     </div>
-    <button class="btn btn-primary mt-12" id="pm-start" onclick="startePM()">▶ Los geht's!</button>
+    <div class="start-leiste mt-12"><button class="btn btn-primary" id="pm-start" onclick="startePM()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="schliessePMPicker()">Abbrechen</button>
   </div>
 </div>
@@ -1993,7 +2001,7 @@
       </div>
     </button>
     <div class="reihe-grid" id="reihe-grid"></div>
-    <button class="btn btn-training" id="start-training-btn" onclick="startTraining()" disabled style="opacity:0.5">▶ Los geht's!</button>
+    <div class="start-leiste"><button class="btn btn-training" id="start-training-btn" onclick="startTraining()" disabled style="opacity:0.5">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeTrainingModal()">Abbrechen</button>
   </div>
 </div>
@@ -2027,7 +2035,7 @@
       <button class="rechenart-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
     </div>
     <div style="font-size:0.72rem;color:var(--text2);margin:-6px 0 14px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
-    <button class="btn btn-primary" id="blitz-start-btn" onclick="startBlitz()">▶ Los geht's!</button>
+    <div class="start-leiste"><button class="btn btn-primary" id="blitz-start-btn" onclick="startBlitz()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeBlitzModal()">Abbrechen</button>
   </div>
 </div>
@@ -2051,7 +2059,7 @@
         <button class="rechenart-btn" data-r="gemischt" onclick="selectTurnierRechenart('gemischt')">× ÷</button>
       </div>
     </div>
-    <button class="btn btn-primary" style="background:linear-gradient(135deg,#3B82F6,#1D4ED8);box-shadow:0 4px 20px rgba(59,130,246,0.4)" onclick="startTurnier()">▶ Los geht's!</button>
+    <div class="start-leiste"><button class="btn btn-primary" id="turnier-start-btn" style="background:linear-gradient(135deg,#3B82F6,#1D4ED8);box-shadow:0 4px 20px rgba(59,130,246,0.4)" onclick="startTurnier()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeTurnierModal()">Abbrechen</button>
   </div>
 </div>
@@ -5754,6 +5762,15 @@ function passeRundeEin() {
   if (fest && !tastatur && window.scrollY) window.scrollTo(0, 0);
   seite.classList.toggle('runde-fest', fest);
 }
+// Startknopf der Auswahlblätter: Mit Tab angesprungene Kacheln rollen neben ihn, auch wenn er mehrere Zeilen hat.
+const leistenBeobachter = new ResizeObserver(liste => liste.forEach(({ target }) => {
+  target.parentElement.style.scrollPadding = `12px 0 calc(${target.offsetHeight + 20}px + max(12px, env(safe-area-inset-bottom)))`;
+}));
+document.querySelectorAll('.start-leiste').forEach(l => {
+  leistenBeobachter.observe(l);
+  // Firefox rollt bei Tab nur, was gar nicht zu sehen ist. :focus-visible: Beim Antippen bleibt das Blatt stehen.
+  l.parentElement.addEventListener('focusin', e => { if (e.target.matches(':focus-visible') && !l.contains(e.target)) e.target.scrollIntoView({ block: 'nearest' }); });
+});
 const rundeBeobachter = new ResizeObserver(passeRundeEin);
 [...document.getElementById('screen-game').children].forEach(el => rundeBeobachter.observe(el));
 window.addEventListener('resize', passeRundeEin);
