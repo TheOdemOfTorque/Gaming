@@ -87,6 +87,24 @@ test('WT4: Der Marathon zeigt den Rekord der zuletzt gewählten Rechenart, sofor
   await expect(page.locator(MARATHON)).toHaveText('🏆 Rekord: 40 (÷)');
 });
 
+test('WT4: Auch der Blitz zeigt die neue Wahl sofort, wenn das Blatt abgebrochen wird', async ({ page }) => {
+  await app(page, mitRekorden, REKORDE);
+  await zumEinmaleins(page);
+  await page.click('#screen-einmaleins .mode-card.blitz');
+  await page.click('#blitz-rechenart-toggle [data-r="gemischt"]');
+  await page.locator('#blitz-modal').getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(page.locator(BLITZ)).toHaveText('🏆 Rekord: 23 (× ÷)');
+  await expect(page.locator(MARATHON)).toHaveText('🏆 Rekord: 34 (×)');
+});
+
+test('WT5: In Klasse 2 gibt es nur Mal, eine alte Wahl „÷“ zählt nicht', async ({ page }) => {
+  await app(page, (s, r) => { Object.assign(s.highScores, r); s.profil.klasse = 2; s.blitzConfig.rechenart = 'div'; s.turnierConfig.rechenart = 'div'; }, REKORDE);
+  expect(await page.evaluate(() => inhalte().einmaleins.rechenart)).toBe('mult');
+  await zumEinmaleins(page);
+  await expect(page.locator(BLITZ)).toHaveText('🏆 Rekord: 21 (×)');
+  await expect(page.locator(MARATHON)).toHaveText('🏆 Rekord: 34 (×)');
+});
+
 test('WT5: Erlauben die Einstellungen nur eine Rechenart, gilt ihr Rekord', async ({ page }) => {
   await app(page, (s, r) => { Object.assign(s.highScores, r); s.blitzConfig.rechenart = 'div'; s.turnierConfig.rechenart = 'div'; }, REKORDE);
   for (const [modus, blitz, marathon] of [['mult', '21 (×)', '34 (×)'], ['div', '22 (÷)', '35 (÷)'], ['mult', '21 (×)', '34 (×)'], ['both', '22 (÷)', '35 (÷)']]) {
