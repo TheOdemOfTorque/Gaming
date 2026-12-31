@@ -39,7 +39,7 @@
       --linie: rgba(255,255,255,0.14); --linie-stark: rgba(255,255,255,0.3); --flaeche: rgba(255,255,255,0.1); --spur: rgba(255,255,255,0.22);
       --wahl: #5568b4; --wahl-rand: #ffffff; --haupt: #5f56f2; --haupt-schatten: #17174f; --haupt-text: #ffffff;
       --plus: #5ee8b0; --plus-grund: #1e5d84; --plus-text: #5ee8b0;
-      --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa3b4;
+      --minus: #ffa3b4; --minus-grund: #70307a; --minus-text: #ffa8b8;
       --quadrat: #ffb070; --quadrat-grund: #6b3a5a; --quadrat-text: #ffb070;
       --komma: #8cc8ff; --komma-grund: #23477d; --komma-text: #8cc8ff;
       --brueche: #ff9ad0; --brueche-grund: #5a2347; --brueche-text: #ff9ad0;
@@ -109,6 +109,22 @@
     html:not([data-thema="nacht"]):not([data-thema="sterne"]) #bg-canvas { display: none; } /* Sternenhimmel nur bei Nacht und Sterne */
     #hintergrund-bild { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
     #hintergrund-bild svg { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 560px; height: auto; }
+    /* Kleine Handys: Teile des Bildes neben den Texten. data-bild setzt bildLage(), nicht die Höhe des Fensters allein. */
+    #hintergrund-bild.klein { overflow: hidden; }
+    #hintergrund-bild.klein svg { left: auto; transform: none; max-width: none; }
+    #hintergrund-bild.klein .huegel { left: -5%; width: 110%; height: 34px; }
+    html[data-bild="hoch"] #hintergrund-bild .rechts { right: 8px; bottom: 6px; width: 84px; }
+    html[data-bild="hoch"][data-thema="tag"] #hintergrund-bild .rechts { bottom: 0; } /* Die Sonne ist höher als die anderen. */
+    @media (max-width: 350px) { html[data-bild="hoch"] #hintergrund-bild .rechts { width: 60px; } }
+    /* Unter dem letzten Text ist Platz für das Bild. In der Runde nicht, sonst ließe sie sich verschieben. */
+    html[data-bild="hoch"]:not([data-thema="sterne"]) .screen:not(#screen-game) { padding-bottom: 84px; }
+    /* Quer: neben der Spalte (480 Pixel samt Innenrand). Ist der Rand schmal, schaut das Bild nur halb herein. */
+    html[data-bild="quer"] #hintergrund-bild .teil { bottom: 14px; width: clamp(96px, calc(50vw - 240px), 150px); }
+    html[data-bild="quer"] #hintergrund-bild .links { right: calc(50% + 236px); }
+    html[data-bild="quer"] #hintergrund-bild .rechts { left: calc(50% + 236px); }
+    html[data-bild="quer"] #hintergrund-bild .huegel { height: 46px; }
+    /* Texte ohne Karte bekommen die Farbe der Seite als Fläche. Der Schatten verschiebt nichts. */
+    .hub-titel, .fs-hinweis, .new-ach-title, .fortschritt-titel, .klasse-spaeter { width: fit-content; background: var(--grund); box-shadow: 0 0 0 5px var(--grund); border-radius: 4px; }
 
     /* Screens */
     .screen {
@@ -863,7 +879,7 @@
     .spiel-fortschritt { width: 100%; margin: 4px 0 6px; height: 8px; border-radius: 4px; background: var(--spur); overflow: hidden; }
     .spiel-fortschritt[hidden] { display: none; }
     .spiel-fortschritt-balken { height: 100%; border-radius: 4px; background: var(--farbe); transition: width 0.3s; }
-    .runde-beenden { width: 100%; background: transparent; border: 2px solid var(--linie); color: var(--text); font-size: 0.95rem; padding: 12px; }
+    .runde-beenden { width: 100%; background: var(--karte2); border: 2px solid var(--linie); color: var(--text); font-size: 0.95rem; padding: 12px; }
     #spiele-karten { display: grid; grid-auto-rows: 1fr; gap: 12px; width: 100%; }
     #spiele-karten .spiel-karte { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 14px; padding: 16px; border-radius: 22px; border: 2px solid var(--spiele); background: var(--karte); box-shadow: 0 4px 0 var(--schatten); text-align: left; }
     #spiele-karten .spiel-symbol { width: 60px; height: 60px; border-radius: 16px; background: var(--karte2); color: var(--spiele-text); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -932,7 +948,7 @@
     .ico { display: block; flex: none; }
     .schuljahr-zahlen { display: flex; align-items: center; gap: 16px; font-family: 'Nunito', ui-rounded, system-ui, sans-serif; font-weight: 900; }
     .schuljahr-zahlen .von { width: 84px; height: 84px; border-radius: 42px; background: var(--karte); color: var(--text2); font-size: 3rem; display: flex; align-items: center; justify-content: center; }
-    .schuljahr-zahlen .nach { width: 110px; height: 110px; border-radius: 55px; background: var(--plus); color: var(--gut-voll-text); font-size: 4rem; display: flex; align-items: center; justify-content: center; }
+    .schuljahr-zahlen .nach { width: 110px; height: 110px; border-radius: 55px; background: var(--gut); color: var(--gut-voll-text); font-size: 4rem; display: flex; align-items: center; justify-content: center; }
     #schuljahr-text { font-size: 1.2rem; font-weight: 800; line-height: 1.35; margin: 0; }
     /* Paket-Auswahl für Plus und Minus */
     .paket-liste { display: flex; flex-direction: column; gap: 8px; width: 100%; }
@@ -1206,7 +1222,7 @@
     .zs-karte b { display: block; font-size: 1.15rem; font-weight: 900; color: var(--text); }
     .zs-karte i { flex: none; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 15px; background: #c81e3a; color: #fff; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 0.95rem; }
     .zs-karte [hidden], .zs-karte > [hidden] { display: none; }
-    .zs-karte:disabled { background: transparent; border: 2px dashed var(--linie-stark); box-shadow: none; cursor: default; }
+    .zs-karte:disabled { background: var(--grund); border: 2px dashed var(--linie-stark); box-shadow: none; cursor: default; }
     .zs-karte:disabled .zs-pfeil { display: none; }
     .zs-karte:focus-visible, .duell-seite button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
     .fr-bild { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 1.25rem; font-weight: 900; background: var(--einmaleins-grund); color: var(--einmaleins-text); }
@@ -1398,7 +1414,7 @@
       <button class="klasse-btn" data-klasse="4" onclick="waehleKlasse(4)">4</button>
       <button class="klasse-btn" data-klasse="5" onclick="waehleKlasse(5)">5 und älter</button>
     </div>
-    <div style="font-size:0.85rem;color:var(--text2)">Du kannst das später in den Einstellungen ändern.</div>
+    <div class="klasse-spaeter" style="font-size:0.85rem;color:var(--text2)">Du kannst das später in den Einstellungen ändern.</div>
   </div>
 </div>
 
@@ -1411,7 +1427,7 @@
     <button class="vorlesen-btn" onclick="vorlesen(document.getElementById('schuljahr-text').textContent, this)" aria-label="Frage vorlesen"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> Vorlesen</button>
     <button class="btn btn-primary" id="schuljahr-ja" onclick="wechselJa()">Ja, klar!</button>
     <button class="btn btn-secondary" id="schuljahr-nein" onclick="wechselNein()">Noch nicht</button>
-    <div style="font-size:0.85rem;color:var(--text2)">Deine Sterne, XP und Rekorde bleiben.</div>
+    <div class="klasse-spaeter" style="font-size:0.85rem;color:var(--text2)">Deine Sterne, XP und Rekorde bleiben.</div>
   </div>
 </div>
 
@@ -4384,6 +4400,37 @@ let trainedSet = new Set(state.trainedReihen || []);
 // ── THEMEN (Marco, 08.12.2026): Auto, Tag, Nacht, Dino ──
 // Motive aus den Claude-Design-Entwürfen der Startseite (390 × 844).
 const MOTIVE = {"sterne": "", "nacht": "<g transform=\"translate(0 -57)\"><circle cx=\"312\" cy=\"762\" r=\"44\" fill=\"#ffb592\"></circle><path d=\"M273 742a44 44 0 0 1 60-18c-12 14-38 22-60 18z\" fill=\"#ffcdb3\"></path><circle cx=\"325\" cy=\"784\" r=\"8\" fill=\"#f39a78\"></circle><circle cx=\"299\" cy=\"772\" r=\"5\" fill=\"#f39a78\"></circle><path d=\"M270 776c-22 12-30 20-27 24 5 8 45-5 82-25s58-40 53-48c-2-4-12-3-28 3\" fill=\"none\" stroke=\"#ffe08a\" stroke-width=\"5\" stroke-linecap=\"round\"></path></g><path transform=\"translate(62 693) rotate(-14) scale(0.9)\" fill=\"#ffe08a\" stroke=\"#ffe08a\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path><path transform=\"translate(150 737) rotate(20) scale(0.6)\" fill=\"#9fe8ff\" stroke=\"#9fe8ff\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path><path transform=\"translate(225 667) rotate(5) scale(0.55)\" fill=\"#ffc2dd\" stroke=\"#ffc2dd\" stroke-width=\"3\" stroke-linejoin=\"round\" d=\"M0-10 2.9-3.6 9.8-3 4.6 1.6 6.2 8.4 0 4.8-6.2 8.4-4.6 1.6-9.8-3-2.9-3.6z\"></path>", "tag": "<g transform=\"translate(0 -57)\"><g transform=\"translate(50 770) scale(0.9)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g><g transform=\"translate(170 735) scale(0.55)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g><g transform=\"translate(312 762)\"><path transform=\"rotate(0)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(30)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(60)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(90)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(120)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(150)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(180)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(210)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(240)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(270)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(300)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><path transform=\"rotate(330)\" d=\"M0-52v-10\" stroke=\"#ffc83d\" stroke-width=\"7\" stroke-linecap=\"round\"></path><circle r=\"42\" fill=\"#ffd454\"></circle><circle cx=\"-13\" cy=\"-5\" r=\"3.5\" fill=\"#7a5200\"></circle><circle cx=\"13\" cy=\"-5\" r=\"3.5\" fill=\"#7a5200\"></circle><path d=\"M-11 9c6 8 16 8 22 0\" fill=\"none\" stroke=\"#7a5200\" stroke-width=\"3.5\" stroke-linecap=\"round\"></path></g><g transform=\"translate(318 806) scale(0.45)\" fill=\"#ffffff\"><circle cx=\"0\" cy=\"0\" r=\"22\"></circle><circle cx=\"30\" cy=\"-12\" r=\"30\"></circle><circle cx=\"64\" cy=\"0\" r=\"22\"></circle><rect x=\"-22\" y=\"-2\" width=\"108\" height=\"24\" rx=\"12\"></rect></g></g>", "dino": "<path d=\"M0 727c70-16 130 6 200 2s130-18 190-4V844H0z\" fill=\"#cdeaab\"></path><g transform=\"translate(0 -53)\"><g transform=\"translate(24 712)\"><path d=\"M0 78L40 18h28l40 60z\" fill=\"#b98a6b\"></path><path d=\"M40 18h28l8 12-9 8-7-6-8 10-8-9-9 4z\" fill=\"#ff7d4d\"></path><circle cx=\"48\" cy=\"4\" r=\"8\" fill=\"#ffffff\"></circle><circle cx=\"61\" cy=\"-5\" r=\"10\" fill=\"#ffffff\"></circle></g><path transform=\"translate(150 802)\" d=\"M0 0c-4-14-14-20-22-20 8 6 10 12 14 20M0 0c0-18 4-28 10-32 0 10-2 22-4 32\" fill=\"#6fb85b\"></path><g transform=\"translate(178 786)\"><ellipse rx=\"14\" ry=\"18\" fill=\"#fff6dc\"></ellipse><circle cx=\"-4\" cy=\"-5\" r=\"3.5\" fill=\"#f7b84b\"></circle><circle cx=\"5\" cy=\"3\" r=\"3\" fill=\"#ee8fa3\"></circle><circle cx=\"-4\" cy=\"8\" r=\"2.5\" fill=\"#7fc7e8\"></circle></g><g transform=\"translate(212 690)\"><path d=\"M47 54l6-13 9 9 7-13 9 10 9-10 7 12z\" fill=\"#f7b84b\"></path><path d=\"M6 80C24 80 32 70 45 58C60 44 92 44 104 54C112 50 114 36 113 22C112 4 134-2 145 9C153 18 148 29 135 29C130 29 128 32 128 40C128 62 122 76 112 84V106a5 5 0 0 1-5 5H97a5 5 0 0 1-5-5V92H72v14a5 5 0 0 1-5 5H57a5 5 0 0 1-5-5V88C36 92 14 90 6 80z\" fill=\"#5dbb79\" stroke=\"#5dbb79\" stroke-width=\"3\" stroke-linejoin=\"round\"></path><circle cx=\"66\" cy=\"66\" r=\"5\" fill=\"#459c61\"></circle><circle cx=\"82\" cy=\"60\" r=\"4\" fill=\"#459c61\"></circle><circle cx=\"92\" cy=\"72\" r=\"5\" fill=\"#459c61\"></circle><circle cx=\"131\" cy=\"13\" r=\"3\" fill=\"#1d3a29\"></circle><path d=\"M136 22c4 1 8-1 10-4\" fill=\"none\" stroke=\"#1d3a29\" stroke-width=\"2.2\" stroke-linecap=\"round\"></path></g></g>"};
+// Auf kleinen Handys zeigt das Bild nur Teile davon: Ausschnitte links und rechts, im Thema Dino dazu der Hügel.
+const BILD_TEILE = { nacht: ['40 655 200 100', '238 652 152 108'], tag: ['26 640 196 100', '246 640 136 136'], dino: ['24 636 176 106', '205 632 166 124'] };
+const HUEGEL = /^<path d="M0 727[^>]*><\/path>/;
+function bildInhalt(thema, lage) {
+  const motiv = MOTIVE[thema], teile = lage && BILD_TEILE[thema];
+  if (!teile) return `<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax meet">${motiv}</svg>`;
+  const h = lage === 'quer' ? 46 : 34;
+  return (HUEGEL.test(motiv) ? `<svg class="huegel" viewBox="0 0 100 ${h}" preserveAspectRatio="none"><path d="M0 ${h}V14a50 14 0 0 1 100 0V${h}z" fill="#cdeaab"></path></svg>` : '') +
+    teile.map((v, i) => i || lage === 'quer' ? `<svg class="teil ${i ? 'rechts' : 'links'}" viewBox="${v}">${motiv.replace(HUEGEL, '')}</svg>` : '').join('');
+}
+// Entschieden wird beim Öffnen und bei geänderter Breite (Drehen). Ändert sich nur die Höhe, bleibt alles: Safari klappt
+// beim Rollen seine Leisten ein, auf Android verkleinert die Tastatur das Fenster. War sie beim Drehen offen, zählt die
+// Höhe erst, wenn sie geschlossen ist.
+let _bildBreite = 0, _gedrehtUm = -Infinity, _mitTastatur = false;
+function bildLage() {
+  const tippt = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
+  if (innerWidth !== _bildBreite) { if (_bildBreite) { _gedrehtUm = performance.now(); _mitTastatur = tippt; } _bildBreite = innerWidth; }
+  else if (_mitTastatur) { if (!tippt) { _mitTastatur = false; _gedrehtUm = performance.now(); } }
+  else if (performance.now() - _gedrehtUm > 500) return; // beim Drehen kommt die neue Höhe manchmal erst nach der Breite
+  const quer = innerWidth > innerHeight;
+  document.documentElement.dataset.bild = quer && innerHeight <= 500 ? 'quer' : !quer && innerWidth <= 500 && innerHeight <= 800 ? 'hoch' : '';
+}
+function zeichneBild() {
+  bildLage();
+  const { thema, bild: lage } = document.documentElement.dataset, bild = document.getElementById('hintergrund-bild');
+  if (bild.dataset.motiv === thema && bild.dataset.lage === lage) return;
+  Object.assign(bild.dataset, { motiv: thema, lage });
+  bild.classList.toggle('klein', !!lage && thema in BILD_TEILE);
+  bild.innerHTML = bildInhalt(thema, lage);
+}
+addEventListener('resize', zeichneBild);
 let _themaTimer = null;
 function hintergrundWahl() {
   return ThemaLogic.wahlFuer(state.settings.hintergrund, state.profil && state.profil.klasse);
@@ -4396,11 +4443,7 @@ function themaAnwenden() {
   const testThema = !eigeneWahl && ['tag', 'nacht', 'dino', 'sterne'].includes(window.__pwThema) ? window.__pwThema : null;
   const thema = testThema || ThemaLogic.themaFuer(wahl, jetzt);
   document.documentElement.dataset.thema = thema;
-  const bild = document.getElementById('hintergrund-bild');
-  if (bild.dataset.motiv !== thema) {
-    bild.dataset.motiv = thema;
-    bild.innerHTML = '<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax meet">' + MOTIVE[thema] + '</svg>';
-  }
+  zeichneBild();
   const farbe = getComputedStyle(document.documentElement).getPropertyValue('--grund').trim();
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta && farbe) meta.setAttribute('content', farbe);
