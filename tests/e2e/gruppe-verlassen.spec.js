@@ -1,4 +1,4 @@
-// Gruppe verlassen mit wartenden Ergebnissen (gleichnamige Spec, V1 bis V8; Fälle GV1 bis GV23).
+// „Nur abmelden“ mit wartenden Ergebnissen (Spec „Gruppen schützen“, G-13 bis G-13d; Fälle GV1 bis GV23 aus 2.20).
 // Der Server ist nachgestellt, die Uhr der Seite steht: Zeit vergeht nur mit page.clock.runFor.
 const { test, expect } = require('./fixtures');
 const { defaultState, migrateState } = require('../../1x1-trainer/logic.js');
@@ -47,7 +47,18 @@ async function start(page, anzahl, { thema } = {}) {
   await uhrAnhalten(page);
 }
 const knopf = (page) => page.getByRole('button', { name: 'Gruppe verlassen', exact: true });
-const text = (page) => page.locator('#screen-mp-gruppe').getByRole('status');
+const wahl = (page) => page.locator('#verlassen-dialog');
+const nurAbmelden = (page) => page.locator('#verlassen-abmelden');
+// Die Auswahl öffnen; ihre Knöpfe gelten erst nach einer halben Sekunde.
+async function oeffneWahl(page) {
+  await knopf(page).click();
+  await page.clock.runFor(600);
+}
+async function verlasse(page) {
+  await oeffneWahl(page);
+  await nurAbmelden(page).click();
+}
+const text = (page) => page.locator('#verlassen-text');
 const dialog = (page) => page.locator('#sicherung-dialog');
 const bleiben = (page) => dialog(page).getByRole('button', { name: 'Noch bleiben' });
 const trotzdem = (page) => dialog(page).getByRole('button', { name: 'Trotzdem verlassen' });
@@ -84,10 +95,11 @@ for (const an of [true, false]) test(`GV1 (V1) Nichts wartet, ${an ? 'mit' : 'oh
   await start(page, 0);
   await netz(page, an);
   // Im selben Atemzug: ohne Text, ohne Rückfrage
+  await oeffneWahl(page);
   expect(await page.evaluate(() => {
-    document.getElementById('mp-verlassen').click();
-    return [state.mp.enabled, document.querySelector('#screen-mp-gruppe [role="status"]').textContent, document.getElementById('sicherung-dialog').classList.contains('active')];
-  })).toEqual([false, '', false]);
+    document.getElementById('verlassen-abmelden').click();
+    return [state.mp.enabled, document.getElementById('verlassen-dialog').classList.contains('active'), document.getElementById('sicherung-dialog').classList.contains('active')];
+  })).toEqual([false, false, false]);
   await abgemeldet(page);
   expect(gesendet).toEqual([]);
 });
@@ -95,14 +107,14 @@ for (const an of [true, false]) test(`GV1 (V1) Nichts wartet, ${an ? 'mit' : 'oh
 test('GV2 (V2) Alles kommt an, das letzte nach 4,9 Sekunden: Text, gesperrter Knopf, dann abgemeldet', async ({ page }) => {
   await start(page, 4);
   const t = tor(); regel = (n) => (n === 4 ? t.zu : 200);
-  await knopf(page).click();
+  await verlasse(page);
   await expect.poll(nr).toEqual([1, 2, 3, 4]);
   await vorspulen(page, 4900);
   await expect(text(page)).toHaveText(SENDET);
   await expect(text(page)).toBeInViewport({ ratio: 1 });
-  await expect(knopf(page)).toBeDisabled();
+  await expect(nurAbmelden(page)).toBeDisabled();
   await expect(dialog(page)).toBeHidden();
-  expect((await text(page).boundingBox()).y).toBeGreaterThan((await knopf(page).boundingBox()).y);
+  expect((await text(page).boundingBox()).y).toBeGreaterThan((await nurAbmelden(page).boundingBox()).y);
   t.auf(200);
   await abgemeldet(page);
   await vorspulen(page, 10000);
@@ -113,7 +125,7 @@ test('GV2 (V2) Alles kommt an, das letzte nach 4,9 Sekunden: Text, gesperrter Kn
 for (const status of [409, 400, 404]) test(`GV3 (V2) Antwort ${status} gilt als erledigt`, async ({ page }) => {
   await start(page, 1);
   regel = () => status;
-  await knopf(page).click();
+  await verlasse(page);
   await abgemeldet(page);
   expect(nr()).toEqual([1]);
 });
@@ -122,7 +134,7 @@ for (const [anzahl, scheitern, frage] of [[4, [2], EINS], [3, [1, 3], mehr(2)]])
   test(`GV4, GV5 (V3) ${scheitern.length} von ${anzahl} scheitern: Rückfrage gleich nach dem Lauf`, async ({ page }) => {
     await start(page, anzahl);
     regel = (n) => (scheitern.includes(n) ? 500 : 200);
-    await knopf(page).click();
+    await verlasse(page);
     await fragt(page, frage); // die Uhr stand: keine 5 Sekunden
     await expect(trotzdem(page)).toBeVisible();
     expect(await warten(page)).toEqual(scheitern);
@@ -132,7 +144,7 @@ for (const [anzahl, scheitern, frage] of [[4, [2], EINS], [3, [1, 3], mehr(2)]])
 test('GV6 (V3) Der Server antwortet nie: Rückfrage nach 5 Sekunden', async ({ page }) => {
   await start(page, 2);
   regel = () => new Promise(() => {});
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 4900);
   await expect(dialog(page)).toBeHidden();
   await vorspulen(page, 200);
@@ -142,7 +154,7 @@ test('GV6 (V3) Der Server antwortet nie: Rückfrage nach 5 Sekunden', async ({ p
 test('GV7 (V3) Die Antwort kommt erst, während die Rückfrage offen ist', async ({ page }) => {
   await start(page, 2);
   const t = tor(); regel = (n) => (n === 2 ? t.zu : 200);
-  await knopf(page).click();
+  await verlasse(page);
   await expect.poll(nr).toEqual([1, 2]);
   await vorspulen(page, 5000);
   await fragt(page, EINS);
@@ -160,7 +172,7 @@ test('GV8 (V3, V7) Ein Lauf ist schon unterwegs, ein Ergebnis kam danach dazu', 
   await sichtbar(page);
   await expect.poll(nr).toEqual([1]);
   await page.evaluate((e) => { state.mp.pendingUploads.push(e); saveState(); }, eintrag(2));
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 2000);
   await expect(text(page)).toHaveText(SENDET);
   expect(nr()).toEqual([1]);
@@ -176,7 +188,7 @@ test('GV9 (V3) Der laufende Lauf zählt in die 5 Sekunden hinein', async ({ page
   await sichtbar(page);
   await expect.poll(nr).toEqual([1]);
   await page.evaluate((e) => { state.mp.pendingUploads.push(e); saveState(); }, eintrag(2));
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 4000);
   t.auf(200);
   await expect.poll(nr).toEqual([1, 2]);
@@ -191,7 +203,7 @@ test('GV10 (V7) Im laufenden Lauf gescheitert, im anschließenden angekommen', a
   const t = tor(); regel = (n, i) => (i === 1 ? t.zu : 200);
   await sichtbar(page);
   await expect.poll(nr).toEqual([1]);
-  await knopf(page).click();
+  await verlasse(page);
   await ruhe(page);
   t.auf(500);
   await abgemeldet(page);
@@ -202,9 +214,9 @@ test('GV10 (V7) Im laufenden Lauf gescheitert, im anschließenden angekommen', a
 for (const [n, frage] of [[1, EINS], [2, mehr(2)]]) test(`GV11 (V4) Ohne Netz, ${n} wartend: Rückfrage sofort`, async ({ page }) => {
   await start(page, n);
   await netz(page, false);
-  await knopf(page).click();
+  await verlasse(page);
   await fragt(page, frage);
-  await expect(text(page)).toHaveText('');
+  await expect(wahl(page)).toBeHidden();
   expect(gesendet).toEqual([]);
 });
 
@@ -214,7 +226,7 @@ test('GV11a (V4) Ein Lauf hängt, dann fällt das Netz weg: Rückfrage sofort, n
   await sichtbar(page);
   await expect.poll(nr).toEqual([1]);
   await netz(page, false);
-  await knopf(page).click(); // die Uhr steht, es vergeht keine Zeit
+  await verlasse(page); // die Uhr steht, es vergeht keine Zeit
   await fragt(page, mehr(2));
   expect(await warten(page)).toEqual([1, 2]);
 });
@@ -222,7 +234,7 @@ test('GV11a (V4) Ein Lauf hängt, dann fällt das Netz weg: Rückfrage sofort, n
 test('GV12 (V4) Der Server lehnt die Anmeldung ab: beide warten weiter', async ({ page }) => {
   await start(page, 2);
   regel = () => 401;
-  await knopf(page).click();
+  await verlasse(page);
   await fragt(page, mehr(2));
   expect(await warten(page)).toEqual([1, 2]);
   // Wer bleibt, muss sich neu anmelden (G-16).
@@ -239,7 +251,7 @@ for (const wie of ['Finger', 'Eingabetaste', 'Escape', 'neben das Fenster']) tes
   await page.evaluate(() => { showScreen('settings'); spielstandSichern(document.querySelector('#screen-settings [onclick*="spielstandSichern"]')); schliesseSicherungDialog(); showScreen('mp-gruppe'); });
   const vorher = await page.evaluate(() => JSON.stringify(state));
   regel = () => 500;
-  await knopf(page).click();
+  await verlasse(page);
   await fragt(page, mehr(2));
   await vorspulen(page, 600);
   if (wie === 'Finger') await bleiben(page).click();
@@ -249,7 +261,7 @@ for (const wie of ['Finger', 'Eingabetaste', 'Escape', 'neben das Fenster']) tes
   await inGruppe(page);
   expect(await page.evaluate(() => JSON.stringify(state))).toBe(vorher);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('henry_einmaleins')).mp.pendingUploads)).toEqual([eintrag(1), eintrag(2)]);
-  await expect(text(page)).toHaveText('');
+  await expect(wahl(page)).toBeHidden();
   await expect(knopf(page)).toBeEnabled();
   await expect(knopf(page)).toBeFocused();
 });
@@ -257,14 +269,14 @@ for (const wie of ['Finger', 'Eingabetaste', 'Escape', 'neben das Fenster']) tes
 for (const wie of ['Vordergrund', 'Neuladen']) test(`GV14 (V5) Nach „Noch bleiben“ gehen die Ergebnisse von selbst raus (${wie})`, async ({ page }) => {
   await start(page, 2);
   await netz(page, false);
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 600);
   await bleiben(page).click();
   if (wie === 'Vordergrund') { await netz(page, true); await sichtbar(page); } else await page.reload();
   await expect.poll(() => warten(page)).toEqual([]);
   expect(nr()).toEqual([1, 2]);
   await page.evaluate(() => showScreen('mp-gruppe'));
-  await knopf(page).click();
+  await verlasse(page);
   await abgemeldet(page);
   expect(nr()).toEqual([1, 2]);
 });
@@ -281,7 +293,7 @@ test('GV15 (V6) „Trotzdem verlassen“: weg ist nur, was gewartet hat', async 
   const lernstand = () => page.evaluate(() => { const { mp, ...rest } = JSON.parse(localStorage.getItem('henry_einmaleins')); return rest; });
   const vorher = await lernstand();
   await netz(page, false);
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 600);
   await trotzdem(page).click();
   await abgemeldet(page);
@@ -298,7 +310,7 @@ test('GV15 (V6) „Trotzdem verlassen“: weg ist nur, was gewartet hat', async 
 for (const status of [200, 500]) test(`GV16 (V6) Die hängende Anfrage endet erst nach dem Verlassen (${status})`, async ({ page }) => {
   await start(page, 2);
   const t = tor(); regel = (n) => (n === 1 ? t.zu : 200);
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 5000);
   await vorspulen(page, 600);
   await trotzdem(page).click();
@@ -317,7 +329,9 @@ for (const status of [200, 500]) test(`GV16 (V6) Die hängende Anfrage endet ers
 test('GV17 (V7) Dreimal schnell tippen: ein Lauf, eine Rückfrage', async ({ page }) => {
   await start(page, 2);
   regel = () => 500;
-  const b = await knopf(page).boundingBox();
+  await oeffneWahl(page);
+  await wahl(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished)));
+  const b = await nurAbmelden(page).boundingBox();
   for (let i = 0; i < 3; i++) await page.mouse.click(b.x + b.width / 2, b.y + 6);
   await fragt(page, mehr(2));
   await ruhe(page);
@@ -333,7 +347,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) for (const ziel of ['Tro
     await page.setViewportSize({ width, height });
     await start(page, 2);
     await netz(page, false);
-    await knopf(page).click();
+    await verlasse(page);
     // Das Fenster gleitet von unten herein: erst messen, wenn es steht. Die Uhr der App steht dabei still.
     await dialog(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished)));
     const b = ziel === 'daneben' ? { x: 0, y: 0, width: 10, height: 10 } : await dialog(page).getByRole('button', { name: ziel }).boundingBox();
@@ -352,7 +366,8 @@ for (const [width, height] of [[320, 568], [390, 844]]) for (const ziel of ['Tro
 test('GV18 (V7) Doppelte Eingabetaste ohne Netz, auch nach schnellem Schließen und erneutem Öffnen', async ({ page }) => {
   await start(page, 2);
   await netz(page, false);
-  await knopf(page).focus();
+  await oeffneWahl(page);
+  await nurAbmelden(page).focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await fragt(page, mehr(2));
@@ -361,21 +376,22 @@ test('GV18 (V7) Doppelte Eingabetaste ohne Netz, auch nach schnellem Schließen 
   await page.keyboard.press('Enter');
   await page.clock.runFor(200); // Der Schutz vom ersten Öffnen wäre jetzt abgelaufen.
   await page.keyboard.press('Enter');
-  await fragt(page, mehr(2));
+  await expect(wahl(page)).toBeVisible();
   await page.clock.runFor(400);
   await page.keyboard.press('Enter');
+  await expect(wahl(page)).toBeHidden();
   await inGruppe(page);
 });
 
-for (const wohin of ['Zurück', 'Rangliste']) for (const status of [200, 500]) {
+for (const wohin of ['Abbrechen', 'andere Seite']) for (const status of [200, 500]) {
   test(`GV19 (V8) Während des Sendens weg (${wohin}, dann ${status}): bleibt in der Gruppe`, async ({ page }) => {
     await start(page, 2);
     const t = tor(); regel = (n) => (n === 1 ? t.zu : 200);
-    await knopf(page).click();
+    await verlasse(page);
     await expect.poll(nr).toEqual([1]);
-    await page.locator('#screen-mp-gruppe').getByRole('button', { name: '← Zurück' }).click();
-    if (wohin === 'Rangliste') await page.locator('#mp-gruppe-an').getByRole('button', { name: /Rangliste/ }).click();
-    await expect(page.locator('#screen-mp-gruppe')).toBeHidden();
+    if (wohin === 'Abbrechen') await wahl(page).getByRole('button', { name: 'Abbrechen' }).click();
+    else await page.evaluate(() => showScreen('home'));
+    await expect(wahl(page)).toBeHidden();
     t.auf(status);
     await expect.poll(nr).toEqual([1, 2]);
     await expect.poll(() => warten(page)).toEqual(status === 200 ? [] : [1]);
@@ -387,10 +403,10 @@ for (const wohin of ['Zurück', 'Rangliste']) for (const status of [200, 500]) {
 test('GV20 (V8) Weg und innerhalb der 5 Sekunden zurück', async ({ page }) => {
   await start(page, 1);
   regel = () => new Promise(() => {});
-  await knopf(page).click();
+  await verlasse(page);
   await vorspulen(page, 1000);
   await page.evaluate(() => { showScreen('home'); showScreen('mp-gruppe'); });
-  await expect(text(page)).toHaveText('');
+  await expect(wahl(page)).toBeHidden();
   await expect(knopf(page)).toBeEnabled();
   await vorspulen(page, 6000);
   await inGruppe(page);
@@ -399,7 +415,7 @@ test('GV20 (V8) Weg und innerhalb der 5 Sekunden zurück', async ({ page }) => {
 for (const kommtAn of [true, false]) test(`GV21 (V8) App im Hintergrund, ${kommtAn ? 'alles kommt an' : 'der Server schweigt'}: Verlassen läuft weiter`, async ({ page }) => {
   await start(page, 1);
   const t = tor(); regel = () => t.zu;
-  await knopf(page).click();
+  await verlasse(page);
   const versteckt = (h) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, h);
   await versteckt(true);
   if (kommtAn) t.auf(200);
@@ -409,31 +425,18 @@ for (const kommtAn of [true, false]) test(`GV21 (V8) App im Hintergrund, ${kommt
   expect(nr()).toEqual([1]);
 });
 
-test('GV22 (V3) Eine Runde im ersten Versuch zählt nicht mit und geht nie unter einem anderen Kind raus', async ({ page }) => {
-  await start(page, 0);
-  const t = tor(); regel = (n) => (n === 5 ? t.zu : 200);
-  await page.evaluate(() => { mpUploadBlitzRunde({ bereich: 'plus', correctCount: 5 }); });
-  await expect.poll(nr).toEqual([5]);
-  await knopf(page).click();
-  await abgemeldet(page);
-  await alsBen(page);
-  t.auf(500);
-  await ruhe(page); await sichtbar(page); await ruhe(page);
-  expect(gesendet).toEqual([{ n: 5, token: 'token-mia' }]);
-});
-
 for (const thema of ['tag', 'nacht', 'dino', 'sterne']) for (const [width, height] of [[320, 568], [734, 343]]) {
   test(`GV23 Text und Rückfrage passen, ${thema} ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page, 2, { thema });
     expect(await page.evaluate(() => document.documentElement.dataset.thema)).toBe(thema);
     regel = () => new Promise(() => {});
-    await knopf(page).click();
+    await verlasse(page);
     await expect(text(page)).toHaveText(SENDET);
     await text(page).scrollIntoViewIfNeeded();
     await expect(text(page)).toBeInViewport({ ratio: 1 });
     const kontrast = async (sel) => { const b = await pruefeKontrast(page, sel); expect(b.schlecht ?? b.fehler ?? b, sel).toEqual([]); };
-    await kontrast('#screen-mp-gruppe');
+    await kontrast('#verlassen-dialog');
     await vorspulen(page, 5000);
     await fragt(page, mehr(2));
     for (const b of [page.locator('#sicherung-titel'), bleiben(page), trotzdem(page)]) { await b.scrollIntoViewIfNeeded(); await expect(b).toBeInViewport({ ratio: 1 }); }

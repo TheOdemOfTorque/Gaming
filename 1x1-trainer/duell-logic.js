@@ -101,7 +101,7 @@
     return `${art}, ${reihenText(c)}`;
   }
 
-  const api = { RUNDE_MS, NICHT_GEKLAPPT, uhrStart, uhrSchritt, uhrSekunden, neueKennung, wartendesNeu, wartendeAntwort, sendeFolge,
+  const api = { RUNDE_MS, NICHT_GEKLAPPT, kindVon, uhrStart, uhrSchritt, uhrSekunden, neueKennung, wartendesNeu, wartendeAntwort, sendeFolge,
     ausAngefangen, ordneEin, endText, endSatz, startText, ergebnisse, punkteSatz, umfangText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DuellLogic = api;

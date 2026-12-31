@@ -16,12 +16,13 @@ function server(pause) {
   const ruf = (methode, pfad, body, headers = {}) => u.worker.fetch(new Request(URL_API + pfad, {
     method: methode, headers: { 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body),
   }), env);
-  return { ruf, zugriffe: () => zugriffe };
+  const lauf = cron => u.worker.scheduled({ cron, scheduledTime: Date.now() }, env, {});
+  return { ruf, lauf, zugriffe: () => zugriffe };
 }
 
 // Jeder Weg aus route() und VERWALTUNG in worker.js; Platzhalter sind eingesetzt.
 const WEGE = [
-  ['POST', '/api/groups'], ['POST', '/api/players/join'], ['POST', '/api/players/auth'], ['GET', '/api/challenge/today'],
+  ['POST', '/api/groups'], ['POST', '/api/players/join'], ['POST', '/api/players/auth'], ['POST', '/api/players/loeschen'], ['GET', '/api/challenge/today'],
   ['POST', '/api/scores'], ['POST', '/api/blitz-runden'], ['GET', '/api/leaderboard/TEST-0001?zeitraum=woche&bereich=plus'],
   ['POST', '/api/progress'], ['POST', '/api/sessions'], ['GET', '/api/players'], ['POST', '/api/challenges'],
   ['GET', '/api/challenges/pending'], ['GET', '/api/challenges/outgoing'], ['GET', '/api/challenges/stand'],
@@ -63,4 +64,13 @@ test.each([[undefined], [''], [0]])('ohne Pause (PAUSE = %p) arbeitet der Server
   const res = await s.ruf('POST', '/api/players/join', { groupCode: 'FEHLT-0001', nickname: 'Mia', pinHash: 'p' });
   expect(res.status).not.toBe(503);
   expect(s.zugriffe()).toBeGreaterThan(0);
+});
+
+test.each(['17 * * * *', '43 2 * * *'])('Pause: Der Zeitplan %s rührt die Datenbank nicht an', async cron => {
+  const s = server('1');
+  await s.lauf(cron);
+  expect(s.zugriffe()).toBe(0);
+  const ohne = server();
+  await ohne.lauf(cron);
+  expect(ohne.zugriffe()).toBeGreaterThan(0);
 });

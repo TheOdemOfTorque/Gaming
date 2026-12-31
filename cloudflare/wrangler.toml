@@ -13,6 +13,11 @@ PHASE_B_AB = ""
 # Zum Einschalten die Raute entfernen und bereitstellen, danach wieder davorsetzen und noch einmal bereitstellen.
 # PAUSE = "1"
 
+# Löscht Daten nach Ablauf der Fristen (worker.js, „Aufbewahrungsfristen“): stündlich um 17 nach abgelaufene Zähler
+# falscher PINs und Codes, täglich um 2:43 Uhr UTC alles. Der erste Eintrag steht auch in worker.js.
+[triggers]
+crons = ["17 * * * *", "43 2 * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "rechenheld-db-eu"

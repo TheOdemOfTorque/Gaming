@@ -650,6 +650,8 @@ test('KW8: Rückfrage beim Verlassen zählt alles, unter einem anderen Kind geht
   await ruhig(page);
   await zeige(page, 'mp-gruppe');
   await page.locator('#mp-verlassen').click();
+  await page.clock.runFor(600); // Schutz vor dem Doppeltipp
+  await page.locator('#verlassen-abmelden').click();
   await laufeBis(page, () => dialog(page).isVisible());
   await expect(page.locator('#sicherung-titel')).toHaveText('4 Ergebnisse sind noch nicht in der Gruppe angekommen.');
   await page.clock.runFor(600);

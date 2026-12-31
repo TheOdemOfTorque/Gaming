@@ -137,6 +137,7 @@ test('HB3: auf einem anderen Gerät schon beendet: Liste neu, keine Meldung', as
   await oeffne(page, w, 'Mia');
   await zeige(page, 'mp-join');
   await expect(karten(page)).toHaveCount(1);
+  await ruhig(page); // Eine späte Antwort dürfte sonst den Stand zwischen den nächsten zwei Zeilen zeigen.
   await w.spiele('Mia', id);
   await w.fordere('Ben', 'Mia');
   await knopf(karten(page), 'Ablehnen').click();
