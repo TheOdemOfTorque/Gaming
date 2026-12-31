@@ -174,7 +174,7 @@ test('RB6: Dialog und Einstellungen zeigen die Werte und speichern beim Öffnen 
   expect(await dialog(B)).toBe('Aus');
   expect(await einstellungen()).toEqual(['1 s', '5 s']);
   await expect(v).toHaveText('Im Bruchrechnen: aus');
-  await expect(u).toHaveText('Im Bruchrechnen: 10 s');
+  await expect(u).toHaveText('Im Bruchrechnen: 10 s, bei schweren Aufgaben 15 s');
   await expect(v).toBeVisible();
   await expect(u).toBeVisible();
   const cfg = await page.evaluate(() => [state.blitzConfig.verdecken, state.blitzConfig.ueberspringen]);

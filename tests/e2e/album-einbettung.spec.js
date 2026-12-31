@@ -37,7 +37,7 @@ const k = (paket, ...keys) => keys.map(x => [paket, x]);
 test('DE3: Kachel in jeder Klasse, mit und ohne Dino, unter Knobeln und Spiele', async ({ page }) => {
   await start(page);
   const kachel = page.locator('#kachel-album');
-  for (const [klasse, n] of [[1, 10], [2, null], [3, 30], [4, 30], [5, 50]]) {
+  for (const [klasse, n] of [[1, 10], [2, null], [3, 30], [4, 30], [5, 53]]) {
     await page.evaluate(k => waehleKlasse(k), klasse);
     await expect(kachel).toContainText(n ? `${n} Eier warten auf dich` : /2[06] Eier warten auf dich/);
   }
@@ -291,7 +291,7 @@ test('DB19: Blitz mit Rangliste, Lernstand und Spielzeit senden nichts vom Album
   const wege = () => anfragen.map(a => new URL(a.split(' ')[0]).pathname.split('/')[2]);
   for (const weg of ['blitz-runden', 'leaderboard', 'sessions', 'progress']) await expect.poll(wege).toContain(weg);
   const namen = await page.evaluate(() => Object.values(DINOS.L).flat().map(d => d[0]));
-  expect(namen.length).toBeGreaterThanOrEqual(50);
+  expect(namen.length).toBeGreaterThanOrEqual(53);
   for (const a of anfragen) {
     expect(a.startsWith(await page.evaluate(() => MP_API) + '/api/')).toBe(true);
     expect(a).not.toMatch(/album|faecher|dino/i);

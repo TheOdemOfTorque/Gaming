@@ -853,6 +853,7 @@
     .erklaer-satz { font-size: 1.05rem; font-weight: 700; line-height: 1.4; margin-bottom: 12px; }
     .erklaer-frage { font-size: 2rem; font-weight: 900; text-align: center; color: var(--farbe-text); background: var(--farbe-grund); border: 3px solid var(--farbe); border-radius: 20px; padding: 14px 8px; margin-bottom: 12px; }
     .erklaer-antworten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #erklaer-los[hidden] { display: none; } /* .btn setzt display, das schlägt hidden */
     .erklaer-weg { min-height: 1.4em; margin-top: 10px; text-align: center; font-weight: 800; color: var(--text2); }
     .hub-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 12px; }
         .home-kopf { display: flex; align-items: center; gap: 14px; width: 100%; margin: 8px 0 14px; }
@@ -1529,7 +1530,7 @@
   <div class="seiten-kopf">
     <button class="btn btn-secondary zurueck-oben zurueck-btn" onclick="showScreen('home')">← Zurück</button>
     <h1 class="bereich-titel" id="pm-titel">Plus</h1>
-    <button type="button" class="pm-hilfe" id="pm-hilfe" onclick="zeigeErklaerung(_pmBereich)" aria-label="Hilfe" hidden>?</button>
+    <button type="button" class="pm-hilfe" id="pm-hilfe" onclick="zeigeAlleErklaerungen(_pmBereich)" aria-label="Hilfe" hidden>?</button>
   </div>
   <div class="modus-raster">
     <button class="mode-card pm-training" onclick="zeigePMPicker('training')">
@@ -1764,7 +1765,7 @@
       <button class="seg-btn" data-ms="8000" onclick="selectBlitzUeberspringen(8000)">8 s</button>
       <button class="seg-btn" data-ms="10000" onclick="selectBlitzUeberspringen(10000)">10 s</button>
     </div>
-    <div class="settings-hinweis" id="ueberspringen-bruchrechnen" hidden>Im Bruchrechnen: 10 s</div>
+    <div class="settings-hinweis" id="ueberspringen-bruchrechnen" hidden>Im Bruchrechnen: 10 s, bei schweren Aufgaben 15 s</div>
     <div class="settings-hinweis" id="verdecken-hinweis">Im Blitz siehst du die Aufgabe nur kurz. Ohne eigene Wahl: 1 s, in Klasse 1: 2 s.</div>
   </div>
 
@@ -2230,6 +2231,7 @@
         <button class="rechenart-btn" data-ms="2000" onclick="selectBlitzVerdecken(2000)">2 s</button>
       </div>
       <div style="font-size:0.72rem;color:var(--text2);margin-top:6px">Die Aufgabe blitzt nur kurz auf. Merk sie dir und rechne im Kopf!</div>
+      <div id="pm-ueberspringen-bruchrechnen" hidden style="font-size:0.75rem;color:var(--text2);margin-top:12px">Aufgabe überspringen<br>Im Bruchrechnen: 10 s, bei schweren Aufgaben 15 s</div>
     </div>
     <div class="start-leiste mt-12"><button class="btn btn-primary" id="pm-start" onclick="startePM()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="schliessePMPicker()">Abbrechen</button>
@@ -2239,13 +2241,13 @@
 <!-- Klasse 5 und 6: Erklärung zum Mitmachen (Spec 5.3) -->
 <div class="modal-overlay" id="erklaer-modal" data-bereich="quadrat">
   <div class="modal-sheet">
-    <div class="modal-title">So geht's</div>
+    <div class="modal-title" id="erklaer-titel" tabindex="-1" style="outline:none">So geht's</div>
     <div class="erklaer-satz" id="erklaer-satz"></div>
     <div class="erklaer-frage" id="erklaer-frage"></div>
     <div class="erklaer-antworten" id="erklaer-antworten"></div>
     <div class="erklaer-weg" id="erklaer-weg"></div>
     <button class="btn btn-primary mt-12" id="erklaer-los" onclick="schliesseErklaerung()" hidden>▶ Los geht's!</button>
-    <button class="btn btn-secondary mt-8" id="erklaer-ueberspringen" onclick="schliesseErklaerung()">Überspringen</button>
+    <button class="btn btn-secondary mt-8" id="erklaer-ueberspringen" onclick="schliesseErklaerung(true)">Überspringen</button>
   </div>
 </div>
 
@@ -5813,12 +5815,30 @@ function oeffnePM(bereich) {
 }
 
 // ── Erklärung zum Mitmachen (Klasse 5 und 6, Spec 5.3) ──
-let _erklaerBereich = null;
-function erklaerungFuer(bereich) { return (window.UnterstufeLogic && UnterstufeLogic.ERKLAERUNG[bereich]) || null; }
-function zeigeErklaerung(bereich) {
-  const e = erklaerungFuer(bereich);
+// Neuere Pakete im Bruchrechnen (R3, R5, R6) haben je eine eigene Erklärung. Sie kommt vor der ersten Runde
+// mit dem Paket; state.pm.bruchrechnen.gesehen merkt sich die beendeten. Fehlt die Liste, gilt keine als gesehen.
+let _erklaerBereich = null, _erklaerPaket = null, _erklaerRest = [], _erklaerWeiter = null;
+function erklaerungFuer(bereich, paket) {
+  const l = window.UnterstufeLogic;
+  return (l && (paket ? l.ERKLAERUNG_PAKET[paket] : l.ERKLAERUNG[bereich])) || null;
+}
+function paketeMitErklaerung(bereich, pakete) {
+  return bereich === 'bruchrechnen' ? Object.keys(UnterstufeLogic.ERKLAERUNG_PAKET).filter(p => pakete.includes(p)) : [];
+}
+function erklaerungGesehen(bereich) { const g = state.pm[bereich].gesehen; return Array.isArray(g) ? g : []; }
+function neueErklaerungen(bereich, ei) {
+  if (!istPaketBereich(bereich)) return [];
+  return paketeMitErklaerung(bereich, rundenPakete(bereich, ei)).filter(p => !erklaerungGesehen(bereich).includes(p));
+}
+// „?“: die Erklärung des Bereichs, danach die der sichtbaren neueren Pakete
+function zeigeAlleErklaerungen(bereich) {
+  zeigeErklaerung(bereich, null, paketeMitErklaerung(bereich, inhalte()[bereich].sichtbar));
+}
+// rest: Pakete, deren Erklärung danach kommt. weiter: startet am Ende die Runde.
+function zeigeErklaerung(bereich, paket = null, rest = [], weiter = null) {
+  const e = erklaerungFuer(bereich, paket);
   if (!e) return;
-  _erklaerBereich = bereich;
+  _erklaerBereich = bereich; _erklaerPaket = paket; _erklaerRest = rest; _erklaerWeiter = weiter;
   const modal = document.getElementById('erklaer-modal');
   modal.dataset.bereich = bereich;
   document.getElementById('erklaer-satz').textContent = e.satz;
@@ -5843,9 +5863,23 @@ function zeigeErklaerung(bereich) {
   });
   modal.classList.add('active');
 }
-function schliesseErklaerung() {
+function schliesseErklaerung(ueberspringen = false) {
+  const bereich = _erklaerBereich, paket = _erklaerPaket, rest = _erklaerRest, weiter = _erklaerWeiter;
   document.getElementById('erklaer-modal').classList.remove('active');
-  if (_erklaerBereich && state.pm[_erklaerBereich]) { state.pm[_erklaerBereich].erklaert = true; saveState(); }
+  if (!bereich || !state.pm[bereich]) return;
+  if (paket) {
+    // Vor einer Runde überspringt ein Tipp alle, über „?“ gilt nur die offene als gesehen.
+    const fertig = ueberspringen && weiter ? [paket, ...rest] : [paket];
+    state.pm[bereich].gesehen = [...new Set([...erklaerungGesehen(bereich), ...fertig])];
+  } else state.pm[bereich].erklaert = true;
+  saveState();
+  if (rest.length && !ueberspringen) {
+    zeigeErklaerung(bereich, rest[0], rest.slice(1), weiter);
+    // Ein Doppeltipp auf „Los geht's!“ träfe sonst „Überspringen“ im nächsten Blatt.
+    gegenDoppeltipp('erklaer-modal');
+    document.querySelector('#erklaer-modal .modal-sheet').scrollTop = 0;
+    document.getElementById('erklaer-titel').focus({ preventScroll: true });
+  } else if (weiter) weiter();
 }
 
 function pmVoreinstellung(bereich) {
@@ -6147,7 +6181,7 @@ function eiBereich(id) { return AlbumLogic.EI[id].zeichnung; } // wie die Bereic
 function bereichName(b) { return b === 'einmaleins' ? 'Einmaleins' : PM_NAMEN[b]; }
 function dinoVon(id) { return DINOS.L[eiBereich(id)][AlbumLogic.EI[id].nr]; }
 function dinoBild(id) { return DINOS.dino(dinoVon(id)); }
-function eiBild(id, risse = AlbumLogic.risse(eiPunkte(id))) { return DINOS.ei(eiBereich(id), AlbumLogic.EI[id].nr, risse); }
+function eiBild(id, risse = AlbumLogic.risse(eiPunkte(id))) { return DINOS.ei(eiBereich(id), AlbumLogic.EI[id].muster, risse); }
 function nestEi(id) { return `<span class="album-nestei">${eiBild(id)}</span>`; }
 function beispielHtml(id) { return UnterstufeLogic.bruchHtml(AlbumLogic.EI[id].beispiel); }
 function punkteLeiste(id) {
@@ -6764,10 +6798,12 @@ function zeigeBlitzVerdecken() {
 }
 
 // Blitz: Aufgabe nach x s ohne Antwort überspringen (Henry, 14.12.2026).
-function blitzUeberspringZeit(bereich) { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse, bereich); }
+function blitzUeberspringZeit(bereich, paket) { return ueberspringZeit(state.blitzConfig, state.profil && state.profil.klasse, bereich, paket); }
 function zeigeBlitzUeberspringen() {
   const ms = blitzUeberspringZeit();
-  zeigeBruchrechnenZusatz('ueberspringen-bruchrechnen', UEBERSPRING_STUFEN.includes(state.blitzConfig.ueberspringen));
+  const gewaehlt = UEBERSPRING_STUFEN.includes(state.blitzConfig.ueberspringen);
+  zeigeBruchrechnenZusatz('ueberspringen-bruchrechnen', gewaehlt);
+  document.getElementById('pm-ueberspringen-bruchrechnen').hidden = gewaehlt || _pmBereich !== 'bruchrechnen';
   document.querySelectorAll('#ueberspringen-seg .seg-btn').forEach(b => zeigeWahl(b, 'active', Number(b.dataset.ms) === ms));
 }
 function selectBlitzUeberspringen(ms) {
@@ -6952,9 +6988,23 @@ function makeQuestion() {
 // ── START GAME ─────────────────────────────────────────
 let _pendingMode = null, _pendingReihen = null, _pendingBereich = 'einmaleins', _pendingEi = null, _pendingAlle = false;
 
+// Pakete der nächsten Runde
+function rundenPakete(bereich, ei) {
+  return ei ? [AlbumLogic.EI[ei].paket] : (state.pm[bereich].pakete || inhalte()[bereich].voreingestellt).slice();
+}
+
 // ei: „Jetzt üben“ im Dino-Album, dann kommt das Paket aus dem Ei statt aus der gespeicherten Auswahl
 // alleReihen: Einmaleins-Blitz aus der Rangliste, die gespeicherte Auswahl der Reihen gilt für ihn nicht
 function startGame(mode, reihen = null, bereich = 'einmaleins', ei = null, alleReihen = false) {
+  const [neu, ...rest] = neueErklaerungen(bereich, ei);
+  if (neu) {
+    return zeigeErklaerung(bereich, neu, rest, () => {
+      startGame(mode, reihen, bereich, ei, alleReihen);
+      // Ein Doppeltipp auf „Los geht's!“ trifft weder eine Antwort noch die Antwortart.
+      ruheVorTipps(document.getElementById('screen-game'));
+      if (state.settings.inputMode === 'both') gegenDoppeltipp('input-type-modal');
+    });
+  }
   const im = state.settings.inputMode;
   if (im === 'both') {
     _pendingMode = mode; _pendingReihen = reihen; _pendingBereich = bereich; _pendingEi = ei; _pendingAlle = alleReihen;
@@ -7008,7 +7058,7 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   // Training-Modus: reihen muss ein Array sein. Fallback: scalar → [scalar] (BC für ggf. übersehene Callsites).
   if (!pm && mode === 'training' && !Array.isArray(reihen)) reihen = reihen != null ? [reihen] : [];
-  const pakete = !pm ? null : ei ? [AlbumLogic.EI[ei].paket] : (state.pm[bereich].pakete || inhalte()[bereich].voreingestellt).slice();
+  const pakete = pm ? rundenPakete(bereich, ei) : null;
   const sequence = mode !== 'training' ? null
     : pm ? logikFuer(bereich).erzeugeSequenz(bereich, pakete, state.pm[bereich].stats, 10, _rng)
     : generateTrainingSequence(state.questionStats, state.settings, reihen);
@@ -7411,7 +7461,7 @@ function planeVerdecken(q) {
 // Blitz: ohne Antwort nach der eingestellten Zeit weiter. Zählt wie falsch (Lösung kurz, Serie bricht).
 function planeUeberspringen(q) {
   if (game.ueberspringTimer) { clearTimeout(game.ueberspringTimer); game.ueberspringTimer = null; }
-  const ms = game.mode === 'blitz' ? blitzUeberspringZeit(game.bereich) : 0;
+  const ms = game.mode === 'blitz' ? blitzUeberspringZeit(game.bereich, q.paket) : 0;
   if (!ms) return;
   game.ueberspringTimer = setTimeout(fuerRunde(() => {
     game.ueberspringTimer = null;
@@ -7599,7 +7649,7 @@ function processAnswer(ok, xpX, xpY, langsam = false) {
   }
   // Falsch: Die Lösung bleibt zum Lesen stehen (#44); im Blitz kürzer, weil die Uhr weiterläuft.
   // Im Duell 3 Sekunden: Raten soll sich nicht lohnen.
-  game.weiterTimer = setTimeout(nextQuestion, duellPause ? 3000 : rueckmeldeZeit(ok, game.mode, game.bereich));
+  game.weiterTimer = setTimeout(nextQuestion, duellPause ? 3000 : rueckmeldeZeit(ok, game.mode, game.bereich, game.q.paket));
 }
 
 // Bindet einen verspäteten Schritt an die Runde, die ihn ausgelöst hat: In einer neuen Runde entfällt er.

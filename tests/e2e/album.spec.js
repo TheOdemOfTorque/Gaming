@@ -244,7 +244,7 @@ test('DB10: Texte im Album an ihren Grenzen', async ({ page }) => {
   await expect(naechstes).toContainText('Ein Dino will raus!');
 
   await setze(Object.fromEntries(AL.EIER.map(e => [e.id, da()])));
-  await expect(kopf(page)).toHaveText('50 von 50Alle sind geschlüpft!');
+  await expect(kopf(page)).toHaveText('53 von 53Alle sind geschlüpft!');
   await expect(naechstes).toHaveCount(0);
   expect(await page.locator('#screen-album').innerText()).not.toMatch(/sitz/i);
 });

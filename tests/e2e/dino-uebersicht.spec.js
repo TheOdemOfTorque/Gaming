@@ -73,7 +73,7 @@ test('ÜD1: Landschaft, Zahl und „Meine Dinos ›“ öffnen die Seite, auch m
 
 test('ÜD2: ein einziger Knopf mit Zahl für Vorleseprogramme', async ({ page }) => {
   await start(page);
-  for (const [faecher, klasse, text] of [[{}, 3, '0 von 30'], [{ 'plus:P1': da() }, 3, '1 von 30'], [SIEBEN, 3, '7 von 30'], [ALLE, 5, '50 von 50']]) {
+  for (const [faecher, klasse, text] of [[{}, 3, '0 von 30'], [{ 'plus:P1': da() }, 3, '1 von 30'], [SIEBEN, 3, '7 von 30'], [ALLE, 5, '53 von 53']]) {
     await page.evaluate(k => { state.profil.klasse = k; }, klasse);
     await setze(page, faecher);
     await oeffneAlbum(page);
@@ -127,7 +127,7 @@ test('ÜD5: beide Zahlen wie im Album und auf der Startseite, auch nach dem Wech
     await expect(page.locator('.md-zahl')).toHaveText(`${start} geschlüpft. Tipp auf einen Dino!`);
     return start;
   };
-  for (const [klasse, zahl] of [[1, '2 von 10'], [3, '2 von 30'], [5, '4 von 50']]) {
+  for (const [klasse, zahl] of [[1, '2 von 10'], [3, '2 von 30'], [5, '4 von 53']]) {
     await start(page, { klasse, faecher: klasse === 5 ? { ...faecher, 'bruchrechnen:R4': da('2026-12-22'), 'quadrat:Q2': da('2026-12-23') } : faecher });
     expect(await pruefe()).toBe(zahl);
   }
@@ -527,7 +527,7 @@ async function ansichten(page, pruefe) {
   await page.locator('#hilfe-weiter').click();
   await pruefe('Wer ist das?');
   await page.keyboard.press('Escape');
-  for (const [was, faecher] of [['1 Dino', { 'plus:P1': da() }], ['50 Dinos', ALLE]]) {
+  for (const [was, faecher] of [['1 Dino', { 'plus:P1': da() }], ['53 Dinos', ALLE]]) {
     await setze(page, faecher);
     await oeffneAlbum(page);
     await pruefe('Album, ' + was);
@@ -582,7 +582,7 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) {
   });
 }
 
-test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 50 Dinos', async ({ page, browserName }) => {
+test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 53 Dinos', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Safari erreicht Knöpfe mit Option+Tab statt Tab');
   await start(page, { klasse: 5, faecher: ALLE, uhr: true });
   const fokusId = () => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.dino || document.activeElement.textContent.trim());
