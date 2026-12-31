@@ -86,22 +86,34 @@ for (const thema of THEMEN) test(`OF3: Startknöpfe und „Bestätigen“ in ein
     return aus;
   }, sel);
   const EINFARBIG = [true, true, 'none'];
+  const gedrueckt = async knopf => {
+    await page.locator(knopf).hover();
+    await page.mouse.down();
+    expect([knopf, 'gedrückt', await messen(knopf)]).toEqual([knopf, 'gedrückt', EINFARBIG]);
+    await page.mouse.move(1, 1); // daneben loslassen: Der Knopf löst nicht aus
+    await page.mouse.up();
+  };
   for (const [knopf, oeffne] of [
-    ['#start-training-btn', () => showTrainingPicker()], ['#blitz-start-btn', () => showBlitzPicker()], ['#turnier-start-btn', () => showTurnierPicker()],
+    ['#start-training-btn', () => { showTrainingPicker(); toggleTrainingAlle(); }], ['#blitz-start-btn', () => showBlitzPicker()], ['#turnier-start-btn', () => showTurnierPicker()],
     ['#pm-start', () => { closeTurnierModal(); oeffnePM('plus'); zeigePMPicker('training'); }]]) {
     await page.evaluate(oeffne);
     expect([knopf, await messen(knopf)]).toEqual([knopf, EINFARBIG]);
+    expect((await pruefeKontrast(page, '.modal-overlay.active .start-leiste')).fehler).toEqual([]);
+    await gedrueckt(knopf);
+    await page.evaluate(() => document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')));
   }
+  // Ohne gewähltes Paket ist der Startknopf gesperrt und trägt die Startfarbe nicht.
+  await page.evaluate(() => { zeigePMPicker('training'); document.getElementById('pm-start').classList.add('btn-gesperrt'); });
+  expect((await messen('#pm-start')).slice(0, 2)).toEqual([false, false]);
   await page.evaluate(() => { document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); _doStartGame('training', [7], 'type', 'einmaleins'); });
   await expect(page.locator('.btn-submit')).toBeVisible();
   expect(await messen('.btn-submit')).toEqual(EINFARBIG);
   expect((await pruefeKontrast(page, '#type-input-wrap')).fehler).toEqual([]);
-  await page.locator('.btn-submit').hover();
-  await page.mouse.down();
-  expect(await messen('.btn-submit')).toEqual(EINFARBIG);
-  await page.mouse.up();
-  await page.evaluate(() => showScreen('spiele'));
-  await expect(page.locator('#spiele-karten .spielen-btn').first()).toBeVisible();
+  await gedrueckt('.btn-submit');
+  await page.evaluate(() => { game.active = false; state.streak = 5; state.starTimeMs = 600000; state.stars = 3; showScreen('spiele'); });
+  const gelb = page.locator('#spiele-karten .spielen-btn:enabled').first();
+  await expect(gelb).toHaveCSS('background-color', 'rgb(251, 191, 36)');
+  await expect(gelb).toHaveCSS('color', 'rgb(43, 36, 16)');
 });
 
 // ── UB21: Titel und „← Zurück“ auf einer Höhe ──
@@ -154,11 +166,13 @@ for (const thema of THEMEN) test(`OF5: Text auf gewählten Karten und Knöpfen i
   }
   await page.evaluate(() => { schliessePMPicker(); showScreen('settings'); });
   await pruefe('#screen-settings .seg-control', 10);
+  await page.evaluate(() => { showScreen('klasse'); document.querySelector('#screen-klasse .klasse-btn').setAttribute('aria-pressed', 'true'); });
+  await pruefe('#screen-klasse', 5);
 });
 
 // ── UB23: Tippflächen ──
 // Alle Punkte einer 44 × 44 großen Fläche um die Mitte treffen den Knopf; die Fläche liegt in keinem Nachbarn.
-const flaeche = (page, sel) => page.evaluate(sel => {
+const flaeche = (page, sel, ohne = '') => page.evaluate(([sel, ohne]) => {
   const k = document.querySelector(sel), f = [], trifft = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === k || k.contains(e)); };
   const r = k.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
   let oben = my, unten = my, links = mx, rechts = mx;
@@ -166,17 +180,17 @@ const flaeche = (page, sel) => page.evaluate(sel => {
   while (trifft(mx, unten + 0.5)) unten += 0.5;
   while (trifft(links - 0.5, my)) links -= 0.5;
   while (trifft(rechts + 0.5, my)) rechts += 0.5;
-  if (unten - oben < 43) f.push(`nur ${unten - oben} hoch`);
-  if (rechts - links < 43) f.push(`nur ${rechts - links} breit`);
+  if (unten - oben < 43.5) f.push(`nur ${unten - oben} hoch`);
+  if (rechts - links < 43.5) f.push(`nur ${rechts - links} breit`);
   for (let x = links + 1; x < rechts; x += 3) for (let y = oben + 1; y < unten; y += 3) if (!trifft(x, y)) f.push(`Loch bei ${Math.round(x)}, ${Math.round(y)}`);
   const blatt = k.closest('.modal-overlay') || document; // was hinter einem offenen Blatt liegt, ist nicht zu treffen
   for (const n of blatt.querySelectorAll('button, input, select, a, summary, #question-text')) {
-    if (n === k || !n.getClientRects().length || getComputedStyle(n).visibility === 'hidden') continue;
+    if (n === k || (ohne && n.matches(ohne)) || !n.getClientRects().length || getComputedStyle(n).visibility === 'hidden') continue;
     const q = n.getBoundingClientRect();
     if (Math.min(q.right, rechts) - Math.max(q.left, links) > 0.5 && Math.min(q.bottom, unten) - Math.max(q.top, oben) > 0.5) f.push(`liegt über ${n.id || n.className || n.textContent}`);
   }
   return { f: f.slice(0, 5), rand: { x: mx, oben: oben + 1, unten: unten - 1 } };
-}, sel);
+}, [sel, ohne]);
 
 for (const [width, height] of [[320, 568], [390, 664], [734, 343]]) test(`OF7: „Klasse 3“, „Pause“ und „↺ Alle Reihen“ sind groß genug, ${width}×${height}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
@@ -210,8 +224,17 @@ for (const [width, height] of [[320, 568], [390, 664], [734, 343]]) test(`OF7: �
   }
 });
 
-test('OF7: Im Blatt rückt nichts, wenn „↺ Alle Reihen“ erscheint', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 664 });
+// Quer reichte der Zeilenkasten der Aufgabe schon vorher 2 Pixel unter den Knopf, deshalb zählt sie hier nicht mit.
+for (const [width, height] of [[390, 664], [734, 343], [568, 320]]) test(`OF7: „Pause“ ist auch bei offener Tastatur groß genug, ${width}×${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await app(page, { klasse: 3 });
+  await page.evaluate(() => { _doStartGame('turnier', [7], 'type', 'einmaleins'); document.getElementById('screen-game').classList.add('tastatur-offen'); });
+  await expect(page.locator('#screen-game')).toHaveClass(/tastatur-offen/);
+  expect((await flaeche(page, '#pause-btn', width > height ? '#question-text' : '')).f).toEqual([]);
+});
+
+for (const width of [320, 390]) test(`OF7: Im Blatt rückt nichts, wenn „↺ Alle Reihen“ bei der ersten Reihe erscheint, ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 664 });
   await app(page, { klasse: 3 });
   await page.evaluate(() => { showScreen('einmaleins'); showTrainingPicker(); });
   const lage = () => page.locator('#training-alle-btn').evaluate(e => e.getBoundingClientRect().top - document.querySelector('#training-modal .modal-sheet').getBoundingClientRect().top);
