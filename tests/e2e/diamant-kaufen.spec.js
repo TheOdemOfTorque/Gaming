@@ -216,3 +216,21 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) for (const [b, h] of [[3
     .map(w => [w, window.__bildKontrast.messe(document.querySelector(w)).kontrast]));
   expect(werte.filter(([, k]) => !(k >= 4.5))).toEqual([]);
 });
+
+for (const [b, h] of [...GROESSEN, [1280, 720]]) test(`MB9: Meldung nach dem Kauf verdeckt im nächsten Dialog keinen Knopf, ${b}×${h}`, async ({ page }) => {
+  await page.setViewportSize({ width: b, height: h });
+  await einstellungen(page, { xp: 6500, diamonds: 0 });
+  await frage(page);
+  await ja(page).click();
+  await kaufen(page).click();
+  await page.locator('#sicherung-dialog .modal-sheet').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)));
+  await expect(page.locator('.meldung')).toBeVisible();
+  const verdeckt = await page.evaluate(() => {
+    const m = document.querySelector('.meldung').getBoundingClientRect();
+    return [...document.querySelectorAll('#sicherung-dialog button')].filter(k => {
+      const r = k.getBoundingClientRect();
+      return r.left < m.right && m.left < r.right && r.top < m.bottom && m.top < r.bottom;
+    }).map(k => k.textContent.trim());
+  });
+  expect(verdeckt).toEqual([]);
+});
