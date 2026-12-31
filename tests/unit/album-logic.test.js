@@ -22,13 +22,13 @@ describe('Eier', () => {
       ...US.BEREICHE.flatMap(b => US.PAKETE_JE_BEREICH[b].map(p => `${b}:${p}`))];
     expect(AL.EIER.map(e => e.id).sort()).toEqual(erwartet.sort());
     const namen = AL.EIER.map(e => DINOS.L[e.zeichnung][e.nr][0]);
-    expect(new Set(namen).size).toBe(50);
-    expect(Object.values(DINOS.L).flat()).toHaveLength(50);
+    expect(new Set(namen).size).toBe(53);
+    expect(Object.values(DINOS.L).flat()).toHaveLength(53);
   });
 
   test('Sichtbar ist, was die Klasse anbietet, in der Reihenfolge der Klasse', () => {
     const leer = AL.leeresAlbum();
-    expect([1, 3, 5].map(k => AL.sichtbareEier(inhalte(k), leer).length)).toEqual([10, 30, 50]);
+    expect([1, 3, 5].map(k => AL.sichtbareEier(inhalte(k), leer).length)).toEqual([10, 30, 53]);
     expect(AL.sichtbareEier(inhalte(3, ['unterstufe']), leer)[0]).toBe('plus:P1');
     expect(AL.sichtbareEier(inhalte(5), leer)[0]).toBe('quadrat:Q1');
     expect(AL.sichtbareEier(inhalte(null), leer)[0]).toBe('quadrat:Q1');

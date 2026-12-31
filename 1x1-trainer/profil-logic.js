@@ -123,7 +123,7 @@
     quadrat: { voreingestellt: ['Q1', 'Q2'], sichtbar: ['Q1', 'Q2', 'Q3', 'Q4'] },
     komma:   { voreingestellt: ['D1', 'D2'], sichtbar: ['D1', 'D2', 'D3', 'D4', 'D5'] },
     brueche: { voreingestellt: ['B1', 'B2'], sichtbar: ['B1', 'B2', 'B3', 'B4'] },
-    bruchrechnen: { voreingestellt: ['R1', 'R2', 'R4'], sichtbar: ['R1', 'R2', 'R4'] },
+    bruchrechnen: { voreingestellt: ['R1', 'R2', 'R4'], sichtbar: ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'] },
     dezimalbrueche: { voreingestellt: ['U1', 'U2'], sichtbar: ['U1', 'U2', 'U3', 'U4'] },
   };
   function unterstufeOffen(k, zusatz) {

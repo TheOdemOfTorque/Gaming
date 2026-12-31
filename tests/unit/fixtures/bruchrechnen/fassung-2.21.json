@@ -1,0 +1,633 @@
+{
+ "stand": "2.21, 1a65362",
+ "eier": [
+  {
+   "id": "plus:P1",
+   "dino": "Brachiosaurus",
+   "muster": 0
+  },
+  {
+   "id": "plus:P2",
+   "dino": "Stegosaurus",
+   "muster": 1
+  },
+  {
+   "id": "plus:P3",
+   "dino": "Velociraptor",
+   "muster": 2
+  },
+  {
+   "id": "plus:P4",
+   "dino": "Maiasaura",
+   "muster": 0
+  },
+  {
+   "id": "plus:P5",
+   "dino": "Ankylosaurus",
+   "muster": 1
+  },
+  {
+   "id": "plus:P6",
+   "dino": "Diplodocus",
+   "muster": 2
+  },
+  {
+   "id": "plus:P7",
+   "dino": "Protoceratops",
+   "muster": 0
+  },
+  {
+   "id": "plus:P8",
+   "dino": "Compsognathus",
+   "muster": 1
+  },
+  {
+   "id": "plus:P9",
+   "dino": "Corythosaurus",
+   "muster": 2
+  },
+  {
+   "id": "plus:P10",
+   "dino": "Triceratops",
+   "muster": 0
+  },
+  {
+   "id": "minus:P1",
+   "dino": "Iguanodon",
+   "muster": 0
+  },
+  {
+   "id": "minus:P2",
+   "dino": "Plateosaurus",
+   "muster": 1
+  },
+  {
+   "id": "minus:P3",
+   "dino": "Gallimimus",
+   "muster": 2
+  },
+  {
+   "id": "minus:P4",
+   "dino": "Kentrosaurus",
+   "muster": 0
+  },
+  {
+   "id": "minus:P5",
+   "dino": "Oviraptor",
+   "muster": 1
+  },
+  {
+   "id": "minus:P6",
+   "dino": "Styracosaurus",
+   "muster": 2
+  },
+  {
+   "id": "minus:P7",
+   "dino": "Pachycephalosaurus",
+   "muster": 0
+  },
+  {
+   "id": "minus:P8",
+   "dino": "Apatosaurus",
+   "muster": 1
+  },
+  {
+   "id": "minus:P9",
+   "dino": "Euoplocephalus",
+   "muster": 2
+  },
+  {
+   "id": "minus:P10",
+   "dino": "Parasaurolophus",
+   "muster": 0
+  },
+  {
+   "id": "reihe:1",
+   "dino": "Coelophysis",
+   "muster": 0
+  },
+  {
+   "id": "reihe:2",
+   "dino": "Europasaurus",
+   "muster": 1
+  },
+  {
+   "id": "reihe:3",
+   "dino": "Leptoceratops",
+   "muster": 2
+  },
+  {
+   "id": "reihe:4",
+   "dino": "Huayangosaurus",
+   "muster": 0
+  },
+  {
+   "id": "reihe:5",
+   "dino": "Edmontosaurus",
+   "muster": 1
+  },
+  {
+   "id": "reihe:6",
+   "dino": "Deinonychus",
+   "muster": 2
+  },
+  {
+   "id": "reihe:7",
+   "dino": "Camarasaurus",
+   "muster": 0
+  },
+  {
+   "id": "reihe:8",
+   "dino": "Stegoceras",
+   "muster": 1
+  },
+  {
+   "id": "reihe:9",
+   "dino": "Allosaurus",
+   "muster": 2
+  },
+  {
+   "id": "reihe:10",
+   "dino": "Tyrannosaurus",
+   "muster": 0
+  },
+  {
+   "id": "quadrat:Q1",
+   "dino": "Spinosaurus",
+   "muster": 0
+  },
+  {
+   "id": "quadrat:Q2",
+   "dino": "Chasmosaurus",
+   "muster": 1
+  },
+  {
+   "id": "quadrat:Q3",
+   "dino": "Lambeosaurus",
+   "muster": 2
+  },
+  {
+   "id": "quadrat:Q4",
+   "dino": "Sauropelta",
+   "muster": 0
+  },
+  {
+   "id": "komma:D1",
+   "dino": "Carnotaurus",
+   "muster": 0
+  },
+  {
+   "id": "komma:D2",
+   "dino": "Argentinosaurus",
+   "muster": 1
+  },
+  {
+   "id": "komma:D3",
+   "dino": "Pentaceratops",
+   "muster": 2
+  },
+  {
+   "id": "komma:D4",
+   "dino": "Dilophosaurus",
+   "muster": 0
+  },
+  {
+   "id": "komma:D5",
+   "dino": "Tsintaosaurus",
+   "muster": 1
+  },
+  {
+   "id": "brueche:B1",
+   "dino": "Baryonyx",
+   "muster": 0
+  },
+  {
+   "id": "brueche:B2",
+   "dino": "Amargasaurus",
+   "muster": 1
+  },
+  {
+   "id": "brueche:B3",
+   "dino": "Wuerhosaurus",
+   "muster": 2
+  },
+  {
+   "id": "brueche:B4",
+   "dino": "Einiosaurus",
+   "muster": 0
+  },
+  {
+   "id": "bruchrechnen:R1",
+   "dino": "Kosmoceratops",
+   "muster": 0
+  },
+  {
+   "id": "bruchrechnen:R2",
+   "dino": "Nigersaurus",
+   "muster": 1
+  },
+  {
+   "id": "bruchrechnen:R4",
+   "dino": "Cryolophosaurus",
+   "muster": 2
+  },
+  {
+   "id": "dezimalbrueche:U1",
+   "dino": "Therizinosaurus",
+   "muster": 0
+  },
+  {
+   "id": "dezimalbrueche:U2",
+   "dino": "Giganotosaurus",
+   "muster": 1
+  },
+  {
+   "id": "dezimalbrueche:U3",
+   "dino": "Nodosaurus",
+   "muster": 2
+  },
+  {
+   "id": "dezimalbrueche:U4",
+   "dino": "Mamenchisaurus",
+   "muster": 0
+  }
+ ],
+ "folgen": {
+  "plus P1": {
+   "erste": [
+    "8+2|8 + 2 = ?|10|0|8|18",
+    "3+7|3 + 7 = ?|10|20|18|8",
+    "5+2|5 + 2 = ?|7|10|8|6"
+   ],
+   "summe": "d9c242f29d5637e86bafc599d7311a925a9fb807ee6b0379fca75e16de2c80a1"
+  },
+  "plus P2": {
+   "erste": [
+    "1+_=8|1 + _ = 8|7|8|4|6",
+    "4+_=5|4 + _ = 5|1|2|0|4",
+    "5+_=7|5 + _ = 7|2|1|3|0"
+   ],
+   "summe": "8331e9b2b4abf2a48058b3e9e0e6c97aa513c6b2f61613beb83211680fd11d55"
+  },
+  "plus P3": {
+   "erste": [
+    "18+1|18 + 1 = ?|19|9|18|11",
+    "11+1|11 + 1 = ?|12|22|0|20",
+    "10+5|10 + 5 = ?|15|25|13|12"
+   ],
+   "summe": "aa1485b021196a527ec53b61d68b438cf43418b7681423fd9b05299b9e49431e"
+  },
+  "plus P4": {
+   "erste": [
+    "9+4|9 + 4 = ?|13|23|14|24",
+    "9+5|9 + 5 = ?|14|17|25|11",
+    "7+5|7 + 5 = ?|12|22|10|14"
+   ],
+   "summe": "7251d3b2958c7b9170aed67873805fbde06baf77bb32e35070171f620db26ff7"
+  },
+  "plus P5": {
+   "erste": [
+    "3+3|3 + 3 = ?|6|8|9|3",
+    "6+6|6 + 6 = ?|12|23|21|15",
+    "5+5|5 + 5 = ?|10|22|7|8"
+   ],
+   "summe": "185ddb2ff5065bfdd0d34d7d1e58b747908d313490669cdb04d0fcdf62c85a93"
+  },
+  "plus P6": {
+   "erste": [
+    "60+10|60 + 10 = ?|70|100|80|90",
+    "20+30|20 + 30 = ?|50|60|70|80",
+    "10+80|10 + 80 = ?|90|120|110|100"
+   ],
+   "summe": "dede4701b3d95ac1723964b4ae5e8a34a4ccfb4cd6cac29928005dd90dadc60c"
+  },
+  "plus P7": {
+   "erste": [
+    "24+6|24 + 6 = ?|30|29|42|31",
+    "12+6|12 + 6 = ?|18|28|16|15",
+    "42+9|42 + 9 = ?|51|61|54|63"
+   ],
+   "summe": "4806b838d34e8fe5c4dc21f803b9ac5fa9924118c89b17ae433648ef6c6431e4"
+  },
+  "plus P8": {
+   "erste": [
+    "41+34|41 + 34 = ?|75|85|73|63",
+    "36+11|36 + 11 = ?|47|58|45|49",
+    "35+23|35 + 23 = ?|58|48|66|56"
+   ],
+   "summe": "f1958bd269c76d477c6a9398f86146448d848156997affcf64711db89841a181"
+  },
+  "plus P9": {
+   "erste": [
+    "460+60|460 + 60 = ?|520|530|540|550",
+    "130+70|130 + 70 = ?|200|180|220|230",
+    "380+80|380 + 80 = ?|460|450|490|480"
+   ],
+   "summe": "ef1779c72432bf34a4948ad8204082bdf517be5b28beb5d98022284704e92c6c"
+  },
+  "plus P10": {
+   "erste": [
+    "503+46|503 + 46 = ?|549|547|546|538",
+    "159+16|159 + 16 = ?|175|184|173|177",
+    "572+56|572 + 56 = ?|628|618|629|619"
+   ],
+   "summe": "4fea1b3c4a0bf130a6bbd7e251e46459e45ad7cb73c4b91a8fa2b63005c882ed"
+  },
+  "plus P1+P2+P3+P4+P5+P6+P7+P8+P9+P10": {
+   "erste": [
+    "91+2|91 + 2 = ?|93|103|83|85",
+    "20+70|20 + 70 = ?|90|80|70|60",
+    "48+6|48 + 6 = ?|54|64|52|53"
+   ],
+   "summe": "74d10c266f0cdce26eaf2689ee4b3b4d882de2bd3c1971fb036a59e8e64c1016"
+  },
+  "minus P1": {
+   "erste": [
+    "7-5|7 − 5 = ?|2|1|3|5",
+    "5-1|5 − 1 = ?|4|3|5|1",
+    "4-3|4 − 3 = ?|1|4|2|3"
+   ],
+   "summe": "9c6b36806e7adda64b472d89d2f5f799791503f33dc2d538b9ad8e43b4a92fc4"
+  },
+  "minus P2": {
+   "erste": [
+    "6-_=1|6 − _ = 1|5|2|3|6",
+    "7-_=6|7 − _ = 6|1|0|4|2",
+    "10-_=1|10 − _ = 1|9|6|8|7"
+   ],
+   "summe": "c647a91330c1dc8ce67c48874d3d7e9ce21525358a584fe06c2829832d1de397"
+  },
+  "minus P3": {
+   "erste": [
+    "15-1|15 − 1 = ?|14|4|12|2",
+    "14-1|14 − 1 = ?|13|16|23|15",
+    "13-3|13 − 3 = ?|10|20|8|18"
+   ],
+   "summe": "8d7d1793144855766c413bffe17ae81edfb263286228693c401150aea7d570d7"
+  },
+  "minus P4": {
+   "erste": [
+    "11-3|11 − 3 = ?|8|7|5|9",
+    "16-8|16 − 8 = ?|8|10|11|9",
+    "12-6|12 − 6 = ?|6|4|7|3"
+   ],
+   "summe": "b387b7dd876f5cb79b7c4020224d3465b250a1c4b2c923be4b33ddfd5357908f"
+  },
+  "minus P5": {
+   "erste": [
+    "2-1|2 − 1 = ?|1|3|2|4",
+    "12-6|12 − 6 = ?|6|9|8|7",
+    "10-5|10 − 5 = ?|5|4|6|2"
+   ],
+   "summe": "1bbda162227b4e7f9b2fb2197ae6b23fbd16063ab8ad2491a29323430884eadd"
+  },
+  "minus P6": {
+   "erste": [
+    "80-20|80 − 20 = ?|60|80|90|70",
+    "80-40|80 − 40 = ?|40|20|30|10",
+    "70-60|70 − 60 = ?|10|0|30|40"
+   ],
+   "summe": "03ac4c6cd77b00bb22c7ae226dbda4cabcb29da076790faac4cc7ebfeeb75379"
+  },
+  "minus P7": {
+   "erste": [
+    "16-5|16 − 5 = ?|11|8|3|1",
+    "94-8|94 − 8 = ?|86|95|87|88",
+    "75-5|75 − 5 = ?|70|60|61|67"
+   ],
+   "summe": "72d7ef4998a8fb3df8cc52b2faf3a062a9478cfffafb244743755d37c027a4d5"
+  },
+  "minus P8": {
+   "erste": [
+    "99-88|99 − 88 = ?|11|1|0|9",
+    "65-12|65 − 12 = ?|53|42|61|62",
+    "74-25|74 − 25 = ?|49|39|46|47"
+   ],
+   "summe": "631bced5329b56cb778200353810c726f41bb34aaa97185f26085b8ed3fa9317"
+  },
+  "minus P9": {
+   "erste": [
+    "300-200|300 − 200 = ?|100|0|400|300",
+    "450-40|450 − 40 = ?|410|400|380|390",
+    "1000-300|1000 − 300 = ?|700|600|800|1000"
+   ],
+   "summe": "637c3b2f879647fe11e0829d46677ff46ce802b4a54dbce9905c51546d227942"
+  },
+  "minus P10": {
+   "erste": [
+    "295-59|295 − 59 = ?|236|228|225|237",
+    "229-27|229 − 27 = ?|202|192|211|201",
+    "650-73|650 − 73 = ?|577|579|585|580"
+   ],
+   "summe": "b87ee0884aac53b2cab661a7d95d8fd609e9a0442589f52a4d49d5d072203a2a"
+  },
+  "minus P1+P2+P3+P4+P5+P6+P7+P8+P9+P10": {
+   "erste": [
+    "320-50|320 − 50 = ?|270|260|240|280",
+    "88-9|88 − 9 = ?|79|69|70|80",
+    "900-100|900 − 100 = ?|800|500|700|600"
+   ],
+   "summe": "986f0e18995f34045ccf91704c249fdc9a7bfae6bcb799c4511598599cb5a340"
+  },
+  "quadrat Q1": {
+   "erste": [
+    "q:7|7² = ?|49|14|46|44",
+    "q:2|2² = ?|4|7|3|5",
+    "q:6|6² = ?|36|12|25|35"
+   ],
+   "summe": "510ec1f9f2ba2e87f120e860f5528ccbbbda116836f0f0ffe83d366aa0c3154b"
+  },
+  "quadrat Q2": {
+   "erste": [
+    "q:17|17² = ?|289|34|287|286",
+    "q:19|19² = ?|361|38|362|359",
+    "q:16|16² = ?|256|32|246|266"
+   ],
+   "summe": "6e4a7985dda8897ca8a36bd5721d2f5aeac79aa57c3b43399520593578eebb88"
+  },
+  "quadrat Q3": {
+   "erste": [
+    "w:15|_² = 225|15|10|13|14",
+    "w:11|_² = 121|11|9|16|13",
+    "w:4|_² = 16|4|7|5|3"
+   ],
+   "summe": "ea5433b01e9b02f154c47ba3722530f8c2b8176f3b7308a07282c7e0599ceb8b"
+  },
+  "quadrat Q4": {
+   "erste": [
+    "q:25|25² = ?|625|50|615|620",
+    "q:90|90² = ?|8100|180|8097|8098",
+    "q:40|40² = ?|1600|80|1681|1620"
+   ],
+   "summe": "1c1cd407912d45dec04f584afcc91994eb3583858d4cbeceb72cbb7f04b5e120"
+  },
+  "quadrat Q1+Q2+Q3+Q4": {
+   "erste": [
+    "q:9|9² = ?|81|18|79|80",
+    "q:19|19² = ?|361|38|359|360",
+    "q:3|3² = ?|9|6|16|12"
+   ],
+   "summe": "77528cb90dc8b156c9e28bfe30658475ebd88afd50eaceb94378dad2ed781c86"
+  },
+  "komma D1": {
+   "erste": [
+    "k:5.2-3.9|5,2 − 3,9 = ?|1.3|3.3|1.8|0.8",
+    "k:8.2-3.9|8,2 − 3,9 = ?|4.3|4.29|3.8|4.2",
+    "k:4.8-4.1|4,8 − 4,1 = ?|0.7|1|0.07|7"
+   ],
+   "summe": "d38214d1e0a4ce3e84fd03b17d809887ba4641904c08a49bd8c90bd84351e976"
+  },
+  "komma D2": {
+   "erste": [
+    "k:42.35*10|42,35 · 10 = ?|423.5|4.235|4235|42.35",
+    "k:1.12*10|1,12 · 10 = ?|11.2|0.112|11.19|1.12",
+    "k:587.3/100|587,3 : 100 = ?|5.873|58.73|5.868|5.883"
+   ],
+   "summe": "aafc1449e99e161c11c02cbfa9723646212f62bb418e51005203c6b1413ad862"
+  },
+  "komma D3": {
+   "erste": [
+    "k:6.11-0.3|6,11 − 0,3 = ?|5.81|6.08|5.61|0.581",
+    "k:1.5+4.93|1,5 + 4,93 = ?|6.43|5.98|64.3|7.43",
+    "k:7.78+3.4|7,78 + 3,4 = ?|11.18|10.82|12.18|11.38"
+   ],
+   "summe": "d1ede4ca4a1a726ddbf8933d82031de5e74b5abf0c8f786c57599dd74fc0a672"
+  },
+  "komma D4": {
+   "erste": [
+    "k:0.78+_=1|0,78 + _ = 1|0.22|0.32|1.22|0.02",
+    "k:0.8+_=1|0,8 + _ = 1|0.2|0.21|0.19|2",
+    "k:0.52+_=1|0,52 + _ = 1|0.48|0.58|0.38|0.28"
+   ],
+   "summe": "ef08222328210103913fc71032a1fe281809d2e62b6f0716007497c86f2e5625"
+  },
+  "komma D5": {
+   "erste": [
+    "k:1.2*4|1,2 · 4 = ?|4.8|5.8|4.3|5.3",
+    "k:0.7*8|0,7 · 8 = ?|5.6|5.1|4.6|7.6",
+    "k:1.9*5|1,9 · 5 = ?|9.5|10|9.49|0.95"
+   ],
+   "summe": "cb3cdb18f63d01943a76c20d9495ca73639afbb0c6bd26188ef57a54aa53c306"
+  },
+  "komma D1+D2+D3+D4+D5": {
+   "erste": [
+    "k:1.2*5|1,2 · 5 = ?|6|3|7|4",
+    "k:1.7-1.5|1,7 − 1,5 = ?|0.2|0.1|0.02|0.21",
+    "k:0.33+_=1|0,33 + _ = 1|0.67|0.77|0.64|0.7"
+   ],
+   "summe": "f559377c0b678183bbba53a6cc74ba14b7c0ed4d51317e57647872961e56c492"
+  },
+  "brueche B1": {
+   "erste": [
+    "b:e:11/12:3|11/12 = _/36|33|35|32|36",
+    "b:e:4/5:6|4/5 = _/30|24|29|22|27",
+    "b:e:3/10:2|3/10 = _/20|6|13|4|8"
+   ],
+   "summe": "f3484d0dde2e4887399fe48875ad0339dc56bde25dc717456ed2f7b1edd70bc1"
+  },
+  "brueche B2": {
+   "erste": [
+    "b:k:10/11:4|40/44 = _/11|10|7|5|8",
+    "b:k:6/7:5|30/35 = _/7|6|2|7|12",
+    "b:k:4/7:6|24/42 = _/7|4|3|8|5"
+   ],
+   "summe": "2a6560cf266b2dd21a3a775a5532356d5e4e22b3e7db804b8ac34726632d9dd7"
+  },
+  "brueche B3": {
+   "erste": [
+    "b:nk:6/7:3|18/21 = 6/_|7|9|14|10",
+    "b:ne:8/11:4|8/11 = 32/_|44|35|43|45",
+    "b:ne:7/9:4|7/9 = 28/_|36|30|31|18"
+   ],
+   "summe": "3aa6201455b6b2df2a27ad037267d50e2587eadaee0f952e54371bbf3849f01d"
+  },
+  "brueche B4": {
+   "erste": [
+    "b:g:9/11:6|54/66 ganz kürzen mit _|6|3|7|2",
+    "b:g:1/2:5|5/10 ganz kürzen mit _|5|8|10|7",
+    "b:g:5/7:6|30/42 ganz kürzen mit _|6|3|7|5"
+   ],
+   "summe": "ebce7bf6df6acfdd90e144a886f800233227e2df72b3c998d1ed52bc614d56ae"
+  },
+  "brueche B1+B2+B3+B4": {
+   "erste": [
+    "b:nk:3/10:5|15/50 = 3/_|10|38|7|5",
+    "b:e:4/7:3|4/7 = _/21|12|18|17|24",
+    "b:e:2/3:4|2/3 = _/12|8|11|10|16"
+   ],
+   "summe": "a2fcf81711e4cdf4542c7323e2ca2027dfda5f213a8b996c1bbd468701b2e7e9"
+  },
+  "bruchrechnen R1": {
+   "erste": [
+    "br:n:2/3+1/3|2/3 + 1/3 = 3/_|3|6|5|4",
+    "br:z:3/12+7/12|3/12 + 7/12 = _/12|10|4|11|20",
+    "br:z:3/4-1/4|3/4 − 1/4 = _/4|2|4|3|1"
+   ],
+   "summe": "a773ca1beb4e3eb64dd9416d0e91fb3b7660d470f95d2254ebfee2e071968ba4"
+  },
+  "bruchrechnen R2": {
+   "erste": [
+    "br:e:1/6+1/3|1/6 + 1/3 = _/6|3|2|6|4",
+    "br:e:7/12+1/4|7/12 + 1/4 = _/12|10|8|7|13",
+    "br:e:1/8+1/4|1/8 + 1/4 = _/8|3|2|6|4"
+   ],
+   "summe": "2b05419694951d9532061a20c0dafc61a5cc89b44685315e9af73d0e4a1b9a21"
+  },
+  "bruchrechnen R4": {
+   "erste": [
+    "br:v:1/3:15|1/3 von 15 = ?|5|10|6|4",
+    "br:v:5/8:40|5/8 von 40 = ?|25|5|22|23",
+    "br:v:2/5:30|2/5 von 30 = ?|12|6|9|10"
+   ],
+   "summe": "36a9b0f3e21353e783df8c18c68cb8c62adc3761c45bf3b34a3cf81dc8e17c19"
+  },
+  "bruchrechnen R1+R2+R4": {
+   "erste": [
+    "br:n:8/10-3/10|8/10 − 3/10 = 5/_|10|20|15|13",
+    "br:v:9/11:88|9/11 von 88 = ?|72|8|67|64",
+    "br:v:1/5:35|1/5 von 35 = ?|7|28|4|5"
+   ],
+   "summe": "aa95408e0181a5452323420aca5945fc03f0f20c42f870d53c5c38060198bfd2"
+  },
+  "dezimalbrueche U1": {
+   "erste": [
+    "u:k:29/100|29/100 = ?|0.29|0.029|0.27|0.26",
+    "u:k:13/100|13/100 = ?|0.13|0.013|0.03|0.08",
+    "u:k:7/10|7/10 = ?|0.7|0.07|0.2|7"
+   ],
+   "summe": "209cb27050ad3cebef519400bd71a617f29f0a6cb2460db5568f10084b4c62f9"
+  },
+  "dezimalbrueche U2": {
+   "erste": [
+    "u:k:1/4|1/4 = ?|0.25|0.4|2.5|0.35",
+    "u:k:3/4|3/4 = ?|0.75|0.4|0.74|0.76",
+    "u:k:3/8|3/8 = ?|0.375|3.75|0.385|0.38"
+   ],
+   "summe": "95c2f3b867ce47a358fd25f14c7d7728dd0c8c4fcabedb3585eb79cef6e8cd84"
+  },
+  "dezimalbrueche U3": {
+   "erste": [
+    "u:n:1/2|0,5 = 1/_|2|5|10|4",
+    "u:z:2/5|0,4 = _/5|2|3|1|10",
+    "u:z:3/8|0,375 = _/8|3|5|2|1"
+   ],
+   "summe": "2ff80d75ab8e56f81c4ee3508a22421866187e487328bf50665b4b1a7f46738b"
+  },
+  "dezimalbrueche U4": {
+   "erste": [
+    "u:p:7/10|7/10 = _ %|70|10|69|50",
+    "u:kp:17|0,17 = _ %|17|14|22|12",
+    "u:kp:92|0,92 = _ %|92|93|95|94"
+   ],
+   "summe": "50be4c72b707d0084091ceb4805278ef9a5b4aed1fd22fe33bbbae3341f20461"
+  },
+  "dezimalbrueche U1+U2+U3+U4": {
+   "erste": [
+    "u:n:1/20|0,05 = 1/_|20|19|5|21",
+    "u:k:3/5|3/5 = ?|0.6|0.5|0.06|0.4",
+    "u:k:5/10|5/10 = ?|0.5|0.05|0.3|0.2"
+   ],
+   "summe": "9f603f283cbff82175013bca15776a5f5002198fdcf3d59d35efa49d05f3c838"
+  }
+ }
+}

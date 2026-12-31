@@ -10,7 +10,7 @@ const AL = require('../../1x1-trainer/album-logic.js');
 const da = (tag = '2026-12-20') => fach(10, { da: tag });
 const name = id => DINOS.L[AL.EI[id].zeichnung][AL.EI[id].nr][0];
 const NAMEN = AL.EIER.map(e => name(e.id));
-const ALLE = Object.fromEntries(AL.EIER.map((e, i) => [e.id, da(`2026-${i < 25 ? '11' : '12'}-${String(i % 25 + 1).padStart(2, '0')}`)]));
+const ALLE = Object.fromEntries(AL.EIER.map((e, i) => [e.id, da(`2026-${i < 28 ? '11' : '12'}-${String(i % 28 + 1).padStart(2, '0')}`)]));
 const ALLE_NEUESTE_ZUERST = Object.keys(ALLE).reverse();
 const nackt = t => t.replace(/\u00ad/g, '').trim();
 
@@ -73,7 +73,7 @@ test('ÜD1: Landschaft, Zahl und „Meine Dinos ›“ öffnen die Seite, auch m
 
 test('ÜD2: ein einziger Knopf mit Zahl für Vorleseprogramme', async ({ page }) => {
   await start(page);
-  for (const [faecher, klasse, text] of [[{}, 3, '0 von 30'], [{ 'plus:P1': da() }, 3, '1 von 30'], [SIEBEN, 3, '7 von 30'], [ALLE, 5, '50 von 50']]) {
+  for (const [faecher, klasse, text] of [[{}, 3, '0 von 30'], [{ 'plus:P1': da() }, 3, '1 von 30'], [SIEBEN, 3, '7 von 30'], [ALLE, 5, '53 von 53']]) {
     await page.evaluate(k => { state.profil.klasse = k; }, klasse);
     await setze(page, faecher);
     await oeffneAlbum(page);
@@ -127,7 +127,7 @@ test('ÜD5: beide Zahlen wie im Album und auf der Startseite, auch nach dem Wech
     await expect(page.locator('.md-zahl')).toHaveText(`${start} geschlüpft. Tipp auf einen Dino!`);
     return start;
   };
-  for (const [klasse, zahl] of [[1, '2 von 10'], [3, '2 von 30'], [5, '4 von 50']]) {
+  for (const [klasse, zahl] of [[1, '2 von 10'], [3, '2 von 30'], [5, '4 von 53']]) {
     await start(page, { klasse, faecher: klasse === 5 ? { ...faecher, 'bruchrechnen:R4': da('2026-12-22'), 'quadrat:Q2': da('2026-12-23') } : faecher });
     expect(await pruefe()).toBe(zahl);
   }
@@ -158,7 +158,7 @@ for (const [wie, schliesse] of Object.entries(SCHLIESSEN)) {
     await schliesse(page);
     await expect(brief(page)).toBeHidden();
     await expect(seite(page)).toBeVisible();
-    const letzte = karte(page, ALLE_NEUESTE_ZUERST[49]);
+    const letzte = karte(page, ALLE_NEUESTE_ZUERST.at(-1));
     await expect(letzte).toBeFocused();
     expect(await ganzImBild(letzte)).toBe(true);
   });
@@ -527,7 +527,7 @@ async function ansichten(page, pruefe) {
   await page.locator('#hilfe-weiter').click();
   await pruefe('Wer ist das?');
   await page.keyboard.press('Escape');
-  for (const [was, faecher] of [['1 Dino', { 'plus:P1': da() }], ['50 Dinos', ALLE]]) {
+  for (const [was, faecher] of [['1 Dino', { 'plus:P1': da() }], ['53 Dinos', ALLE]]) {
     await setze(page, faecher);
     await oeffneAlbum(page);
     await pruefe('Album, ' + was);
@@ -537,6 +537,21 @@ async function ansichten(page, pruefe) {
   await page.locator('.md-karte').first().click();
   await pruefe('Steckbrief');
 }
+// Manche Geräte zeichnen die Buchstaben etwas breiter, der Rechner auf GitHub zum Beispiel um rund 0,7 px je Zeichen.
+// Lange Wörter brauchen dafür eine Trennstelle. Auf GitHub kommt der Aufschlag hier noch dazu, zusammen rund 1,4 px.
+test('ÜD25: 320 × 568, breitere Buchstaben: Jeder Name im Album passt ins Fach oder hat eine Trennstelle', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await start(page, { klasse: 5 });
+  for (const faecher of [{}, ALLE]) {
+    await setze(page, faecher);
+    await oeffneAlbum(page);
+    await page.addStyleTag({ content: '.album-fach .name { letter-spacing: 0.7px; }' });
+    const namen = page.locator('.album-fach .name');
+    expect(await namen.count()).toBeGreaterThan(40);
+    expect(await namen.evaluateAll(alle => alle.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => `${n.textContent}: ${n.scrollWidth} > ${n.clientWidth}`))).toEqual([]);
+  }
+});
+
 for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [1280, 800]]) {
   test(`ÜD25: ${breite} × ${hoehe}: Knöpfe groß genug, erreichbar, nichts abgeschnitten`, async ({ page }) => {
     test.setTimeout(90000);
@@ -582,7 +597,7 @@ for (const thema of ['tag', 'nacht', 'dino', 'sterne']) {
   });
 }
 
-test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 50 Dinos', async ({ page, browserName }) => {
+test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 53 Dinos', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Safari erreicht Knöpfe mit Option+Tab statt Tab');
   await start(page, { klasse: 5, faecher: ALLE, uhr: true });
   const fokusId = () => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.dino || document.activeElement.textContent.trim());
@@ -593,7 +608,7 @@ test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 50 Dinos', async ({ page,
   await bis('album-szene');
   expect(await sichtbar()).toBe(true);
   await page.keyboard.press('Enter');
-  await bis(ALLE_NEUESTE_ZUERST[49]);
+  await bis(ALLE_NEUESTE_ZUERST.at(-1));
   expect(await sichtbar()).toBe(true);
   await page.keyboard.press('Enter');
   for (let i = 0; i < 6; i++) {
@@ -601,7 +616,7 @@ test('ÜD27: ganzer Weg nur mit der Tastatur, auch mit 50 Dinos', async ({ page,
     await page.keyboard.press(i < 3 ? 'Tab' : 'Shift+Tab');
   }
   await page.keyboard.press('Escape');
-  await expect(karte(page, ALLE_NEUESTE_ZUERST[49])).toBeFocused();
+  await expect(karte(page, ALLE_NEUESTE_ZUERST.at(-1))).toBeFocused();
   await seite(page).getByRole('button', { name: '← Zurück' }).focus();
   await page.keyboard.press('Enter');
   await expect(szene(page)).toBeFocused();

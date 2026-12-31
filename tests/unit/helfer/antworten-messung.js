@@ -110,8 +110,10 @@ function messe(passt) { describe.each(FAELLE.filter(f => passt(f[0])))('%s', (na
   const stelle = { kleinste: 0, mittlere: 0, größte: 0 };
   let blick = 0;
   beforeAll(() => {
-    const rng = L.mulberry32(31 + FAELLE.findIndex(f => f[0] === name));
-    L.initSeededRNG(1000 + FAELLE.findIndex(f => f[0] === name));
+    // Dieselben Startwerte für alle, damit ein neues Paket nichts verschiebt. Bei 20.000 Aufgaben schwankt ein Wert um einige
+    // Zehntel. Wird ein Paket knapp rot, zuerst genauer messen: ANZAHL=400000 MESSEN=1 npx jest antworten --testTimeout=250000
+    const rng = L.mulberry32(31);
+    L.initSeededRNG(1000);
     for (let i = 0; i < N; i++) {
       const q = ziehe(rng);
       maengel(q).forEach(m => { fehler[m] = fehler[m] || `${q.display} ${q.choices}`; });
