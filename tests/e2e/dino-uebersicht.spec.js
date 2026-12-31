@@ -538,7 +538,7 @@ async function ansichten(page, pruefe) {
   await pruefe('Steckbrief');
 }
 // Manche Geräte zeichnen die Buchstaben etwas breiter, der Rechner auf GitHub zum Beispiel um rund 0,7 px je Zeichen.
-// Lange Wörter brauchen dafür eine Trennstelle.
+// Lange Wörter brauchen dafür eine Trennstelle. Auf GitHub kommt der Aufschlag hier noch dazu, zusammen rund 1,4 px.
 test('ÜD25: 320 × 568, breitere Buchstaben: Jeder Name im Album passt ins Fach oder hat eine Trennstelle', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await start(page, { klasse: 5 });
