@@ -1003,7 +1003,7 @@ async function aktivitaet(env, gruppeId) {
 async function handleAdminKinder({ env, group }) {
   const { heute, woche, kinder } = await aktivitaet(env, group.id);
   const [players, stand, zeiten] = (await env.DB.batch([
-    env.DB.prepare('SELECT id, nickname, created_at FROM players WHERE group_id = ? ORDER BY nickname').bind(group.id),
+    env.DB.prepare('SELECT id, nickname, created_at, zustimmung_at FROM players WHERE group_id = ? ORDER BY nickname').bind(group.id),
     // Bei gleicher Sekunde zählt die später angelegte Zeile, wie beim Aufräumen.
     env.DB.prepare(`SELECT player_id, reihe_stats FROM (
                       SELECT s.player_id, s.reihe_stats, ROW_NUMBER() OVER (PARTITION BY s.player_id ORDER BY s.snapshotted_at DESC, s.rowid DESC) AS nr
@@ -1013,6 +1013,7 @@ async function handleAdminKinder({ env, group }) {
   ])).map(e => e.results);
   return json({
     heute,
+    ...await loeschtagInPause(env),
     players: players.map(p => {
       const a = kinder.get(p.id), s = stand.find(z => z.player_id === p.id);
       return {
@@ -1024,6 +1025,7 @@ async function handleAdminKinder({ env, group }) {
         aktiv7d: !!a && woche.some(tag => a.tage.has(tag)),
         zuletzt: a ? a.zuletzt : null,
         dabeiSeit: deutscherTag(p.created_at),
+        zugestimmt: p.zustimmung_at !== null,
       };
     }),
   });
@@ -1079,7 +1081,8 @@ async function handleAdminHerausforderungen({ env, group }) {
 async function handleUebersicht({ env }) {
   const { heute, woche, kinder } = await aktivitaet(env);
   const [gruppen, duelle] = (await env.DB.batch([
-    env.DB.prepare(`SELECT g.id, g.code, g.name, COUNT(p.id) AS kinder FROM groups g LEFT JOIN players p ON p.group_id = g.id
+    env.DB.prepare(`SELECT g.id, g.code, g.name, COUNT(p.id) AS kinder, COUNT(CASE WHEN p.zustimmung_at IS NULL THEN p.id END) AS ohne
+                    FROM groups g LEFT JOIN players p ON p.group_id = g.id
                     WHERE ${nichtReserviert('g.id')} GROUP BY g.id ORDER BY g.name, g.code`),
     env.DB.prepare(`SELECT group_id, SUM(CASE WHEN status = 'pending' AND created_at >= ?1 THEN 1 ELSE 0 END) AS offen,
                            SUM(CASE WHEN status = 'completed' AND responded_at >= ?2 THEN 1 ELSE 0 END) AS gespielt
@@ -1096,11 +1099,12 @@ async function handleUebersicht({ env }) {
       zuletzt: ks.reduce((bisher, k) => (k.zuletzt && !(bisher >= k.zuletzt) ? k.zuletzt : bisher), null),
       runden7d: ks.reduce((n, k) => n + woche.reduce((m, tag) => m + (k.runden[tag] || 0), 0), 0),
       duelle7d: d ? d.gespielt : 0, offeneDuelle: d ? d.offen : 0,
+      ohneZustimmung: g.ohne,
     };
   });
   const rang = g => g.zuletzt || '';
   liste.sort((a, b) => (rang(a) < rang(b) ? 1 : rang(a) > rang(b) ? -1 : 0)); // sonst bleibt die Reihenfolge nach Namen
-  return json({ heute, gruppen: liste });
+  return json({ heute, ...await loeschtagInPause(env), gruppen: liste });
 }
 
 async function handleAdminKindLoeschen({ env, group, rest: playerId }) {
@@ -1419,22 +1423,27 @@ function ersterTag({ tage = 0, jahre = 0 }) {
   return d.toISOString().slice(0, 10);
 }
 
-// Kinder ohne Zustimmung verschwinden 12 Monate nach Beginn von Phase B. Den Beginn merkt sich der tägliche Lauf
+// Kinder ohne Zustimmung verschwinden 12 Monate nach Beginn von Phase B. Den Beginn merkt sich der Server
 // zusätzlich selbst, es zählt der spätere: Ein altes oder vertipptes Datum in PHASE_B_AB löscht so niemanden sofort.
-// Bis zum ersten Lauf gilt heute.
+// Er merkt ihn sich, sobald er den Tag zum ersten Mal nennt. So bleibt ein genannter Tag, wie er ist.
 async function loeschtag(env) {
-  const gesehen = await env.DB.prepare("SELECT wert FROM einstellungen WHERE name = 'phase_b_gesehen'").first();
-  const [jahr, ...rest] = deutscherTag(Math.max(phaseBSeit(env), gesehen ? Number(gesehen.wert) : Date.now()) / 1000).split('-');
+  const lies = () => env.DB.prepare("SELECT wert FROM einstellungen WHERE name = 'phase_b_gesehen'").first();
+  let gesehen = await lies();
+  if (!gesehen) {
+    await env.DB.prepare("INSERT INTO einstellungen (name, wert) VALUES ('phase_b_gesehen', ?) ON CONFLICT(name) DO NOTHING").bind(String(Date.now())).run();
+    gesehen = await lies();
+  }
+  const [jahr, ...rest] = deutscherTag(Math.max(phaseBSeit(env), Number(gesehen.wert)) / 1000).split('-');
   return [Number(jahr) + 1, ...rest].join('-').replace('-02-29', '-02-28');
 }
+// Für die Verwaltung: Steht der Tag in der Antwort, pausieren Kinder ohne Zustimmung. Vorher fehlt er.
+const loeschtagInPause = async env => (phaseBSeit(env) === null ? {} : { loeschtag: await loeschtag(env) });
 const OHNE_ZUSTIMMUNG = 'zustimmung_at IS NULL';
 async function ohneZustimmungLoeschen(env) {
   if (phaseBSeit(env) === null) {
     await env.DB.prepare("DELETE FROM einstellungen WHERE name = 'phase_b_gesehen'").run();
     return;
   }
-  await env.DB.prepare("INSERT INTO einstellungen (name, wert) VALUES ('phase_b_gesehen', ?) ON CONFLICT(name) DO NOTHING")
-    .bind(String(Date.now())).run();
   if (deutscherTag(now()) >= await loeschtag(env)) await env.DB.batch(kinderLoeschen(env, OHNE_ZUSTIMMUNG));
 }
 // Ab 30 Tagen vorher: Tag und Zahl je Gruppe, für die Admin-Seite. groupId leer: alle Gruppen

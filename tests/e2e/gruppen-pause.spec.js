@@ -150,6 +150,22 @@ async function zweitesFenster(page, context) {
 }
 const merkeSpeichern = page => page.evaluateHandle(() => { const l = []; addEventListener('storage', () => l.push(!!state.mp.abgelaufen)); return l; });
 
+test('ZB22: Anmeldung abgelaufen, im zweiten Fenster neu angemeldet: Die offene Seite zeigt den Ausgang', async ({ page, context }) => {
+  await duell('Tom', 'Mia');
+  await oeffne(page);
+  await beginneDuell(page, 'antwort');
+  await w.neuePin('Mia', '5555');
+  await beendeDuell(page);
+  await expect(grundKnopf(page)).toHaveText('Anmelden');
+  const b = await zweitesFenster(page, context);
+  await zeige(b, 'mp-join');
+  w.stelle(w.uhr() + 60000);
+  await meldeAn(b, { pin: '5555' });
+  await expect(ausgang(page)).toContainText('Gewonnen gegen Tom!');
+  await expect(grundKnopf(page)).toBeHidden();
+  expect(duelle()).toHaveLength(1);
+});
+
 test('Zustimmung im zweiten Fenster, und das Senden scheitert: Die offene Seite nennt nicht mehr die Eltern', async ({ page, context }) => {
   await spieleInDiePause(page, 'antwort');
   const b = await zweitesFenster(page, context);

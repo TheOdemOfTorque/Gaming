@@ -155,6 +155,7 @@ describe('Pause ohne Zustimmung', () => {
   test('ZU2: Jede Adresse ist gesperrt, bis auf die ausdrücklich erlaubten, und nichts ändert sich', async () => {
     await runde('Mia'); await duell('Mia', 'Tom'); await duell('Tom', 'Mia');
     phase(B); jetzt = START;
+    db.prepare("INSERT INTO einstellungen VALUES ('phase_b_gesehen', ?)").run(String(START)); // sonst merkt sich der Server ihn jetzt
     const mit = mitListe(), vorher = ohneZaehler();
     const erlaubt = mit.ADRESSEN.filter(a => a.ohneZustimmung).map(a => String(a.pfad));
     expect(erlaubt.filter(p => !p.includes('admin'))).toEqual(['/api/players/join', '/api/players/auth', '/api/players/zustimmung', '/api/players/loeschen', '/api/super/anmelden']);
