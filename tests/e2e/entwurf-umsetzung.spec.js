@@ -159,6 +159,7 @@ test.describe('Spielbildschirm nach Entwurf', () => {
     const [k, grid] = await Promise.all([knopf.boundingBox(), page.locator('#choices-grid').boundingBox()]);
     expect(Math.abs(k.width - grid.width)).toBeLessThanOrEqual(2);
     expect(k.y - (grid.y + grid.height)).toBeLessThanOrEqual(80); // gleiche Grenze wie tastatur-querformat.spec.js
-    expect(await knopf.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    // Seit dem ruhigeren Hintergrundbild (HG-Regeln, PR 124) deckend, damit das Bild nicht hinter der Schrift liegt.
+    expect(await knopf.evaluate((el) => { const c = getComputedStyle(el); return [c.backgroundColor, c.borderTopWidth]; })).toEqual(['rgb(241, 247, 255)', '2px']);
   });
 });

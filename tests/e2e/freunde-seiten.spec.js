@@ -61,10 +61,11 @@ const bild = async (page, name) => { // nur zum Ansehen: BILDER=<Ordner>
   if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, `${name.replace(/[^\wäöüß-]+/gi, '-')}.png`), fullPage: true });
 };
 
-for (const thema of ['tag', 'dino', 'nacht', 'sterne']) {
-  test(`FA18: lesbar im Thema ${thema}`, async ({ page }) => {
+// „Sterne“ hat kein Bild hinter den Texten, dort ist die Größe gleich.
+for (const [width, height] of [[390, 760], [320, 568], [734, 343], [1280, 720]]) for (const thema of ['tag', 'dino', 'nacht', ...(width === 390 ? ['sterne'] : [])]) {
+  test(`FA18: lesbar im Thema ${thema} bei ${width} × ${height}`, async ({ page }) => {
     test.setTimeout(90000);
-    await page.setViewportSize({ width: 390, height: 760 });
+    await page.setViewportSize({ width, height });
     const fehler = {};
     await rundgang(page, {
       start: () => page.evaluate(t => setzeHintergrund(t), thema),
