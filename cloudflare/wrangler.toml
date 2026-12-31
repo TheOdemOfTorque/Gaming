@@ -2,8 +2,13 @@ name = "1x1-api"
 main = "worker.js"
 compatibility_date = "2024-09-23"
 
+# Geheimnisse setzt `wrangler secret put`: TOKEN_SECRET, MASTER_ADMIN_PIN_HASH, PIN_SECRET.
+# PIN_SECRET verrechnet die PIN-Prüfwerte. Geht es verloren, gilt keine PIN mehr.
 [vars]
-# No vars — secrets are set via `wrangler secret put`
+# Beginn von Phase B, z.B. "2027-02-01T06:00:00Z". Leer: Phase A, ältere Apps laufen ohne Einschränkung.
+# Nur hier eintragen (Commit, dann deploy), nie im Dashboard: `wrangler deploy` überschreibt den Wert dort jedes Mal.
+# Das Datum ist nicht geheim.
+PHASE_B_AB = ""
 # Pausenschalter für den Umzug der Datenbank: Jeder Text in Anführungszeichen außer "" schaltet sie ein, auch "0" und "nein".
 # Zum Einschalten die Raute entfernen und bereitstellen, danach wieder davorsetzen und noch einmal bereitstellen.
 # PAUSE = "1"

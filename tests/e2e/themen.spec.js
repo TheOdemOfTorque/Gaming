@@ -115,7 +115,7 @@ const ERWARTET_UEBERSPRUNGEN = (gesperrteTrophaeen) => ({
   'home (Spiele offen)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   'home (Duelle)': ['span#home-avatar.home-avatar „🚀“: nur Emoji'],
   results: ['span.ach-icon „🌟“: nur Emoji', 'span.ach-icon „📅“: nur Emoji'],
-  'mp-leaderboard': ['td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji'],
+  'mp-leaderboard': ['span.rl-zeichen „⚡“: nur Emoji', 'td „🥇“: nur Emoji', 'td „🥈“: nur Emoji', 'span „📴“: nur Emoji', 'span.rl-zeichen „⚔️“: nur Emoji'],
 });
 // Inaktive Bedienelemente nimmt WCAG 1.4.3 aus. Marco (18.12.2026): „Hinweistexte ja, Knöpfe
 // nein.“ Ausgenommen bleiben nur Knopfbeschriftungen (Regel in helfer/bild-kontrast.js): die
@@ -135,8 +135,8 @@ const ERWARTET_AUSGENOMMEN = {
 // der Messung fällt. Weicht sie ab, den Bildschirm ansehen und die Zahl bewusst anpassen.
 const ERWARTET_GEPRUEFT = (wahl) => ({
   name: 4, klasse: 9, home: 22, einmaleins: 15, pm: 8, spiele: 15, settings: wahl === 'sterne' ? 61 : 60,
-  stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 10, 'space-invader': 2,
-  'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 22,
+  stats: 28, 'fortschritt (Trophäen)': 106, 'fortschritt (Rekorde)': 116, 'mp-join': 11, 'mp-join (abgelaufen)': 11, 'space-invader': 2,
+  'home (Spiele offen)': 22, 'spiele (spielbar)': 17, 'game (Blitz, rote Restzeit)': 12, results: 18, 'mp-leaderboard': 25,
   'home (Duelle)': 24, 'mp-join (Duelle)': 28, 'mp-gruppe': 5, 'mp-challenge-send': 11, 'mp-vor': 13,
   'mp-duell (fertig)': 16, 'mp-duell (laedt)': 15, 'mp-duell (dran)': 16, 'mp-duell (null)': 15,
 });
@@ -270,6 +270,10 @@ for (const wahl of ['tag', 'dino', 'nacht', 'sterne']) {
           '<div class="du-lohn"><b>+90 XP</b><span>für deine Runde</span></div>'), [art, e]);
         await messe(`mp-duell (${art})`, '#screen-mp-duell');
       }
+      // Anmeldung abgelaufen: Hinweis, Satz zur vergessenen PIN und „Gruppe verlassen“ gibt es nur hier.
+      await page.evaluate(() => { state.mp.abgelaufen = true; showScreen('mp-join'); });
+      await expect(page.locator('#mp-neu-anmelden')).toBeVisible();
+      await messe('mp-join (abgelaufen)', '#screen-mp-join');
 
       const summe = Object.values(geprueft).reduce((a, b) => a + b, 0);
       test.info().annotations.push({ type: 'Kontrast', description: `${summe} Texte geprüft` });

@@ -1,0 +1,12 @@
+# Verwaltung für den Betreiber. Der echte Name ist zugleich die Adresse und steht nie in diesem öffentlichen Repo.
+# Bereitstellen im Ordner _verwaltung: npx wrangler deploy -c wrangler.betreiber.toml --name <Name aus dem Release-Ablauf>
+name = "name-beim-bereitstellen-angeben"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node baue.js"
+
+[assets]
+directory = "./fertig/betreiber"

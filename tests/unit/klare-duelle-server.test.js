@@ -15,8 +15,8 @@ async function ruf(wer, methode, pfad, body) {
 }
 async function richteEin(ordner) {
   ({ db, env, worker } = neueUmgebung(ordner));
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
-  db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g2','ANDR-0002','Andere','x',0)").run();
   token = {};
   for (const [name, code] of [['Tom', 'TEST-0001'], ['Mia', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Eva', 'ANDR-0002'], ['Udo', 'ANDR-0002']]) {
     token[name] = (await ruf(null, 'POST', '/api/players/join', { groupCode: code, nickname: name, pinHash: 'PINWERT' })).body.token;

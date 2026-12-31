@@ -225,6 +225,12 @@ test('GV12 (V4) Der Server lehnt die Anmeldung ab: beide warten weiter', async (
   await knopf(page).click();
   await fragt(page, mehr(2));
   expect(await warten(page)).toEqual([1, 2]);
+  // Wer bleibt, muss sich neu anmelden (G-16).
+  await vorspulen(page, 600);
+  await bleiben(page).click();
+  await expect(page.locator('#screen-mp-join')).toBeVisible();
+  await expect(page.locator('#mp-neu-anmelden')).toBeVisible();
+  expect(await warten(page)).toEqual([1, 2]);
 });
 
 for (const wie of ['Finger', 'Eingabetaste', 'Escape', 'neben das Fenster']) test(`GV13 (V5) „Noch bleiben“ (${wie}) ändert nichts`, async ({ page }) => {

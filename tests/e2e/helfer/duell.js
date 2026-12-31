@@ -17,7 +17,7 @@ const antwort = (status, body) => ({ status, headers: KOPF, contentType: 'applic
 // ── Server ──
 async function gruppe(ordner) {
   const { db, env, worker } = neueUmgebung(ordner);
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
   const token = {};
   const ruf = async (wer, methode, pfad, body) => {
     const headers = { 'Content-Type': 'application/json', ...(wer ? { 'X-Player-Token': token[wer] } : {}) };

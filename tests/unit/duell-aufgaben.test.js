@@ -144,7 +144,7 @@ test('buildChallengePayload verschickt genau den gespielten Umfang', () => {
 
 test('D14: der Server gibt grosses1x1 und reiheMax ein- und ausgehend unverändert zurück', async () => {
   const { anfrage, db } = neueUmgebung();
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','admin',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','admin',0)").run();
   const beitreten = async (nickname) => ({ 'X-Player-Token':
     (await anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname, pinHash: 'p' })).body.token });
   const anna = await beitreten('Anna'), ben = await beitreten('Ben');

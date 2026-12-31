@@ -16,7 +16,7 @@ test.setTimeout(90000);
 let server;
 test.beforeEach(() => {
   server = neueUmgebung();
-  server.db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','admin',0)").run();
+  server.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','admin',0)").run();
 });
 
 // Ein Kind mit eigenem Browser-Kontext, das in der Gruppe angemeldet ist.

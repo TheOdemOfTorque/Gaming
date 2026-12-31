@@ -9,7 +9,7 @@ test.use({ serviceWorkers: 'block' });
 let server, token, gesendet, regel;
 test.beforeEach(async () => {
   server = neueUmgebung(); gesendet = []; regel = null;
-  server.db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','admin',0)").run();
+  server.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','admin',0)").run();
   token = (await server.anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Mia', pinHash: 'p' })).body.token;
 });
 const runde = (n) => ({ type: 'blitz-runden', createdAt: n,
@@ -124,7 +124,7 @@ for (const [id, zweites] of [['NB7', 'anderes Kind'], ['NB8', 'dasselbe Kind mit
     expect(await liste(page)).toEqual([]);
   });
 }
-for (const [status, bleibt] of [[200, false], [400, false], [404, false], [409, false], [401, true], [429, true], [500, true], [503, true]]) {
+for (const [status, bleibt] of [[200, false], [400, false], [404, false], [409, false], [429, true], [500, true], [503, true]]) {
   test(`NB9 (N7) Antwort ${status}: Eintrag ${bleibt ? 'bleibt' : 'geht raus'}, der nächste kommt dran`, async ({ page }) => {
     const r = [1, 2, 3].map(runde);
     await start(page, r);
@@ -134,6 +134,14 @@ for (const [status, bleibt] of [[200, false], [400, false], [404, false], [409, 
     expect(await liste(page)).toEqual(bleibt ? [1] : []);
   });
 }
+test('NB9 (N7, G-16) Antwort 401: Die Anmeldung gilt nicht mehr, alle Einträge warten', async ({ page }) => {
+  await start(page, [1, 2, 3].map(runde));
+  regel = () => 401;
+  await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await ruhe(page);
+  expect(nr()).toEqual([1]);
+  expect(await liste(page)).toEqual([1, 2, 3]);
+});
 test('NB10 (N1, N3) zwei Runden mit gleichem Inhalt zählen einzeln', async ({ page }) => {
   await start(page, [runde(1), { ...runde(1) }, runde(2)]);
   regel = (n, i) => (i >= 2 ? 'abbruch' : undefined);

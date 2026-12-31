@@ -70,7 +70,7 @@ describe('mpStateAfterLogout', () => {
     expect(after.mp.enabled).toBe(false);
     expect(after.mp.groupCode).toBeNull();
     expect(after.mp.nickname).toBeNull();
-    expect(after.mp.pinHash).toBeNull();
+    expect(after.mp).not.toHaveProperty('pinHash');
     expect(after.mp.token).toBeNull();
     expect(after.mp.pendingUploads).toEqual([]);
     expect(after.mp.lastSeed).toBeNull();

@@ -3,15 +3,19 @@ CREATE TABLE IF NOT EXISTS groups (
   code         TEXT UNIQUE NOT NULL,
   name         TEXT NOT NULL,
   admin_pin_hash TEXT NOT NULL,
-  created_at   INTEGER NOT NULL
+  created_at   INTEGER NOT NULL,
+  pin_wert     TEXT,                       -- neuer Prüfwert der Admin-PIN, wie bei players
+  beitritt_zu  INTEGER NOT NULL DEFAULT 0  -- 1: nimmt keine neuen Kinder auf
 );
 
 CREATE TABLE IF NOT EXISTS players (
   id           TEXT PRIMARY KEY,
   group_id     TEXT NOT NULL REFERENCES groups(id),
   nickname     TEXT NOT NULL,
-  pin_hash     TEXT NOT NULL,
+  pin_hash     TEXT NOT NULL,  -- SHA-256 der PIN, nur noch für den Rückweg zum vorigen Server; leer = geleert
   created_at   INTEGER NOT NULL,
+  pin_wert     TEXT,           -- „Zufallswert:HMAC“, leer (NULL) = noch nicht umgestellt
+  anmeldung_ab INTEGER,        -- in Millisekunden; ältere Anmeldungen hat „Neue PIN“ beendet
   UNIQUE(group_id, nickname)
 );
 
@@ -91,4 +95,11 @@ CREATE TABLE IF NOT EXISTS fehlversuche (
   anzahl       INTEGER NOT NULL,
   seit         INTEGER NOT NULL,
   gesperrt_bis INTEGER NOT NULL DEFAULT 0
+);
+
+-- Was sich der Server merkt: pin_kontrolle (erkennt ein falsches PIN_SECRET), pin_alt_geleert (alte
+-- Prüfwerte sind geleert, der Server schreibt keine mehr), 27.12.2026.
+CREATE TABLE IF NOT EXISTS einstellungen (
+  name TEXT PRIMARY KEY,
+  wert TEXT NOT NULL
 );

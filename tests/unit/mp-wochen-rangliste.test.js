@@ -19,8 +19,8 @@ async function anfrage(methode, pfad, body, tok) {
 
 beforeEach(async () => {
   ({ db, env, worker } = neueUmgebung());
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
-  db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g2','ANDR-0002','Andere','x',0)").run();
   token = {};
   for (const [name, code] of [['Anna', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Cem', 'TEST-0001'], ['Dora', 'ANDR-0002']]) {
     const r = await anfrage('POST', '/api/players/join', { groupCode: code, nickname: name, pinHash: 'x' });
@@ -152,6 +152,10 @@ describe('Wochen-Rangliste je Bereich', () => {
         'setTimeout', 'clearTimeout'],
     });
     try {
+      // Die Anmeldungen von oben sind für diese Uhr aus der Zukunft.
+      for (const name of ['Anna', 'Ben']) {
+        token[name] = (await anfrage('POST', '/api/players/auth', { groupCode: 'TEST-0001', nickname: name, pinHash: 'x' })).body.token;
+      }
       await runde('Ben', 'einmaleins', '2026-12-16', 4);
       await runde('Anna', 'einmaleins', '2026-12-13', 9); // Sonntag der Vorwoche: zählt nicht
       const r = await liste('');
@@ -242,4 +246,14 @@ describe('Admin-Löschen nimmt die Blitz-Runden mit', () => {
     expect(anzahl('Anna')).toBe(1);
     expect(anzahl('Dora')).toBe(1);
   });
+});
+
+// Die App und die Verwaltung schicken den Code mit encodeURIComponent.
+test.each(['GRÜNE', 'KLASSE 3B', 'A&B', '3/4#A', '100%'])('Rangliste einer Gruppe mit dem Code „%s“', async code => {
+  db.prepare("UPDATE groups SET code = ? WHERE id = 'g1'").run(code);
+  await runde('Anna', 'plus', '2026-12-08', 9);
+  for (const c of [code, code.toLowerCase()]) {
+    const r = await anfrage('GET', `/api/leaderboard/${encodeURIComponent(c)}?zeitraum=woche&bereich=plus&date=2026-12-08`);
+    expect([r.status, r.body.entries?.map(e => e.nickname)]).toEqual([200, ['Anna']]);
+  }
 });

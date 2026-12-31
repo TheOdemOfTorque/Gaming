@@ -218,7 +218,7 @@ test('R-13, R-14: Speicherplatz des Marathons; ein Stand ohne den Bereich bekomm
 
 test('R-15: Der Server nimmt den Bereich an, führt ihn in der Rangliste und lehnt unbekannte ab', async () => {
   const { db, env, worker } = neueUmgebung();
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
   const anfrage = async (method, pfad, body, tok) => {
     const res = await worker.fetch(new Request('https://api.test' + pfad, { method, headers: { 'Content-Type': 'application/json', ...(tok ? { 'X-Player-Token': tok } : {}) }, body: body && JSON.stringify(body) }), env);
     return { status: res.status, body: await res.json() };

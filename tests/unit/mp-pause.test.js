@@ -19,7 +19,7 @@ function server(pause) {
   return { ruf, zugriffe: () => zugriffe };
 }
 
-// Jeder Weg aus route() und handleAdmin() in worker.js; Platzhalter sind eingesetzt.
+// Jeder Weg aus route() und VERWALTUNG in worker.js; Platzhalter sind eingesetzt.
 const WEGE = [
   ['POST', '/api/groups'], ['POST', '/api/players/join'], ['POST', '/api/players/auth'], ['GET', '/api/challenge/today'],
   ['POST', '/api/scores'], ['POST', '/api/blitz-runden'], ['GET', '/api/leaderboard/TEST-0001?zeitraum=woche&bereich=plus'],
@@ -28,11 +28,14 @@ const WEGE = [
   ['POST', '/api/challenges/gesehen'], ['POST', '/api/challenges/c1/ablehnen'], ['POST', '/api/challenges/c1/respond'],
   ['GET', '/api/admin/group/TEST-0001'], ['DELETE', '/api/admin/group/TEST-0001'], ['GET', '/api/admin/players/TEST-0001'],
   ['DELETE', '/api/admin/players/p1?group=TEST-0001'], ['DELETE', '/api/admin/scores/TEST-0001?date=2026-12-28'], ['GET', '/api/gibtsnicht'],
+  ['POST', '/api/super/anmelden'], ['POST', '/api/admin/anmelden'], ['GET', '/api/super/gruppen'], ['GET', '/api/admin/herausforderungen/TEST-0001'],
+  ['POST', '/api/admin/pin-umstellung'], ['POST', '/api/admin/pin-altwerte-leeren'], ['POST', '/api/admin/beitritt/TEST-0001'],
+  ['POST', '/api/admin/players/p1/pin?group=TEST-0001'],
 ];
 
 test('die Liste oben kennt jeden Weg des Servers', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../cloudflare/worker.js'), 'utf8');
-  const route = ['route', 'handleAdmin'].map(f => new RegExp(`async function ${f}\\([\\s\\S]*?\\n}`).exec(src)[0]).join('\n');
+  const route = [/async function route\([\s\S]*?\n}/, /const VERWALTUNG = \[[\s\S]*?\n];/].map(r => r.exec(src)[0]).join('\n');
   const feste = [...route.matchAll(/'(\/api\/[^']*)'/g)].map(m => m[1]);
   expect(feste.length).toBeGreaterThan(20);
   expect(feste.filter(p => !WEGE.some(([, w]) => w.startsWith(p)))).toEqual([]);
@@ -43,7 +46,7 @@ test.each(WEGE)('Pause: %s %s bekommt 503 und rührt die Datenbank nicht an', as
   const res = await s.ruf(methode, pfad, methode === 'POST' ? { groupCode: 'TEST-0001', nickname: 'Mia', pinHash: 'p' } : undefined,
     { 'X-Player-Token': 'a:1:b', 'X-Admin-Pin': '0000' });
   expect(res.status).toBe(503);
-  expect(await res.json()).toEqual({ error: TEXT });
+  expect(await res.json()).toEqual({ error: TEXT, code: 'pause' });
   expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
   expect(res.headers.get('Access-Control-Allow-Headers')).toContain('X-Player-Token');
   expect(s.zugriffe()).toBe(0);

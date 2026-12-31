@@ -12,7 +12,7 @@ test.use({ serviceWorkers: 'block' });
 let w;
 test.beforeEach(async () => {
   const { db, env, worker } = neueUmgebung();
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
   w = { db, env, worker, antworten: [], token: {} };
   w.ruf = async (wer, methode, pfad, body) => {
     const headers = { 'Content-Type': 'application/json', ...(wer ? { 'X-Player-Token': w.token[wer] } : {}) };

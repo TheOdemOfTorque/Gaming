@@ -40,13 +40,15 @@
   }
   const sendeFolge = liste => liste.filter(u => u.duell).concat(liste.filter(u => !u.duell));
 
+  // Vorn in der Anmeldung steht die Kennung des Kindes, sie bleibt beim Verlängern gleich.
+  const kindVon = token => String(token || '').split(':')[0];
   // Beim Start der App: Eine Runde, die beim Schließen lief, zählt für das herausgeforderte Kind mit dem Stand
   // nach der letzten Antwort. Eine eigene Herausforderung oder die Runde eines anderen Kindes entfällt.
   function ausAngefangen(text, token, wartende, jetzt) {
     let r = null;
     try { r = JSON.parse(text); } catch { return null; }
     const zahl = n => Number.isInteger(n) && n >= 0;
-    if (!r || r.richtung !== 'antwort' || !token || r.token !== token || typeof r.id !== 'string' || !zahl(r.richtig) || !zahl(r.punkte)) return null;
+    if (!r || r.richtung !== 'antwort' || !token || kindVon(r.token) !== kindVon(token) || typeof r.id !== 'string' || !zahl(r.richtig) || !zahl(r.punkte)) return null;
     if (wartende.some(u => u.duell && u.duell.id === r.id)) return null;
     return wartendeAntwort({ id: r.id, name: String(r.name), richtig: r.richtig, punkte: r.punkte, jetzt });
   }

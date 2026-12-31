@@ -53,6 +53,10 @@ describe('Wartende Einträge', () => {
         expect(D.ausAngefangen(r, t, [], 9)).toBeNull();
       }
     });
+    test('dasselbe Kind mit verlängerter Anmeldung (Kennung vorn gleich): zählt', () => {
+      const wer = token => D.ausAngefangen(roh({ token: 'mia:1:a' }), token, [], 9);
+      expect([wer('mia:2:b')?.duell.id, wer('tom:1:a'), wer('')]).toEqual(['a1', null, null]);
+    });
     test('wartet das Ergebnis schon, kommt es nicht doppelt', () => expect(D.ausAngefangen(roh(), 't', [antwort()], 9)).toBeNull());
   });
 });

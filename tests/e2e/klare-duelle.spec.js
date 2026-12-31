@@ -429,9 +429,9 @@ for (const frage of [false, true]) {
   });
 }
 
-// ── KW1, KW2: kommt nicht an ──
+// ── KW1, KW2: kommt nicht an ── (401: GB25 in gruppen-schuetzen.spec.js)
 const ARTEN = [['kein Netz', () => 'netz'], ['keine Antwort', () => new Promise(() => {})],
-  ...[500, 503, 429, 401].map(s => [String(s), () => antwort(s, { error: 'x' })])];
+  ...[500, 503, 429].map(s => [String(s), () => antwort(s, { error: 'x' })])];
 for (const [name, stoerung] of ARTEN) {
   test(`KW1: Mias Ergebnis: ${name}`, async ({ page }) => {
     const { w, id } = await alsMia(page);

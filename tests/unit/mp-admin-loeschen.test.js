@@ -9,8 +9,8 @@ const zahl = (sql, ...a) => u.db.prepare(sql).get(...a).n;
 
 beforeEach(async () => {
   u = neueUmgebung();
-  u.db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','pin-hash',0)").run();
-  u.db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','pin-hash',0)").run();
+  u.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','pin-hash',0)").run();
+  u.db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g2','ANDR-0002','Andere','pin-hash',0)").run();
   token = {};
   for (const [name, code] of [['Anna', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Dora', 'ANDR-0002']]) {
     token[name] = (await u.anfrage('POST', '/api/players/join', { groupCode: code, nickname: name, pinHash: 'x' })).body.token;

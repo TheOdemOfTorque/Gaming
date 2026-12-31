@@ -76,7 +76,7 @@ function defaultState() {
            questionStats: {},
            stars: 0, uebungSek: 0, gameSecondsLeft: 0, diamonds: 0,
            mp: { enabled: false, groupCode: null, nickname: null,
-                 pinHash: null, token: null, pendingUploads: [],
+                 token: null, pendingUploads: [],
                  lastSeedDate: null, lastSeed: null, lastChallengeId: null },
            changelogSeenVersion: null,
            // v12: knobel/jnr müssen hier mit rein — defaultState() setzt _version
@@ -333,11 +333,19 @@ function migrateState(s) {
   // achievements gab es schon vor STATE_MIGRATIONS[0] — ein kaputter/unvollständiger
   // Spielstand ohne dieses Feld lässt sonst updateHomeUI() crashen (state.achievements.length).
   if (!Array.isArray(s.achievements)) s.achievements = [];
+  // Bis 2.17 stand hier der Prüfwert der PIN (G-17).
+  if (s.mp && typeof s.mp === 'object') delete s.mp.pinHash;
   // Bereiche mit Aufgabenpaketen, die nach dem Speichern dazukamen (Klasse 5 und 6), auch ohne neue Version.
   if (!istObjekt(s.pm)) s.pm = {};
   PM_BEREICHE.forEach(b => { if (!istObjekt(s.pm[b])) s.pm[b] = defaultPMBereich(); });
   ordneRekorde(s);
   return s;
+}
+
+// Leert den Prüfwert der PIN im gespeicherten Text, auch in einem defekten: Jedes andere Zeichen bleibt.
+function ohnePruefwert(text) {
+  return typeof text !== 'string' ? text
+    : text.replace(/(\\*"pinHash\\*"\s*:\s*\\*")[^"\\]*/g, '$1').replace(/\b[0-9a-f]{64}\b/g, '');
 }
 
 // Ohne diese Teile bricht der Start oder eine Runde ab; Ersatz wäre verlorener Lernstand.
@@ -618,6 +626,15 @@ function canBuyDiamond(state) {
   const cost = nextDiamondCost(state.diamonds || 0);
   if (cost === null) return false;
   return (state.xp || 0) >= cost;
+}
+
+// Name einer Stufe ohne das Bildzeichen davor.
+function stufenName(title) { return title.replace(/^[^\p{L}]+/u, ''); }
+
+// Stufe nach dem Kauf eines Diamanten, wenn sie dadurch sinkt, sonst null.
+function stufeNachKauf(xp) {
+  const danach = getLevelInfo(xp - DIAMOND_PRICE);
+  return danach.level < getLevelInfo(xp).level ? stufenName(danach.title) : null;
 }
 
 // Wendet einen Diamant-Kauf an. Pure: input-state nie mutiert. Liefert
@@ -973,6 +990,29 @@ function blitzRundenCfg(blitzConfig, settings, einmaleins) {
                 rechenart: (fest && fest !== 'both' ? fest : blitzConfig.rechenart) || 'mult', grosses1x1: gross };
   if (gross) cfg.reiheMax = reiheMaxGeprueft(settings.reiheMax);
   return cfg;
+}
+
+// Wochen-Rangliste (Spec „Rangliste Knöpfe Design“). Einmaleins-Runden zählen nur mit allen Reihen
+// (Marco, 15.12.2026). beschraenkt: Das Kind hat erst die Reihen 1, 2, 5 und 10.
+
+// Text unter „Blitz spielen“. platz: 1 oder tiefer, 0 = nicht in der Liste, ohne Angabe = Liste nicht da.
+function ranglisteKnopfText({ platz, beschraenkt = false, gross = false }) {
+  if (beschraenkt) return gross ? 'Mit deinen Reihen, noch ohne Rangliste' : 'Mit deinen Reihen 1, 2, 5 und 10, noch ohne Rangliste';
+  if (platz === 0) return 'Hol dir einen Platz in der Rangliste';
+  return platz === 1 ? 'Bau deinen Vorsprung aus' : 'Verbessere deinen Platz in der Rangliste';
+}
+
+// Satz nach einer Einmaleins-Runde, die nicht zählt.
+function ranglisteNichtGezaehlt(beschraenkt, bereiche) {
+  if (!beschraenkt) return 'In die Rangliste kommen nur Runden mit allen Reihen.';
+  const plusMinus = bereiche.includes('plus') && bereiche.includes('minus');
+  return 'In die Rangliste kommst du hier, sobald du alle Reihen hast.' + (plusMinus ? ' Bei Plus und Minus zählt deine Runde schon jetzt.' : '');
+}
+
+// Welcher Reiter offen ist: der gewählte, sonst der erste, in dem eine Runde des Kindes zählt.
+function ranglisteErsterReiter(bereiche, beschraenkt, gewaehlt) {
+  if (bereiche.includes(gewaehlt)) return gewaehlt;
+  return beschraenkt && bereiche.includes('plus') ? 'plus' : bereiche[0] || 'einmaleins';
 }
 
 // Größte Zahl je Reihe 1 bis 20; was fehlt oder keine ganze Zahl von 10 bis 20 ist, gilt als 20.
@@ -1363,9 +1403,9 @@ if (typeof module !== 'undefined') {
                      duellAuswahlHinweis, duellStandAbstand,
                      STATE_VERSION, LEVELS, STERN_UEBUNG_SEK, STERN_VORRAT_MAX, UEBUNG_MAX_JE_AUFGABE_SEK,
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
-                     STATE_MIGRATIONS, migrateState, getLevelInfo,
+                     STATE_MIGRATIONS, migrateState, ohnePruefwert, getLevelInfo,
                      computeAnswerXP, uebungZaehlen, sternVerdienen, sternFortschrittText, XP_MODE_MULTIPLIERS,
-                     nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
+                     nextDiamondCost, canBuyDiamond, stufenName, stufeNachKauf, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,
                      GAME_RULES, getGameAccess, tickStarTime,
@@ -1376,5 +1416,5 @@ if (typeof module !== 'undefined') {
                      applyJnrResult, applyJnrTutorial, applyJnrOptionen, computeLernstand,
                      marathonDifficulty, UEBERSPRING_STUFEN, ueberspringZeit, sollAutoAbsenden, blitzZeitStufe, loesungsText, rueckmeldeZeit, wachHaltenSoll, WACH_FRIST_MS, marathonSicherung, marathonWiederherstellen, marathonSofortOeffnen, marathonSchluessel, neuesteMarathonSicherung, xpBeimBeenden, reiheUmschalten, alleReihenWaehlen, reihenAuswahlNormalisieren, alleAufgabenTrainiert, perfekterMarathon, reiheFortschritt, gemeisterteReihen,
                      mulberry32, initSeededRNG, resetRNG,
-                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };
+                     buildScorePayload, buildBlitzRundePayload, blitzUmfang, ranglisteKnopfText, ranglisteNichtGezaehlt, ranglisteErsterReiter, namensAnzeige, htmlSicher, sperrHinweis, zahl, zufallsSeed, blitzRundenCfg, duellRundenCfg, duellUmfangText, buildChallengePayload, mpStateAfterLogout };
 }

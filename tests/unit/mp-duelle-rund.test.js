@@ -5,7 +5,8 @@ const path = require('path');
 const { neueUmgebung, ladeWorker, STAND_2_17 } = require('./helfer/worker-d1');
 
 const TAG = 86400, JETZT = 1798329600; // 27.12.2026
-const DATEIEN = ['2026-12-27-duelle-1-gesehen.sql', '2026-12-27-duelle-2-indizes.sql', '2026-12-27-duelle-3-altbestand.sql'];
+const DATEIEN = ['2026-12-27-duelle-1-gesehen.sql', '2026-12-27-duelle-2-indizes.sql', '2026-12-27-duelle-3-altbestand.sql',
+  '2026-12-27-gruppen-1-schutz.sql']; // die vierte braucht der heutige Server
 const spieleEin = (db, i) => db.exec(fs.readFileSync(path.join(__dirname, '../../cloudflare/migrations', DATEIEN[i - 1]), 'utf8'));
 
 let db, env, worker, token;
@@ -17,8 +18,8 @@ async function ruf(wer, methode, pfad, body) {
 }
 async function richteEin(ordner) {
   ({ db, env, worker } = neueUmgebung(ordner));
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
-  db.prepare("INSERT INTO groups VALUES ('g2','ANDR-0002','Andere','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g2','ANDR-0002','Andere','x',0)").run();
   token = {};
   for (const [name, code] of [['Tom', 'TEST-0001'], ['Mia', 'TEST-0001'], ['Ben', 'TEST-0001'], ['Eva', 'ANDR-0002'], ['Udo', 'ANDR-0002']]) {
     token[name] = (await ruf(null, 'POST', '/api/players/join', { groupCode: code, nickname: name, pinHash: 'PINWERT' })).body.token;
@@ -91,7 +92,7 @@ describe('Ablehnen', () => {
     db.prepare("DELETE FROM players WHERE nickname = 'Mia'").run();
     for (const r of [await spiele('Mia', id), await lehneAb('Mia', id)]) {
       expect(r.status).toBe(404);
-      expect(r.body.code).toBeUndefined();
+      expect(r.body.code).toBe('kind_geloescht');
     }
   });
 });
@@ -229,6 +230,7 @@ describe('Zusammenspiel mit 2.17', () => {
     expect(zeile(alt).gesehen_at).not.toBeNull();
     expect(zeile(offen)).toMatchObject({ status: 'pending', gesehen_at: null });
     await spiele('Mia', spaeter); // noch mit dem Server von 2.17
+    spieleEin(db, 4);
     worker = ladeWorker();
     expect(Object.fromEntries((await stand('Tom')).ergebnisse.map(e => [e.id, e.neu]))).toEqual({ [alt]: false, [spaeter]: true });
     setze(alt, { gesehen_at: 77 });
@@ -280,6 +282,6 @@ describe('Zusammenspiel mit 2.17', () => {
     const r = await worker.fetch(new Request('https://api.test/api/challenges/stand', { method: 'OPTIONS' }), env);
     expect(r.headers.get('Access-Control-Max-Age')).toBe('7200');
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe('*');
-    expect(r.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, X-Player-Token, X-Admin-Pin');
+    expect(r.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type, X-Player-Token, X-Admin-Pin, X-Verwaltung');
   });
 });

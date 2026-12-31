@@ -1,0 +1,11 @@
+# Gruppenseite für Betreuende. Bereitstellen im Ordner _verwaltung: npx wrangler deploy -c wrangler.gruppe.toml
+name = "rechenheld-gruppe"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node baue.js"
+
+[assets]
+directory = "./fertig/gruppe"

@@ -372,7 +372,7 @@ async function blitzMitServer(page, behandle, token) {
 
 test('RB11: Die Blitz-Runde kommt über den echten Server-Code in den Reiter „Bruchrechnen“', async ({ page }) => {
   const { db, env, worker } = neueUmgebung();
-  db.prepare("INSERT INTO groups VALUES ('g1','TEST-0001','Test','x',0)").run();
+  db.prepare("INSERT INTO groups (id, code, name, admin_pin_hash, created_at) VALUES ('g1','TEST-0001','Test','x',0)").run();
   const an = async (url, method, headers, body) => worker.fetch(new Request(url, { method, headers, body }), env);
   const { token } = await (await an('https://api.test/api/players/join', 'POST', { 'Content-Type': 'application/json' }, JSON.stringify({ groupCode: 'TEST-0001', nickname: 'Mia', pinHash: 'x' }))).json();
   await start(page);
