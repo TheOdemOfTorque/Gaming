@@ -628,6 +628,15 @@ function canBuyDiamond(state) {
   return (state.xp || 0) >= cost;
 }
 
+// Name einer Stufe ohne das Bildzeichen davor.
+function stufenName(title) { return title.replace(/^[^\p{L}]+/u, ''); }
+
+// Stufe nach dem Kauf eines Diamanten, wenn sie dadurch sinkt, sonst null.
+function stufeNachKauf(xp) {
+  const danach = getLevelInfo(xp - DIAMOND_PRICE);
+  return danach.level < getLevelInfo(xp).level ? stufenName(danach.title) : null;
+}
+
 // Wendet einen Diamant-Kauf an. Pure: input-state nie mutiert. Liefert
 // neuen State + Erfolgs-Flag. UI-Schicht macht side effects (saveState,
 // updateHomeUI, showToast). Tests: tests/unit/diamond-purchase.test.js
@@ -1409,7 +1418,7 @@ if (typeof module !== 'undefined') {
                      defaultSettings, defaultReiheStats, defaultState, defaultQS,
                      STATE_MIGRATIONS, migrateState, ohnePruefwert, getLevelInfo,
                      computeAnswerXP, uebungZaehlen, sternVerdienen, sternFortschrittText, XP_MODE_MULTIPLIERS,
-                     nextDiamondCost, canBuyDiamond, applyDiamondPurchase,
+                     nextDiamondCost, canBuyDiamond, stufenName, stufeNachKauf, applyDiamondPurchase,
                      computeStreakProtection,
                      DIAMOND_PRICE, DIAMOND_CAP,
                      GAME_RULES, getGameAccess, tickStarTime,
