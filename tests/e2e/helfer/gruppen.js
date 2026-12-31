@@ -79,7 +79,13 @@ async function elternJa(page) {
   await page.locator('#mp-eltern-ja').check();
   await page.locator('#mp-eltern').getByRole('button', { name: 'Weiter', exact: true }).click();
 }
+// Ohne Gruppe zeigt „Freunde und Gruppe“ zwei Karten, das Formular liegt hinter der Karte „Gruppe“.
+async function zumFormular(page) {
+  if (await page.locator('#mp-gruppe-karte').isVisible()) await page.locator('#mp-gruppe-karte').click();
+  await expect(page.locator('#mp-form-panel')).toBeVisible();
+}
 async function tritt(page, { code = 'EINS-0001', nick = 'Lia', pin = '1111' } = {}) {
+  await zumFormular(page);
   await knopf(page, 'Neu beitreten').click();
   await elternJa(page);
   await feld(page, 'join-code').fill(code);
@@ -88,6 +94,7 @@ async function tritt(page, { code = 'EINS-0001', nick = 'Lia', pin = '1111' } = 
   await knopf(page, 'Gruppe beitreten ✓').click();
 }
 async function meldeAn(page, { code, nick, pin }) {
+  await zumFormular(page);
   await knopf(page, 'Anmelden').click();
   if (code) await feld(page, 'login-code').fill(code);
   if (nick) await feld(page, 'login-nick').fill(nick);
@@ -130,4 +137,4 @@ async function beendeDuell(page) {
 }
 
 module.exports = { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
-  elternJa, tritt, meldeAn, spieleRunde, einladungen, duell, duelle, beginneDuell, beendeDuell };
+  elternJa, zumFormular, tritt, meldeAn, spieleRunde, einladungen, duell, duelle, beginneDuell, beendeDuell };

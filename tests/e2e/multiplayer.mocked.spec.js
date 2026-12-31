@@ -58,6 +58,8 @@ async function setupBaseMocks(page) {
     route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }));
   await page.route(`${API_HOST}/api/progress`, route =>
     route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }));
+  await page.route(`${API_HOST}/api/freunde`, route =>
+    route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"x","code":"freunde_zustimmung_fehlt"}' }));
 }
 
 // Reine State-Injection. Test-Routen müssen VOR diesem Aufruf gesetzt sein,

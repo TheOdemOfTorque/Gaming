@@ -167,6 +167,16 @@ describe('W9: Gruppe', () => {
   });
 });
 
+describe('Mit Freunden, aber ohne Gruppe (Freundes-Code)', () => {
+  const mp = { ...defaultState().mp, enabled: true, nickname: 'Ben', groupCode: null, token: 't', freunde: {} };
+  test('die Datei nennt keine Gruppe', () => expect(baue({ ...voll(), mp }).inGruppe).toBe(false));
+  test('nach dem Holen für ein anderes Kind keine Aufforderung zur Gruppe', () => {
+    const p = S.pruefeSicherung(datei({ inGruppe: false }));
+    expect(S.gruppeNachHolen(p, { ...stand19(), name: 'Mia', mp })).toEqual({ mp, neuAnmelden: false });
+    expect(S.gruppeNachHolen(p, { ...stand19(), name: 'Ben', mp })).toEqual({ mp: defaultState().mp, neuAnmelden: false });
+  });
+});
+
 describe('W7: alles oder nichts', () => {
   const speicher = (inhalt, scheitertBei = Infinity) => {
     const m = new Map(Object.entries(inhalt));

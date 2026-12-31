@@ -9,7 +9,7 @@ const { STAND_2_17 } = require('../unit/helfer/worker-d1');
 const { pmBlitzStarten } = require('./helfer/runde-starten');
 const { uhrAnhalten } = require('./helfer/uhr-schritte');
 const { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
-  elternJa, tritt, meldeAn, spieleRunde, einladungen, duell, duelle, beginneDuell, beendeDuell } = require('./helfer/gruppen');
+  elternJa, zumFormular, tritt, meldeAn, spieleRunde, einladungen, duell, duelle, beginneDuell, beendeDuell } = require('./helfer/gruppen');
 
 const PHASE_B = '2027-02-01T06:00:00Z';
 const NEU_ANMELDEN = 'Melde dich noch einmal in deiner Gruppe an. Deine Ergebnisse warten hier.';
@@ -35,6 +35,7 @@ test.describe('Beitreten', () => {
   test('GB1: Der Spitzname ist leer, auch wenn die App den Namen kennt', async ({ page }) => {
     await oeffne(page, null);
     await zeige(page, 'mp-join');
+    await zumFormular(page);
     for (const id of ['join-nick', 'login-nick']) {
       await expect(feld(page, id)).toHaveValue('');
       await expect(feld(page, id)).toHaveAttribute('placeholder', 'z.B. Blitzfuchs');
@@ -517,6 +518,7 @@ for (const width of [320, 390]) {
     };
     await oeffne(page, null);
     await zeige(page, 'mp-join');
+    await zumFormular(page);
     await knopf(page, 'Anmelden').click();
     await passt();
     await meldeAn(page, { code: 'EINS-0001', nick: 'Mia', pin: '0000' });

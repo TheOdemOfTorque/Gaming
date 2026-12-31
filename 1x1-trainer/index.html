@@ -893,6 +893,7 @@
     #mp-eltern p { margin: 0 0 12px; }
     #mp-eltern-pause { font-weight: 700; }
     #mp-eltern-pause:empty { display: none; }
+    #mp-eltern #mp-eltern-nur-freunde { margin: 16px 0 0; font-size: 0.9rem; }
     .eltern-haken { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; font-weight: 700; cursor: pointer; }
     .eltern-haken input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--wahl-rand); }
     #mp-eltern-weiter:disabled { opacity: 0.45; cursor: default; }
@@ -1218,6 +1219,64 @@
     .duell-seite .fx-t { padding: 11px 14px; border-radius: 16px; background: var(--karte); color: var(--text2); overflow-wrap: anywhere; }
     .fx-k { padding: 16px; border-radius: 22px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); overflow-wrap: anywhere; }
     .fx-k b { display: block; font-size: 1.3rem; font-weight: 900; }
+    .feld-hinweis { padding: 8px 12px; border-radius: 10px; background: var(--karte); color: var(--text2); font-size: 0.85rem; }
+    .schon-dabei { margin-top: 12px; }
+    .schon-dabei p { margin: 0 0 6px; }
+    .schon-dabei small { display: block; margin-bottom: 10px; }
+    .mp-hinweis { background: var(--wahl); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; line-height: 1.5; }
+    #freunde-titel { outline: none; }
+    #mp-titel, #freunde-titel { font-size: min(1.6rem, 6.2vw); }
+    #freunde-inhalt > .fx-k { margin-bottom: 12px; }
+    #freunde-inhalt > .fx-t { margin-bottom: 12px; }
+    #freunde-inhalt .fx-k p { margin: 0 0 10px; }
+    #freunde-inhalt .fx-k h2 { margin: 0 0 10px; padding: 0; background: none; }
+    #freunde-inhalt .btn:disabled { opacity: 0.5; cursor: default; }
+    #freunde-inhalt label.feld { display: block; font-weight: 900; margin-bottom: 6px; }
+    .fx-leise { font: inherit; font-weight: 800; width: 100%; min-height: 48px; margin-top: 6px; padding: 4px 14px; border: 0; border-radius: 16px; background: var(--karte); color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .fx-fehler { margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--schlecht-grund); color: var(--schlecht-text); font-weight: 800; }
+    .fx-fehler:empty { display: none; }
+    .fr { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-radius: 20px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); margin-bottom: 12px; }
+    .fr-name { flex: 1; min-width: 0; font-weight: 900; font-size: 1.08rem; line-height: 1.15; overflow-wrap: anywhere; }
+    .fr-name small { display: block; margin-top: 2px; font-size: 0.84rem; font-weight: 700; color: var(--text2); }
+    /* Eltern-Code: ein Zettel, in jedem Thema gleich */
+    .zettel { padding: 16px; border-radius: 8px; background: #fffdf3; color: #22222e; border: 2px dashed #77716a; text-align: center; margin-bottom: 12px; }
+    .zettel small { display: block; font-size: 0.95rem; font-weight: 800; }
+    .zettel code { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 26px; margin: 14px 0; font: 700 1.75rem/1.25 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; -webkit-user-select: text; user-select: text; }
+    #fx-eltern-code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+    .duell-seite .fr .btn { flex: none; width: auto; min-height: 44px; margin: 0; padding: 8px 13px; font-size: 0.95rem; }
+    .fr-weg { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text2); font: inherit; font-size: 1.5rem; font-weight: 900; line-height: 1; cursor: pointer; }
+    .marke { display: inline-block; margin-bottom: 6px; padding: 3px 10px; border-radius: 12px; font-size: 0.84rem; font-weight: 900; background: var(--einmaleins-grund); color: var(--einmaleins-text); }
+    .marke.g { background: var(--karte2); color: var(--text); box-shadow: inset 0 0 0 1px var(--linie-stark); }
+    /* Freundes-Code: große Kacheln. Zahlen haben einen Rand und eine andere Farbe als Buchstaben. */
+    .fcode { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 4px; }
+    .fcode span { display: grid; place-items: center; height: 78px; border-radius: 16px; background: var(--einmaleins-grund); color: var(--einmaleins-text); font-size: 2.6rem; font-weight: 900; line-height: 1; }
+    .fcode span:nth-child(4) ~ span { margin-top: 8px; }
+    .fcode .z { background: var(--gold-grund); color: var(--gold); box-shadow: inset 0 0 0 3px var(--spiele); }
+    .fcode-l { display: flex; gap: 16px; margin: 10px 0 0; font-size: 0.9rem; color: var(--text2); }
+    .fcode-l span { display: flex; align-items: center; gap: 6px; }
+    .fcode-l i { width: 18px; height: 18px; border-radius: 6px; background: var(--einmaleins-grund); box-shadow: inset 0 0 0 1px var(--linie); }
+    .fcode-l .z i { background: var(--gold-grund); box-shadow: inset 0 0 0 2px var(--spiele); }
+    .fein { position: relative; }
+    .fein input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+    .fein .fcode span { background: var(--karte2); box-shadow: inset 0 0 0 2px var(--linie-stark); color: var(--text); }
+    .fein .fcode .voll { background: var(--einmaleins-grund); color: var(--einmaleins-text); }
+    .fein .fcode .voll.z { background: var(--gold-grund); color: var(--gold); box-shadow: inset 0 0 0 3px var(--spiele); }
+    .fein input:focus + .fcode .hier { box-shadow: inset 0 0 0 4px var(--haupt); }
+    #sicherung-zeilen .fr-bild { margin: 0 auto; }
+    @media (max-width: 350px) {
+      .fr { gap: 8px; padding-left: 8px; }
+      .fr .fr-bild { width: 36px; height: 36px; }
+      .duell-seite .fr .btn { padding: 8px 9px; font-size: 0.88rem; }
+      .zettel code { font-size: 1.45rem; gap: 6px 18px; }
+      .fcode span { height: 66px; font-size: 2.2rem; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .zettel code { grid-template-columns: repeat(4, auto); font-size: 1.4rem; }
+      .fcode { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+      .fcode span { height: 60px; font-size: 2rem; }
+      .fcode span:nth-child(4) ~ span { margin-top: 0; }
+      .fcode span:nth-child(5) { margin-left: 14px; }
+    }
     .fx-zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 12px; }
     .duell-seite .fx-zwei .btn { margin: 0; padding: 12px 8px; }
     .dl { padding: 14px 16px; border-radius: 20px; background: var(--karte); box-shadow: 0 4px 0 var(--schatten); margin-bottom: 12px; overflow-wrap: anywhere; }
@@ -1399,7 +1458,7 @@
     <button type="button" class="hub-kachel" id="kachel-spiele" onclick="showScreen('spiele')"><span class="hub-symbol" id="kachel-spiele-symbol"></span><span class="game-card-title">Spiele</span><span class="game-card-sub" id="kachel-spiele-sub"></span></button>
   </div>
   <button type="button" class="kachel-album" id="kachel-album" onclick="oeffneAlbum()"></button>
-  <button type="button" class="zs-karte" id="mp-home-card" onclick="showScreen('mp-join')"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.5"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c0-3.6 2.5-6 6-6s6 2.4 6 6M16.5 14.8c2.9 0 5 1.9 5 4.7"/></svg><span><b>Gruppe</b><span id="mp-home-desc"></span></span><i id="mp-home-zahl" hidden></i><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
+  <button type="button" class="zs-karte" id="mp-home-card" onclick="showScreen('mp-join')"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.5"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c0-3.6 2.5-6 6-6s6 2.4 6 6M16.5 14.8c2.9 0 5 1.9 5 4.7"/></svg><span><b>Freunde und Gruppe</b><span id="mp-home-desc"></span></span><i id="mp-home-zahl" hidden></i><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
   <div class="spacer"></div>
   <div class="footer-note" id="footer-note">Rechenheld · Kleines 1×1</div>
 </div>
@@ -1766,25 +1825,27 @@
 <!-- MULTIPLAYER JOIN / LOGIN SCREEN -->
 <div id="screen-mp-join" class="screen duell-seite">
   <div class="seiten-kopf">
-    <button class="btn btn-secondary zurueck-oben" onclick="showScreen('home')">← Zurück</button>
-    <h1 class="bereich-titel">Gruppe</h1>
+    <button class="btn btn-secondary zurueck-oben" onclick="mpZurueck()">← Zurück</button>
+    <h1 class="bereich-titel" id="mp-titel">Freunde und Gruppe</h1>
   </div>
+  <div id="mp-geloescht" class="mp-hinweis" role="status" hidden></div>
 
   <!-- Tab: beitreten / einloggen -->
   <div id="mp-form-panel" style="width:100%">
-    <div id="mp-neu-anmelden" role="status" style="background:var(--wahl);border-radius:12px;padding:14px 16px;margin-bottom:16px;line-height:1.5" hidden>Melde dich noch einmal in deiner Gruppe an. Deine Ergebnisse warten hier.</div>
-    <div id="mp-geloescht" role="status" style="background:var(--wahl);border-radius:12px;padding:14px 16px;margin-bottom:16px;line-height:1.5" hidden>Deine Daten in der Gruppe sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.</div>
+    <div id="mp-schon-formular"></div>
+    <div id="mp-neu-anmelden" class="mp-hinweis" role="status" hidden>Melde dich noch einmal in deiner Gruppe an. Deine Ergebnisse warten hier.</div>
     <!-- Hinweis: Gruppen-Codes kommen von Erwachsenen, kein Self-Service. Siehe Issue #27. -->
     <div id="mp-code-hinweis" style="background:var(--karte);border:1px solid rgba(139,92,246,0.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;font-size:0.88rem;line-height:1.5;color:var(--text)">
       <span style="font-size:1.05rem">💡</span> Du brauchst einen <strong>Gruppen-Code</strong> von Marco oder deinen Eltern.
     </div>
     <div style="display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--linie);margin-bottom:20px">
-      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;padding:10px;background:var(--wahl);border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
-      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Anmelden</button>
+      <button id="mp-tab-join" onclick="mpShowTab('join')" style="flex:1;min-height:44px;padding:10px;background:var(--wahl);border:none;color:var(--text);font-weight:700;cursor:pointer;font-size:0.9rem">Neu beitreten</button>
+      <button id="mp-tab-login" onclick="mpShowTab('login')" style="flex:1;min-height:44px;padding:10px;background:var(--karte);border:none;color:var(--text2);font-weight:700;cursor:pointer;font-size:0.9rem">Anmelden</button>
     </div>
 
     <!-- Neu beitreten -->
     <div id="mp-panel-join">
+      <div id="mp-umzug" class="mp-hinweis" hidden>Deine Freunde bleiben. Sie sehen dann deinen Spitznamen aus der Gruppe. Auf einem neuen Gerät meldest du dich danach mit Gruppen-Code, Spitzname und PIN an. Der Eltern-Code gilt nicht mehr.</div>
       <div class="settings-section">
         <div class="settings-section-title">Gruppen-Code</div>
         <input type="text" id="mp-join-code" class="text-input" placeholder="z.B. IGEL-7KM4XP" autocomplete="off" style="text-transform:uppercase">
@@ -1792,7 +1853,7 @@
       <div class="settings-section">
         <div class="settings-section-title">Dein Spitzname</div>
         <input type="text" id="mp-join-nick" class="text-input" placeholder="z.B. Blitzfuchs" autocomplete="off" aria-describedby="mp-nick-hinweis">
-        <div id="mp-nick-hinweis" style="font-size:0.85rem;color:var(--text2);margin-top:6px">Denk dir einen Namen aus. Nimm nicht deinen echten.</div>
+        <div id="mp-nick-hinweis" class="feld-hinweis" style="margin-top:6px">Denk dir einen Namen aus. Nimm nicht deinen echten.</div>
       </div>
       <div class="settings-section">
         <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
@@ -1816,7 +1877,7 @@
         <div class="settings-section-title">PIN</div>
         <input type="password" id="mp-login-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
-      <div style="font-size:0.85rem;color:var(--text2);margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
+      <div class="feld-hinweis" style="margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
       <div id="mp-login-error" class="mp-fehler" style="display:none"></div>
       <button class="btn btn-primary mt-8" onclick="mpLogin(this)">Anmelden →</button>
     </div>
@@ -1836,13 +1897,21 @@
     <label class="eltern-haken"><input type="checkbox" id="mp-eltern-ja" onchange="zeigeElternWeiter()"> <span>Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.</span></label>
     <div id="mp-eltern-fehler" class="mp-fehler" role="alert"></div>
     <div class="sicherung-knoepfe">
-      <button class="btn btn-secondary" id="mp-eltern-zurueck" onclick="showScreen('home')"></button>
+      <button class="btn btn-secondary" id="mp-eltern-zurueck" onclick="mpZurueck()"></button>
       <button class="btn btn-primary" id="mp-eltern-weiter" onclick="elternWeiter()">Weiter</button>
     </div>
+    <p id="mp-eltern-nur-freunde" hidden>Ihr möchtet nur Freunde, ohne die Gruppe? Löscht zuerst die Daten in der Gruppe: Tippt auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Danach könnt ihr unter „Freunde und Gruppe“ die Freunde einschalten.</p>
   </div>
 
-  <!-- Angemeldet: Duelle und Gruppe. In der Pause bleibt nur der Weg zu „Gruppe verlassen“. -->
+  <!-- Duelle, Freunde und Gruppe. In der Pause bleibt nur der Weg zu „Gruppe verlassen“. -->
   <div id="mp-gruppe-an" tabindex="-1" style="display:none;width:100%;outline:none">
+    <p class="fx-t" id="mp-wege">Fordere andere Kinder im Einmaleins heraus. Dafür gibt es zwei Wege.</p>
+    <div class="fx-k" id="mp-abgemeldet" style="margin-bottom:12px" hidden>
+      <h2 style="margin:0 0 10px;padding:0;background:none">Deine Freunde sind noch da</h2>
+      <p style="margin:0">Dieses Gerät ist abgemeldet. Hol einen Erwachsenen dazu und gebt den Eltern-Code ein. Dann siehst du sie wieder.</p>
+      <button type="button" class="btn btn-primary mt-16" onclick="geheFreunde('anmelden')">Eltern-Code eingeben</button>
+      <button type="button" class="btn btn-secondary mt-8" onclick="geheFreunde('keincode')">Kein Eltern-Code mehr da?</button>
+    </div>
     <div id="mp-gruppe-offen">
     <h2 style="margin-top:0">Herausforderungen an dich</h2>
     <div id="duell-einladungen"></div>
@@ -1851,12 +1920,23 @@
     <div id="duell-ergebnisse"></div>
     <h2 id="duell-wartend-titel" hidden>Wartet auf Antwort</h2>
     <div id="duell-wartend"></div>
-    <h2>Eure Gruppe</h2>
-    <button type="button" class="zs-karte" onclick="mpShowLeaderboard(null)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8h4v8M10 20V5h4v15M15 20v-5h4v5"/></svg><span><b>Rangliste</b>Deine beste Blitz-Runde der Woche</span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
+    <h2>Deine Leute</h2>
     </div>
-    <button type="button" class="zs-karte" id="mp-gruppe-karte" onclick="showScreen('mp-gruppe')"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg><span><b id="mp-karte-gruppe"></b><span id="mp-karte-name"></span></span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
+    <button type="button" class="zs-karte" id="mp-freunde-karte" onclick="oeffneFreunde()"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.5"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c0-3.6 2.5-6 6-6s6 2.4 6 6M16.5 14.8c2.9 0 5 1.9 5 4.7"/></svg><span><b>Freunde</b><span id="mp-karte-freunde"></span></span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
+    <button type="button" class="zs-karte" id="mp-zur-rangliste" onclick="mpShowLeaderboard(null)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8h4v8M10 20V5h4v15M15 20v-5h4v5"/></svg><span><b>Rangliste</b>Deine beste Blitz-Runde der Woche</span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
+    <div id="mp-schon-karte"></div>
+    <button type="button" class="zs-karte" id="mp-gruppe-karte" onclick="showScreen(lage().gruppe ? 'mp-gruppe' : 'mp-beitritt')"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg><span><b id="mp-karte-gruppe"></b><span id="mp-karte-name"></span></span><svg class="zs-pfeil" width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l8 8-8 8"/></svg></button>
   </div>
 
+</div>
+
+<!-- FREUNDE: alle Seiten dazu, gezeichnet von FREUNDE_SEITEN -->
+<div id="screen-mp-freunde" class="screen duell-seite">
+  <div class="seiten-kopf">
+    <button class="btn btn-secondary zurueck-oben" onclick="freundeZurueck()">← Zurück</button>
+    <h1 class="bereich-titel" id="freunde-titel" tabindex="-1"></h1>
+  </div>
+  <div id="freunde-inhalt" style="width:100%"></div>
 </div>
 
 <!-- GRUPPE: eigener Name, Verlassen -->
@@ -1899,7 +1979,7 @@
     <div id="duell-ausgang" aria-live="polite" aria-atomic="true"></div>
     <div class="du-zwei" id="duell-zahlen"></div>
   </div>
-  <button class="btn btn-primary" id="duell-anmelden" onclick="showScreen('mp-join')" hidden>Anmelden</button>
+  <button class="btn btn-primary" id="duell-anmelden" onclick="duellAnmelden()" hidden>Anmelden</button>
   <div id="duell-lohn"></div>
   <button class="btn" id="duell-weiter" onclick="duellWeiterKnopf()" hidden></button>
 </div>
@@ -2012,7 +2092,7 @@
 <div class="modal-overlay" id="loeschen-dialog" role="dialog" aria-modal="true" aria-labelledby="loeschen-titel" onclick="if (event.target === this) schliesseLoeschen()">
   <div class="modal-sheet">
     <div class="modal-title" id="loeschen-titel">Alles aus der Gruppe löschen?</div>
-    <div class="verlassen-text">Weg sind dann: Spitzname, Ergebnisse, Duelle, Lernstand und Spielzeiten auf dem Server. Das lässt sich nicht rückgängig machen.</div>
+    <div class="verlassen-text">Weg sind dann: Spitzname, Ergebnisse, Duelle, Lernstand und Spielzeiten auf dem Server<span id="loeschen-freunde"></span>. Das lässt sich nicht rückgängig machen.</div>
     <div class="verlassen-text">Dein Spielstand auf diesem Gerät bleibt.</div>
     <label for="loeschen-pin" style="font-weight:700">PIN</label>
     <input type="password" id="loeschen-pin" class="text-input mt-8" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" aria-describedby="loeschen-hinweis loeschen-fehler">
@@ -2026,12 +2106,12 @@
 </div>
 
 <!-- DATENSCHUTZ. Solange hier „[OFFEN“ steht, lässt tests/release/datenschutz.test.js kein Release zu. -->
-<div class="modal-overlay" id="datenschutz-dialog" role="dialog" aria-modal="true" aria-labelledby="datenschutz-titel" onclick="if (tippDaneben(event)) schliesseDatenschutz()">
+<div class="modal-overlay" id="datenschutz-dialog" role="dialog" aria-modal="true" aria-labelledby="datenschutz-titel" onclick="if (event.target === this) schliesseDatenschutz()">
   <div class="modal-sheet">
     <div class="modal-title" id="datenschutz-titel">Datenschutz</div>
     <div id="datenschutz-text" tabindex="0">
       <h3>Nur auf dem Gerät</h3>
-      <p>Name, Klasse, Lernstand, XP, Rekorde, Sterne und Einstellungen liegen auf diesem Gerät. Ohne Gruppe schickt die App nichts davon ins Internet.</p>
+      <p>Name, Klasse, Lernstand, XP, Rekorde, Sterne und Einstellungen liegen auf diesem Gerät. Ohne Gruppe und ohne Freunde schickt die App nichts davon ins Internet.</p>
       <h3>Auf dem Server, wenn dein Kind in einer Gruppe ist</h3>
       <ul>
         <li><strong>Spitzname, Prüfwert der PIN und deine Zustimmung</strong> (Zeitpunkt und Textfassung): bis das Kind gelöscht wird. Die PIN selbst speichert der Server nicht.</li>
@@ -2041,14 +2121,26 @@
         <li><strong>Lernstand im Einmaleins:</strong> nur der neueste.</li>
       </ul>
       <p>Spitzname und Ergebnisse sehen die Kinder der Gruppe, die Person, die sie betreut, und der Betreiber der App. Lernstand und Spielzeiten sehen nur diese Person und der Betreiber.</p>
+      <h3>Auf dem Server, wenn dein Kind Freunde eingeschaltet hat</h3>
+      <ul>
+        <li><strong>Spitzname, Freunde und deine Zustimmung</strong> (Zeitpunkt und Textfassung): bis du die Freunde ausschaltest oder das Kind gelöscht wird.</li>
+        <li><strong>Prüfwert des Eltern-Codes</strong>, nur ohne Gruppe. Den Code selbst speichert der Server nicht.</li>
+        <li><strong>Prüfwert des Freundes-Codes:</strong> bis er benutzt ist, spätestens einen Tag nach Ablauf.</li>
+        <li><strong>Ergebnisse der Duelle</strong>, auch wann ein Ergebnis angesehen wurde: 12 Monate.</li>
+      </ul>
+      <p>Ein Freund sieht nur den Spitznamen und die Ergebnisse gemeinsamer Duelle. Der Betreiber der App kann diese Daten auch sehen.</p>
+      <p>War dein Kind zwölf Monate lang nicht online und ist es in keiner Gruppe, löschen wir seine Daten auf dem Server.</p>
       <h3>Falsche PINs und Codes</h3>
-      <p>Tippt jemand eine falsche PIN oder einen falschen Gruppen-Code ein, zählt der Server das kurz zusammen mit der Internet-Adresse. So kann niemand PINs durchprobieren. Spätestens eine Stunde nach Ablauf der Sperre ist der Zähler weg.</p>
+      <p>Tippt jemand eine falsche PIN, einen falschen Gruppen-Code, Freundes-Code oder Eltern-Code ein, zählt der Server das kurz zusammen mit der Internet-Adresse. So kann niemand PINs durchprobieren. Spätestens eine Stunde nach Ablauf der Sperre ist der Zähler weg.</p>
+      <p>Schaltet jemand ohne Gruppe Freunde neu ein, zählt der Server auch das zusammen mit der Internet-Adresse, 24 Stunden lang. Spätestens eine Stunde danach ist der Zähler weg.</p>
       <h3>Löschen und Zustimmung zurücknehmen</h3>
-      <p>Tippe auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Damit sind alle Daten deines Kindes auf dem Server gelöscht, und deine Zustimmung ist zurückgenommen. Der Spielstand auf dem Gerät bleibt.</p>
+      <p><strong>In einer Gruppe:</strong> Tippe auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Damit sind alle Daten deines Kindes auf dem Server gelöscht, und deine Zustimmung ist zurückgenommen. Der Spielstand auf dem Gerät bleibt.</p>
       <p>Ohne Zustimmung macht die Gruppe Pause. Andere Kinder sehen dann nur noch offene Duelle mit deinem Kind und höchstens 30 Tage lang die Ergebnisse beendeter Duelle. Fehlt die Zustimmung ein Jahr lang, löscht der Server die Daten des Kindes.</p>
+      <p><strong>Freunde:</strong> Tippe auf „Freunde und Gruppe“, Freunde, „Für Eltern“ und „Freunde ausschalten“. Damit sind alle Freunde und gemeinsamen Duelle auf dem Server gelöscht, ohne Gruppe auch der Spitzname, und deine Zustimmung ist zurückgenommen.</p>
+      <p>Ist der Eltern-Code verloren und kein Gerät mehr angemeldet, löscht der Server die Daten nach 12 Monaten ohne Nutzung. Früher geht es nur, wenn wir sicher feststellen können, um welches Kind es geht. Schreib uns dann.</p>
       <p>Aus der Sicherung des Anbieters lassen sich gelöschte Daten noch 7 Tage zurückholen. Das lässt sich nicht abschalten.</p>
       <h3>Beteiligte Dienste</h3>
-      <p>Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
+      <p>Die App selbst kommt von GitHub. Server und Datenbank für Gruppen und Freunde laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
       <h3>Wer verantwortlich ist</h3>
       <p>Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im <a href="https://fluxautomation.de/impressum/" target="_blank" rel="noopener">Impressum</a>. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.</p>
       <p>Kontakt: <a href="mailto:feedback@fluxautomation.de">feedback@fluxautomation.de</a></p>
@@ -2291,6 +2383,7 @@
 <script src="antworten-logic.js"></script>
 <script src="logic.js"></script>
 <script src="duell-logic.js"></script>
+<script src="freunde-logic.js"></script>
 <script src="profil-logic.js"></script>
 <script src="thema-logic.js"></script>
 <script src="plusminus-logic.js"></script>
@@ -2620,16 +2713,37 @@ async function pruefeAnmeldung(res, token, pausen) {
 }
 // Das Kind gibt es auf dem Server nicht mehr, etwa weil es sich auf einem anderen Gerät gelöscht hat.
 function kindGeloescht(token) {
-  if (!nochAngemeldet(token)) return;
+  const { gruppe, freunde } = lage();
+  // Beim Ausschalten heißt das: Der vorige Versuch hat geklappt, nur seine Antwort kam nicht an.
+  if (!nochAngemeldet(token) || (_schaltetAus && !gruppe)) return;
   mpLogout();
-  state.mp.geloescht = true;
+  state.mp.geloescht = !gruppe ? 'freunde' : freunde ? 'beides' : true;
   saveState();
-  if (!document.querySelector('.screen.active').id.startsWith('screen-mp-')) return;
+  if (!document.querySelector('.screen.active').id.startsWith('screen-mp-')) return meldeGeloescht();
   // Eine offene Rückfrage und das Lösch-Fenster gelten nicht mehr und stünden über der Erklärung.
   _sicherungZu = null;
   if (document.getElementById('sicherung-dialog').classList.contains('active')) schliesseSicherungDialog();
   if (document.getElementById('loeschen-dialog').classList.contains('active')) schliesseLoeschen(); // läuft das Löschen schon, schließt es selbst
   showScreen('mp-join');
+}
+// Mit Freunden ohne Gruppe erscheint der Text genau einmal, sobald das Kind auf der Startseite ist. In einer Gruppe
+// bleibt er auf der Seite stehen, bis sich jemand anmeldet.
+function meldeGeloescht() {
+  if (state.mp.geloescht !== 'freunde') return;
+  nachDerRunde({ runde: null, bereit: () => seiteAktiv('screen-home') || state.mp.geloescht !== 'freunde',
+    zeige: () => { if (state.mp.geloescht === 'freunde') showScreen('mp-join'); } });
+}
+const GELOESCHT_TEXT = {
+  true: 'Deine Daten in der Gruppe sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.',
+  beides: 'Deine Daten in der Gruppe und deine Freunde sind gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du neu beitreten.',
+  freunde: 'Deine Daten und deine Freunde sind auf dem Server gelöscht. Dein Spielstand auf diesem Gerät ist noch da. Mit deinen Eltern kannst du Freunde wieder einschalten.',
+};
+let _geloeschtJetzt = false; // Der einmalige Text steht gerade da und ist schon nicht mehr gespeichert.
+function merkeGeloeschtGezeigt(offen) {
+  _geloeschtJetzt = offen && state.mp.geloescht === 'freunde';
+  if (!_geloeschtJetzt) return;
+  delete state.mp.geloescht;
+  saveState();
 }
 // Mit einer ungültigen Anmeldung fragt die App sonst nichts mehr. Ob es das Kind noch gibt, sagt der Server trotzdem.
 function pruefeObGeloescht() {
@@ -2645,7 +2759,7 @@ function mpFormularVorbereiten() {
   ['mp-join-nick', 'mp-join-pin', 'mp-login-nick', 'mp-login-pin'].forEach(id => setze(id, ''));
   ['mp-join-error', 'mp-login-error'].forEach(id => { document.getElementById(id).style.display = 'none'; });
   elternZuruecksetzen();
-  if (!state.mp.abgelaufen) return;
+  if (!state.mp.abgelaufen || !lage().gruppe) return;
   setze('mp-login-code', state.mp.groupCode);
   setze('mp-login-nick', state.mp.nickname);
   mpShowTab('login');
@@ -2668,7 +2782,7 @@ function zeigeElternWeiter() {
 }
 function zeigeEltern() {
   const { pause } = state.mp;
-  const vorBeitritt = !pause && _tab === 'join' && !_elternJa && !istInGruppe();
+  const vorBeitritt = !pause && _tab === 'join' && !_elternJa && formularDran();
   document.getElementById('mp-eltern').style.display = pause || vorBeitritt ? '' : 'none';
   document.getElementById('mp-panel-join').style.display = _tab === 'join' && !vorBeitritt ? '' : 'none';
   document.getElementById('mp-eltern-titel').textContent = pause ? 'Neu: Deine Eltern müssen zustimmen' : 'Hol bitte einen Erwachsenen dazu';
@@ -2677,6 +2791,8 @@ function zeigeEltern() {
       + (pause.tag ? ` Ohne Zustimmung werden die Daten in der Gruppe am ${pause.tag.split('-').reverse().join('.')} gelöscht.` : '')
     : '';
   document.getElementById('mp-eltern-zurueck').textContent = pause ? 'Später' : 'Zurück';
+  // Das Löschen entfernt auch Freunde, deshalb nur ohne sie.
+  document.getElementById('mp-eltern-nur-freunde').hidden = !pause || lage().freunde;
   zeigeElternWeiter();
 }
 function elternWeiter() {
@@ -2718,6 +2834,7 @@ function mpShowTab(tab) {
   document.getElementById('mp-tab-join').style.color       = isJoin ? 'var(--text)' : 'var(--text2)';
   document.getElementById('mp-tab-login').style.background = isJoin ? 'var(--karte)' : 'var(--wahl)';
   document.getElementById('mp-tab-login').style.color      = isJoin ? 'var(--text2)' : 'var(--text)';
+  mpUpdateStatusPanel();
 }
 
 function mpUpdateHomeButton() {
@@ -2726,7 +2843,7 @@ function mpUpdateHomeButton() {
     ? state.mp.abgelaufen ? { text: 'Melde dich noch einmal an', zahl: 0 }
     : state.mp.pause ? { text: 'Macht Pause, bis deine Eltern zustimmen', zahl: 0 }
     : DuellLogic.startText(offeneEinladungen().map(c => ({ name: c.challenger_nickname })), neueErgebnisse())
-    : { text: 'Beitreten & Ergebnisse vergleichen', zahl: 0 };
+    : { text: 'Zusammen macht Rechnen mehr Spaß', zahl: 0 };
   document.getElementById('mp-home-desc').textContent = text;
   const el = document.getElementById('mp-home-zahl');
   el.textContent = n || '';
@@ -2767,55 +2884,82 @@ function mpAnmelden(formular, pfad, fehlerText, knopf) {
   const melde = text => { err.textContent = text; err.style.display = 'block'; };
   err.style.display = 'none';
   if (!code || !nick || !/^\d{4}$/.test(pin)) { melde('Füll alle Felder aus. Die PIN hat 4 Ziffern.'); return; }
-  const los = () => mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText });
+  const los = () => mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText, knopf });
+  // Mit Freunden ohne Gruppe zeigt erst die Antwort des Servers, ob es dasselbe Kind ist.
+  if (ohneGruppe() && (formular === 'login' || umzugMoeglich())) return los();
+  return frageAnderesKind(knopf, !istAnderesKind(code, nick), los);
+}
+const ohneGruppe = () => lage().freunde && !lage().gruppe;
+const umzugMoeglich = () => ohneGruppe() && !lage().abgemeldet;
+// Ohne Gruppe führt nur der Eltern-Code zurück zu den Freunden. Ist das Gerät schon abgemeldet, geht hier nichts mehr verloren.
+const brauchtElternCode = () => umzugMoeglich() && !lage().schonDabei;
+const nochAngemeldetSatz = () => `Hier ist noch ${state.mp.nickname} angemeldet.`;
+const elternCodeSatz = () => `Ohne den Eltern-Code kommt ${state.mp.nickname} danach nicht mehr an die Freunde. Habt ihr ihn aufgeschrieben?`;
+// Verliert das Kind, das hier angemeldet war, etwas, fragt die App vorher.
+const verliertEtwas = () => !!nichtAngekommen() || brauchtElternCode();
+function frageAnderesKind(knopf, dasselbe, los) {
+  if (dasselbe || !verliertEtwas()) return los();
   const n = nichtAngekommen();
-  if (!n || !istAnderesKind(code, nick)) return los();
   _sicherungKnopf = knopf;
   oeffneSicherungDialog({
-    titel: `Hier ${n === 1 ? 'wartet noch 1 Ergebnis' : `warten noch ${n} Ergebnisse`} von ${state.mp.nickname}.`,
-    zeilen: [`Wenn sich jemand anderes anmeldet, ${n === 1 ? 'ist es' : 'sind sie'} weg.`],
+    titel: n ? `Hier ${n === 1 ? 'wartet noch 1 Ergebnis' : `warten noch ${n} Ergebnisse`} von ${state.mp.nickname}.`
+      : nochAngemeldetSatz(),
+    zeilen: [...(n ? [`Wenn sich jemand anderes anmeldet, ${n === 1 ? 'ist es' : 'sind sie'} weg.`] : []),
+      ...(brauchtElternCode() ? [elternCodeSatz()] : [])],
     knopf: 'Trotzdem anmelden', zurueck: 'Zurück', lieberZurueck: true, ja: los,
   });
 }
 
-async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }) {
-  // Wird inzwischen eine Sicherung geholt oder meldet sich das Kind ab, gilt die Antwort nicht mehr.
-  const stand = state, abmeldungen = _abmeldungen;
-  const veraltet = () => state !== stand || _abmeldungen !== abmeldungen;
+async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText, knopf }) {
+  // Wird inzwischen eine Sicherung geholt, meldet sich das Kind ab oder ein anderes an, gilt die Antwort nicht mehr.
+  const stand = state, wechsel = _kindwechsel;
+  const veraltet = () => state !== stand || _kindwechsel !== wechsel;
+  const beitritt = pfad === 'players/join', ohne = ohneGruppe(), umzug = beitritt && umzugMoeglich();
   try {
     const res = await mpRuf(pfad, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash: await sha256hex(pin), zustimmung: _elternJa ? ELTERN_FASSUNG : undefined }),
-    });
+      body: JSON.stringify({ groupCode: code, nickname: nick, pinHash: await sha256hex(pin), zustimmung: _elternJa ? ELTERN_FASSUNG : undefined, ...(umzug && { umzug }) }),
+    }, umzug ? state.mp.token : undefined);
     const data = await res.json();
     if (veraltet()) return;
+    if (!res.ok && data.code === 'schon_beigetreten') { merkeSchonDabei(); window.scrollTo(0, 0); return; }
     if (!res.ok) { melde(fehlerText(res.status, data)); return; }
-    // Ergebnisse und Duelle gehören dem vorigen. Wer beitritt, ist für den Server immer ein neues Kind.
-    if (pfad === 'players/join' || istAnderesKind(code, nick)) {
-      state.mp = defaultState().mp;
-      duelleVergessen();
-    }
-    Object.assign(state.mp, { enabled: true, groupCode: code, nickname: data.nickname || nick });
-    delete state.mp.abgelaufen;
-    delete state.mp.pause;
-    delete state.mp.anmeldenGezeigt;
-    delete state.mp.geloescht;
-    wechsleAnmeldung(state.mp.token, data.token);
-    saveState();
-    mpUpdateHomeButton();
-    mpUpdateStatusPanel();
-    if (istOffen('mp-join')) showScreen('home');
-    else mpCheckPendingChallenges(); // das Kind ist schon woanders oder spielt
-    mpSyncPending();
+    const dasselbe = ohne ? FreundeLogic.istDasselbeKind(data, state.mp) : !beitritt && !istAnderesKind(code, nick);
+    const fertig = () => mpAngemeldet({ code, nick, data, dasselbe });
+    // Sonst hat die App schon vor dem Senden gefragt.
+    if (!ohne || (beitritt && !umzug) || dasselbe || !verliertEtwas()) return fertig();
+    // Die Rückfrage gehört zu dieser Seite: Ist das Kind schon woanders, bleibt alles, wie es war.
+    if (istOffen('mp-join') && formularDran()) frageAnderesKind(knopf, false, fertig);
   } catch (e) {
     if (!veraltet()) melde('Kein Internet? Versuch es nochmal.');
   }
 }
+function mpAngemeldet({ code, nick, data, dasselbe }) {
+  // Ergebnisse und Duelle gehören dem vorigen. Ohne Freunde ist jeder Beitritt für den Server ein neues Kind.
+  if (!dasselbe) {
+    state.mp = defaultState().mp;
+    duelleVergessen();
+  }
+  Object.assign(state.mp, { enabled: true, groupCode: code, nickname: data.nickname || nick, ...(data.id && { kind: data.id }) });
+  delete state.mp.abgelaufen;
+  delete state.mp.pause;
+  delete state.mp.anmeldenGezeigt;
+  delete state.mp.geloescht;
+  delete state.mp.inGruppe;
+  delete state.mp.kennung;
+  _elternCode = ''; // gilt in einer Gruppe nicht
+  wechsleAnmeldung(state.mp.token, data.token);
+  saveState();
+  mpUpdateHomeButton();
+  mpUpdateStatusPanel();
+  if (istOffen('mp-join')) showScreen('home');
+  else mpCheckPendingChallenges(); // das Kind ist schon woanders oder spielt
+  mpSyncPending();
+  holeFreunde(); // Vielleicht sind sie auf einem anderen Gerät eingeschaltet.
+}
 
-let _abmeldungen = 0;
 function mpLogout() {
-  _abmeldungen++;
   // Pure-Funktion aus logic.js mutiert nicht — daher Object.assign auf das
   // module-globale state-Objekt, damit existierende Referenzen weiter gültig
   // sind.
@@ -2828,7 +2972,7 @@ function mpLogout() {
 
 // Danach steht dort das Formular: Der Fokus geht an seinen Anfang.
 function zeigeAnmeldeformular() {
-  showScreen('mp-join');
+  showScreen('mp-beitritt');
   document.getElementById('mp-tab-join').focus();
 }
 
@@ -2918,6 +3062,7 @@ function oeffneLoeschen() {
   schliesseVerlassen();
   document.getElementById('loeschen-pin').value = '';
   document.getElementById('loeschen-fehler').textContent = '';
+  document.getElementById('loeschen-freunde').textContent = lage().freunde ? ' und deine Freunde' : '';
   document.getElementById('loeschen-dialog').classList.add('active');
   gegenDoppeltipp('loeschen-dialog');
   document.getElementById('loeschen-pin').focus();
@@ -2970,21 +3115,56 @@ function oeffneDatenschutz(knopf) {
 }
 const schliesseDatenschutz = () => schliesseDialog('datenschutz-dialog');
 
-const istInGruppe = () => !!(state.mp.enabled && state.mp.nickname && !state.mp.abgelaufen);
+const lage = () => FreundeLogic.lage(state.mp);
+let _beitritt = false; // Das Kind hat auf der gemeinsamen Seite „Gruppe“ geöffnet, um beizutreten.
+const formularDran = () => (lage().gruppe ? !!state.mp.abgelaufen : _beitritt);
+const mpZurueck = () => showScreen(_beitritt && !lage().gruppe ? 'mp-join' : 'home');
+// Das Kind ist auf einem anderen Gerät einer Gruppe beigetreten: Hier hilft nur die Anmeldung dort.
+const schonDabeiHtml = () => `<div class="mp-hinweis schon-dabei" role="status"><p>Du bist schon in einer Gruppe. Melde dich hier mit Gruppen-Code, Spitzname und PIN an.</p>
+  <small>Es ist die PIN, die du beim Beitreten eingegeben hast.</small><button type="button" class="btn btn-primary" onclick="zurAnmeldung()">Anmelden</button></div>`;
+function zurAnmeldung() {
+  showScreen('mp-beitritt');
+  document.getElementById('mp-login-code').value = '';
+  mpShowTab('login');
+}
+function merkeSchonDabei() {
+  if (lage().gruppe || state.mp.inGruppe) return;
+  state.mp.inGruppe = true;
+  saveState();
+  zeigeDuellStand();
+  if (freundeSeiteOffen('verwalten')) zeichneFreunde();
+}
 function mpUpdateStatusPanel() {
-  const abgelaufen = !!state.mp.abgelaufen, loggedIn = istInGruppe();
+  const { gruppe, freunde, abgemeldet, schonDabei } = lage(), formular = formularDran(), abgelaufen = gruppe && !!state.mp.abgelaufen, pause = !!state.mp.pause;
+  document.getElementById('mp-titel').textContent = formular || pause ? 'Gruppe' : 'Freunde und Gruppe';
   zeigeEltern();
   document.getElementById('mp-neu-anmelden').hidden = !abgelaufen;
-  document.getElementById('mp-geloescht').hidden = !state.mp.geloescht;
+  const geloescht = _geloeschtJetzt ? 'freunde' : state.mp.geloescht;
+  document.getElementById('mp-geloescht').hidden = !geloescht;
+  document.getElementById('mp-geloescht').textContent = GELOESCHT_TEXT[geloescht] || '';
+  document.getElementById('mp-umzug').hidden = !(freunde && !gruppe) || abgemeldet || schonDabei;
+  setzeListe('mp-schon-formular', schonDabei && formular && _tab === 'join' ? schonDabeiHtml() : '');
+  setzeListe('mp-schon-karte', schonDabei && !formular ? schonDabeiHtml() : '');
   document.getElementById('mp-code-hinweis').hidden = abgelaufen;
   document.getElementById('mp-abgelaufen-verlassen').style.display = abgelaufen ? '' : 'none';
-  document.getElementById('mp-gruppe-an').style.display  = loggedIn ? '' : 'none';
-  document.getElementById('mp-form-panel').style.display = loggedIn ? 'none' : '';
-  document.getElementById('mp-gruppe-offen').hidden = !!state.mp.pause;
-  if (!loggedIn) return;
-  for (const id of ['mp-karte-gruppe', 'mp-status-group']) document.getElementById(id).textContent = state.mp.groupCode;
-  for (const id of ['mp-karte-name', 'mp-status-name']) document.getElementById(id).textContent = `Du heißt hier ${state.mp.nickname}`;
-  zeigeGruppe();
+  document.getElementById('mp-gruppe-an').style.display  = formular ? 'none' : '';
+  document.getElementById('mp-form-panel').style.display = formular ? '' : 'none';
+  if (formular) return;
+  document.getElementById('mp-wege').hidden = gruppe || freunde;
+  document.getElementById('mp-gruppe-offen').hidden = pause || abgemeldet || !(gruppe || freunde);
+  document.getElementById('mp-abgemeldet').hidden = !abgemeldet || schonDabei;
+  document.getElementById('mp-freunde-karte').hidden = pause || abgemeldet;
+  document.getElementById('mp-gruppe-karte').hidden = schonDabei;
+  document.getElementById('mp-zur-rangliste').hidden = pause || !gruppe;
+  document.getElementById('mp-karte-freunde').textContent = !freunde ? 'Mit einem Code, auch ohne Gruppe'
+    : !_freunde ? 'Mein Code, Code eingeben' : _freunde.length ? freundeZahl() : 'Noch keine Freunde';
+  document.getElementById('mp-karte-gruppe').textContent = gruppe ? `Gruppe ${state.mp.groupCode}` : 'Gruppe';
+  document.getElementById('mp-karte-name').textContent = gruppe ? `Du heißt hier ${state.mp.nickname}` : 'Für Klasse, Familie oder Verein. Den Code hat ein Erwachsener.';
+  if (gruppe) {
+    document.getElementById('mp-status-group').textContent = state.mp.groupCode;
+    document.getElementById('mp-status-name').textContent = `Du heißt hier ${state.mp.nickname}`;
+  }
+  if (gruppe || freunde) zeigeGruppe();
 }
 
 // Wochen-Rangliste je Bereich (14.12.2026): beste Runde je Kind, nach richtigen Aufgaben.
@@ -3125,26 +3305,34 @@ function alleErgebnisse() {
   return DuellLogic.ergebnisse(eigene, gespielt, new Set(state.mp.duelleNeu || []));
 }
 const neueErgebnisse = () => alleErgebnisse().filter(e => e.neu && !_absagenJetzt.has(e.id));
-// null, oder { text, gesperrt } zu einem Kind in der Auswahl. Was noch wartet, zählt für die Grenze mit.
-function duellHinweis(name) {
+// null, oder { text, gesperrt } zu einem Kind { name, freundschaft }. Was noch wartet, zählt für die Grenze mit.
+function duellHinweis(kind) {
   const eigene = offeneEigene().concat(wartendeDuelle().filter(u => u.duell.richtung === 'neu')
-    .map(u => ({ challenged_nickname: u.duell.name, created_at: Math.floor(u.createdAt / 1000) })));
-  return duellAuswahlHinweis(name, offeneEinladungen(), eigene, Math.floor(Date.now() / 1000));
+    .map(u => ({ challenged_nickname: u.duell.name, created_at: Math.floor(u.createdAt / 1000), freundschaft: u.duell.freundschaft })));
+  const nur = (liste, feld) => liste.filter(c => DuellLogic.gleichesKind(kind, { name: c[feld], freundschaft: c.freundschaft })).map(c => ({ ...c, [feld]: kind.name }));
+  return duellAuswahlHinweis(kind.name, nur(offeneEinladungen(), 'challenger_nickname'), nur(eigene, 'challenged_nickname'), jetztSek());
 }
 
 function zeigeDuellStand() {
   mpUpdateHomeButton();
   mpUpdateStatusPanel();
+  zeigeFreundesliste();
 }
 
 // Abgemeldet oder anderes Kind
+let _kindwechsel = 0; // Antworten auf Anfragen von davor gelten nicht mehr
 function duelleVergessen() {
+  _kindwechsel++;
+  _elternCode = ''; _spitzname = '';
+  _freundeDanach = null;
   _pendingChallenges = []; _outgoingChallenges = []; _duellErgebnisse = []; _gespielteDuelle = []; _gespieltLokal = [];
   _nachRunde = [];
   _erledigteDuelle = new Set(); _geseheneErgebnisse = new Set(); _absagenJetzt = new Set();
   _standFehler = 0;
   _standDa = null;
   _standGilt = ++_standNr; // Antworten auf frühere Nachfragen gelten nicht mehr
+  _freunde = null;
+  _neuerFreundOffen = null;
   zeigeDuellStand();
 }
 
@@ -3230,21 +3418,26 @@ const duellBild = name => `<span class="fr-bild" aria-hidden="true">${htmlSicher
 const vorWieLange = sek => formatChallengeAge(Math.floor(Date.now() / 1000) - sek);
 const ERGEBNISSE_MAX = 3;
 
+// Woher ein Duell kommt, steht nur bei Kindern, die Freunde und eine Gruppe haben.
+function herkunft(d) {
+  const { gruppe, freunde } = lage();
+  return !gruppe || !freunde ? '' : d.freundschaft ? '<span class="marke">Freund</span>' : '<span class="marke g">Gruppe</span>';
+}
 function einladungHtml(c) {
-  return `<div class="dl"><div class="du-kopf">${duellBild(c.challenger_nickname)}<div><b>${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</b>
+  return `<div class="dl">${herkunft(c)}<div class="du-kopf">${duellBild(c.challenger_nickname)}<div><b>${namensAnzeige(c.challenger_nickname)} fordert dich heraus!</b>
     <small>${htmlSicher(DuellLogic.umfangText(c.reihen_config, duellUmfangText))} · ${vorWieLange(c.created_at)}</small></div></div>
     <div class="fx-zwei"><button type="button" class="btn btn-secondary" data-tu="ablehnen" data-id="${htmlSicher(c.id)}">Ablehnen</button>
     <button type="button" class="btn btn-primary" data-tu="spielen" data-id="${htmlSicher(c.id)}">Spielen</button></div></div>`;
 }
 function ergebnisHtml(e) {
   const neu = e.neu ? '<i class="du-neu">neu</i>' : '', wann = vorWieLange(e.responded_at);
-  if (e.status === 'declined') return `<div class="dl du-absage"><span><b>${namensAnzeige(e.name)} möchte gerade nicht spielen.</b><small>${wann}</small></span>${neu}</div>`;
-  return `<button type="button" class="dl" data-tu="ergebnis" data-id="${htmlSicher(e.id)}"><span><b>${htmlSicher(duellAusgangText(e.result, e.name))}</b>
+  if (e.status === 'declined') return `<div class="dl du-absage"><span>${herkunft(e)}<b>${namensAnzeige(e.name)} möchte gerade nicht spielen.</b><small>${wann}</small></span>${neu}</div>`;
+  return `<button type="button" class="dl" data-tu="ergebnis" data-id="${htmlSicher(e.id)}"><span>${herkunft(e)}<b>${htmlSicher(duellAusgangText(e.result, e.name))}</b>
     <small>Du ${zahl(e.myCorrect)} richtig · ${namensAnzeige(e.name)} ${zahl(e.theirCorrect)} richtig · ${wann}</small></span>${neu || PFEIL}</button>`;
 }
 function wartendHtml() {
-  return wartendeDuelle().map(u => `<div class="dl"><b>Dein Duell mit ${namensAnzeige(u.duell.name)}</b><small>Gespielt, wird noch gesendet</small></div>`)
-    .concat(offeneEigene().map(c => `<div class="dl"><b>${namensAnzeige(c.challenged_nickname)} hat noch nicht gespielt</b>
+  return wartendeDuelle().map(u => `<div class="dl">${herkunft(u.duell)}<b>Dein Duell mit ${namensAnzeige(u.duell.name)}</b><small>Gespielt, wird noch gesendet</small></div>`)
+    .concat(offeneEigene().map(c => `<div class="dl">${herkunft(c)}<b>${namensAnzeige(c.challenged_nickname)} hat noch nicht gespielt</b>
       <small>Du ${zahl(c.challenger_correct)} richtig · ${vorWieLange(c.created_at)}</small></div>`)).join('');
 }
 // Ändert nur, was anders aussieht: Sonst verlöre ein Knopf bei jeder Nachfrage den Fokus.
@@ -3284,7 +3477,7 @@ document.getElementById('mp-gruppe-an').addEventListener('click', ev => {
     if (e) oeffneErgebnis(e);
   } else if (b.dataset.tu === 'ablehnen' && einladung) frageAblehnen(einladung, b);
   else if (einladung) oeffneVorDuell({ richtung: 'antwort', id, name: einladung.challenger_nickname, seed: einladung.seed,
-    seedDate: einladung.seed_date, umfang: einladung.reihen_config });
+    seedDate: einladung.seed_date, umfang: einladung.reihen_config, freundschaft: einladung.freundschaft });
 });
 
 function frageAblehnen(duell, knopf) {
@@ -3318,36 +3511,513 @@ async function lehneDuellAb(id) {
 // ── Kind auswählen ──
 async function mpShowChallengeSend() {
   const list = document.getElementById('challenge-player-list');
-  const standDa = mpCheckPendingChallenges();
-  list.innerHTML = '<p class="fx-t">Lade…</p>';
+  const standDa = mpCheckPendingChallenges(), { gruppe, freunde } = lage(), laden = '<p class="fx-t">Lade…</p>';
+  list.innerHTML = (freunde ? `<h2>Freunde</h2><div id="wen-freunde">${laden}</div>` : '')
+    + (gruppe ? `${freunde ? `<h2>Gruppe ${htmlSicher(state.mp.groupCode)}</h2>` : ''}<div id="wen-gruppe">${laden}</div>` : '');
+  // Eine Liste wartet weder auf die andere noch auf den Stand: Ohne ihn stehen dort nur Hinweise, die das Gerät selbst kennt.
+  await Promise.all([[freunde, 'wen-freunde', wenFreunde], [gruppe, 'wen-gruppe', wenGruppe]].filter(([da]) => da)
+    .map(([, id, hole]) => fuelleWen(document.getElementById(id), hole, standDa)));
+}
+// hole gibt die Kinder { name, freundschaft } zurück oder einen Text, der statt der Liste dort steht.
+async function fuelleWen(box, hole, standDa) {
+  const kinder = await hole();
+  if (typeof kinder === 'string') { box.innerHTML = `<p class="fx-t">${kinder}</p>`; return; }
+  box.innerHTML = kinder.map(({ name, freundschaft }) => `<button type="button" class="zs-karte" data-nickname="${htmlSicher(name)}"${
+    freundschaft ? ` data-freundschaft="${htmlSicher(freundschaft)}"` : ''}>${duellBild(name)}
+    <span><b>${namensAnzeige(name)}</b><span class="duell-hinweis"></span></span>${PFEIL}</button>`).join('');
+  const hinweise = () => [...box.children].forEach((b, i) => {
+    const h = duellHinweis(kinder[i]);
+    b.querySelector('.duell-hinweis').textContent = h ? h.text : '';
+    b.disabled = !!h && h.gesperrt;
+  });
+  [...box.children].forEach((b, i) => b.addEventListener('click', () => oeffneVorDuell({ richtung: 'neu', ...kinder[i] })));
+  hinweise();
+  await standDa;
+  hinweise();
+}
+async function wenGruppe() {
   try {
     const res = await mpRuf('players', {}, state.mp.token);
-    if (!res.ok) { list.innerHTML = `<p class="fx-t">${NICHT_GEKLAPPT}</p>`; return; }
+    if (!res.ok) return NICHT_GEKLAPPT;
     const players = (await res.json()).players || [];
-    if (!players.length) {
-      list.innerHTML = `<p class="fx-t">Noch keine anderen Kinder in der Gruppe. Lade jemanden mit dem Code <b>${htmlSicher(state.mp.groupCode || '')}</b> ein.</p>`;
-      return;
+    return players.length ? players.map(p => ({ name: p.nickname }))
+      : `Noch keine anderen Kinder in der Gruppe. Lade jemanden mit dem Code <b>${htmlSicher(state.mp.groupCode || '')}</b> ein.`;
+  } catch (e) { return 'Kein Internet? Versuch es nochmal.'; }
+}
+async function wenFreunde() {
+  const fehler = await holeFreunde();
+  return !_freunde ? fehler || NICHT_GEKLAPPT : _freunde.length ? _freunde.map(f => ({ name: f.nickname, freundschaft: f.id })) : 'Noch keine Freunde';
+}
+
+// ── Freunde ──
+// Reine Regeln in freunde-logic.js (FreundeLogic). Spec: Vault dev/gaming/specs/Freundes-Code Design.md
+// Ändert sich der Text für Eltern wesentlich, braucht er eine neue Textfassung, hier und in cloudflare/worker.js.
+const FREUNDE_FASSUNG = 'freunde-1';
+const KEIN_NETZ = 'Dafür brauchst du Internet.';
+let _freunde = null;          // Freunde, wie der Server sie kennt. null: noch nicht geladen
+let _freundeSeite = 'freunde';
+let _freundeFehler = '';      // steht auf der offenen Seite in Rot
+let _freundeLaeuft = false;   // Eine Anfrage, die etwas ändert, ist unterwegs.
+let _freundeDanach = null;    // folgt, sobald sie beantwortet ist
+let _spitzname = '';          // eingetippt, noch nicht angelegt
+let _elternCode = '';         // nur hier und nur, bis die Seite verlassen wird
+const freundeZahl = () => (_freunde.length === 1 ? '1 Freund' : `${_freunde.length} Freunde`);
+const jetztSek = () => Math.floor(Date.now() / 1000);
+
+const geheKnopf = (seite, text, art = 'secondary') => `<button type="button" class="btn btn-${art}" data-geh="${seite}">${text}</button>`;
+const tuKnopf = (tu, text, art = 'secondary', aus = false) => `<button type="button" class="btn btn-${art}" data-tu="${tu}" ${aus ? 'disabled' : ''}>${text}</button>`;
+const FREUNDE_FEHLER = '<div class="fx-fehler" id="freunde-fehler" role="alert"></div>';
+// Je Seite: Titel, wohin „← Zurück“ führt ('' ist die gemeinsame Seite) und der Inhalt
+const FREUNDE_SEITEN = {
+  eltern: { titel: 'Freunde', davor: () => (lage().abgemeldet ? 'keincode' : ''), html: () => `<div class="fx-k eltern"><h2>Hol bitte einen Erwachsenen dazu</h2>
+    <p>Mit Freunden kann dein Kind andere Kinder im Einmaleins herausfordern. Freund wird nur, wer den Code deines Kindes bekommt.</p>
+    <p>Ein Server im Internet speichert dafür: Spitzname, Freunde und Ergebnisse der Duelle. Später kommen Ergebnisse von Spielen wie Space Invader dazu.</p>
+    <p>Ein Freund sieht nur den Spitznamen und die Ergebnisse gemeinsamer Duelle.</p>
+    <p>Du kannst jederzeit löschen, unter „Freunde und Gruppe“: einen einzelnen Freund mit dem ×, oder alles über „Für Eltern“ und „Freunde ausschalten“.</p>
+    ${lage().gruppe ? '' : '<p>War dein Kind zwölf Monate lang nicht online, löschen wir seine Daten auf dem Server.</p>'}
+    <p>Rechenheld ist ein privates Projekt ohne kommerzielles Interesse.</p>
+    <button type="button" class="btn btn-secondary" data-tu="datenschutz">Datenschutz lesen</button>
+    <label class="eltern-haken"><input type="checkbox" id="fx-ja"> <span>Ich bin Mutter, Vater oder sorgeberechtigt und erlaube, dass mein Kind mitmacht.</span></label>
+    ${FREUNDE_FEHLER}<div class="fx-zwei">${tuKnopf('zurueck', 'Zurück')}${tuKnopf('erlaubt', 'Weiter', 'primary', true)}</div></div>
+    ${lage().gruppe || lage().abgemeldet ? '' : '<button type="button" class="fx-leise" data-geh="anmelden">Neues Gerät? Hier geht es mit dem Eltern-Code weiter</button>'}` },
+  spitzname: { titel: 'Dein Spitzname', davor: () => 'eltern', html: () => `<div class="fx-k"><label class="feld" for="fx-nick">So sehen dich deine Freunde</label>
+    <input class="text-input" id="fx-nick" placeholder="z.B. Blitzfuchs" maxlength="20" autocomplete="off" aria-describedby="fx-nick-hinweis" value="${htmlSicher(_spitzname)}">
+    <p id="fx-nick-hinweis" style="margin:10px 0 0">Denk dir einen Namen aus. Nimm nicht deinen echten.</p>
+    ${FREUNDE_FEHLER}${tuKnopf('anlegen', 'Weiter', 'primary', !_spitzname.trim())}</div>` },
+  elterncode: { titel: 'Für deine Eltern', davor: () => 'freunde', html: () => `<div class="zettel"><small>Schreibt diesen Code auf</small>
+    <code>${FreundeLogic.bloecke(_elternCode).map(b => `<span>${htmlSicher(b)}</span>`).join('')}</code><small>Eltern-Code für Rechenheld</small></div>
+    <p class="fx-t">Damit kommst du auf einem neuen Gerät wieder an deine Freunde. Gib ihn niemandem sonst. Ohne ihn sind deine Freunde auf dem neuen Gerät weg. Dein Lernstand hängt nicht daran.</p>
+    <p class="fx-t"><strong>Die App zeigt ihn nur dieses eine Mal.</strong></p>
+    ${tuKnopf('kopieren', 'Kopieren')}${tuKnopf('aufgeschrieben', 'Aufgeschrieben', 'primary')}` },
+  anmelden: { titel: 'Eltern-Code', davor: () => (lage().abgemeldet ? '' : 'eltern'), html: () => `<div class="fx-k"><label class="feld" for="fx-eltern-code">Eltern-Code vom Zettel</label>
+    <input class="text-input" id="fx-eltern-code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="16 Zeichen">
+    ${FREUNDE_FEHLER}${tuKnopf('anmelden', 'Anmelden', 'primary', true)}</div>
+    <p class="fx-t">Er hat 16 Zeichen. Der Code von einem Freund hat nur 8 und passt hier nicht.</p>` },
+  keincode: { titel: 'Eltern-Code', davor: () => '', html: () => `<div class="fx-k"><h2>Ist ein anderes Gerät noch angemeldet?</h2>
+    <p>Dann macht dort unter „Für Eltern“ einen neuen Eltern-Code.</p></div>
+    <div class="fx-k"><h2>Bist du inzwischen in einer Gruppe?</h2><p>Dann melde dich mit Gruppen-Code, Spitzname und PIN an.</p>${tuKnopf('gruppe', 'Anmelden')}</div>
+    <div class="fx-k"><h2>Sonst fängst du neu an.</h2>
+    <p>Deine Freunde und wartenden Duelle sind dann weg, dein Lernstand bleibt. Mit neuen Freundes-Codes könnt ihr euch wieder verbinden.</p>${geheKnopf('eltern', 'Neu anfangen')}</div>` },
+  freunde: { titel: 'Freunde', davor: () => '', html: () => `<div class="fx-zwei" style="margin-top:0">${geheKnopf('meincode', 'Mein Code', 'primary')}${geheKnopf('eingeben', 'Code eingeben', 'primary')}</div>
+    <div id="freunde-liste"></div>
+    <button type="button" class="fx-leise" data-geh="verwalten">Für Eltern</button>` },
+  meincode: { titel: 'Mein Code', davor: () => 'freunde', html: () => {
+    const c = gemerkterCode();
+    if (!c) return `<div class="fx-k">${_freundeFehler ? '' : 'Lade…'}${FREUNDE_FEHLER}</div>`;
+    return `<div class="fx-k"><p>Lies deinem Freund diesen Code vor:</p><div class="fcode" role="img" aria-label="${[...c.code].join(' ')}">${
+      [...c.code].map(z => `<span${/\d/.test(z) ? ' class="z"' : ''}>${htmlSicher(z)}</span>`).join('')}</div>
+      <div class="fcode-l" aria-hidden="true"><span><i></i>Buchstabe</span><span class="z"><i></i>Zahl</span></div>${FREUNDE_FEHLER}</div>
+      <p class="fx-t">${FreundeLogic.giltText(c.gueltigBis, jetztSek())}</p><p class="fx-t">Gib ihn nur einem Kind, das du kennst.</p>${tuKnopf('neuer-code', 'Neuer Code')}`;
+  } },
+  eingeben: { titel: 'Code eingeben', davor: () => 'freunde', html: () => `<div class="fx-k"><p>Welchen Code hat dein Freund?</p>
+    <div class="fein"><input id="fx-code" aria-label="Code deines Freundes, 8 Zeichen" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="fcode" id="fx-kacheln" aria-hidden="true"></div></div>
+    ${FREUNDE_FEHLER}${tuKnopf('einloesen', 'Freunde werden', 'primary', true)}</div>` },
+  verwalten: { titel: 'Für Eltern', davor: () => 'freunde', html: () => lage().schonDabei ? schonDabeiHtml() : (lage().gruppe ? '' : `<div class="fx-k"><b>Neuer Eltern-Code</b>
+    <p style="margin:4px 0 0">Der alte gilt dann nicht mehr. Alle anderen Geräte sind abgemeldet.</p>${FREUNDE_FEHLER}${tuKnopf('neuer-eltern-code', 'Neuen Eltern-Code holen')}</div>`) + `<div class="fx-k"><b>Freunde ausschalten</b>
+    <p style="margin:4px 0 10px">Hol dafür einen Erwachsenen dazu.</p><p style="margin:0">${lage().gruppe
+      ? 'Gelöscht werden alle Freunde und eure Duelle. In der Gruppe ändert sich nichts.'
+      : 'Gelöscht werden Spitzname, Freunde und Duelle auf dem Server. Der Lernstand auf diesem Gerät bleibt.'}</p>
+    ${lage().gruppe ? `<label class="feld" for="fx-pin" style="margin-top:12px">PIN der Gruppe</label>
+    <input type="password" class="text-input" id="fx-pin" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off">` : ''}
+    <div class="fx-fehler" id="aus-fehler" role="alert"></div>${tuKnopf('ausschalten', 'Freunde ausschalten')}</div>` },
+};
+// Ohne gültige Anmeldung bleibt nur der Weg über den Eltern-Code oder ein neuer Anfang, in der Gruppe das Anmelden dort.
+const OHNE_ANMELDUNG = ['eltern', 'spitzname', 'anmelden', 'keincode'];
+function freundeSeiteErlaubt() {
+  const l = lage();
+  if (l.gruppe && gruppeGesperrt()) return false;
+  if (l.freunde && !l.abgemeldet) return true;
+  return OHNE_ANMELDUNG.includes(_freundeSeite) || (l.gruppe && _freundeSeite === 'eltern');
+}
+function geheFreunde(seite) {
+  _freundeSeite = seite;
+  _freundeFehler = '';
+  showScreen('mp-freunde');
+}
+// Ein neuer Eltern-Code, dessen Seite noch niemand gesehen hat, kommt zuerst.
+const oeffneFreunde = () => geheFreunde(!lage().freunde ? 'eltern' : _elternCode ? 'elterncode' : 'freunde');
+function freundeZurueck() {
+  const davor = FREUNDE_SEITEN[_freundeSeite].davor();
+  if (_freundeSeite === 'elterncode') _elternCode = '';
+  if (davor) geheFreunde(davor); else showScreen('mp-join');
+}
+const freundeSeiteOffen = seite => seiteAktiv('screen-mp-freunde') && _freundeSeite === seite;
+function zeichneFreunde() {
+  const seite = FREUNDE_SEITEN[_freundeSeite];
+  document.getElementById('freunde-titel').textContent = seite.titel;
+  document.getElementById('freunde-inhalt').innerHTML = seite.html();
+  document.getElementById('freunde-titel').focus({ preventScroll: true });
+  if (_freundeSeite === 'freunde') { zeigeFreundesliste(); holeFreunde(); }
+  if (_freundeSeite === 'meincode') { if (gemerkterCode()) holeFreunde(); else if (!_freundeFehler) holeFreundesCode(); }
+  if (_freundeSeite === 'eingeben') { zeigeKacheln(); document.getElementById('fx-code').focus({ preventScroll: true }); }
+}
+function meldeFreunde(text, id = 'freunde-fehler') {
+  _freundeFehler = text;
+  document.querySelectorAll('#freunde-inhalt .fx-fehler').forEach(el => { el.textContent = el.id === id ? text : ''; });
+}
+function freundHtml(f) {
+  const h = duellHinweis({ name: f.nickname, freundschaft: f.id }), zu = !!h && h.gesperrt;
+  return `<div class="fr">${duellBild(f.nickname)}<span class="fr-name">${namensAnzeige(f.nickname)}<small>${FreundeLogic.seitText(f.seit, jetztSek())}</small>${zu ? `<small>${htmlSicher(h.text)}</small>` : ''}</span>
+    <button type="button" class="btn btn-primary" data-tu="duell" data-id="${htmlSicher(f.id)}" ${zu ? 'disabled ' : ''}aria-label="${htmlSicher(f.nickname)} herausfordern">Duell</button>
+    <button type="button" class="fr-weg" data-tu="entfernen" data-id="${htmlSicher(f.id)}" aria-label="${htmlSicher(f.nickname)} entfernen">×</button></div>`;
+}
+function zeigeFreundesliste() {
+  if (!freundeSeiteOffen('freunde')) return;
+  const fehler = _freundeFehler ? `<p class="fx-t" role="status">${_freundeFehler}</p>` : '';
+  setzeListe('freunde-liste', fehler + (!_freunde ? (fehler ? '' : '<p class="fx-t">Lade…</p>')
+    : _freunde.length ? `<h2>${freundeZahl()}</h2>` + _freunde.map(freundHtml).join('')
+    : '<div class="fx-k" style="text-align:center"><b>Noch keine Freunde</b><p style="margin:6px 0 0">Zeig einem Freund deinen Code. Oder tipp den Code ein, den du bekommen hast.</p></div>'));
+}
+
+// Holt die Freunde und gibt einen Text zurück, wenn es nicht geklappt hat. Für den Server ist es auch die erste Meldung eines neuen Kindes, danach ist dessen Kennung verbraucht.
+let _freundeNr = 0; // zählt jede Nachfrage und jede Änderung: Eine Antwort von davor ist überholt
+async function holeFreunde() {
+  const { token } = state.mp;
+  if (!token || gruppeGesperrt()) return;
+  const nr = ++_freundeNr;
+  let r = null;
+  try { if (navigator.onLine) r = await mpRuf('freunde', {}, token, true); } catch (e) { /* keine Antwort */ }
+  if (!nochAngemeldet(token) || nr !== _freundeNr) return; // inzwischen ein anderes Kind, abgemeldet oder geändert
+  let fehler = '';
+  if (r && r.ok && r.daten && r.daten.freunde) {
+    _freunde = r.daten.freunde;
+    const neuHier = !state.mp.freunde;
+    if (r.daten.inGruppe) merkeSchonDabei();
+    const { code, gesehen } = state.mp.freunde || {}, gemerkt = FreundeLogic.eigenerCode(code, r.daten.codeGiltBis, jetztSek());
+    const offen = (gesehen || []).filter(id => _freunde.some(f => f.id === id && f.neu));
+    state.mp.freunde = { ...(gemerkt && { code: gemerkt }), ...(offen.length && { gesehen: offen }) };
+    delete state.mp.kennung;
+    saveState();
+    meldeFreundeGesehen(offen);
+    _freunde.filter(f => f.neu && !offen.includes(f.id)).forEach(meldeNeuenFreund);
+    if ((code && !gemerkt && freundeSeiteOffen('meincode') && !_freundeLaeuft) || (neuHier && freundeSeiteOffen('eltern') && !_freundeLaeuft)) geheFreunde('freunde');
+  } else if (r && r.status === 403 && r.daten && r.daten.code === 'freunde_zustimmung_fehlt') {
+    // Hier noch nicht eingeschaltet, oder auf einem anderen Gerät ausgeschaltet
+    _freunde = null;
+    if (state.mp.freunde) {
+      vergissFreunde();
+      if (seiteAktiv('screen-mp-freunde')) showScreen('mp-join');
     }
-    list.innerHTML = players.map(p => `<button type="button" class="zs-karte" data-nickname="${htmlSicher(p.nickname)}">${duellBild(p.nickname)}
-      <span><b>${namensAnzeige(p.nickname)}</b><span class="duell-hinweis"></span></span>${PFEIL}</button>`).join('');
-    // Die Liste wartet nicht auf den Stand: Ohne ihn stehen dort nur Hinweise, die das Gerät selbst kennt.
-    const knoepfe = [...list.children];
-    knoepfe.forEach(b => b.addEventListener('click', () => oeffneVorDuell({ richtung: 'neu', name: b.dataset.nickname })));
-    const hinweise = () => knoepfe.forEach(b => {
-      const h = duellHinweis(b.dataset.nickname);
-      b.querySelector('.duell-hinweis').textContent = h ? h.text : '';
-      b.disabled = !!h && h.gesperrt;
-    });
-    hinweise();
-    await standDa;
-    hinweise();
-  } catch (e) {
-    list.innerHTML = '<p class="fx-t">Kein Internet? Versuch es nochmal.</p>';
+  } else fehler = r ? NICHT_GEKLAPPT : KEIN_NETZ;
+  if (_freundeSeite === 'freunde') _freundeFehler = fehler;
+  zeigeDuellStand();
+  return fehler;
+}
+
+// Führt eine Anfrage aus, die etwas ändert: höchstens eine zugleich. tu bekommt die Antwort, status 0 heißt keine Antwort.
+async function frageFreunde(pfad, token, body, tu) {
+  if (_freundeLaeuft) return;
+  _freundeLaeuft = true;
+  meldeFreunde('');
+  const stand = state, wechsel = _kindwechsel;
+  let r = { ok: false, status: 0 };
+  try { if (navigator.onLine) r = await mpSende(pfad, token, body, true); } catch (e) { /* keine Antwort */ }
+  _freundeLaeuft = false;
+  // Wird inzwischen eine Sicherung geholt, meldet sich das Kind ab oder ein anderes an, gilt die Antwort nicht mehr.
+  if (state !== stand || _kindwechsel !== wechsel) return;
+  const danach = _freundeDanach;
+  _freundeDanach = null;
+  tu({ ...r, daten: r.daten || {} });
+  if (danach) danach();
+}
+const freundeFehlerText = r => (r.status ? NICHT_GEKLAPPT : KEIN_NETZ);
+
+function uebernehmeKind({ id, nickname, token }) {
+  const { kennung } = state.mp;
+  state.mp = { ...defaultState().mp, enabled: true, nickname, kind: id, freunde: {}, ...(kennung && { kennung }) };
+  duelleVergessen();
+  wechsleAnmeldung(null, token);
+  saveState();
+  mpUpdateHomeButton();
+}
+// ── Freunde werden ──
+// Das Gerät merkt sich den eigenen Code, weil der Server nur einen Prüfwert kennt.
+function gemerkterCode() {
+  const f = state.mp.freunde, gilt = f && FreundeLogic.eigenerCode(f.code, undefined, jetztSek());
+  if (f && f.code && !gilt) { delete f.code; saveState(); }
+  return gilt || null;
+}
+function holeFreundesCode() {
+  frageFreunde('freunde/code', state.mp.token, undefined, r => {
+    if (r.ok && r.daten.code) {
+      _freundeNr++;
+      state.mp.freunde = { ...state.mp.freunde, code: { code: r.daten.code, gueltigBis: r.daten.gueltigBis } };
+      saveState();
+    } else _freundeFehler = freundeFehlerText(r);
+    if (!freundeSeiteOffen('meincode')) return;
+    zeichneFreunde();
+    meldeFreunde(_freundeFehler);
+  });
+}
+function frageNeuenFreundesCode(knopf) {
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({ titel: 'Neuen Code holen?', zeilen: ['Der alte Code gilt dann nicht mehr.'], knopf: 'Neuer Code', zurueck: 'Zurück', ja: holeFreundesCode });
+  gegenDoppeltipp('sicherung-dialog');
+}
+
+const ACHT_ZEICHEN = 'Ein Freundes-Code hat 8 Zeichen.';
+const eingetippt = () => FreundeLogic.liesCode(document.getElementById('fx-code').value);
+function zeigeKacheln() {
+  const { art, code } = eingetippt();
+  document.getElementById('fx-kacheln').innerHTML = Array.from({ length: FreundeLogic.CODE_LAENGE }, (_, i) =>
+    `<span class="${code[i] ? 'voll' + (/\d/.test(code[i]) ? ' z' : '') : i === code.length ? 'hier' : ''}">${code[i] || ''}</span>`).join('');
+  document.querySelector('#freunde-inhalt [data-tu="einloesen"]').disabled = art !== 'ganz';
+}
+// Der Text im Feld ist nicht zu sehen, darum bleibt der Cursor immer an seinem Ende.
+function cursorAnsEnde(el) {
+  if (el.selectionStart === el.selectionEnd) el.setSelectionRange(el.value.length, el.value.length);
+}
+function tippeCode(el) {
+  const { art, code } = eingetippt();
+  meldeFreunde({ eltern: `Das ist ein Eltern-Code. Den behältst du für dich. ${ACHT_ZEICHEN}`, zulang: ACHT_ZEICHEN,
+    zeichen: 'Null, Eins, O und I gibt es in diesem Code nicht. Schau noch mal genau hin.' }[art] || '');
+  // Mehr als acht Zeichen bleiben im Feld: Nur so fällt ein von Hand getippter Eltern-Code auf.
+  if (art === 'eltern' || el.value.replace(/[^a-z0-9]/gi, '').length <= FreundeLogic.CODE_LAENGE) el.value = code;
+  cursorAnsEnde(el);
+  zeigeKacheln();
+}
+function loeseCodeEin() {
+  const { art, code } = eingetippt();
+  if (art !== 'ganz') return;
+  frageFreunde('freunde/einloesen', state.mp.token, { code }, r => {
+    const { freund } = r.daten;
+    if (!r.ok || !freund) return meldeFreunde(FreundeLogic.einloeseText(r.status, r.daten.code));
+    _freundeNr++;
+    _freunde = [...(_freunde || []).filter(f => f.id !== freund.id), freund];
+    zeigeDuellStand();
+    if (!freundeSeiteOffen('eingeben')) return zeigeSpaeter(`Du und ${freund.nickname} seid jetzt Freunde!`);
+    geheFreunde('freunde');
+    _sicherungKnopf = document.getElementById('freunde-titel');
+    oeffneSicherungDialog({ titel: `Du und ${freund.nickname} seid jetzt Freunde!`, zeilen: [], bild: freund.nickname,
+      knopf: 'Gleich herausfordern', zurueck: 'Fertig', ja: () => fordereFreund(freund.id) });
+    gegenDoppeltipp('sicherung-dialog');
+  });
+}
+const freundMit = id => (_freunde || []).find(f => f.id === id);
+function fordereFreund(id) {
+  const f = freundMit(id), h = f && duellHinweis({ name: f.nickname, freundschaft: id });
+  if (h && h.gesperrt) return showScreen('mp-challenge-send'); // Dort steht, warum es gerade nicht geht.
+  if (f) oeffneVorDuell({ richtung: 'neu', name: f.nickname, freundschaft: id, ausFreunden: true });
+}
+
+// Meldung an das Kind, dessen Code benutzt wurde: genau einmal je Freund, nie über einer Runde.
+// Bis der Server „gesehen“ bestätigt, merkt sich das Gerät, was das Kind schon beantwortet hat.
+function meldeNeuenFreund(f) {
+  if (_nachRunde.some(e => e.freund === f.id) || _neuerFreundOffen === f.id) return;
+  nachDerRunde({ runde: null, freund: f.id, zeige: () => zeigeNeuenFreund(f) });
+}
+let _neuerFreundOffen = null;
+function zeigeNeuenFreund({ id, nickname: name }) {
+  const fertig = () => {
+    _neuerFreundOffen = null;
+    if (!state.mp.freunde) return;
+    state.mp.freunde.gesehen = [...(state.mp.freunde.gesehen || []), id];
+    saveState();
+  };
+  _neuerFreundOffen = id;
+  _sicherungKnopf = document.activeElement;
+  oeffneSicherungDialog({ titel: `${name} und du seid jetzt Freunde!`, bild: name,
+    zeilen: [`${name} hat deinen Code eingetippt. Ist das das Kind, dem du ihn gegeben hast? Wenn nicht, tippe auf Entfernen.`],
+    knopf: 'Entfernen', zurueck: 'Schön!', lieberZurueck: true,
+    zu: () => { fertig(); meldeFreundeGesehen([id]); }, ja: () => { fertig(); entferneFreund(id); } });
+  gegenDoppeltipp('sicherung-dialog');
+}
+function meldeFreundeGesehen(ids) {
+  if (ids.length) mpSende('freunde/gesehen', state.mp.token, { ids }).catch(() => { /* geht mit dem nächsten Abruf noch einmal raus */ });
+}
+
+function frageEntfernen(knopf) {
+  const f = freundMit(knopf.dataset.id);
+  if (!f) return;
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({ titel: `${f.nickname} entfernen?`,
+    zeilen: ['Eure offenen und alten Duelle verschwinden. Ihr könnt mit einem neuen Code wieder Freunde werden.'],
+    knopf: 'Entfernen', zurueck: 'Behalten', lieberZurueck: true, ja: () => entferneFreund(f.id) });
+  gegenDoppeltipp('sicherung-dialog');
+}
+function entferneFreund(id) {
+  if (_freundeLaeuft) { _freundeDanach = () => entferneFreund(id); return; }
+  frageFreunde('freunde/entfernen', state.mp.token, { id }, r => {
+    if (!r.ok) {
+      _freundeFehler = freundeFehlerText(r);
+      return freundeSeiteOffen('freunde') ? zeigeFreundesliste() : zeigeSpaeter(_freundeFehler);
+    }
+    _freundeNr++;
+    _freunde = (_freunde || []).filter(f => f.id !== id);
+    zeigeDuellStand();
+    mpCheckPendingChallenges(); // Die Duelle mit diesem Kind sind auch weg.
+  });
+}
+
+function schalteFreundeEin() {
+  frageFreunde('freunde/zustimmung', state.mp.token, { fassung: FREUNDE_FASSUNG }, r => {
+    if (!r.ok) return meldeFreunde(freundeFehlerText(r));
+    state.mp.freunde = {};
+    saveState();
+    if (freundeSeiteOffen('eltern')) geheFreunde('freunde');
+  });
+}
+// Die Kennung bleibt gespeichert, bis sich das Kind zum ersten Mal gemeldet hat: Geht die Antwort verloren, erkennt der
+// Server den nächsten Versuch daran wieder und legt kein zweites Kind an.
+function legeKindAn(nochmal = true) {
+  if (_freundeLaeuft) return;
+  state.mp.kennung = state.mp.kennung || DuellLogic.neueKennung(crypto);
+  saveState();
+  frageFreunde('freunde/kind', null, { nickname: _spitzname.trim(), kennung: state.mp.kennung, zustimmung: FREUNDE_FASSUNG }, r => {
+    if (r.status === 409 && r.daten.code === 'kennung_verbraucht') {
+      delete state.mp.kennung;
+      saveState();
+      if (lage().freunde && !lage().abgemeldet) return geheFreunde('freunde');
+      if (nochmal) return legeKindAn(false);
+    }
+    if (!r.ok || !r.daten.token) return meldeFreunde(r.status === 400 ? beitrittsFehler(400, r.daten) : freundeFehlerText(r));
+    uebernehmeKind(r.daten);
+    _spitzname = '';
+    _elternCode = r.daten.elternCode;
+    if (freundeSeiteOffen('spitzname')) geheFreunde('elterncode');
+    holeFreunde();
+  });
+}
+function meldeMitElternCodeAn() {
+  frageFreunde('freunde/anmelden', null, { elternCode: document.getElementById('fx-eltern-code').value }, r => {
+    if (!r.ok || !r.daten.token) {
+      return meldeFreunde(r.status === 401 ? 'Dieser Eltern-Code gilt nicht. Nehmt den, den ihr zuletzt aufgeschrieben habt.'
+        : r.status === 429 ? FreundeLogic.einloeseText(429) : freundeFehlerText(r));
+    }
+    const weiter = uebernimm => () => {
+      uebernimm(r.daten);
+      if (freundeSeiteOffen('anmelden')) geheFreunde('freunde');
+    };
+    if (FreundeLogic.istDasselbeKind(r.daten, state.mp)) return weiter(meldeKindWiederAn)();
+    const n = nichtAngekommen();
+    if (!n) return weiter(uebernehmeKind)();
+    if (!freundeSeiteOffen('anmelden')) return; // Die Rückfrage gehört zu dieser Seite.
+    // Bis zur Antwort bleibt alles, wie es war, auch wenn die App geschlossen wird.
+    _sicherungKnopf = document.querySelector('#freunde-inhalt [data-tu="anmelden"]');
+    oeffneSicherungDialog({ titel: 'Das ist der Eltern-Code von einem anderen Kind', zeilen: [FreundeLogic.anderesKindText(n)],
+      knopf: 'Trotzdem anmelden', zurueck: 'Zurück', lieberZurueck: true, ja: weiter(uebernehmeKind) });
+    gegenDoppeltipp('sicherung-dialog');
+  });
+}
+// Dasselbe Kind: Freunde und Wartendes bleiben.
+function meldeKindWiederAn({ id, nickname, token }) {
+  Object.assign(state.mp, { kind: id, nickname });
+  for (const k of ['abgelaufen', 'anmeldenGezeigt', 'inGruppe']) delete state.mp[k];
+  wechsleAnmeldung(state.mp.token, token);
+  saveState();
+  mpUpdateHomeButton();
+  mpSyncPending();
+  mpCheckPendingChallenges();
+}
+
+// Ausgeschaltet, hier oder auf einem anderen Gerät: Wartende Duelle mit Freunden sind auch weg.
+function vergissFreunde() {
+  delete state.mp.freunde;
+  state.mp.pendingUploads = state.mp.pendingUploads.filter(u => !(u.duell && u.duell.freundschaft));
+  saveState();
+}
+let _schaltetAus = false;
+async function frageAusschalten(knopf) {
+  const feld = document.getElementById('fx-pin'), pin = feld && feld.value.trim();
+  meldeFreunde('');
+  if (feld && !/^\d{4}$/.test(pin)) return meldeFreunde('Die PIN hat 4 Ziffern.', 'aus-fehler');
+  const pinHash = feld ? await sha256hex(pin) : undefined;
+  if (!freundeSeiteOffen('verwalten') || dialogOffen()) return;
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({ titel: 'Wirklich ausschalten?', zeilen: ['Alle Freunde und eure Duelle sind dann gelöscht. Das lässt sich nicht zurückholen.'],
+    knopf: 'Ja, ausschalten', zurueck: 'Zurück', lieberZurueck: true, ja: () => schalteFreundeAus(pinHash) });
+  gegenDoppeltipp('sicherung-dialog');
+}
+function schalteFreundeAus(pinHash) {
+  if (_freundeLaeuft) return;
+  const { gruppe } = lage(), { token } = state.mp;
+  _schaltetAus = true;
+  frageFreunde('freunde/ausschalten', token, { pinHash }, r => {
+    // „kind_geloescht“: Der vorige Versuch hat geklappt, nur seine Antwort kam nicht an.
+    if (!r.ok && !(r.status === 404 && r.daten.code === 'kind_geloescht')) {
+      // Ohne PIN nimmt der Server das nur für ein Kind ohne Gruppe an.
+      if (!pinHash && r.status === 400) return merkeSchonDabei();
+      return meldeFreunde(r.daten.code === 'pin_falsch' ? 'Die PIN stimmt nicht. Es ist noch nichts gelöscht.'
+        : r.status === 429 ? sperrHinweis(r.daten.retryAfter) : freundeFehlerText(r), 'aus-fehler');
+    }
+    if (gruppe) {
+      _freundeNr++;
+      _freunde = null;
+      vergissFreunde();
+      zeigeDuellStand();
+    } else mpLogout();
+    if (freundeSeiteOffen('verwalten')) showScreen('mp-join');
+    zeigeSpaeter('Freunde sind ausgeschaltet. Auf dem Server ist alles dazu gelöscht.');
+  }).finally(() => { _schaltetAus = false; });
+}
+function frageNeuenElternCode(knopf) {
+  _sicherungKnopf = knopf;
+  oeffneSicherungDialog({ titel: 'Neuen Eltern-Code holen?', zeilen: ['Der alte Code gilt dann nicht mehr. Alle anderen Geräte sind abgemeldet.'],
+    knopf: 'Neuen Code holen', zurueck: 'Zurück', ja: holeElternCode });
+  gegenDoppeltipp('sicherung-dialog');
+}
+function holeElternCode() {
+  const { token } = state.mp;
+  frageFreunde('freunde/eltern-code', token, undefined, r => {
+    if (r.daten.code === 'nur_ohne_gruppe') return merkeSchonDabei();
+    if (!r.ok || !r.daten.token) return meldeFreunde(freundeFehlerText(r));
+    if (lage().gruppe) return; // inzwischen beigetreten
+    wechsleAnmeldung(token, r.daten.token);
+    saveState();
+    _elternCode = r.daten.elternCode;
+    if (freundeSeiteOffen('verwalten')) geheFreunde('elterncode');
+    holeFreunde(); // Bis zur ersten Nutzung der neuen gilt auch die alte Anmeldung noch.
+  });
+}
+function kopiereElternCode(knopf) {
+  const fertig = text => { knopf.textContent = text; };
+  try { navigator.clipboard.writeText(FreundeLogic.elternEingabe(_elternCode)).then(() => fertig('Kopiert ✓'), () => fertig('Kopieren geht hier nicht, schreib den Code ab')); }
+  catch { fertig('Kopieren geht hier nicht, schreib den Code ab'); }
+}
+
+const FREUNDE_TU = {
+  datenschutz: oeffneDatenschutz,
+  zurueck: freundeZurueck,
+  erlaubt: () => (lage().gruppe ? schalteFreundeEin() : geheFreunde('spitzname')),
+  anlegen: () => legeKindAn(),
+  kopieren: kopiereElternCode,
+  aufgeschrieben: () => { _elternCode = ''; geheFreunde('freunde'); },
+  anmelden: meldeMitElternCodeAn,
+  gruppe: () => zurAnmeldung(),
+  ausschalten: frageAusschalten,
+  'neuer-eltern-code': frageNeuenElternCode,
+  'neuer-code': frageNeuenFreundesCode,
+  einloesen: loeseCodeEin,
+  duell: knopf => fordereFreund(knopf.dataset.id),
+  entfernen: frageEntfernen,
+};
+document.getElementById('freunde-inhalt').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-geh], [data-tu]');
+  if (!b) return;
+  if (b.dataset.geh) geheFreunde(b.dataset.geh); else FREUNDE_TU[b.dataset.tu](b);
+});
+document.getElementById('freunde-inhalt').addEventListener('input', ev => {
+  const el = ev.target, sperre = (tu, aus) => { document.querySelector(`#freunde-inhalt [data-tu="${tu}"]`).disabled = aus; };
+  if (el.id === 'fx-code') tippeCode(el);
+  if (el.id === 'fx-ja') sperre('erlaubt', !el.checked);
+  if (el.id === 'fx-nick') { _spitzname = el.value; sperre('anlegen', !_spitzname.trim()); }
+  if (el.id === 'fx-eltern-code') {
+    const amEnde = el.selectionStart === el.value.length, stelle = el.selectionStart;
+    el.value = FreundeLogic.elternEingabe(el.value);
+    if (!amEnde) el.setSelectionRange(stelle, stelle);
+    sperre('anmelden', el.value.length < 19);
   }
+});
+document.getElementById('freunde-inhalt').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || !['fx-nick', 'fx-eltern-code', 'fx-code', 'fx-pin'].includes(ev.target.id)) return;
+  document.querySelector(ev.target.id === 'fx-pin' ? '#freunde-inhalt [data-tu="ausschalten"]' : '#freunde-inhalt .btn-primary').click();
+});
+for (const art of ['click', 'keyup', 'focusin']) {
+  document.getElementById('freunde-inhalt').addEventListener(art, ev => { if (ev.target.id === 'fx-code') cursorAnsEnde(ev.target); });
 }
 
 // ── Vor dem Duell ──
-// { richtung: 'neu', name } oder { richtung: 'antwort', id, name, seed, seedDate, umfang }
+// { richtung: 'neu', name } oder { richtung: 'antwort', id, name, seed, seedDate, umfang }, unter Freunden mit freundschaft
 let _vorDuell = null;
 function oeffneVorDuell(duell) {
   _vorDuell = duell;
@@ -3358,7 +4028,7 @@ function oeffneVorDuell(duell) {
   showScreen('mp-vor');
   ruheVorTipps(document.getElementById('screen-mp-vor')); // Doppeltipp auf „Spielen“
 }
-const zurueckVorDuell = () => showScreen(_vorDuell && _vorDuell.richtung === 'neu' ? 'mp-challenge-send' : 'mp-join');
+const zurueckVorDuell = () => (_vorDuell && _vorDuell.ausFreunden ? geheFreunde('freunde') : showScreen(_vorDuell && _vorDuell.richtung === 'neu' ? 'mp-challenge-send' : 'mp-join'));
 
 function duellLos() {
   const d = _vorDuell;
@@ -3372,7 +4042,7 @@ function duellLos() {
   initSeededRNG(state.mp.lastSeed);
   saveState();
   _doStartGame('blitz', null, 'tap', 'einmaleins', null, { richtung: d.richtung, id: antwort ? d.id : DuellLogic.neueKennung(crypto),
-    name: d.name, umfang: antwort ? duellRundenCfg(d.umfang, state.settings) : null, token: state.mp.token });
+    name: d.name, umfang: antwort ? duellRundenCfg(d.umfang, state.settings) : null, token: state.mp.token, freundschaft: d.freundschaft });
   ruheVorTipps(document.getElementById('screen-game'));
 }
 
@@ -3382,8 +4052,8 @@ function duellLos() {
 const DUELL_RUNDE = 'henry_einmaleins_duell';
 function merkeDuellRunde() {
   if (!game.duell) return;
-  const { richtung, id, name, token } = game.duell;
-  try { localStorage.setItem(DUELL_RUNDE, JSON.stringify({ richtung, id, name, richtig: game.correct, punkte: game.score, token })); } catch {}
+  const { richtung, id, name, token, freundschaft } = game.duell;
+  try { localStorage.setItem(DUELL_RUNDE, JSON.stringify({ richtung, id, name, freundschaft, richtig: game.correct, punkte: game.score, token })); } catch {}
 }
 // Ein zweites Fenster schreibt beim Speichern seinen eigenen Stand über den gemeinsamen. Damit dabei kein
 // wartendes Ergebnis verloren geht, übernimmt es jedes, das ein anderes Fenster ablegt. Geht eins dadurch
@@ -3401,10 +4071,12 @@ window.addEventListener('storage', ev => {
       DuellLogic.kindVon(mp.token) !== DuellLogic.kindVon(state.mp.token)) return;
   // Nur eine jüngere Anmeldung zählt: Sonst weiß das andere Fenster bloß noch nichts von der Sperre.
   const juenger = !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token);
+  // Sonst liefe dieses Fenster mit der alten ins Leere, etwa nach einem neuen Eltern-Code, und meldete das Gerät ab.
+  // In der Pause wartet es damit, bis die Zustimmung da ist: Daran, dass sie jünger ist, erkennt es sie unten.
+  if (juenger && !(state.mp.pause && mp.pause)) wechsleAnmeldung(state.mp.token, mp.token);
   if (state.mp.abgelaufen && juenger) {
     delete state.mp.abgelaufen;
     delete state.mp.anmeldenGezeigt;
-    wechsleAnmeldung(state.mp.token, mp.token);
     mpUpdateStatusPanel();
     mpUpdateHomeButton();
     mpCheckPendingChallenges();
@@ -3413,10 +4085,7 @@ window.addEventListener('storage', ev => {
   const neu = (mp.pendingUploads || []).filter(u => !wartetSchon(u));
   state.mp.pendingUploads.push(...neu);
   // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung.
-  if (state.mp.pause && !mp.pause && juenger) {
-    wechsleAnmeldung(state.mp.token, mp.token);
-    beendePause();
-  }
+  if (state.mp.pause && !mp.pause && juenger) beendePause();
   if (!neu.length) return;
   zeigeDuellStand();
 });
@@ -3487,17 +4156,17 @@ function beendeDuellRunde() {
 // ── Senden ──
 // Nach der Runde: Das Ergebnis liegt bei den wartenden Einträgen, bevor es rausgeht. null: Es gibt nichts zu senden.
 function duellEintrag() {
-  const { richtung, id, name } = game.duell, werte = { id, name, richtig: game.correct, punkte: game.score, jetzt: Date.now() };
+  const { richtung, id, name, freundschaft } = game.duell, werte = { id, name, freundschaft, richtig: game.correct, punkte: game.score, jetzt: Date.now() };
   if (richtung === 'antwort') return DuellLogic.wartendeAntwort(werte);
   if (!game.correct) return null;
-  return DuellLogic.wartendesNeu({ ...werte, payload: buildChallengePayload(state, game.score, game.correct, name, game.blitzCfg) });
+  return DuellLogic.wartendesNeu({ ...werte, payload: buildChallengePayload(state, game.score, game.correct, name, game.blitzCfg, freundschaft) });
 }
 async function sendeDuell(eintrag) {
   await sendeAlles();
   // Immer noch da: Es wartet auf die nächste Gelegenheit.
   if (state.mp.pendingUploads.includes(eintrag)) fuelleDuellSeite(eintrag.duell.id, { art: wartetWeil() });
 }
-const wartetWeil = () => state.mp.abgelaufen ? 'anmelden' : state.mp.pause ? 'eltern' : 'netz';
+const wartetWeil = () => lage().abgemeldet && !lage().schonDabei ? 'elterncode' : state.mp.abgelaufen ? 'anmelden' : state.mp.pause ? 'eltern' : 'netz';
 // Neu angemeldet oder zugestimmt in einem anderen Fenster: Das Duell auf der Seite geht gleich raus.
 function sendeOffenesDuell() {
   const eintrag = seiteAktiv('screen-mp-duell') && state.mp.pendingUploads.find(u => u.duell && u.duell.id === _duellSeite.id);
@@ -3507,8 +4176,10 @@ function sendeOffenesDuell() {
 }
 // Antwort des Servers auf ein wartendes Duell. true: Der Eintrag ist erledigt.
 async function werteDuellAntwort({ duell }, res) {
-  const { richtung, id, name } = duell;
-  let art = res.ok && !res.daten ? 'warten' : DuellLogic.ordneEin(richtung, res.status, res.daten && res.daten.code);
+  const { richtung, id, name, freundschaft } = duell, grund = res.daten && res.daten.code;
+  let art = res.ok && !res.daten ? 'warten' : DuellLogic.ordneEin(richtung, res.status, grund);
+  // Der Server vor dem Freundes-Code verlangt einen Namen aus der Gruppe. Läuft er wieder, wartet das Duell auf den neuen.
+  if (freundschaft && res.status === 400 && /^challengedNickname/.test((res.daten && res.daten.error) || '')) art = 'warten';
   if (art === 'endgueltig' && richtung === 'neu' && res.status === 400) {
     // Vielleicht ist sie längst da, und nur die Antwort ging verloren.
     if (!await mpCheckPendingChallenges()) return false;
@@ -3518,8 +4189,8 @@ async function werteDuellAntwort({ duell }, res) {
   if (richtung === 'antwort') _erledigteDuelle.add(id);
   if (art === 'endgueltig') {
     // Ist die Seite noch offen, steht es dort. Sonst kommt eine Einblendung.
-    const neu = richtung === 'neu' ? { art: 'abgelehnt', satz: DuellLogic.endSatz(res.status, name) } : res.status !== 400 ? { art: 'beendet' } : null;
-    const text = DuellLogic.endText(richtung, res.status, name);
+    const neu = richtung === 'neu' ? { art: 'abgelehnt', satz: DuellLogic.endSatz(res.status, name, grund) } : res.status !== 400 ? { art: 'beendet' } : null;
+    const text = DuellLogic.endText(richtung, res.status, name, grund);
     if (!neu || !fuelleDuellSeite(id, neu)) meldeDuell(text);
     else if (document.hidden) {
       // Noch hat es niemand gelesen. Beendet das Gerät die App vorher, kommt beim nächsten Start die Einblendung.
@@ -3530,14 +4201,14 @@ async function werteDuellAntwort({ duell }, res) {
   }
   if (richtung === 'neu') {
     if (!_outgoingChallenges.concat(_duellErgebnisse).some(c => c.id === id)) {
-      _outgoingChallenges = [{ id, challenged_nickname: name, challenger_correct: duell.richtig, challenger_score: duell.punkte,
+      _outgoingChallenges = [{ id, challenged_nickname: name, challenger_correct: duell.richtig, challenger_score: duell.punkte, freundschaft,
         created_at: Math.floor(Date.now() / 1000) }].concat(_outgoingChallenges);
     }
     fuelleDuellSeite(id, { art: 'dran' });
     return true;
   }
   const { result, myCorrect, myScore, theirCorrect, theirScore } = res.daten;
-  const e = { id, challenger_nickname: name, status: 'completed', result, myCorrect, myScore, theirCorrect, theirScore,
+  const e = { id, challenger_nickname: name, freundschaft, status: 'completed', result, myCorrect, myScore, theirCorrect, theirScore,
               responded_at: Math.floor(Date.now() / 1000) };
   _gespieltLokal.push({ nr: _standNr, e });
   if (!fuelleDuellSeite(id, { art: 'fertig', e: { ...e, name } })) state.mp.duelleNeu = (state.mp.duelleNeu || []).concat(id);
@@ -3563,7 +4234,7 @@ function zeigeDuellMeldung(text) {
 }
 
 // ── Seite „Duell“: nach der Runde und für ein Ergebnis aus der Liste ──
-// { id, richtung, name, ich, art, e, satz }; art: laedt, dran, null, netz, anmelden, eltern, beendet, abgelehnt, fertig
+// { id, richtung, name, freundschaft, ich, art, e, satz }; art: laedt, dran, null, netz, anmelden, elterncode, eltern, beendet, abgelehnt, fertig
 let _duellSeite = null;
 function oeffneDuellSeite(sicht, lohn = '') {
   _duellSeite = sicht;
@@ -3574,7 +4245,7 @@ function oeffneDuellSeite(sicht, lohn = '') {
 }
 function oeffneErgebnis(e) {
   merkeGesehen(e);
-  oeffneDuellSeite({ id: e.id, richtung: e.richtung, name: e.name, ich: e.myCorrect, art: 'fertig', e });
+  oeffneDuellSeite({ id: e.id, richtung: e.richtung, name: e.name, freundschaft: e.freundschaft, ich: e.myCorrect, art: 'fertig', e });
 }
 // Füllt die Seite an Ort und Stelle. false: Das Kind sieht dieses Duell gerade nicht.
 function fuelleDuellSeite(id, neu) {
@@ -3585,10 +4256,10 @@ function fuelleDuellSeite(id, neu) {
 }
 // Das Duell auf der Seite ist noch nicht beim Server.
 function fuelleOffenesDuell(art) {
-  if (['laedt', 'netz', 'anmelden', 'eltern'].includes(_duellSeite.art)) fuelleDuellSeite(_duellSeite.id, { art });
+  if (['laedt', 'netz', 'anmelden', 'elterncode', 'eltern'].includes(_duellSeite.art)) fuelleDuellSeite(_duellSeite.id, { art });
 }
 function zeigeDuellSeite() {
-  const { richtung, name, ich, art, e, satz: grund } = _duellSeite, antwort = richtung === 'antwort';
+  const { richtung, name, freundschaft, ich, art, e, satz: grund } = _duellSeite, antwort = richtung === 'antwort';
   const hier = `${antwort ? 'Dein Ergebnis' : 'Deine Herausforderung'} wartet hier.`;
   const [titel, satz] = {
     laedt: ['Geschafft!', antwort ? 'Gleich siehst du, wie es ausging.' : ''],
@@ -3597,6 +4268,7 @@ function zeigeDuellSeite() {
     netz: ['Geschafft!', 'Gerade gibt es kein Internet. ' + (antwort ? 'Dein Ergebnis wird später gesendet, dann siehst du, wie es ausging.'
       : `${name} bekommt deine Herausforderung später.`)],
     anmelden: ['Geschafft!', `Melde dich noch einmal in deiner Gruppe an. ${hier}`],
+    elterncode: ['Geschafft!', `Dieses Gerät ist abgemeldet. ${antwort ? 'Dein Ergebnis' : 'Deine Herausforderung'} wartet hier, bis ihr den Eltern-Code eingebt.`],
     eltern: ['Geschafft!', `Deine Eltern müssen erst zustimmen. ${hier}`],
     beendet: ['Dieses Duell ist schon beendet.', ''],
     abgelehnt: ['Nicht abgeschickt', grund],
@@ -3610,23 +4282,24 @@ function zeigeDuellSeite() {
     <div class="du-g">gegen</div><div class="du-k">${duellBild(name)}${namensAnzeige(name)}<span class="du-z${kommt ? ' du-warte' : ''}">${
       art === 'fertig' ? zahl(e.theirCorrect) : '<span aria-hidden="true">?</span>'}</span><small>${unter}</small></div>`);
   const grundKnopf = document.getElementById('duell-anmelden');
-  grundKnopf.hidden = !['anmelden', 'eltern'].includes(art);
-  grundKnopf.textContent = art === 'eltern' ? 'Für Eltern' : 'Anmelden';
-  const weiter = document.getElementById('duell-weiter'), h = duellHinweis(name);
+  grundKnopf.hidden = !['anmelden', 'elterncode', 'eltern'].includes(art);
+  grundKnopf.textContent = { eltern: 'Für Eltern', elterncode: 'Eltern-Code eingeben' }[art] || 'Anmelden';
+  const weiter = document.getElementById('duell-weiter'), h = duellHinweis({ name, freundschaft });
   const text = { null: 'Nochmal versuchen', fertig: `Neues Duell gegen ${name}`, dran: 'Noch jemanden herausfordern' }[art];
-  weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt);
+  weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt) || (art !== 'dran' && !!freundschaft && !!_freunde && !freundMit(freundschaft));
   weiter.textContent = text || '';
   weiter.className = 'btn ' + (art === 'dran' ? 'btn-secondary' : 'btn-primary');
 }
+const duellAnmelden = () => (_duellSeite.art === 'elterncode' ? geheFreunde('anmelden') : showScreen('mp-join'));
 function duellWeiterKnopf() {
   if (_duellSeite.art === 'dran') return showScreen('mp-challenge-send');
-  oeffneVorDuell({ richtung: 'neu', name: _duellSeite.name });
+  oeffneVorDuell({ richtung: 'neu', name: _duellSeite.name, freundschaft: _duellSeite.freundschaft });
 }
 // Statt des Ergebnisbildschirms: Rekord, XP, neue Stufe und Trophäen stehen unter dem Ausgang.
 function zeigeDuellNachRunde(eintrag, leveledUp, newAchs) {
   const zeile = (vorn, text) => `<div class="du-lohn">${vorn}<span>${text}</span></div>`, bild = b => `<span aria-hidden="true">${b}</span>`;
-  const { id, richtung, name } = game.duell;
-  oeffneDuellSeite({ id, richtung, name, ich: game.correct, art: eintrag ? 'laedt' : 'null' },
+  const { id, richtung, name, freundschaft } = game.duell;
+  oeffneDuellSeite({ id, richtung, name, freundschaft, ich: game.correct, art: eintrag ? 'laedt' : 'null' },
     (game.correct > (game.rekordVorher || 0) ? zeile(bild('🏆'), `Neuer Rekord: ${game.correct} richtig im Blitz!`) : '') +
     (game.xpEarned ? zeile(`<b>+${game.xpEarned} XP</b>`, 'für deine Runde') : '') +
     (leveledUp ? zeile(bild('🎊'), `Neue Stufe! ${htmlSicher(getLevelInfo(state.xp).title)}`) : '') +
@@ -3637,7 +4310,7 @@ function zeigeDuellNachRunde(eintrag, leveledUp, newAchs) {
 // Die Rangliste kommt erst nach dem Ende der Runde vom Server. Von selbst öffnet sie sich nur, wenn das Kind
 // noch auf dem Ergebnisbildschirm dieser Runde ist und kein Dialog offen ist. Meldungen erscheinen einmal als
 // Einblendung, sobald kein Spiel läuft und kein Dialog offen ist.
-let _nachRunde = [];        // { runde, oeffne } oder { text, gezeigt }
+let _nachRunde = [];        // { runde, oeffne }, { text, gezeigt } oder { zeige, bereit } für einen Dialog oder eine Seite
 let _nachRundeTimer = null;
 
 const seiteAktiv = id => document.getElementById(id).classList.contains('active');
@@ -3668,6 +4341,8 @@ function erledigeNachRunde(e) {
     return true;
   }
   if (spielLaeuft() || dialogOffen() || document.hidden || document.getElementById('sicherung-meldung').textContent) return false;
+  if (e.bereit && !e.bereit()) return false;
+  if (e.zeige) { e.zeige(); return true; }
   zeigeSicherungMeldung(e.text);
   _meldungBleibtBis = Date.now() + 2000;
   if (e.gezeigt) e.gezeigt();
@@ -4316,9 +4991,11 @@ window.addEventListener('message', (e) => {
 // ── NAVIGATION ─────────────────────────────────────────
 function showScreen(name) {
   brichVerlassenAb();
+  _beitritt = name === 'mp-beitritt'; // dieselbe Seite, mit dem Formular
+  if (_beitritt) name = 'mp-join';
   // Duelle gehen erst nach dem Anmelden oder der Zustimmung, die Gruppe erst nach dem Anmelden. Die Seite „Duell“
   // selbst bietet das Anmelden an.
-  if ((gruppeGesperrt() && (name.startsWith('mp-challenge-') || name === 'mp-vor')) || (state.mp.abgelaufen && name === 'mp-gruppe')) name = 'mp-join';
+  if ((gruppeGesperrt() && (name.startsWith('mp-challenge-') || name === 'mp-vor')) || (state.mp.abgelaufen && name === 'mp-gruppe') || (name === 'mp-freunde' && !freundeSeiteErlaubt())) name = 'mp-join';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   if (name === 'game') document.getElementById('meldungen').replaceChildren(); // nichts über der Aufgabe
@@ -4334,6 +5011,7 @@ function showScreen(name) {
   if (name === 'fortschritt')      renderFortschritt();
   if (name === 'settings')         populateSettings();
   if (name === 'stats')            renderStats();
+  merkeGeloeschtGezeigt(name === 'mp-join' && !_beitritt);
   if (name === 'mp-join') {
     _absagenJetzt.clear();
     mpFormularVorbereiten();
@@ -4341,10 +5019,13 @@ function showScreen(name) {
     if (state.mp.pause) { merkeSperreGezeigt(); pruefePause(); }
   }
   if (name === 'mp-gruppe')          mpUpdateStatusPanel();
+  if (name === 'mp-freunde')         zeichneFreunde();
   if (name === 'mp-challenge-send')   mpShowChallengeSend();
   // Jeder Besuch holt den neuesten Stand der Duelle.
   if ((name === 'home' || name === 'mp-join') && state.mp && state.mp.enabled) mpCheckPendingChallenges();
   if (name === 'mp-join') pruefeObGeloescht();
+  // Auf der gemeinsamen Seite immer: Freunde können auf einem anderen Gerät eingeschaltet worden sein.
+  if (name === 'mp-join' || (name === 'home' && state.mp.freunde)) holeFreunde();
 }
 
 // ── DEFEKTER SPIELSTAND ────────────────────────────────
@@ -4387,7 +5068,7 @@ let _meldungBleibtBis = 0;
 document.addEventListener('pointerdown', () => { if (Date.now() >= _meldungBleibtBis) zeigeSicherungMeldung(''); }, true);
 
 // lieberZurueck: Der Zurück-Knopf ist der hervorgehobene.
-function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 'Abbrechen', lieberZurueck = false }) {
+function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 'Abbrechen', lieberZurueck = false, bild = '' }) {
   for (const [id, betont] of [['sicherung-abbrechen', lieberZurueck], ['sicherung-ja', !lieberZurueck]]) {
     document.getElementById(id).className = 'btn ' + (betont ? 'btn-primary' : 'btn-secondary');
   }
@@ -4398,6 +5079,7 @@ function oeffneSicherungDialog({ titel, zeilen, knopf, ja, zu = null, zurueck = 
     div.textContent = z;
     return div;
   }));
+  if (bild) document.getElementById('sicherung-zeilen').insertAdjacentHTML('afterbegin', duellBild(bild));
   document.getElementById('sicherung-ja').textContent = knopf;
   document.getElementById('sicherung-abbrechen').textContent = zurueck;
   _sicherungJa = ja;
@@ -4455,7 +5137,13 @@ document.addEventListener('keydown', e => {
 
 function spielstandSichern(knopf) {
   _sicherungKnopf = knopf;
-  if (!SicherungLogic.istAngemeldet(state)) { sichereJetzt(); return; }
+  const { gruppe, freunde, schonDabei } = lage();
+  if (!gruppe && !freunde) { sichereJetzt(); return; }
+  if (!gruppe) {
+    oeffneSicherungDialog({ titel: 'Für deine Freunde', zeilen: [`Auf einem neuen Gerät brauchst du ${schonDabei ? 'Gruppen-Code, Spitzname und PIN.' : 'den Eltern-Code.'}`],
+      knopf: 'Sichern', ja: sichereJetzt });
+    return;
+  }
   oeffneSicherungDialog({
     titel: 'Für deine Gruppe',
     zeilen: ['Auf einem neuen Gerät brauchst du Gruppen-Code, Spitzname und PIN. Schreib sie dir auf.',
@@ -4523,7 +5211,8 @@ async function sicherungGewaehlt(input) {
   oeffneSicherungDialog({
     titel: 'Diesen Spielstand holen?',
     zeilen: [`Aus der Sicherung vom ${wann} Uhr: ${wer(p.spielstand)}`]
-      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : []),
+      .concat(ersetzt ? [`Wird ersetzt: ${wer(state)}`, 'Den jetzigen Spielstand gibt es danach nicht mehr.'] : [])
+      .concat(brauchtElternCode() && SicherungLogic.gruppeNachHolen(p, state).mp !== state.mp ? [nochAngemeldetSatz(), elternCodeSatz()] : []),
     knopf: ersetzt ? 'Ersetzen' : 'Holen', ja: () => holeSicherung(p),
   });
 }
@@ -4732,8 +5421,10 @@ function resetHighscores() {
 }
 
 function resetAll() {
-  if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.' + (state.mp.enabled && state.mp.nickname
-    ? '\n\nDeine Daten in der Gruppe bleiben auf dem Server. Lösch sie vorher unter Gruppe, wenn du das willst.' : ''))) return;
+  const { gruppe, freunde } = lage();
+  if (!confirm('Alle Daten wirklich löschen? Das kannst du nicht rückgängig machen.'
+    + (gruppe ? '\n\nDeine Daten in der Gruppe bleiben auf dem Server. Lösch sie vorher unter Gruppe, wenn du das willst.' : '')
+    + (freunde ? '\n\nDeine Freunde bleiben auf dem Server. Schalte sie vorher aus, wenn du das nicht willst.' : ''))) return;
   state = mitAlbum(defaultState());
   duelleVergessen();
   vergissDuellRunde();
@@ -6931,7 +7622,8 @@ function endGame(reason) {
 
   // Multiplayer: jede Blitz-Runde in jedem Bereich zählt für die Wochen-Rangliste (14.12.2026);
   // Herausforderungen, Sitzungen und Lernstand nur im Einmaleins (#37).
-  if (state.mp.enabled && state.mp.token) {
+  // Ohne Gruppe geht nur das Duell raus: Rangliste, Lernstand und Spielzeit gibt es dort nicht.
+  if (lage().gruppe && state.mp.token) {
     if (game.mode === 'blitz') {
       const payload = buildBlitzRundePayload(game, heuteUTC(), !navigator.onLine);
       // Wichtig: mpShowLeaderboard ERST nach erfolgreichem Score-Upload aufrufen,
@@ -8336,6 +9028,7 @@ window.addEventListener('load', () => {
   // APP_VERSION → Modal mit allen neuen Einträgen.
   if (!standDefekt) showChangelogIfNew();
 
+  meldeGeloescht();
   // Multiplayer startup
   if (state.mp && state.mp.enabled) {
     (state.mp.duellMeldungen || []).forEach(zeigeDuellMeldung);
@@ -8353,6 +9046,7 @@ window.addEventListener('load', () => {
     if (!document.hidden && state.mp && state.mp.enabled) {
       mpSyncPending();
       mpCheckPendingChallenges();
+      if (lage().freunde) holeFreunde(); // meldet neue Freunde
       zeigeGruppe();
       zeigePauseVonSelbst();
     }

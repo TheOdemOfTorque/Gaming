@@ -166,13 +166,17 @@ test('Kommt bei offener Rückfrage ein neuer Stand, gilt sie weiter für die gez
   expect(w.status(ben)).toBe('pending');
 });
 
-test('Nach dem Abmelden zeigt die Gruppen-Seite nur noch die Anmeldung', async ({ page }) => {
+test('Nach dem Abmelden stehen keine Duelle mehr da, das Formular liegt hinter der Karte „Gruppe“', async ({ page }) => {
   const w = await gruppe();
   await w.fordere('Tom', 'Mia');
   await oeffne(page, w, 'Mia');
   await zeige(page, 'mp-join');
   await expect(text(page, 'mp-gruppe-an')).toBeVisible();
   await page.evaluate(() => mpLogout());
+  await expect(text(page, 'mp-wege')).toBeVisible();
+  await expect(text(page, 'duell-einladungen')).toBeHidden();
+  await expect(text(page, 'mp-gruppe-an').getByText('Tom fordert dich heraus!')).toBeHidden();
+  await text(page, 'mp-gruppe-karte').click();
   await expect(text(page, 'mp-gruppe-an')).toBeHidden();
   await expect(text(page, 'mp-form-panel')).toBeVisible();
 });
@@ -588,7 +592,7 @@ for (const [name, wechsle] of Object.entries(WECHSEL)) {
       await wechsle(page, w);
       await EMPFANGEN(page);
       const vorher = await anzeige(page);
-      expect(vorher).toEqual(name === 'anderes Kind' ? ['Mia fordert dich heraus!', true] : ['Beitreten & Ergebnisse vergleichen', false]);
+      expect(vorher).toEqual(name === 'anderes Kind' ? ['Mia fordert dich heraus!', true] : ['Zusammen macht Rechnen mehr Spaß', false]);
       await page.evaluate(() => { document.getElementById('sicherung-meldung').textContent = ''; });
       await zaehleEinblendungen(page);
       los();

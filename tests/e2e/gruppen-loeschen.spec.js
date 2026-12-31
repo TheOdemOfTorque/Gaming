@@ -4,7 +4,7 @@ const { test, expect } = require('./fixtures');
 const { STAND_2_17 } = require('../unit/helfer/worker-d1');
 const { pmBlitzStarten } = require('./helfer/runde-starten');
 const { uhrAnhalten } = require('./helfer/uhr-schritte');
-const { w, neueWelt, h, runde, oeffne, zeige, feld, knopf, mp, wartet, dialog } = require('./helfer/gruppen');
+const { w, neueWelt, h, runde, oeffne, zeige, feld, knopf, mp, wartet, dialog, zumFormular } = require('./helfer/gruppen');
 
 // Der Service Worker würde Anfragen an page.route vorbei schicken.
 test.use({ serviceWorkers: 'block' });
@@ -19,6 +19,11 @@ const nurAbmelden = page => wahl(page).getByRole('button', { name: 'Nur abmelden
 const abgemeldet = async page => {
   await expect.poll(async () => (await mp(page)).nickname).toBeNull();
   await expect(feld(page, 'form-panel')).toBeVisible();
+};
+// Nach dem Löschen steht die gemeinsame Seite „Freunde und Gruppe“ da, das Formular erst hinter der Karte „Gruppe“.
+const istGeloescht = async page => {
+  await expect.poll(async () => (await mp(page)).nickname).toBeNull();
+  await expect(page.locator('#mp-wege')).toBeVisible(); await expect(feld(page, 'form-panel')).toBeHidden();
 };
 const bestand = () => JSON.stringify(['players', 'blitz_runden', 'direct_challenges', 'session_events', 'progress_snapshots', 'scores']
   .map(t => w.db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()));
@@ -35,7 +40,7 @@ async function zumLoeschen(page) {
 // Wer selbst gelöscht hat, braucht die Erklärung für gelöschte Kinder (G-21c) nicht.
 async function nurKurzeMeldung(page) {
   await zeige(page, 'mp-join');
-  await expect(feld(page, 'form-panel')).toBeVisible();
+  await expect(page.locator('#mp-wege')).toBeVisible();
   await expect(feld(page, 'geloescht')).toBeHidden();
 }
 const frage = n => (n === 1
@@ -546,7 +551,7 @@ test.describe('Alles löschen', () => {
     await zeige(page, 'mp-join');
     await w.anfrage('POST', '/api/players/loeschen', { pinHash: h('1111') }, { 'X-Player-Token': w.token.Mia });
     await page.evaluate(() => mpCheckPendingChallenges());
-    await abgemeldet(page);
+    await istGeloescht(page);
     await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
     expect(await wartet(page)).toEqual([]);
     expect(await amGeraet(page)).toBe(vorher);
@@ -554,6 +559,7 @@ test.describe('Alles löschen', () => {
     await page.reload();
     await zeige(page, 'mp-join');
     await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
+    await zumFormular(page);
     await knopf(page, 'Anmelden').click();
     await feld(page, 'login-code').fill('EINS-0001'); await feld(page, 'login-nick').fill('Tom'); await feld(page, 'login-pin').fill('2222');
     await knopf(page, 'Anmelden →').click();
@@ -606,7 +612,7 @@ test.describe('Alles löschen', () => {
     expect((await loesche()).status).toBe(200);
     await zeige(page, 'home');
     await zeige(page, 'mp-join');
-    await abgemeldet(page);
+    await istGeloescht(page);
     await expect(page.getByText(HINWEIS, { exact: true })).toBeVisible();
     expect(await wartet(page)).toEqual([]);
   });
