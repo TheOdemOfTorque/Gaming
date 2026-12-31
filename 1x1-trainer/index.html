@@ -6191,7 +6191,7 @@ function punkteLeiste(id) {
 }
 // Trennstellen für die schmalen Fächer
 function mitTrennstellen(t) {
-  return t.replace(/(saurus|saura|ceratops|cephalus|lophus|mimus|raptor|nychus|gnathus)$/, '\u00ad$1').replace('Pachycephalo', 'Pachy\u00adcephalo').replace(/^Zweistellige /, 'Zwei\u00adstellige ');
+  return t.replace(/(saurus|saura|ceratops|cephalus|lophus|mimus|raptor|nychus|gnathus)$/, '\u00ad$1').replace('Pachycephalo', 'Pachy\u00adcephalo').replace(/^Zweistellige /, 'Zwei\u00adstellige ').replace(/^Verschiedene /, 'Verschie\u00addene ');
 }
 
 // Kachel auf der Startseite
