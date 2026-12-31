@@ -174,7 +174,10 @@ function kontrastWerkzeug(hinweisKnoepfe) {
         .map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
       const xs = ecken.map((e) => e[0]), ys = ecken.map((e) => e[1]);
       // Der Strich ragt um die halbe Breite über die Geometrie hinaus.
-      const b = { left: Math.min(...xs) - sw / 2, right: Math.max(...xs) + sw / 2, top: Math.min(...ys) - sw / 2, bottom: Math.max(...ys) + sw / 2 };
+      // Das svg schneidet ab, was außerhalb liegt (Teile des Bildes auf kleinen Handys).
+      const r = f.ownerSVGElement.getBoundingClientRect();
+      const b = { left: Math.max(r.left, Math.min(...xs) - sw / 2), right: Math.min(r.right, Math.max(...xs) + sw / 2), top: Math.max(r.top, Math.min(...ys) - sw / 2), bottom: Math.min(r.bottom, Math.max(...ys) + sw / 2) };
+      if (b.left >= b.right || b.top >= b.bottom) continue;
       if (!zeilen.some((z) => b.right >= z.left && b.left <= z.right && b.bottom >= z.oben && b.top <= z.unten)) continue;
       let deck = 1;
       for (let p = f; p && p !== bild; p = p.parentElement) deck *= Number(getComputedStyle(p).opacity);
