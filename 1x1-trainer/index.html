@@ -260,6 +260,9 @@
     /* Marathon-Pause (#43): Aufgabe und Antworten sind verdeckt, solange pausiert ist. */
     /* In der Aufgabenkarte oben rechts: bleibt mit der Aufgabe sichtbar, auch bei offener Tastatur. */
     .pause-btn { position: absolute; top: 8px; right: 8px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 10px; color: var(--text); font-size: 0.9rem; font-weight: 700; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+    /* Tippfläche 44 Pixel hoch, ohne dass der Knopf größer aussieht */
+    .pause-btn::after, .home-klasse::after, .alle-reihen-btn::after { content: ''; position: absolute; left: 0; right: 0; }
+    .pause-btn::after { top: -5px; bottom: -1px; } /* nach oben, darunter steht die Aufgabe */
     #screen-game.mit-pause .question-card { padding-top: 56px; } /* Platz für den Pause-Knopf über der Moduszeile */
     .pause-panel { display: none; width: 100%; text-align: center; padding: 28px 20px; margin: 8px 0; }
     #screen-game.pausiert .pause-panel { display: block; }
@@ -297,7 +300,7 @@
     .type-answer-input.wrong   { border-color: #EF4444; background: rgba(239,68,68,0.2);  animation: wrongShake 0.3s ease; }
     /* Unsichtbares Hilfsfeld: hält die iOS-Tastatur offen, solange der Blitz-Start auf das Netz wartet. 16px verhindert den iOS-Zoom. */
     #tastatur-halter { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
-    .btn-submit { background: linear-gradient(135deg,#6C63FF,#9B59B6); border: none; border-radius: 16px; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 16px; width: 100%; cursor: pointer; transition: transform 0.1s; }
+    .btn-submit { background: var(--haupt); border: none; border-radius: 16px; color: var(--haupt-text); font-size: 1.1rem; font-weight: 700; padding: 16px; width: 100%; cursor: pointer; transition: transform 0.1s; }
     .btn-submit:active { transform: scale(0.96); }
     .seg-control { display: flex; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--linie); }
     .seg-btn { flex: 1; padding: 12px 4px; background: var(--flaeche); border: none; color: var(--text2); font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: background 0.15s, color 0.15s; }
@@ -782,7 +785,8 @@
     .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--haupt-schatten); }
     .screen .btn-primary.btn-gesperrt, .modal-overlay .btn-primary.btn-gesperrt { background: var(--karte); box-shadow: none; color: var(--text3); cursor: default; }
     /* ── KLASSENSTUFEN (#37): Bereichsfarben, Startseite als Übersicht ── */
-    .home-klasse { display: inline-block; margin-top: 6px; padding: 3px 12px; border: 0; border-radius: 12px; background: var(--karte); color: var(--einmaleins-text); font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
+    .home-klasse::after { top: calc(50% - 22px); height: 44px; }
+    .home-klasse { position: relative; display: inline-block; min-width: 44px; margin-top: 6px; padding: 3px 12px; border: 0; border-radius: 12px; background: var(--karte); color: var(--einmaleins-text); font-family: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
     .hub-titel { align-self: flex-start; font-size: 0.85rem; font-weight: 800; color: var(--text2); margin: 14px 0 6px; }
     .hub-rechnen { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 12px; width: 100%; }
     .rechen-kachel { border-radius: 24px; border: 3px solid var(--farbe); background: var(--farbe-grund); box-shadow: 0 4px 0 var(--schatten); color: var(--farbe-text); font-family: inherit; min-height: 150px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; -webkit-appearance: none; }
@@ -892,6 +896,11 @@
     #spiele-karten .game-card-sub { font-size: 0.85rem; color: var(--text2); }
     #spiele-karten .spielen-btn { border: 0; border-radius: 16px; background: #fbbf24; color: #2b2410; box-shadow: 0 4px 0 #b7860f; font-family: inherit; font-size: 1rem; font-weight: 900; padding: 12px 18px; cursor: pointer; flex: none; -webkit-appearance: none; }
     #spiele-karten .spielen-btn:disabled { background: var(--karte2); color: var(--text3); box-shadow: none; cursor: default; }
+    /* Schmale Handys: der Knopf steht unter dem Text, sonst brechen lange Wörter mitten durch. */
+    @media (max-width: 359.98px) {
+      #spiele-karten .spiel-karte { flex-wrap: wrap; }
+      #spiele-karten .spielen-btn { flex: 1 0 100%; }
+    }
     #spiele-karten .spiel-karte.locked { border-color: var(--linie); }
     #spiele-karten .spiel-karte.locked .spiel-symbol { color: var(--text2); }
     .sternzeit-box { width: 100%; border-radius: 20px; border: 2px solid var(--spiele); background: var(--spiele-grund); box-shadow: 0 4px 0 var(--schatten); padding: 14px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; }
@@ -983,8 +992,8 @@
        Kopf: Zurück und Titel in einer Zeile. Modi neutral (Karte ohne Rand, Strich-Symbol in Schriftfarbe);
        Bereichsfarbe nur im Titel und auf der Aufgabenkarte. Ränder nur für Auswahl, Rechenart und Ergebnis. */
     .seiten-kopf { display: flex; align-items: center; gap: 12px; width: 100%; margin: env(safe-area-inset-top, 0px) 0 14px; }
-    .seiten-kopf .zurueck-oben { margin: 0; flex: none; }
-    .seiten-kopf h1, .seiten-kopf .bereich-titel { margin: 0; font-size: 1.6rem; font-weight: 900; line-height: 1.15; text-align: left; min-width: 0; }
+    .seiten-kopf .zurueck-oben { margin: 0; flex: none; align-self: center; }
+    .seiten-kopf h1, .seiten-kopf .bereich-titel { margin: 0; align-self: center; font-size: 1.6rem; font-weight: 900; line-height: 1.15; text-align: left; min-width: 0; }
     .seiten-unterzeile { align-self: flex-start; font-size: 0.9rem; color: var(--text2); margin: -6px 0 12px; }
     .screen .zurueck-oben, .screen .zurueck-oben-menue { min-height: 44px; border-radius: 16px; font-weight: 800; }
     .modus-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; margin: 0 0 6px; }
@@ -1044,6 +1053,8 @@
     .rechenart-btn, .blitz-alle-btn, .training-reihe-btn, .blitz-reihe-btn { background: var(--karte); border: 2px solid var(--linie); box-shadow: 0 4px 0 var(--schatten); border-radius: 14px; color: var(--text); }
     .rechenart-btn.active-blitz, .rechenart-btn.active-turnier, .rechenart-btn.active-training,
     .blitz-alle-btn.selected, .training-reihe-btn.selected, .blitz-reihe-btn.selected { background: var(--wahl); border: 3px solid var(--wahl-rand); color: var(--text); box-shadow: 0 4px 0 var(--schatten); }
+    /* Nachts ist --text2 auf --wahl zu blass (3,9 zu 1). */
+    html[data-thema="nacht"] :is(.paket-btn, .blitz-alle-btn, .training-reihe-btn).selected { --text2: var(--text); }
     .training-reihe-btn.has-progress, .training-reihe-btn.mastered { border-color: var(--linie); }
     .training-reihe-btn.selected::before { color: var(--text); }
     .training-reihe-btn { padding: 7px 12px; gap: 3px; } /* mit Balken: Dialog passt auf 390 × 844 ohne Scrollen, auch in Firefox */
@@ -1051,6 +1062,8 @@
     .reihe-balken { display: block; height: 6px; border-radius: 6px; background: var(--spur); overflow: hidden; }
     .reihe-balken > span { display: block; height: 100%; border-radius: 6px; background: var(--gut); }
     .reihe-stand { font-size: 0.72rem; color: var(--text2); }
+    .alle-reihen-btn { position: relative; flex: none; background: none; border: 1px solid var(--linie); color: var(--text2); font-size: 0.72rem; padding: 4px 10px; border-radius: 8px; cursor: pointer; }
+    .alle-reihen-btn::after { top: calc(50% - 22px); height: 44px; }
     .btn-training { background: var(--haupt); color: var(--haupt-text); box-shadow: 0 4px 0 var(--haupt-schatten); }
     #screen-results .divider { display: none; }
 
@@ -2247,10 +2260,9 @@
         <button class="rechenart-btn" data-r="gemischt" onclick="selectTrainingRechenart('gemischt')">× ÷</button>
       </div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;margin-top:8px;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center;min-height:28px;margin-bottom:8px;margin-top:8px;gap:8px">
       <span id="training-selection-info" style="font-size:0.82rem;color:var(--text2)">Eine, mehrere oder alle Reihen:</span>
-      <button id="training-clear-btn" type="button" onclick="clearTrainingSelection()"
-              style="background:none;border:1px solid var(--linie);color:var(--text2);font-size:0.72rem;padding:4px 10px;border-radius:8px;cursor:pointer;display:none">
+      <button id="training-clear-btn" class="alle-reihen-btn" type="button" onclick="clearTrainingSelection()" style="display:none">
         ↺ Alle Reihen
       </button>
     </div>
@@ -2320,7 +2332,7 @@
         <button class="rechenart-btn" data-r="gemischt" onclick="selectTurnierRechenart('gemischt')">× ÷</button>
       </div>
     </div>
-    <div class="start-leiste"><button class="btn btn-primary" id="turnier-start-btn" style="background:linear-gradient(135deg,#3B82F6,#1D4ED8);box-shadow:0 4px 20px rgba(59,130,246,0.4)" onclick="startTurnier()">▶ Los geht's!</button></div>
+    <div class="start-leiste"><button class="btn btn-primary" id="turnier-start-btn" onclick="startTurnier()">▶ Los geht's!</button></div>
     <button class="btn btn-secondary mt-8" onclick="closeTurnierModal()">Abbrechen</button>
   </div>
 </div>
