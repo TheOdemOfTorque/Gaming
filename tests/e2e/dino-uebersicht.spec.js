@@ -537,6 +537,21 @@ async function ansichten(page, pruefe) {
   await page.locator('.md-karte').first().click();
   await pruefe('Steckbrief');
 }
+// Manche Geräte zeichnen die Buchstaben etwas breiter, der Rechner auf GitHub zum Beispiel um rund 0,7 px je Zeichen.
+// Lange Wörter brauchen dafür eine Trennstelle.
+test('ÜD25: 320 × 568, breitere Buchstaben: Jeder Name im Album passt ins Fach oder hat eine Trennstelle', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await start(page, { klasse: 5 });
+  for (const faecher of [{}, ALLE]) {
+    await setze(page, faecher);
+    await oeffneAlbum(page);
+    await page.addStyleTag({ content: '.album-fach .name { letter-spacing: 0.7px; }' });
+    const namen = page.locator('.album-fach .name');
+    expect(await namen.count()).toBeGreaterThan(40);
+    expect(await namen.evaluateAll(alle => alle.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => `${n.textContent}: ${n.scrollWidth} > ${n.clientWidth}`))).toEqual([]);
+  }
+});
+
 for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [1280, 800]]) {
   test(`ÜD25: ${breite} × ${hoehe}: Knöpfe groß genug, erreichbar, nichts abgeschnitten`, async ({ page }) => {
     test.setTimeout(90000);

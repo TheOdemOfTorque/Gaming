@@ -349,16 +349,6 @@ async function ansichten(page, pruefe) {
 }
 const VIEL = { 'plus:P4': 10, 'komma:D2': 7, 'minus:P7': da(), 'minus:P9': da(), 'bruchrechnen:R2': 3, 'reihe:9': da() };
 
-// Bis die Schrift der App geladen ist, zeigt der Browser seine eigene. Die ist breiter.
-test('DB14: 320 × 568 ohne die Schrift der App: Kein Name läuft aus seinem Fach', async ({ page }) => {
-  await page.route('**/fonts/nunito.woff2', r => r.abort());
-  await start(page, { klasse: 5, faecher: VIEL });
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.evaluate(() => showScreen('album'));
-  await expect(page.locator('.album-fach .name').first()).toBeVisible();
-  expect(await page.locator('.album-fach .name').evaluateAll(namen => namen.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => `${n.textContent}: ${n.scrollWidth} > ${n.clientWidth}`))).toEqual([]);
-});
-
 for (const [breite, hoehe] of [[390, 659], [320, 568], [734, 343], [1280, 800]]) {
   test(`DB14: ${breite} × ${hoehe}: Knöpfe groß genug, erreichbar, nichts läuft über`, async ({ page }) => {
     await start(page, { klasse: 5, faecher: VIEL });
