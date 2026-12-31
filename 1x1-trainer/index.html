@@ -2594,8 +2594,10 @@ async function pruefePause(beimStart) {
   } catch (e) { /* kein Netz: Es bleibt, wie es ist. */ }
   finally { _fragtPause = false; }
 }
+let _pausenEnde = 0; // wie oft hier eine Pause zu Ende ging
 function beendePause() {
   if (!state.mp.pause) return;
+  _pausenEnde++;
   delete state.mp.pause;
   delete state.mp.anmeldenGezeigt;
   saveState();
@@ -2692,15 +2694,15 @@ const mpSende = (pfad, token, body, mitKoerper) => mpRuf(pfad, {
 // wie bei fehlendem Netz.
 async function mpRuf(pfad, optionen, token, mitKoerper) {
   const abbruch = new AbortController();
-  const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS);
+  const limit = setTimeout(() => abbruch.abort(), MP_SENDE_LIMIT_MS), pausen = _pausenEnde;
   try {
     const headers = { ...optionen.headers, ...(token && { 'X-Player-Token': token }) };
     const res = await fetch(`${MP_API}/api/${pfad}`, { ...optionen, headers, signal: abbruch.signal });
-    if (token) await pruefeAnmeldung(res, token);
+    if (token) await pruefeAnmeldung(res, token, pausen);
     return mitKoerper ? { ok: res.ok, status: res.status, daten: await res.json().catch(() => null) } : res;
   } finally { clearTimeout(limit); }
 }
-async function pruefeAnmeldung(res, token) {
+async function pruefeAnmeldung(res, token, pausen) {
   const neu = res.headers.get('X-Neue-Anmeldung');
   if (neu && state.mp.token === token) { wechsleAnmeldung(token, neu); saveState(); }
   if (res.status === 401) return anmeldungAbgelaufen(token);
@@ -2708,7 +2710,8 @@ async function pruefeAnmeldung(res, token) {
   const { code, loeschtag } = await res.clone().json().catch(() => ({}));
   // Blitz-Runden bekommen 503 statt 401, weil App 2.16 und 2.17 sie bei 401 verwerfen.
   if (code === 'anmeldung_abgelaufen') anmeldungAbgelaufen(token);
-  if (code === 'zustimmung_fehlt') zustimmungFehlt(token, loeschtag);
+  // Seit der Anfrage endete die Pause: Die Antwort ist überholt und darf sie nicht neu setzen.
+  if (code === 'zustimmung_fehlt' && pausen === _pausenEnde) zustimmungFehlt(token, loeschtag);
   if (code === 'kind_geloescht') kindGeloescht(token);
 }
 // Das Kind gibt es auf dem Server nicht mehr, etwa weil es sich auf einem anderen Gerät gelöscht hat.
