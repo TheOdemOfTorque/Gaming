@@ -19,6 +19,8 @@ const liste = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('hen
 const nr = () => gesendet.map((g) => g.n);
 const sichtbar = (page) => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
 const ruhe = (page) => page.waitForTimeout(400);
+// Nach der Ruhe ist auch der letzte Lauf zu Ende, egal wie langsam der Rechner ist.
+const fertig = async (page) => { await ruhe(page); await expect.poll(() => page.evaluate(() => _sendelauf === null)).toBe(true); };
 
 // regel(n, wievielte Anfrage) liefert: undefined = Server antwortet, 'abbruch', eine Zahl = Status, oder ein Promise davon.
 async function start(page, runden) {
@@ -49,7 +51,7 @@ test('NB1 (N1) zwei Läufe, Netz bricht nach der zweiten angenommenen Runde ab',
   await start(page, [1, 2, 3, 4].map(runde));
   regel = (n) => (n >= 3 ? 'abbruch' : undefined);
   await sichtbar(page); await sichtbar(page);
-  await ruhe(page);
+  await fertig(page);
   expect(aufServer()).toEqual([1, 2]);
   expect(await liste(page)).toEqual([3, 4]);
   await page.evaluate(() => { state.mp.enabled = false; saveState(); }); // Neuladen ohne neuen Lauf
@@ -59,9 +61,9 @@ test('NB1 (N1) zwei Läufe, Netz bricht nach der zweiten angenommenen Runde ab',
 test('NB2 (N2, N4) nach dem Abbruch gehen die übrigen Runden beim nächsten Lauf raus', async ({ page }) => {
   await start(page, [1, 2, 3, 4].map(runde));
   regel = (n) => (n >= 3 ? 'abbruch' : undefined);
-  await sichtbar(page); await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await sichtbar(page); await fertig(page);
   regel = null;
-  await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await fertig(page);
   expect(aufServer()).toEqual([1, 2, 3, 4]);
   expect(await liste(page)).toEqual([]);
 });
@@ -71,7 +73,7 @@ test('NB3 (N3) Rückkehr aus dem Hintergrund, während die erste Runde unterwegs
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
   await sichtbar(page); await sichtbar(page); await ruhe(page);
-  t.auf(); await ruhe(page);
+  t.auf(); await fertig(page);
   expect(nr()).toEqual([1, 2, 3, 4]);
   expect(aufServer()).toEqual([1, 2, 3, 4]);
   expect(await liste(page)).toEqual([]);
@@ -80,8 +82,8 @@ test('NB4 (N4) nach einem unerwarteten Fehler ist der nächste Lauf möglich', a
   await start(page, [1, 2].map(runde));
   await page.evaluate(() => { const alt = saveState; let einmal = true;
     window.saveState = function () { if (einmal) { einmal = false; throw new Error('Speicher voll'); } return alt.apply(this, arguments); }; });
-  await sichtbar(page); await ruhe(page);
-  await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await fertig(page);
+  await sichtbar(page); await fertig(page);
   expect(aufServer()).toEqual([1, 2]);
   expect(await liste(page)).toEqual([]);
 });
@@ -91,8 +93,8 @@ test('NB5 (N5) eine Runde kommt während des Laufs dazu', async ({ page }) => {
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
   await page.evaluate((r) => { state.mp.pendingUploads.push(r); saveState(); }, runde(3));
-  t.auf(); await ruhe(page);
-  await sichtbar(page); await ruhe(page);
+  t.auf(); await fertig(page);
+  await sichtbar(page); await fertig(page);
   expect(aufServer()).toEqual([1, 2, 3]);
   expect(await liste(page)).toEqual([]);
 });
@@ -103,7 +105,7 @@ test('NB6 (N6) Abmelden während des Laufs: danach geht nichts mehr raus', async
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
   await page.evaluate(() => mpLogout());
-  t.auf(); await ruhe(page);
+  t.auf(); await fertig(page);
   expect(nr()).toEqual([1]);
 });
 for (const [id, zweites] of [['NB7', 'anderes Kind'], ['NB8', 'dasselbe Kind mit demselben Schlüssel']]) {
@@ -116,10 +118,10 @@ for (const [id, zweites] of [['NB7', 'anderes Kind'], ['NB8', 'dasselbe Kind mit
     const neu = id === 'NB7' ? (await server.anfrage('POST', '/api/players/join', { groupCode: 'TEST-0001', nickname: 'Ben', pinHash: 'p' })).body.token : token;
     await page.evaluate(() => mpLogout());
     await page.evaluate(([tk, r]) => { Object.assign(state.mp, { enabled: true, groupCode: 'TEST-0001', nickname: 'Neu', pinHash: 'p', token: tk, pendingUploads: r }); saveState(); }, [neu, [7, 8].map(runde)]);
-    t.auf(); await ruhe(page);
+    t.auf(); await fertig(page);
     expect(nr().filter((n) => n === 2 || n === 3)).toEqual([]);
     expect(await liste(page)).toEqual([7, 8]);
-    await sichtbar(page); await ruhe(page);
+    await sichtbar(page); await fertig(page);
     expect(aufServer()).toEqual([1, 7, 8]);
     expect(await liste(page)).toEqual([]);
   });
@@ -129,7 +131,7 @@ for (const [status, bleibt] of [[200, false], [400, false], [404, false], [409, 
     const r = [1, 2, 3].map(runde);
     await start(page, r);
     regel = (n) => (n === 1 ? status : undefined);
-    await sichtbar(page); await ruhe(page);
+    await sichtbar(page); await fertig(page);
     // Dazu kommt nur die Kennung, an der der Server eine zweimal geschickte Runde erkennt (G-23)
     expect(gesendet.map((g) => g.body)).toEqual(r.map((x) => ({ ...x.payload, kennung: expect.any(String) })));
     expect(await liste(page)).toEqual(bleibt ? [1] : []);
@@ -138,18 +140,18 @@ for (const [status, bleibt] of [[200, false], [400, false], [404, false], [409, 
 test('NB9 (N7, G-16) Antwort 401: Die Anmeldung gilt nicht mehr, alle Einträge warten', async ({ page }) => {
   await start(page, [1, 2, 3].map(runde));
   regel = () => 401;
-  await sichtbar(page); await ruhe(page);
-  await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await fertig(page);
+  await sichtbar(page); await fertig(page);
   expect(nr()).toEqual([1]);
   expect(await liste(page)).toEqual([1, 2, 3]);
 });
 test('NB10 (N1, N3) zwei Runden mit gleichem Inhalt zählen einzeln', async ({ page }) => {
   await start(page, [runde(1), { ...runde(1), createdAt: 11 }, runde(2)]);
   regel = (n, i) => (i >= 2 ? 'abbruch' : undefined);
-  await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await fertig(page);
   expect(await liste(page)).toEqual([1, 2]);
   regel = null;
-  await sichtbar(page); await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await sichtbar(page); await fertig(page);
   expect(aufServer()).toEqual([1, 1, 2]);
   expect(await liste(page)).toEqual([]);
 });
@@ -159,8 +161,8 @@ test('NB11 (N4, N8) eine Anfrage ohne Antwort blockiert das Nachsenden nicht dau
   regel = (n, i) => (i === 1 ? new Promise(() => {}) : undefined);
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
-  await page.clock.runFor(31000); await ruhe(page);
-  await sichtbar(page); await ruhe(page);
+  await page.clock.runFor(31000); await fertig(page);
+  await sichtbar(page); await fertig(page);
   expect(aufServer()).toEqual([1, 2]);
   expect(await liste(page)).toEqual([]);
 });
@@ -171,7 +173,7 @@ test('NB12 (N8) Zeitlimit 20 Sekunden: Eine Antwort nach 15 Sekunden gilt, die R
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
   await page.clock.runFor(15000);
-  t.auf(); await ruhe(page);
+  t.auf(); await fertig(page);
   expect(nr()).toEqual([1, 2]);
   expect(aufServer()).toEqual([1, 2]);
   expect(await liste(page)).toEqual([]);
@@ -182,7 +184,7 @@ test('N8: nach 20 Sekunden ohne Antwort bleibt der Eintrag, der Lauf sendet nich
   regel = (n, i) => (i === 1 ? new Promise(() => {}) : undefined);
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
-  await page.clock.runFor(21000); await ruhe(page);
+  await page.clock.runFor(21000); await fertig(page);
   expect(nr()).toEqual([1]);
   expect(await liste(page)).toEqual([1, 2]);
 });
@@ -193,8 +195,8 @@ test('N1: spielt das Kind während des Laufs, geht keine Runde doppelt raus', as
   await sichtbar(page);
   await expect.poll(() => gesendet.length).toBe(1);
   await page.evaluate(() => { state.mp = { ...state.mp }; saveState(); });
-  t.auf(); await ruhe(page);
-  await sichtbar(page); await ruhe(page);
+  t.auf(); await fertig(page);
+  await sichtbar(page); await fertig(page);
   expect(nr()).toEqual([1, 2, 3]);
   expect(await liste(page)).toEqual([]);
 });
@@ -203,7 +205,7 @@ test('N7: jeder Eintrag geht an die Adresse seines Typs', async ({ page }) => {
   const pfade = [];
   page.on('request', (r) => { if (r.method() === 'POST' && r.url().startsWith(API)) pfade.push(new URL(r.url()).pathname); });
   await start(page, [{ type: 'scores', payload: { score: 5 }, createdAt: 1 }, runde(2)]);
-  await sichtbar(page); await ruhe(page);
+  await sichtbar(page); await fertig(page);
   expect(pfade).toEqual(['/api/scores', '/api/blitz-runden']);
   expect(await liste(page)).toEqual([]);
 });
