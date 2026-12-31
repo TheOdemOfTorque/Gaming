@@ -15,7 +15,7 @@ const funde = s => ohneKommentare(s).split('\n').filter(z => /marco/i.test(z.rep
 
 test('die Suche findet einen Namen in einer Meldung, aber nicht in Kommentaren und Server-Adressen', () => {
   expect(funde("showToast('Marco sagt: gut');")).toHaveLength(1);
-  expect(funde("a(); // Marco, 1.1.\n/* Marco */ <!-- Marco -->\nconst API = 'https://x.marco-moebus.workers.dev';")).toEqual([]);
+  expect(funde("a(); // Marco, 1.1.\n/* Marco */ <!-- Marco -->\nconst API = 'https://1x1-api.marco-moebus.workers.dev';")).toEqual([]);
 });
 
 test.each(['1x1-trainer', 'knobel', 'jumpnrun'].flatMap(dateien))('%s', datei => {
