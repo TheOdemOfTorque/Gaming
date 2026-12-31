@@ -1,4 +1,5 @@
 // Was die Vorlesehilfe in einer Runde ansagt, was Auswahlknöpfe und Felder ihr melden (VH1 bis VH15).
+// VH10 (Takt, Punkte und Bild wie vorher) wurde beim Bau einmal verglichen, VH11 prüft FK7 in fokus-wechsel.spec.js.
 // Spec: Vault dev/gaming/specs/Befunde der UI-Prüfung beheben Design.md (UB14 bis UB18).
 const { test, expect } = require('./fixtures');
 const D = require('./helfer/duell');
@@ -14,6 +15,8 @@ const schreibeMit = page => page.evaluate(() => {
   new MutationObserver(liste => {
     const bereiche = new Set();
     for (const m of liste) {
+      // Jede Ansage der Runde ist ein neues Element: einzeln zählen, auch zwei im selben Schritt.
+      if (m.target.id === 'ansage') { for (const k of m.addedNodes) if (k.nodeType === 1) window.__ansagen.push({ text: k.textContent.trim(), um: performance.now() }); continue; }
       if (m.type === 'childList' && !m.addedNodes.length) continue; // Entferntes wird nicht vorgelesen
       const e = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       const b = e && e.closest('[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"]');
@@ -150,6 +153,16 @@ test('VH5a: fortgesetzter Marathon', async ({ page }) => {
   }
 });
 
+test('VH5a: Marathon nach dem Neuladen', async ({ page }) => {
+  await bereit(page);
+  await starte(page, 'turnier', { tippen: true });
+  await page.reload();
+  await expect(page.locator('#weiter-btn')).toBeVisible();
+  await schreibeMit(page);
+  await page.locator('#weiter-btn').click();
+  expect(await ansagen(page)).toEqual([await gesprochen(page)]);
+});
+
 test('VH6: gleicher Text zweimal hintereinander wird zweimal angesagt', async ({ page }) => {
   await bereit(page);
   await starte(page, 'training');
@@ -179,6 +192,11 @@ test('VH7: Pause im Marathon', async ({ page }) => {
   await page.locator('#pause-btn').click();
   await weiter(page);
   expect(await ansagen(page)).toEqual([]);
+  await page.locator('#weiter-btn').click();
+  expect(await ansagen(page)).toEqual([await gesprochen(page)]);
+  // Gleich wieder Pause: Die verdeckte Aufgabe steht auch im Ansagebereich nicht mehr.
+  await page.locator('#pause-btn').click();
+  await expect(page.locator('#ansage')).toHaveText('');
   await page.locator('#weiter-btn').click();
   expect(await ansagen(page)).toEqual([await gesprochen(page)]);
   // In der Pause wird die nächste Aufgabe fällig.
@@ -223,6 +241,11 @@ test('VH2, VH5, VH7, VH8: Duell: Ansagen, Rückfrage „Runde beenden“ und das
   expect(await ansagen(page)).toEqual([]);
   await D.knopf(D.dialog(page), 'Weiterspielen').click();
   expect(await ansagen(page)).toEqual([await gesprochen(page)]);
+  await page.locator('#runde-beenden-btn').click();
+  await expect(page.locator('#ansage')).toHaveText('');
+  await D.laufe(page, 600);
+  await D.knopf(D.dialog(page), 'Weiterspielen').click();
+  await ansagen(page);
   // Zeit um, während die letzte Rückmeldung wartet
   const text = `Nein, ${await zahl(page)}.`;
   await D.tippe(page, false);
@@ -261,9 +284,14 @@ test('VH8: nach dem Ende kommt keine Aufgabe mehr, die letzte Rückmeldung schon
     await page.evaluate(ende);
     await ohneAufgabe(page, []);
   });
-  // Eine neue Runde erbt nichts.
-  await starte(page, 'blitz', { tippen: true });
-  expect(await ansagen(page)).toEqual([await gesprochen(page)]);
+  // Eine neue Runde erbt nichts, und eine verlassene Aufgabe bleibt nicht stehen.
+  for (const ende of ["endGame('timeout')", 'quitGame()']) {
+    await starte(page, 'blitz', { tippen: true });
+    expect(await ansagen(page)).toEqual([await gesprochen(page)]);
+    await page.evaluate(ende);
+    await expect(page.locator('#ansage')).toHaveText('');
+    await ansagen(page);
+  }
 });
 
 test('VH9: verdeckte Aufgabe: keine zusätzliche Ansage, das Bildzeichen wird nicht vorgelesen', async ({ page }) => {
@@ -404,7 +432,7 @@ test('VH13: jedes Feld und jeder Schalter hat einen Namen, auf allen Seiten und 
   }
   for (const s of FREUNDE) await test.step(s, async () => {
     // Der Inhalt jeder Seite, gleich welche gerade erlaubt ist.
-    await page.evaluate(id => { showScreen('mp-freunde'); document.getElementById('screen-mp-freunde').insertAdjacentHTML('beforeend', `<div id="probe">${FREUNDE_SEITEN[id].html()}</div>`); }, s).catch(() => {});
+    await page.evaluate(id => { showScreen('mp-freunde'); document.getElementById('screen-mp-freunde').insertAdjacentHTML('beforeend', `<div id="probe">${FREUNDE_SEITEN[id].html()}</div>`); }, s);
     expect(await ohneNamen(page), s).toEqual([]);
     await page.evaluate(() => document.getElementById('probe')?.remove());
   });

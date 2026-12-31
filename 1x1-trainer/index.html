@@ -4120,6 +4120,7 @@ function frageDuellEnde() {
   if (!game.active || game.pausiert) return;
   const { richtung, name } = game.duell;
   game.pausiert = true; // keine Antwort zählt, die nächste Aufgabe wartet
+  vergissAufgabe();
   uebungsUhrAnhalten();
   document.getElementById('screen-game').classList.add('duell-frage');
   _sicherungKnopf = document.getElementById('runde-beenden-btn');
@@ -5636,7 +5637,9 @@ function sageAufgabe() {
   sageAn([game.rueckmeldung, AnsageLogic.aufgabe(game.q.display)].filter(Boolean).join(' '));
   game.rueckmeldung = '';
 }
-function sageLetzteRueckmeldung() { sageAn(game.rueckmeldung); game.rueckmeldung = ''; }
+// Eine offene Aufgabe, die gerade verdeckt oder verlassen wird, soll auch im Ansagebereich nicht mehr stehen.
+function vergissAufgabe() { if (!game.answered) document.getElementById('ansage').replaceChildren(); }
+function sageLetzteRueckmeldung() { vergissAufgabe(); sageAn(game.rueckmeldung); game.rueckmeldung = ''; }
 
 // ── BILDSCHIRM WACH HALTEN (Screen Wake Lock, ab iOS 18.4 auch in der Home-Bildschirm-App) ──
 // Hält den Bildschirm an, solange die App sichtbar ist und in den letzten 2 Minuten getippt wurde
@@ -7245,6 +7248,7 @@ function zeigeRestzeit() {
 function pauseMarathon() {
   if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
   game.pausiert = true;
+  vergissAufgabe();
   uebungsUhrAnhalten();
   tastaturSchliessen();
   document.getElementById('pause-text').textContent = '';
