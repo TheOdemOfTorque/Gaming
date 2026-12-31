@@ -105,5 +105,29 @@ async function spieleRunde(page) {
   await page.clock.resume();
 }
 
+// ── Duelle ──
+const einladungen = page => page.locator('#duell-einladungen .dl');
+// Tom hat Mia herausgefordert (oder umgekehrt), der Server kennt das Duell.
+const duell = (von, an) => w.anfrage('POST', '/api/challenges', { challengedNickname: an, seed: 5, seedDate: '2027-02-01', score: 0, correctCount: 0,
+  reihenConfig: { alleReihen: true, reihen: [], rechenart: 'mult' } }, { 'X-Player-Token': w.token[von] });
+const duelle = () => w.db.prepare('SELECT status, challenger_correct AS von, challenged_correct AS an FROM direct_challenges ORDER BY created_at').all().map(z => ({ ...z }));
+// Ein Duell bis zur ersten richtigen Aufgabe: Tom hat herausgefordert, oder das Kind fordert Tom heraus.
+async function beginneDuell(page, richtung) {
+  if (richtung === 'antwort') {
+    await zeige(page, 'mp-join');
+    await einladungen(page).getByRole('button', { name: 'Spielen', exact: true }).click();
+  } else {
+    await zeige(page, 'mp-challenge-send');
+    await page.locator('#challenge-player-list [data-nickname="Tom"]').click();
+  }
+  await page.locator('#duell-los').click();
+  await expect.poll(() => page.evaluate(() => !!(game.active && game.q && !game.answered))).toBe(true);
+  await page.locator(`#choice-${await page.evaluate(() => game.q.choices.indexOf(game.q.ans))}`).click();
+}
+async function beendeDuell(page) {
+  await page.evaluate(() => endGame('timeout'));
+  await expect(page.locator('#screen-mp-duell')).toBeVisible();
+}
+
 module.exports = { w, neueWelt, API, TAG, START, KOPF, h, verbinde, runde, oeffne, spaeter, zeige, feld, knopf, mp, wartet, dialog,
-  elternJa, tritt, meldeAn, spieleRunde };
+  elternJa, tritt, meldeAn, spieleRunde, einladungen, duell, duelle, beginneDuell, beendeDuell };

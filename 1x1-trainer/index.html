@@ -2045,10 +2045,10 @@
       <p>Tippt jemand eine falsche PIN oder einen falschen Gruppen-Code ein, zählt der Server das kurz zusammen mit der Internet-Adresse. So kann niemand PINs durchprobieren. Spätestens eine Stunde nach Ablauf der Sperre ist der Zähler weg.</p>
       <h3>Löschen und Zustimmung zurücknehmen</h3>
       <p>Tippe auf Gruppe, „Gruppe verlassen“ und „Abmelden und alles löschen“. Damit sind alle Daten deines Kindes auf dem Server gelöscht, und deine Zustimmung ist zurückgenommen. Der Spielstand auf dem Gerät bleibt.</p>
-      <p>Ohne Zustimmung macht die Gruppe Pause. Fehlt sie ein Jahr lang, löscht der Server die Daten des Kindes.</p>
+      <p>Ohne Zustimmung macht die Gruppe Pause. Andere Kinder sehen dann nur noch offene Duelle mit deinem Kind und höchstens 30 Tage lang die Ergebnisse beendeter Duelle. Fehlt die Zustimmung ein Jahr lang, löscht der Server die Daten des Kindes.</p>
       <p>Aus der Sicherung des Anbieters lassen sich gelöschte Daten noch 7 Tage zurückholen. Das lässt sich nicht abschalten.</p>
       <h3>Beteiligte Dienste</h3>
-      <p>Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank liegt zurzeit in der Region Osteuropa. Eine feste Bindung an die Europäische Union ist nicht eingestellt. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
+      <p>Die App selbst kommt von GitHub. Server und Datenbank der Gruppen laufen bei Cloudflare. Die Datenbank läuft und speichert nur in der Europäischen Union. Das Server-Programm kann auch an anderen Standorten von Cloudflare laufen. Beide Dienste sehen dabei die Internet-Adresse des Geräts.</p>
       <h3>Wer verantwortlich ist</h3>
       <p>Rechenheld ist ein privates Projekt von Marco Moebus, ohne kommerzielles Interesse. Die App kostet nichts und zeigt keine Werbung. Die Anschrift steht im <a href="https://fluxautomation.de/impressum/" target="_blank" rel="noopener">Impressum</a>. Impressum und Kontaktadresse laufen über Marcos Firma Flux Automation, mit der App verdient sie nichts.</p>
       <p>Kontakt: <a href="mailto:feedback@fluxautomation.de">feedback@fluxautomation.de</a></p>
@@ -2461,10 +2461,11 @@ function zustimmungFehlt(token, tag) {
 // Wer gerade auf einer Gruppen-Seite ist, sieht gleich, was zu tun ist.
 function zeigeSperre() {
   saveState();
+  mpUpdateHomeButton();
   if (_verlaesst) return; // „Gruppe verlassen“ fragt gleich nach, wer bleibt, kommt dann zur Anmeldung
   const seite = document.querySelector('.screen.active').id;
   if (seite === 'screen-mp-leaderboard' && _ranglisteNachRunde) oeffneSperreNachRunde();
-  else if (seite === 'screen-mp-duell' && state.mp.abgelaufen) fuelleOffenesDuell('anmelden');
+  else if (seite === 'screen-mp-duell') fuelleOffenesDuell(wartetWeil());
   else if (seite.startsWith('screen-mp-')) showScreen('mp-join');
   else zeigePauseVonSelbst();
 }
@@ -2504,9 +2505,11 @@ function beendePause() {
   delete state.mp.pause;
   delete state.mp.anmeldenGezeigt;
   saveState();
+  mpUpdateHomeButton();
   if (seiteAktiv('screen-mp-join')) showScreen('mp-join');
   else mpCheckPendingChallenges();
   mpSyncPending();
+  sendeOffenesDuell();
 }
 
 function stelleAn(type, payload) {
@@ -2720,7 +2723,9 @@ function mpShowTab(tab) {
 function mpUpdateHomeButton() {
   const angemeldet = !!(state.mp && state.mp.enabled && state.mp.nickname);
   const { text, zahl: n } = angemeldet
-    ? DuellLogic.startText(offeneEinladungen().map(c => ({ name: c.challenger_nickname })), neueErgebnisse())
+    ? state.mp.abgelaufen ? { text: 'Melde dich noch einmal an', zahl: 0 }
+    : state.mp.pause ? { text: 'Macht Pause, bis deine Eltern zustimmen', zahl: 0 }
+    : DuellLogic.startText(offeneEinladungen().map(c => ({ name: c.challenger_nickname })), neueErgebnisse())
     : { text: 'Beitreten & Ergebnisse vergleichen', zahl: 0 };
   document.getElementById('mp-home-desc').textContent = text;
   const el = document.getElementById('mp-home-zahl');
@@ -2800,7 +2805,8 @@ async function mpAnmeldenAbschicken({ pfad, code, nick, pin, melde, fehlerText }
     saveState();
     mpUpdateHomeButton();
     mpUpdateStatusPanel();
-    if (istOffen('mp-join')) showScreen('home'); // das Kind kann inzwischen spielen
+    if (istOffen('mp-join')) showScreen('home');
+    else mpCheckPendingChallenges(); // das Kind ist schon woanders oder spielt
     mpSyncPending();
   } catch (e) {
     if (!veraltet()) melde('Kein Internet? Versuch es nochmal.');
@@ -3393,17 +3399,21 @@ window.addEventListener('storage', ev => {
   // Derselbe Name reicht nicht: Nach Löschen und neuem Beitritt ist es ein anderes Kind.
   if (!mp || !mp.token || mp.groupCode !== state.mp.groupCode || mp.nickname !== state.mp.nickname ||
       DuellLogic.kindVon(mp.token) !== DuellLogic.kindVon(state.mp.token)) return;
-  if (state.mp.abgelaufen && !mp.abgelaufen) {
+  // Nur eine jüngere Anmeldung zählt: Sonst weiß das andere Fenster bloß noch nichts von der Sperre.
+  const juenger = !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token);
+  if (state.mp.abgelaufen && juenger) {
     delete state.mp.abgelaufen;
     delete state.mp.anmeldenGezeigt;
     wechsleAnmeldung(state.mp.token, mp.token);
     mpUpdateStatusPanel();
+    mpUpdateHomeButton();
+    mpCheckPendingChallenges();
+    sendeOffenesDuell();
   }
   const neu = (mp.pendingUploads || []).filter(u => !wartetSchon(u));
   state.mp.pendingUploads.push(...neu);
-  // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung. Ohne sie weiß das andere Fenster nur noch
-  // nichts von der Pause.
-  if (state.mp.pause && !mp.pause && !mp.abgelaufen && anmeldungVom(mp.token) > anmeldungVom(state.mp.token)) {
+  // Dort haben die Eltern zugestimmt: Dafür gab es eine neue Anmeldung.
+  if (state.mp.pause && !mp.pause && juenger) {
     wechsleAnmeldung(state.mp.token, mp.token);
     beendePause();
   }
@@ -3484,9 +3494,16 @@ function duellEintrag() {
 }
 async function sendeDuell(eintrag) {
   await sendeAlles();
-  if (state.mp.pause && istOffen('mp-duell')) return showScreen('mp-join'); // Dort steht, warum das Ergebnis wartet.
   // Immer noch da: Es wartet auf die nächste Gelegenheit.
-  if (state.mp.pendingUploads.includes(eintrag)) fuelleDuellSeite(eintrag.duell.id, { art: state.mp.abgelaufen ? 'anmelden' : 'netz' });
+  if (state.mp.pendingUploads.includes(eintrag)) fuelleDuellSeite(eintrag.duell.id, { art: wartetWeil() });
+}
+const wartetWeil = () => state.mp.abgelaufen ? 'anmelden' : state.mp.pause ? 'eltern' : 'netz';
+// Neu angemeldet oder zugestimmt in einem anderen Fenster: Das Duell auf der Seite geht gleich raus.
+function sendeOffenesDuell() {
+  const eintrag = seiteAktiv('screen-mp-duell') && state.mp.pendingUploads.find(u => u.duell && u.duell.id === _duellSeite.id);
+  if (!eintrag) return;
+  fuelleOffenesDuell('laedt');
+  sendeDuell(eintrag);
 }
 // Antwort des Servers auf ein wartendes Duell. true: Der Eintrag ist erledigt.
 async function werteDuellAntwort({ duell }, res) {
@@ -3546,7 +3563,7 @@ function zeigeDuellMeldung(text) {
 }
 
 // ── Seite „Duell“: nach der Runde und für ein Ergebnis aus der Liste ──
-// { id, richtung, name, ich, art, e, satz }; art: laedt, dran, null, netz, anmelden, beendet, abgelehnt, fertig
+// { id, richtung, name, ich, art, e, satz }; art: laedt, dran, null, netz, anmelden, eltern, beendet, abgelehnt, fertig
 let _duellSeite = null;
 function oeffneDuellSeite(sicht, lohn = '') {
   _duellSeite = sicht;
@@ -3568,17 +3585,19 @@ function fuelleDuellSeite(id, neu) {
 }
 // Das Duell auf der Seite ist noch nicht beim Server.
 function fuelleOffenesDuell(art) {
-  if (['laedt', 'netz'].includes(_duellSeite.art)) fuelleDuellSeite(_duellSeite.id, { art });
+  if (['laedt', 'netz', 'anmelden', 'eltern'].includes(_duellSeite.art)) fuelleDuellSeite(_duellSeite.id, { art });
 }
 function zeigeDuellSeite() {
   const { richtung, name, ich, art, e, satz: grund } = _duellSeite, antwort = richtung === 'antwort';
+  const hier = `${antwort ? 'Dein Ergebnis' : 'Deine Herausforderung'} wartet hier.`;
   const [titel, satz] = {
     laedt: ['Geschafft!', antwort ? 'Gleich siehst du, wie es ausging.' : ''],
     dran: [`Geschafft! Jetzt ist ${name} dran.`, `Wenn ${name} gespielt hat, siehst du das Ergebnis auf der Startseite.`],
     null: ['Diesmal hat es nicht geklappt.', `Mit einer richtigen Aufgabe geht die Herausforderung an ${name} raus.`],
     netz: ['Geschafft!', 'Gerade gibt es kein Internet. ' + (antwort ? 'Dein Ergebnis wird später gesendet, dann siehst du, wie es ausging.'
       : `${name} bekommt deine Herausforderung später.`)],
-    anmelden: ['Geschafft!', `Melde dich noch einmal in deiner Gruppe an. ${antwort ? 'Dein Ergebnis' : 'Deine Herausforderung'} wartet hier.`],
+    anmelden: ['Geschafft!', `Melde dich noch einmal in deiner Gruppe an. ${hier}`],
+    eltern: ['Geschafft!', `Deine Eltern müssen erst zustimmen. ${hier}`],
     beendet: ['Dieses Duell ist schon beendet.', ''],
     abgelehnt: ['Nicht abgeschickt', grund],
     fertig: art === 'fertig' ? [duellAusgangText(e.result, name), DuellLogic.punkteSatz({ ...e, name })] : null,
@@ -3590,7 +3609,9 @@ function zeigeDuellSeite() {
   zahlen.innerHTML = `<div class="du-k ich">${duellBild(state.mp.nickname)}Du<span class="du-z">${zahl(ich)}</span><small>richtig</small></div>` + (allein ? '' : `
     <div class="du-g">gegen</div><div class="du-k">${duellBild(name)}${namensAnzeige(name)}<span class="du-z${kommt ? ' du-warte' : ''}">${
       art === 'fertig' ? zahl(e.theirCorrect) : '<span aria-hidden="true">?</span>'}</span><small>${unter}</small></div>`);
-  document.getElementById('duell-anmelden').hidden = art !== 'anmelden';
+  const grundKnopf = document.getElementById('duell-anmelden');
+  grundKnopf.hidden = !['anmelden', 'eltern'].includes(art);
+  grundKnopf.textContent = art === 'eltern' ? 'Für Eltern' : 'Anmelden';
   const weiter = document.getElementById('duell-weiter'), h = duellHinweis(name);
   const text = { null: 'Nochmal versuchen', fertig: `Neues Duell gegen ${name}`, dran: 'Noch jemanden herausfordern' }[art];
   weiter.hidden = !text || (art === 'fertig' && !!h && h.gesperrt);
