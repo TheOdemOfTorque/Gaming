@@ -275,7 +275,8 @@ for (const [name, spiele] of Object.entries(ENDEN)) {
     await oeffne(page, w, mia ? 'Mia' : 'Tom');
     await page.evaluate(() => {
       window.__seiten = [];
-      new MutationObserver(() => { const a = document.querySelector('.screen.active'); if (a && __seiten.at(-1) !== a.id) __seiten.push(a.id); })
+      let letzte = document.querySelector('.screen.active').id; // hier beginnt der Test, nur Wechsel zählen
+      new MutationObserver(() => { const a = document.querySelector('.screen.active'); if (a && letzte !== a.id) __seiten.push(letzte = a.id); })
         .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     });
     await spiele(page);
