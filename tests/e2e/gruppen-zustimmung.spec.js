@@ -253,6 +253,31 @@ test.describe('Pause', () => {
     await expect(hinweis).toHaveText('1');
   });
 
+  test('Eine Antwort von vor der Zustimmung setzt die Pause nicht noch einmal', async ({ page }) => {
+    await inPause(page, [1, 2].map(n => runde(n)));
+    let los, nr = 0;
+    const tor = new Promise(r => { los = r; });
+    // Der Server beantwortet die Nachfrage vor der Zustimmung, die Antwort kommt erst nach der ersten Runde an.
+    w.stoerung = async (pfad, methode) => {
+      if (methode === 'GET' && pfad === '/api/challenges/stand' && !nr++) {
+        const a = await w.anfrage('GET', pfad, undefined, { 'X-Player-Token': w.token.Mia });
+        expect(a.body.code).toBe('zustimmung_fehlt');
+        await tor;
+        return [a.status, a.body];
+      }
+      if (pfad === '/api/blitz-runden') { los(); await expect.poll(() => page.evaluate(() => _fragtPause)).toBe(false); }
+      return undefined;
+    };
+    await zeige(page, 'home');
+    await zeige(page, 'mp-join');
+    await expect.poll(() => nr).toBe(1);
+    await elternJa(page);
+    await expect.poll(() => wartet(page)).toEqual([]);
+    expect(w.runden('Mia').map(z => z[1])).toEqual([1, 2]);
+    expect((await mp(page)).pause).toBeUndefined();
+    await expect(eltern(page)).toBeHidden();
+  });
+
   test('G-7e: Entdeckt die App die Pause beim Senden, probiert sie nur die erste Runde', async ({ page }) => {
     await oeffne(page);
     await page.evaluate(r => { state.mp.pendingUploads = r; saveState(); }, [1, 2, 3, 4].map(n => runde(n)));
