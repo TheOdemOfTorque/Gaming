@@ -18,6 +18,7 @@ const ASSETS = [
   './thema-logic.js',
   './plusminus-logic.js',
   './unterstufe-logic.js',
+  './ansage-logic.js',
   './album-logic.js',
   './dinos.js',
   './sicherung-logic.js',

@@ -122,6 +122,7 @@
     /* Nach jedem Wechsel liegt der Fokus auf der Überschrift, in der Runde auf der Aufgabe. Antippen kann man beide nicht. */
     .screen h1, .question-text { outline: none; }
     .nur-vorlesen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #ansage { position: fixed; top: 0; left: 0; } /* am Ende der Seite machte er sie einen Pixel höher */
 
     /* Cards */
     .card {
@@ -389,7 +390,7 @@
     /* NAME SCREEN */
     .name-screen-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; width: 100%; text-align: center; gap: 20px; }
     .name-screen-title { font-size: 2.2rem; font-weight: 900; }
-    .name-screen-sub { color: var(--text2); font-size: 1rem; }
+    .name-screen-sub { display: block; color: var(--text2); font-size: 1rem; }
 
     /* TEXT INPUT */
     .text-input { background: var(--flaeche); border: 2px solid var(--linie); border-radius: 14px; padding: 14px 16px; color: var(--text); font-size: 1.1rem; font-weight: 600; width: 100%; outline: none; -webkit-appearance: none; transition: border-color 0.2s; }
@@ -400,7 +401,7 @@
     /* SETTINGS */
     .settings-header { text-align: center; padding: 20px 0 16px; width: 100%; }
     .settings-section { width: 100%; margin-bottom: 16px; }
-    .settings-section-title { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); margin-bottom: 8px; padding: 0 2px; }
+    .settings-section-title { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); margin-bottom: 8px; padding: 0 2px; }
     .settings-row { display: flex; align-items: center; justify-content: space-between; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; }
 
     /* TOGGLE */
@@ -1367,7 +1368,7 @@
     <img src="icon-192.png" alt="" width="96" height="96" style="border-radius:22px">
     <div>
       <h1 class="name-screen-title">Willkommen!</h1>
-      <div class="name-screen-sub">Wie heißt du?</div>
+      <label class="name-screen-sub" for="name-input">Wie heißt du?</label>
     </div>
     <input type="text" class="text-input" id="name-input" placeholder="Dein Name…" maxlength="20" autocomplete="off" style="text-align:center">
     <button class="btn btn-primary" onclick="saveName()">Los geht's! ▶</button>
@@ -1581,7 +1582,7 @@
   <div class="card question-card">
     <button class="pause-btn" id="pause-btn" onclick="pauseMarathon()" style="display:none" aria-label="Pause">⏸ Pause</button>
     <div style="font-size:0.8rem;color:var(--text2);margin-bottom:8px;display:none" id="game-mode-label">⚡ Blitz-Modus</div>
-    <div class="question-text" id="question-text" tabindex="-1">7 × 8 = ?</div>
+    <div class="question-text" id="question-text" role="group" tabindex="-1">7 × 8 = ?</div>
     <div class="blitz-uhr" id="game-timer-wrap" role="timer" aria-label="Restzeit in Sekunden">
       <span class="game-timer zeit-gruen" id="game-timer">60</span><span class="blitz-uhr-einheit">Sek</span>
     </div>
@@ -1596,7 +1597,7 @@
     <button class="choice-btn" id="choice-3" onclick="selectAnswer(3)"></button>
   </div>
   <div class="type-input-wrap" id="type-input-wrap">
-    <input type="number" class="type-answer-input" id="type-answer-input" placeholder="?" inputmode="numeric" autocomplete="off">
+    <input type="number" class="type-answer-input" id="type-answer-input" aria-label="Antwort" placeholder="?" inputmode="numeric" autocomplete="off">
     <button class="btn-submit" onclick="submitTypedAnswer()">✓ Bestätigen</button>
   </div>
   <div class="feedback-text" id="feedback-text"></div>
@@ -1739,7 +1740,7 @@
   </div>
 
   <div class="settings-section">
-    <div class="settings-section-title">Dein Name</div>
+    <label class="settings-section-title" for="settings-name-input">Dein Name</label>
     <div style="display:flex;gap:8px;width:100%">
       <input type="text" class="text-input" id="settings-name-input" placeholder="Name…" maxlength="20" autocomplete="off" style="flex:1">
       <button class="btn btn-primary" onclick="saveSettingsName()" style="width:auto;padding:14px 18px;flex-shrink:0;font-size:0.9rem">✓ OK</button>
@@ -1750,11 +1751,11 @@
     <div class="settings-section-title">Einmaleins-Modus</div>
     <div class="settings-row" id="grosses1x1-toggle">
       <div>
-        <div style="font-size:0.95rem;font-weight:700">Großes 1×1</div>
+        <div id="grosses1x1-name" style="font-size:0.95rem;font-weight:700">Großes 1×1</div>
         <div style="font-size:0.72rem;color:var(--text2);margin-top:2px">Reihen und Zahlen über 10 zulassen</div>
       </div>
       <label class="toggle">
-        <input type="checkbox" id="toggle-grosses1x1" onchange="toggleGrosses1x1()">
+        <input type="checkbox" id="toggle-grosses1x1" aria-labelledby="grosses1x1-name" onchange="toggleGrosses1x1()">
         <span class="toggle-slider"></span>
       </label>
     </div>
@@ -1850,16 +1851,16 @@
     <div id="mp-panel-join">
       <div id="mp-umzug" class="mp-hinweis" hidden>Deine Freunde bleiben. Sie sehen dann deinen Spitznamen aus der Gruppe. Auf einem neuen Gerät meldest du dich danach mit Gruppen-Code, Spitzname und PIN an. Der Eltern-Code gilt nicht mehr.</div>
       <div class="settings-section">
-        <div class="settings-section-title">Gruppen-Code</div>
+        <label class="settings-section-title" for="mp-join-code">Gruppen-Code</label>
         <input type="text" id="mp-join-code" class="text-input" placeholder="z.B. IGEL-7KM4XP" autocomplete="off" style="text-transform:uppercase">
       </div>
       <div class="settings-section">
-        <div class="settings-section-title">Dein Spitzname</div>
+        <label class="settings-section-title" for="mp-join-nick">Dein Spitzname</label>
         <input type="text" id="mp-join-nick" class="text-input" placeholder="z.B. Blitzfuchs" autocomplete="off" aria-describedby="mp-nick-hinweis">
         <div id="mp-nick-hinweis" class="feld-hinweis" style="margin-top:6px">Denk dir einen Namen aus. Nimm nicht deinen echten.</div>
       </div>
       <div class="settings-section">
-        <div class="settings-section-title">PIN wählen (4 Ziffern)</div>
+        <label class="settings-section-title" for="mp-join-pin">PIN wählen (4 Ziffern)</label>
         <input type="password" id="mp-join-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div id="mp-join-error" class="mp-fehler" style="display:none"></div>
@@ -1869,15 +1870,15 @@
     <!-- Anmelden -->
     <div id="mp-panel-login" style="display:none">
       <div class="settings-section">
-        <div class="settings-section-title">Gruppen-Code</div>
+        <label class="settings-section-title" for="mp-login-code">Gruppen-Code</label>
         <input type="text" id="mp-login-code" class="text-input" placeholder="z.B. IGEL-7KM4XP" autocomplete="off" style="text-transform:uppercase">
       </div>
       <div class="settings-section">
-        <div class="settings-section-title">Spitzname</div>
+        <label class="settings-section-title" for="mp-login-nick">Spitzname</label>
         <input type="text" id="mp-login-nick" class="text-input" placeholder="z.B. Blitzfuchs" autocomplete="off">
       </div>
       <div class="settings-section">
-        <div class="settings-section-title">PIN</div>
+        <label class="settings-section-title" for="mp-login-pin">PIN</label>
         <input type="password" id="mp-login-pin" class="text-input" placeholder="4 Ziffern" maxlength="4" inputmode="numeric" pattern="[0-9]{4}">
       </div>
       <div class="feld-hinweis" style="margin:-8px 0 12px">PIN vergessen? Frag die Person, von der du den Gruppen-Code hast.</div>
@@ -2080,6 +2081,8 @@
 </div>
 <div id="sicherung-meldung" role="alert"></div>
 <div id="meldungen" role="status" aria-atomic="false"></div>
+<!-- Rückmeldung und nächste Aufgabe für die Vorlesehilfe (sageAn) -->
+<div id="ansage" class="nur-vorlesen" role="status"></div>
 
 <!-- GRUPPE VERLASSEN -->
 <div class="modal-overlay" id="verlassen-dialog" role="dialog" aria-modal="true" aria-labelledby="verlassen-titel" onclick="if (event.target === this) verlassenAbbrechen()">
@@ -2391,6 +2394,7 @@
 <script src="thema-logic.js"></script>
 <script src="plusminus-logic.js"></script>
 <script src="unterstufe-logic.js"></script>
+<script src="ansage-logic.js"></script>
 <script src="album-logic.js"></script>
 <script src="dinos.js"></script>
 <script src="../jumpnrun/core/rewards.js"></script>
@@ -4119,6 +4123,7 @@ function frageDuellEnde() {
   if (!game.active || game.pausiert) return;
   const { richtung, name } = game.duell;
   game.pausiert = true; // keine Antwort zählt, die nächste Aufgabe wartet
+  vergissAufgabe();
   uebungsUhrAnhalten();
   document.getElementById('screen-game').classList.add('duell-frage');
   _sicherungKnopf = document.getElementById('runde-beenden-btn');
@@ -4139,6 +4144,7 @@ function duellWeiter() {
   if (game.frageWartet) { game.frageWartet = false; nextQuestion(); return; }
   uebungsUhrWeiter();
   if (!game.answered) planeUeberspringen(game.q);
+  sageAufgabe();
 }
 // Die Runde ist vorbei: Eine offene Rückfrage verschwindet, ohne etwas auszulösen.
 function schliesseDuellFrage() {
@@ -4421,7 +4427,7 @@ function setzeHintergrund(wahl) {
 }
 function renderHintergrundWahl() {
   const wahl = hintergrundWahl();
-  document.querySelectorAll('#hintergrund-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.wahl === wahl));
+  document.querySelectorAll('#hintergrund-seg .seg-btn').forEach(b => zeigeWahl(b, 'active', b.dataset.wahl === wahl));
   const hinweis = { auto: 'Auto: 7 bis 19 Uhr Himmel, danach Nacht', sterne: 'Sterne: der dunkle Sternenhimmel' }[wahl] || '';
   const el = document.getElementById('hintergrund-hinweis');
   el.textContent = hinweis; el.hidden = !hinweis;
@@ -5336,11 +5342,11 @@ function populateSettings() {
   renderStepperGrid();
   const modeMap = { tap: 0, type: 1, both: 2 };
   document.querySelectorAll('#input-mode-seg .seg-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', i === modeMap[state.settings.inputMode]);
+    zeigeWahl(btn, 'active', i === modeMap[state.settings.inputMode]);
   });
   const rechenartMap = { mult: 0, div: 1, both: 2 };
   document.querySelectorAll('#rechenart-mode-seg .seg-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', i === rechenartMap[state.settings.rechenart || 'both']);
+    zeigeWahl(btn, 'active', i === rechenartMap[state.settings.rechenart || 'both']);
   });
   updateDiamondShopUI();
 }
@@ -5421,7 +5427,7 @@ function setInputMode(mode) {
   saveState();
   const modeMap = { tap: 0, type: 1, both: 2 };
   document.querySelectorAll('#input-mode-seg .seg-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', i === modeMap[mode]);
+    zeigeWahl(btn, 'active', i === modeMap[mode]);
   });
 }
 
@@ -5430,7 +5436,7 @@ function setRechenartMode(r) {
   saveState();
   const rechenartMap = { mult: 0, div: 1, both: 2 };
   document.querySelectorAll('#rechenart-mode-seg .seg-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', i === rechenartMap[r]);
+    zeigeWahl(btn, 'active', i === rechenartMap[r]);
   });
 }
 
@@ -5610,11 +5616,33 @@ function vorlesen(text, knopf) {
 }
 function frageVorlesen(knopf) {
   if (!game.q) return;
-  if (istPM() && logikFuer(game.bereich).vorlesText) return vorlesen(logikFuer(game.bereich).vorlesText(game.q.display), knopf);
-  const t = String(game.q.display).replace(/\+/g, ' plus ').replace(/−/g, ' minus ')
-    .replace(/□/g, ' wie viel ').replace(/= \?/, '').replace(/=/g, ' gleich ');
-  vorlesen(t, knopf);
+  vorlesen(AnsageLogic.aufgabe(game.q.display), knopf);
 }
+
+// ── ANSAGEN FÜR DIE VORLESEHILFE ──
+// Ein neues Element je Ansage: So wird auch derselbe Text zweimal hintereinander vorgelesen.
+let _ansageLeeren = null;
+function sageAn(text) {
+  if (!text) return;
+  const el = document.getElementById('ansage'), satz = document.createElement('span');
+  satz.textContent = text;
+  el.replaceChildren(satz);
+  clearTimeout(_ansageLeeren);
+  _ansageLeeren = setTimeout(() => el.replaceChildren(), 8000); // sonst fände man den alten Text beim Durchgehen der Seite
+}
+// Im Blitz und im Duell wartet die Rückmeldung auf die nächste Aufgabe: eine kurze Ansage statt zwei.
+function sageAntwort(ok, langsam) {
+  const kurz = game.mode === 'blitz', text = AnsageLogic.rueckmeldung(game.q, { ok, kurz, langsam });
+  if (kurz) game.rueckmeldung = text; else sageAn(text);
+}
+function sageAufgabe() {
+  if (!game.active || game.pausiert || game.answered || !game.q) return;
+  sageAn([game.rueckmeldung, AnsageLogic.aufgabe(game.q.display)].filter(Boolean).join(' '));
+  game.rueckmeldung = '';
+}
+// Eine offene Aufgabe, die gerade verdeckt oder verlassen wird, soll auch im Ansagebereich nicht mehr stehen.
+function vergissAufgabe() { if (!game.answered) document.getElementById('ansage').replaceChildren(); }
+function sageLetzteRueckmeldung() { vergissAufgabe(); sageAn(game.rueckmeldung); game.rueckmeldung = ''; }
 
 // ── BILDSCHIRM WACH HALTEN (Screen Wake Lock, ab iOS 18.4 auch in der Home-Bildschirm-App) ──
 // Hält den Bildschirm an, solange die App sichtbar ist und in den letzten 2 Minuten getippt wurde
@@ -5647,7 +5675,13 @@ function profilFrageOffen() {
   if (f) { zeigeWechselfrage(f); return true; }
   return false;
 }
+// Gewählt oder nicht: sichtbar über die Klasse, für die Vorlesehilfe über aria-pressed.
+function zeigeWahl(knopf, klasse, an) {
+  knopf.classList.toggle(klasse, !!an);
+  knopf.setAttribute('aria-pressed', !!an);
+}
 function zeigeKlassenfrage() {
+  document.querySelectorAll('#screen-klasse .klasse-btn').forEach(b => b.setAttribute('aria-pressed', !!state.profil && +b.dataset.klasse === state.profil.klasse));
   const n = getName();
   document.getElementById('klasse-hallo').textContent = n ? `Schön, dass du da bist, ${n}!` : 'Schön, dass du da bist!';
   document.getElementById('klasse-titel').textContent = ProfilLogic.nachDenFerien(heuteDatum())
@@ -5963,7 +5997,7 @@ function renderMeineKlasse() {
   const k = state.profil.klasse;
   document.querySelectorAll('#klasse-seg .klasse-seg').forEach(b => {
     const aktiv = +b.dataset.klasse === k;
-    b.classList.toggle('active', aktiv); b.classList.toggle('aktiv', aktiv);
+    zeigeWahl(b, 'active', aktiv); b.classList.toggle('aktiv', aktiv);
   });
   const wrap = document.getElementById('zusatz-wrap');
   const schalter = k ? ProfilLogic.schalterFuer(k) : [];
@@ -5971,7 +6005,7 @@ function renderMeineKlasse() {
     ? `<div class="settings-section-title" style="margin-top:12px">Mehr freischalten</div>` + schalter.map(z => `
       <div class="settings-row">
         <div style="font-size:0.95rem;font-weight:700">${ZUSATZ_NAMEN[z]}</div>
-        <label class="toggle"><input type="checkbox" data-zusatz="${z}" ${state.profil.zusatz.includes(z) ? 'checked' : ''} onchange="setzeZusatz('${z}', this.checked)"><span class="toggle-slider"></span></label>
+        <label class="toggle"><input type="checkbox" data-zusatz="${z}" aria-label="${ZUSATZ_NAMEN[z]}" ${state.profil.zusatz.includes(z) ? 'checked' : ''} onchange="setzeZusatz('${z}', this.checked)"><span class="toggle-slider"></span></label>
       </div>`).join('')
     : ''; });
   document.getElementById('grosses1x1-toggle').style.display = inhalte().einmaleins.grosses1x1 ? '' : 'none';
@@ -6485,13 +6519,13 @@ function showTrainingPicker() {
   document.getElementById('training-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
   if (globalR === 'both') {
     document.querySelectorAll('#training-rechenart-toggle .rechenart-btn').forEach(b => {
-      b.classList.toggle('active-training', b.dataset.r === (cfg.rechenart || 'mult'));
+      zeigeWahl(b, 'active-training', b.dataset.r === (cfg.rechenart || 'mult'));
     });
   }
   // Alle-Reihen-Button (Top-Level Toggle)
   const maxR = getMaxReihe(state.settings);
   document.getElementById('training-alle-icon').textContent = cfg.alleReihen ? '✅' : '☐';
-  document.getElementById('training-alle-btn').classList.toggle('selected', cfg.alleReihen);
+  zeigeWahl(document.getElementById('training-alle-btn'), 'selected', cfg.alleReihen);
   const erlaubt = erlaubteReihen();
   document.getElementById('training-alle-sub').textContent = klasseBeschraenktReihen()
     ? `Reihen ${erlaubt.join(', ')} gemischt` : `Reihen 1–${maxR} gemischt`;
@@ -6520,6 +6554,7 @@ function showTrainingPicker() {
     const btn = document.createElement('button');
     btn.dataset.reihe = i;
     btn.className = classes.join(' ');
+    btn.setAttribute('aria-pressed', selected);
     const anteil = fp.gemeistert ? 100 : fp.gesamt ? Math.round(fp.sicher / fp.gesamt * 100) : 0;
     btn.innerHTML = `${ei}<div class="reihe-name">${i}er-Reihe</div>
       <span class="reihe-balken"><span style="width:${anteil}%"></span></span>
@@ -6600,7 +6635,7 @@ function selectTrainingRechenart(r) {
   state.trainingConfig.rechenart = r;
   saveState();
   document.querySelectorAll('#training-rechenart-toggle .rechenart-btn').forEach(b => {
-    b.classList.toggle('active-training', b.dataset.r === r);
+    zeigeWahl(b, 'active-training', b.dataset.r === r);
   });
 }
 
@@ -6630,13 +6665,13 @@ function showBlitzPicker() {
   document.getElementById('blitz-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
   if (globalR === 'both') {
     document.querySelectorAll('#blitz-rechenart-toggle .rechenart-btn').forEach(b => {
-      b.classList.toggle('active-blitz', b.dataset.r === (cfg.rechenart || 'mult'));
+      zeigeWahl(b, 'active-blitz', b.dataset.r === (cfg.rechenart || 'mult'));
     });
   }
   const maxR = getMaxReihe(state.settings);
   const alleBtn = document.getElementById('blitz-alle-btn');
   document.getElementById('blitz-alle-icon').textContent = cfg.alleReihen ? '✅' : '☐';
-  alleBtn.classList.toggle('selected', cfg.alleReihen);
+  zeigeWahl(alleBtn, 'selected', cfg.alleReihen);
   const erlaubt = erlaubteReihen();
   document.getElementById('blitz-alle-sub').textContent = klasseBeschraenktReihen()
     ? `Reihen ${erlaubt.join(', ')} gemischt` : `Reihen 1–${maxR} gemischt`;
@@ -6644,7 +6679,8 @@ function showBlitzPicker() {
   grid.innerHTML = '';
   for (const i of erlaubt) {
     const btn = document.createElement('button');
-    btn.className = 'blitz-reihe-btn' + (cfg.reihen.includes(i) ? ' selected' : '');
+    btn.className = 'blitz-reihe-btn';
+    zeigeWahl(btn, 'selected', cfg.reihen.includes(i));
     btn.textContent = i + 'er';
     // Auch bei „Alle Reihen“ antippbar: dann ist nur diese Reihe gewählt (reiheUmschalten).
     btn.onclick = () => toggleBlitzReihe(i);
@@ -6662,10 +6698,10 @@ function blitzVerdeckZeit(bereich) { return verdeckZeit(state.blitzConfig, state
 function zeigeBruchrechnenZusatz(id, gewaehlt) { document.getElementById(id).hidden = gewaehlt || !inhalte().bruchrechnen.sichtbar.length; }
 function zeigeBlitzVerdecken() {
   const ms = blitzVerdeckZeit(), imDialog = blitzVerdeckZeit(_pmBereich);
-  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn').forEach(b => b.classList.toggle('active-blitz', Number(b.dataset.ms) === ms));
-  document.querySelectorAll('#pm-verdecken-toggle .rechenart-btn').forEach(b => b.classList.toggle('active-blitz', Number(b.dataset.ms) === imDialog));
+  document.querySelectorAll('#blitz-verdecken-toggle .rechenart-btn').forEach(b => zeigeWahl(b, 'active-blitz', Number(b.dataset.ms) === ms));
+  document.querySelectorAll('#pm-verdecken-toggle .rechenart-btn').forEach(b => zeigeWahl(b, 'active-blitz', Number(b.dataset.ms) === imDialog));
   zeigeBruchrechnenZusatz('verdecken-bruchrechnen', VERDECK_STUFEN.includes(state.blitzConfig.verdecken));
-  document.querySelectorAll('#verdecken-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
+  document.querySelectorAll('#verdecken-seg .seg-btn').forEach(b => zeigeWahl(b, 'active', Number(b.dataset.ms) === ms));
 }
 
 // Blitz: Aufgabe nach x s ohne Antwort überspringen (Henry, 14.12.2026).
@@ -6673,7 +6709,7 @@ function blitzUeberspringZeit(bereich) { return ueberspringZeit(state.blitzConfi
 function zeigeBlitzUeberspringen() {
   const ms = blitzUeberspringZeit();
   zeigeBruchrechnenZusatz('ueberspringen-bruchrechnen', UEBERSPRING_STUFEN.includes(state.blitzConfig.ueberspringen));
-  document.querySelectorAll('#ueberspringen-seg .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
+  document.querySelectorAll('#ueberspringen-seg .seg-btn').forEach(b => zeigeWahl(b, 'active', Number(b.dataset.ms) === ms));
 }
 function selectBlitzUeberspringen(ms) {
   if (UEBERSPRING_STUFEN.includes(ms)) state.blitzConfig.ueberspringen = ms;
@@ -6691,7 +6727,7 @@ function selectBlitzRechenart(r) {
   state.blitzConfig.rechenart = r;
   saveState();
   document.querySelectorAll('#blitz-rechenart-toggle .rechenart-btn').forEach(b => {
-    b.classList.toggle('active-blitz', b.dataset.r === r);
+    zeigeWahl(b, 'active-blitz', b.dataset.r === r);
   });
   updateBlitzStartBtn();
 }
@@ -6774,7 +6810,7 @@ function showTurnierPicker() {
   document.getElementById('turnier-rechenart-wrap').style.display = globalR === 'both' ? '' : 'none';
   if (globalR === 'both') {
     document.querySelectorAll('#turnier-rechenart-toggle .rechenart-btn').forEach(b => {
-      b.classList.toggle('active-turnier', b.dataset.r === (cfg.rechenart || 'mult'));
+      zeigeWahl(b, 'active-turnier', b.dataset.r === (cfg.rechenart || 'mult'));
     });
   }
   document.getElementById('turnier-modal').classList.add('active');
@@ -6784,7 +6820,7 @@ function selectTurnierRechenart(r) {
   state.turnierConfig.rechenart = r;
   saveState();
   document.querySelectorAll('#turnier-rechenart-toggle .rechenart-btn').forEach(b => {
-    b.classList.toggle('active-turnier', b.dataset.r === r);
+    zeigeWahl(b, 'active-turnier', b.dataset.r === r);
   });
 }
 
@@ -6941,15 +6977,17 @@ function _doStartGame(mode, reihen, inputType, bereich = 'einmaleins', ei = null
 
   richteSpielAnzeigeEin(mode, reihen);
   showScreen('game');
-  nextQuestion();
+  nextQuestion(true);
   fokusAufAufgabe();
   if (mode === 'blitz') startTimer();
   merkeDuellRunde();
 }
 
 // Nur am Anfang der Runde, danach bleibt der Fokus, wo das Kind ihn hat. Beim Eintippen liegt er im Feld.
+// Mit dem Fokus liest die Vorlesehilfe die Aufgabe von dort, sonst sagt die App sie an.
 function fokusAufAufgabe() {
   if (game.inputType !== 'type') document.getElementById('question-text').focus({ preventScroll: true });
+  else sageAufgabe();
 }
 
 // Kopfzeile im Spiel: Bereich und Modus, beim Einmaleins-Training dazu die Reihen.
@@ -7150,7 +7188,7 @@ function spaeterMarathon() {
 // „Weiterspielen“ auf der Startseite: im Klick fortsetzen, damit iOS die Tastatur öffnet.
 function marathonWeiterspielen(bereich) {
   if (!bereich) bereich = document.getElementById('marathon-wartet').dataset.bereich || 'einmaleins';
-  if (setzeMarathonFort(bereich) && game.active && game.pausiert) { weiterMarathon(); fokusAufAufgabe(); }
+  if (setzeMarathonFort(bereich) && game.active && game.pausiert) { weiterMarathon(true); fokusAufAufgabe(); }
 }
 
 // Beim App-Start: gesicherten Marathon pausiert wieder aufnehmen. Liefert true, wenn ja.
@@ -7213,6 +7251,7 @@ function zeigeRestzeit() {
 function pauseMarathon() {
   if (!game.active || game.mode !== 'turnier' || game.pausiert || game.lives <= 0) return;
   game.pausiert = true;
+  vergissAufgabe();
   uebungsUhrAnhalten();
   tastaturSchliessen();
   document.getElementById('pause-text').textContent = '';
@@ -7221,20 +7260,23 @@ function pauseMarathon() {
   sichereMarathon();
 }
 
-function weiterMarathon() {
+// ohneAnsage: Danach folgt fokusAufAufgabe().
+function weiterMarathon(ohneAnsage = false) {
   if (!game.pausiert) return;
   game.pausiert = false;
   document.getElementById('screen-game').classList.remove('pausiert');
   if (!game.active) return;
-  if (game.frageWartet) { game.frageWartet = false; nextQuestion(); return; }
+  if (game.frageWartet) { game.frageWartet = false; nextQuestion(ohneAnsage); return; }
   uebungsUhrWeiter();
   // Im Klick-Handler fokussieren: iOS öffnet die Tastatur nur innerhalb der Tipp-Geste. Auch in
   // der Rückmeldephase, sonst käme der Fokus erst aus dem Timer und die Tastatur bliebe zu.
   if (game.inputType === 'type') document.getElementById('type-answer-input').focus();
+  if (!ohneAnsage) sageAufgabe();
 }
 
 // ── NEXT QUESTION ──────────────────────────────────────
-function nextQuestion() {
+// ohneAnsage: Danach folgt fokusAufAufgabe().
+function nextQuestion(ohneAnsage = false) {
   if (!game.active) return;
   if (game.pausiert) { game.frageWartet = true; return; }
   if (game.mode === 'training' && game.qCount >= game.sequence.length) { endGame('complete'); return; }
@@ -7243,6 +7285,7 @@ function nextQuestion() {
   game.q = makeQuestion();
   uebungsUhrNeu(); // nur bei neuer Aufgabe; ein fortgesetzter Marathon bringt frageMs aus der Sicherung mit
   zeigeFrage(game.q);
+  if (!ohneAnsage) sageAufgabe();
   if (game.mode === 'turnier') sichereMarathon();
 }
 
@@ -7259,6 +7302,7 @@ function passeAufgabeEin(el) {
 function zeigeFrage(q) {
   const qt = document.getElementById('question-text');
   qt.innerHTML = UnterstufeLogic.bruchHtml(q.display); qt.classList.remove('loesung', 'verdeckt'); passeAufgabeEin(qt);
+  qt.setAttribute('aria-label', AnsageLogic.aufgabe(q.display));
   document.getElementById('feedback-text').textContent = '';
   zeigeZwanzigerfeld(null);
   planeVerdecken(q);
@@ -7437,6 +7481,7 @@ function aufgabeZeitVerbuchen() {
 function processAnswer(ok, xpX, xpY, langsam = false) {
   const duellPause = !!game.duell && !ok && !langsam;
   aufgabeZeitVerbuchen();
+  sageAntwort(ok, langsam);
   if (ok) {
     playCorrect();
     game.correct++; game.combo++;
@@ -7461,6 +7506,7 @@ function processAnswer(ok, xpX, xpY, langsam = false) {
     // bleibt bei offener Bildschirmtastatur sichtbar (die Zeile unter dem Feld wäre verdeckt).
     const qt = document.getElementById('question-text');
     qt.innerHTML = UnterstufeLogic.bruchHtml(loesungsText(game.q)); qt.classList.remove('verdeckt'); qt.classList.add('loesung'); passeAufgabeEin(qt);
+    qt.setAttribute('aria-label', AnsageLogic.loesung(game.q));
     showFeedback('', '#10B981');
     if (duellPause) document.getElementById('feedback-text').innerHTML = '<span class="du-pause">Schau dir die Lösung an<i></i></span>';
     zeigeZwanzigerfeld(game.q);
@@ -7553,6 +7599,7 @@ function quitGame(sicher = false) {
     earnStars();
   }
   if (game.mode === 'turnier') loescheMarathon();
+  sageLetzteRueckmeldung();
   game.active = false;
   game.pausiert = false;
   document.getElementById('screen-game').classList.remove('pausiert', 'duell-frage');
@@ -7582,6 +7629,7 @@ function endGame(reason) {
   schliesseDuellFrage();
   // Offene Aufgabe beim Zeitablauf im Blitz: ihre Zeit zählt noch mit.
   offeneAufgabeVerbuchen();
+  sageLetzteRueckmeldung();
   game.active = false;
   if (game.mode === 'turnier') loescheMarathon();
   tastaturSchliessen();
