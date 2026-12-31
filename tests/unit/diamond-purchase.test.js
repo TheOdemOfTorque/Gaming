@@ -5,7 +5,7 @@
 //   applyDiamondPurchase(state) → { state, success }
 // success=false wenn Cap oder zu wenig XP. Pure: kein Side-Effect.
 
-const { applyDiamondPurchase, DIAMOND_PRICE, DIAMOND_CAP } = require('../../1x1-trainer/logic.js');
+const { applyDiamondPurchase, stufeNachKauf, stufenName, LEVELS, DIAMOND_PRICE, DIAMOND_CAP } = require('../../1x1-trainer/logic.js');
 
 function st(over = {}) { return { xp: 5000, diamonds: 0, ...over }; }
 
@@ -69,5 +69,17 @@ describe('applyDiamondPurchase — Reinheit', () => {
     const snap = JSON.parse(JSON.stringify(s));
     applyDiamondPurchase(s);
     expect(s).toEqual(snap);
+  });
+});
+
+// Rückfrage vor dem Kauf (UB6, DK2 und DK3)
+describe('stufeNachKauf', () => {
+  test.each([[2000, 'Anfänger'], [2199, 'Anfänger'], [2200, 'Lehrling'], [5799, 'Rechen-Ritter'], [5800, 'Mathe-Krieger'],
+    [8499, 'Zahlen-Meister'], [8500, null], [9000, null]])('%i XP → %s', (xp, stufe) => {
+    expect(stufeNachKauf(xp)).toBe(stufe);
+  });
+  test('die Namen aller Stufen sind ohne Bildzeichen und ohne Reste davon', () => {
+    expect(LEVELS.map(l => stufenName(l.title))).toEqual(['Anfänger', 'Lehrling', 'Schüler', 'Fleißiger Rechner', 'Mathe-Fan',
+      'Zahlen-Held', 'Rechen-Ritter', 'Mathe-Krieger', 'Zahlen-Meister', 'Rechen-Legende']);
   });
 });
