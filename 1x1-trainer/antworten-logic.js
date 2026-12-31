@@ -73,10 +73,22 @@
     return 12 / gleich;
   }
 
+  // Zwei weitere Tricks für mal und geteilt durch 10, 100, 1000: Die Ziffern der Lösung sieht ein Kind schon an der Aufgabe,
+  // es zählt nur noch das Komma. Es nimmt von den Zahlen mit diesen Ziffern die kleinste oder die mittlere (bei gerader
+  // Anzahl eine der beiden mittleren).
+  var ZIFFERN_TRICKS = ['kleinsteMitZiffern', 'mittlereMitZiffern'];
+  function ohneNullen(m) { while (m && m % 10 === 0) m /= 10; return m; }
+  function trefferMitZiffern(z) {
+    var ziffern = ohneNullen(z[0]), kleiner = 0, groesser = 0;
+    for (var i = 1; i < 4; i++) if (ohneNullen(z[i]) === ziffern) { if (z[i] < z[0]) kleiner++; else groesser++; }
+    return [kleiner ? 0 : 12, [12, 6, 0, 0][Math.abs(kleiner - groesser)]];
+  }
+
   // Drei falsche Antworten aus kandidaten.
   // muss: Liste, aus der mindestens eine Zahl zur Wahl steht (leer = egal).
   // gern, oft: Mit dem Anteil oft (0 bis 1) kommt eine weitere Antwort aus der Liste gern statt aus kandidaten.
-  // vorgabe: { Trick: Zwölftel } gilt als schon getroffen, der Trick trifft bei dieser Aufgabe dann seltener.
+  // komma: Es geht nur um die Stelle des Kommas, dann zählen auch die ZIFFERN_TRICKS.
+  // vorgabe: { Trick: Zwölftel } gilt als schon getroffen, der Trick trifft bei dieser Aufgabe dann seltener (negativ: öfter).
   function ziehe(ans, kandidaten, rng, optionen) {
     var o = optionen || {}, a = round(ans * 1000), z = [], i, k;
     kandidaten.forEach(function (x) { var m = round(x * 1000); if (m !== a && z.indexOf(m) === -1) z.push(m); });
@@ -95,9 +107,10 @@
         if (neu(m)) satz.push(m);
       }
       saetze.push(satz);
-      werte.push(treffer([a, satz[0], satz[1], satz[2]]));
+      var vier = [a, satz[0], satz[1], satz[2]];
+      werte.push(o.komma ? treffer(vier).concat(trefferMitZiffern(vier)) : treffer(vier));
     }
-    var stand = TRICKS.map(function (name) { return (o.vorgabe && o.vorgabe[name]) || 0; }), liste = [];
+    var stand = (o.komma ? TRICKS.concat(ZIFFERN_TRICKS) : TRICKS).map(function (name) { return (o.vorgabe && o.vorgabe[name]) || 0; }), liste = [];
     for (var runde = 0; runde < RUNDEN; runde++) {
       var bester = 0, bestWert = 9e15;
       for (i = 0; i < SAETZE; i++) {
